@@ -1,0 +1,33 @@
+# Maintainer: Aether Engine Contributors
+pkgname=aether-engine
+pkgver=0.1.0
+pkgrel=1
+pkgdesc="Zero-Idle Wayland reactive desktop engine and dynamic theme daemon (Rust + Quickshell)"
+arch=('x86_64' 'aarch64')
+url="https://github.com/cesarsoriano-dev/aether-engine"
+license=('MIT' 'Apache-2.0')
+depends=('quickshell' 'qt6-declarative' 'qt6-shadertools')
+optdepends=(
+    'qt6-multimedia: hardware-friendly WebM/MP4 live wallpaper playback'
+    'qt6-multimedia-ffmpeg: FFmpeg backend for Qt6 Multimedia video wallpapers'
+    'ffmpeg: first-frame thumbnail generation for WebM/MP4 live wallpapers'
+    'hyprcursor: Hyprcursor runtime extraction for automatic XCursor fallback'
+    'librsvg: SVG rasterization for runtime XCursor fallback generation'
+)
+makedepends=('cargo' 'rust')
+source=()
+sha256sums=()
+
+build() {
+    export RUSTUP_TOOLCHAIN=stable
+    cargo build --release --locked --workspace
+    /usr/lib/qt6/bin/qsb --qt6 -o shell/shaders/crossfade_organic.qsb shell/shaders/crossfade_organic.frag
+}
+
+package() {
+    install -Dm755 target/release/aetherd "$pkgdir/usr/bin/aetherd"
+    install -Dm755 target/release/aetherctl "$pkgdir/usr/bin/aetherctl"
+    install -Dm644 packaging/desktop/aether-handler.desktop "$pkgdir/usr/share/applications/aether-handler.desktop"
+    install -dm755 "$pkgdir/usr/share/aether-engine/shell"
+    cp -r shell/* "$pkgdir/usr/share/aether-engine/shell/"
+}

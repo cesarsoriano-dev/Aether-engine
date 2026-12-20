@@ -1,0 +1,467 @@
+//! CLI argument definitions for `aetherctl`.
+
+use std::path::PathBuf;
+
+use clap::{Parser, Subcommand, ValueEnum};
+
+/// Control CLI and benchmark runner for Aether Engine v2.1.
+#[derive(Debug, Parser)]
+#[command(name = "aetherctl", version, about = "Aether Engine v2.1 CLI")]
+pub struct Cli {
+    /// Override Unix socket path (defaults to `$XDG_RUNTIME_DIR/aether/aether.sock`).
+    #[arg(long, global = true)]
+    pub socket: Option<PathBuf>,
+
+    #[command(subcommand)]
+    pub command: Command,
+}
+
+#[derive(Debug, Subcommand)]
+pub enum Command {
+    /// Manage active themes.
+    Theme {
+        #[command(subcommand)]
+        action: ThemeCommand,
+    },
+    /// Manage per-monitor wallpapers.
+    Wallpaper {
+        #[command(subcommand)]
+        action: WallpaperCommand,
+    },
+    /// Query current daemon state snapshot.
+    Status,
+    /// Benchmark hot-path IPC latency and cold-path media + OKLCH/APCA latency.
+    Bench {
+        /// Number of IPC round-trip iterations for hot-path measurement.
+        #[arg(long, default_value_t = 10)]
+        iterations: u32,
+
+        /// Optional image file path for cold-path decode/resize/OKLCH benchmark.
+        #[arg(long)]
+        image: Option<PathBuf>,
+    },
+    /// Render animated WebP/GIF or static assets in Kitty/Ghostty (integrates with Fastfetch in Kitty).
+    Fetch {
+        /// Path to the WebP, GIF, PNG, or JPG asset (defaults to active theme's fetch.asset).
+        asset: Option<PathBuf>,
+
+        /// Number of animation loops to play (ignored for static images).
+        #[arg(long, default_value_t = 1)]
+        loops: u32,
+
+        /// Target terminal columns for image placement.
+        #[arg(long, default_value_t = 26)]
+        columns: u32,
+
+        /// Target terminal rows for image placement.
+        #[arg(long, default_value_t = 14)]
+        rows: u32,
+    },
+    /// Run environment, daemon, and Qt6/Quickshell health diagnostics.
+    Doctor,
+    /// Strictly validate a theme manifest.json against schema v2.
+    Validate {
+        /// Path to the manifest.json file.
+        manifest: PathBuf,
+    },
+    /// Watch a build command and report progress/exit code to aetherd.
+    Watch {
+        /// Command and arguments to execute (pass after `--`).
+        #[arg(required = true, trailing_var_arg = true, allow_hyphen_values = true)]
+        command: Vec<String>,
+    },
+    /// Manage language-agnostic external bar widgets over NDJSON.
+    Widget {
+        #[command(subcommand)]
+        action: WidgetCommand,
+    },
+    /// Inspect local listening TCP ports, container sockets, and daemon state on demand.
+    Inspect,
+    /// Print a community showcase summary of the active theme and environment.
+    Showcase,
+    /// Restore `$XDG_STATE_HOME/aether/generated/` atomically from a rollback snapshot.
+    Restore {
+        /// Optional explicit snapshot directory (defaults to latest snapshot).
+        #[arg(long)]
+        snapshot: Option<PathBuf>,
+    },
+    /// Lock the active Wayland session via Aether's isolated `ext-session-lock-v1` lockscreen.
+    Lock,
+    /// Toggle the cinematic full-screen Wallpaper & Theme Fast Picker (`Super + Shift + W`).
+    #[command(name = "toggle-picker")]
+    TogglePicker,
+    /// Adjust volume or brightness via `wpctl`/`brightnessctl` and trigger the ephemeral OSD.
+    Osd {
+        #[command(subcommand)]
+        action: OsdCommand,
+    },
+    /// Control the unified Aether Settings Hub overlay (`Super + Enter`).
+    Settings {
+        #[command(subcommand)]
+        action: SettingsCommand,
+    },
+    /// Configure XKB keyboard layout dynamically via the active compositor.
+    Keyboard {
+        #[command(subcommand)]
+        action: KeyboardCommand,
+    },
+    /// Configure Wayland night light (`off` or Kelvin `2500..=6500`).
+    #[command(name = "night-light")]
+    NightLight {
+        /// Pass `off` to disable or a Kelvin temperature (`2500..=6500`).
+        target: String,
+    },
+    /// Toggle Do Not Disturb notification mode (`on` or `off`).
+    Dnd {
+        #[arg(value_enum)]
+        mode: DndArg,
+    },
+    /// Switch system performance profile (`eco`, `balanced`, or `performance`).
+    Profile {
+        #[arg(value_enum)]
+        profile: ProfileArg,
+    },
+    /// Configure Aether Shell interface language (`es-419`, `es-es`, `qu`, `en`, `de`, `pt`, `fr`, `it`).
+    Language {
+        #[command(subcommand)]
+        action: LanguageCommand,
+    },
+    /// Configure Aether Bar visual style (`islands`, `full`, `minimal`) and edge (`top`, `left`, `right`).
+    Bar {
+        #[command(subcommand)]
+        action: BarCommand,
+    },
+    /// Control the native Glassmorphism App Launcher (`Super + Space`).
+    Launcher {
+        #[command(subcommand)]
+        action: LauncherCommand,
+    },
+    /// Control the Zero-Idle Clipboard History modal (`Super + V`).
+    Clipboard {
+        #[command(subcommand)]
+        action: ClipboardCommand,
+    },
+    /// Configure the bottom floating Mini Dock (`always`, `intellihide`, `disabled`).
+    Dock {
+        #[command(subcommand)]
+        action: DockCommand,
+    },
+    /// Play synthesized Zero-Idle system sounds or configure sound effects mode.
+    Sound {
+        #[command(subcommand)]
+        action: SoundCommand,
+    },
+    /// Inspect or synchronize universal and auto-detected app theme integrations.
+    Apps {
+        #[command(subcommand)]
+        action: AppsCommand,
+    },
+    /// Configure Rust-managed wallpaper Desktop Widgets (Clock, CPU/GPU, Animated Pet).
+    Widgets {
+        #[command(subcommand)]
+        action: DesktopWidgetsCommand,
+    },
+    /// Configure Hyprcursor / XCursor theme and pixel size (`16..=64`) live.
+    Cursor {
+        #[command(subcommand)]
+        action: CursorCommand,
+    },
+    /// Control the full-screen Glassmorphism Session / Suspend overlay (`Super + S`).
+    Session {
+        #[command(subcommand)]
+        action: SessionCommand,
+    },
+    /// Capture full-screen or themed region screenshots (`grim` + `slurp` + `wl-copy`).
+    Screenshot {
+        #[command(subcommand)]
+        action: ScreenshotCommand,
+    },
+}
+
+#[derive(Debug, Subcommand)]
+pub enum SessionCommand {
+    /// Toggle the full-screen Session / Suspend overlay (`Super + S`).
+    Toggle,
+    /// Lock the Wayland session aesthetically first, then suspend the system.
+    Suspend,
+    /// Switch the active desktop shell between `aether` and `hyde`.
+    Switch {
+        #[arg(value_enum)]
+        target: SessionTargetArg,
+    },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+pub enum SessionTargetArg {
+    Aether,
+    Hyde,
+}
+
+#[derive(Debug, Subcommand)]
+pub enum ScreenshotCommand {
+    /// Capture the full Wayland display, save PNG, copy to clipboard, and notify.
+    Full,
+    /// Select a region with theme-colored `slurp`, save PNG, copy to clipboard, and notify.
+    Region,
+}
+
+#[derive(Debug, Subcommand)]
+pub enum CursorCommand {
+    /// Set cursor size in pixels (`16..=64`) live via Hyprland and GTK.
+    Size { size: u32 },
+    /// Set cursor theme name or `theme-default` to follow the active Aether theme.
+    Theme { name: String },
+}
+
+#[derive(Debug, Subcommand)]
+pub enum DesktopWidgetsCommand {
+    /// Print current desktop widgets configuration and Gaming/Eco auto-suspension state.
+    Status,
+    /// Enable or disable the entire wallpaper desktop widgets layer (`0 FPS` when disabled).
+    Toggle,
+    /// Configure the animated GIF/WebP desktop pet companion.
+    Pet {
+        #[command(subcommand)]
+        action: PetCommand,
+    },
+    /// Open the native Widget Gallery modal (`WidgetGalleryModal.qml`).
+    Gallery,
+    /// Enter or exit interactive drag-and-drop desktop widget edit mode.
+    Edit {
+        /// Pass `off` to exit edit mode (defaults to `on`).
+        #[arg(default_value = "on")]
+        mode: String,
+    },
+    /// Apply one of the 4 curated layout presets (`aether_classic`, `minimal_focus`, `system_monitor`, `clean_canvas`).
+    Preset { preset: String },
+    /// Add a native widget to the desktop (`clock`, `calendar`, `focus_timer`, etc.).
+    Add { kind: String },
+    /// Hide a native widget from the desktop.
+    Remove { kind: String },
+}
+
+#[derive(Debug, Subcommand)]
+pub enum PetCommand {
+    /// Set a custom `.gif` or `.webp` override path (or pass `clear` to restore theme default).
+    Set { path: String },
+    /// Restore automatic theme-provided desktop pet (`PetAssetSource::ThemeDefault`).
+    #[command(name = "theme-default")]
+    ThemeDefault,
+    /// Switch desktop pet movement behavior (`static`, `patrol`, or `wallpaper`).
+    Mode {
+        #[arg(value_enum)]
+        mode: PetModeArg,
+    },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+pub enum PetModeArg {
+    Static,
+    Patrol,
+    Wallpaper,
+}
+
+#[derive(Debug, Subcommand)]
+pub enum SoundCommand {
+    /// Play a one-shot synthesized system sound event.
+    Play {
+        #[arg(value_enum)]
+        event: SoundEventArg,
+    },
+    /// Enable or mute Aether system sound effects (`on` or `off`).
+    Mode {
+        #[arg(value_enum)]
+        mode: SoundModeArg,
+    },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+pub enum SoundEventArg {
+    Startup,
+    Shutdown,
+    Lock,
+    Volume,
+    Theme,
+    Overlay,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+pub enum SoundModeArg {
+    On,
+    Off,
+}
+
+#[derive(Debug, Subcommand)]
+pub enum AppsCommand {
+    /// Show current symlink integration status for all managed applications.
+    Status,
+    /// Atomically link all managed applications (backing up pre-existing files as `.aether.bak`).
+    Sync,
+}
+
+#[derive(Debug, Subcommand)]
+pub enum LauncherCommand {
+    /// Toggle visibility of `AetherLauncher.qml` via `aetherd`.
+    Toggle,
+}
+
+#[derive(Debug, Subcommand)]
+pub enum ClipboardCommand {
+    /// Toggle visibility of `AetherClipboardModal.qml` via `aetherd`.
+    Toggle,
+}
+
+#[derive(Debug, Subcommand)]
+pub enum DockCommand {
+    /// Set floating bottom dock visibility mode.
+    Mode {
+        #[arg(value_enum)]
+        mode: DockModeArg,
+    },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+pub enum DockModeArg {
+    Always,
+    Intellihide,
+    Disabled,
+}
+
+#[derive(Debug, Subcommand)]
+pub enum LanguageCommand {
+    /// Persist and switch UI language instantly without restarting Quickshell.
+    Set {
+        #[arg(value_enum)]
+        language: LanguageArg,
+    },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+pub enum LanguageArg {
+    #[value(name = "es-419", alias = "es")]
+    EsLatam,
+    #[value(name = "es-es")]
+    EsSpain,
+    Qu,
+    En,
+    De,
+    Pt,
+    Fr,
+    It,
+}
+
+#[derive(Debug, Subcommand)]
+pub enum BarCommand {
+    /// Set visual style of `Bar.qml` (`islands`, `full`, or `minimal`).
+    Style {
+        #[arg(value_enum)]
+        style: BarStyleArg,
+    },
+    /// Set edge attachment of `Bar.qml` (`top`, `left`, or `right`).
+    Position {
+        #[arg(value_enum)]
+        position: BarPositionArg,
+    },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+pub enum BarStyleArg {
+    Islands,
+    Full,
+    Minimal,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+pub enum BarPositionArg {
+    Top,
+    Left,
+    Right,
+}
+
+#[derive(Debug, Subcommand)]
+pub enum SettingsCommand {
+    /// Toggle visibility of `AetherSettingsHub.qml` via `aetherd`.
+    Toggle,
+}
+
+#[derive(Debug, Subcommand)]
+pub enum KeyboardCommand {
+    /// Apply a validated XKB keyboard layout (e.g. `latam`, `es`, `us`).
+    Set { layout: String },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+pub enum DndArg {
+    On,
+    Off,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+pub enum ProfileArg {
+    Eco,
+    Balanced,
+    Performance,
+}
+
+#[derive(Debug, Subcommand)]
+pub enum WidgetCommand {
+    /// Register or update an external widget rendered natively by Quickshell.
+    Register {
+        id: String,
+        label: String,
+        #[arg(long)]
+        tooltip: Option<String>,
+        #[arg(long)]
+        accent: Option<String>,
+    },
+    /// Remove a registered external widget.
+    Remove { id: String },
+}
+
+#[derive(Debug, Subcommand)]
+pub enum ThemeCommand {
+    /// Apply a theme by validated `ThemeId`.
+    Apply { theme_id: String },
+    /// Scaffold a new declarative theme v2 directory.
+    New {
+        theme_id: String,
+        #[arg(long, default_value = "themes")]
+        output: PathBuf,
+    },
+    /// Compile auditable `.frag` shaders to `.qsb` and export `.aether.tar.zst` + `.sha256`.
+    Build {
+        theme_dir: PathBuf,
+        #[arg(long)]
+        output: Option<PathBuf>,
+    },
+    /// Verify SHA-256 + anti Zip-Slip/Zip-Bomb quotas and install a theme archive.
+    Install {
+        source: String,
+        #[arg(long)]
+        sha256: String,
+        #[arg(long, default_value = "themes")]
+        target_dir: PathBuf,
+        #[arg(long)]
+        confirm_install: bool,
+    },
+}
+
+#[derive(Debug, Subcommand)]
+pub enum WallpaperCommand {
+    /// Set a wallpaper relative path for a specific Wayland monitor.
+    Set { monitor: String, path: String },
+    /// Rotate instantly to the next wallpaper variant of the active theme.
+    Next {
+        /// Optional monitor name (defaults to the primary/active monitor).
+        #[arg(long)]
+        monitor: Option<String>,
+    },
+}
+
+#[derive(Debug, Subcommand)]
+pub enum OsdCommand {
+    /// Adjust audio sink volume (`+5%`, `-5%`, `50%`, or `toggle`).
+    Volume { value: String },
+    /// Adjust display backlight brightness (`+5%`, `-5%`, or `50%`).
+    Brightness { value: String },
+}

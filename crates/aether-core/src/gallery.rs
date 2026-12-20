@@ -1,0 +1,399 @@
+//! Theme discovery, wallpaper gallery enumeration, synchronous BLAKE3 thumbnail
+//! precomputation (ready for `spawn_blocking`), circular rotation (`NextWallpaper`),
+//! and on-demand serial/Arduino device scanning (`/dev/ttyACM*`, `/dev/ttyUSB*`).
+
+use std::fs;
+use std::io::Read;
+use std::path::Path;
+use std::process::{Command, Stdio};
+
+use aether_protocol::{
+    PaletteHarmony, SafeRelativePath, ThemeId, ThemeManifest, ThemeSummary, WallpaperKind,
+    WallpaperVariant,
+};
+
+use crate::color::{OklchColor, RgbColor, derive_palette_with_overrides};
+use crate::error::CoreError;
+use crate::media::{
+    ContentHash, THUMBNAIL_MAX_SIDE, encode_thumbnail_webp, resize_rgb_simd, select_decoder,
+};
+use crate::storage::{XdgPaths, write_atomic};
+
+const SUPPORTED_WALLPAPER_EXTENSIONS: &[&str] =
+    &["jpg", "jpeg", "png", "webp", "gif", "webm", "mp4"];
+const WALLPAPER_SUBDIRS: &[&str] = &["wallpapers", "animated"];
+const SERIAL_DEVICE_PREFIXES: &[&str] = &["ttyACM", "ttyUSB"];
+const DEFAULT_THUMB_BACKDROP: RgbColor = RgbColor::new(18, 22, 20);
+
+/// Lists all valid installed themes under `themes_root` sorted deterministically by `ThemeId`.
+pub fn discover_installed_themes(
+    themes_root: &Path,
+    xdg: &XdgPaths,
+) -> Result<Vec<ThemeSummary>, CoreError> {
+    if !themes_root.exists() {
+        return Ok(Vec::new());
+    }
+
+    let entries = fs::read_dir(themes_root).map_err(|source| CoreError::Io {
+        path: themes_root.to_path_buf(),
+        source,
+    })?;
+
+    let mut themes = Vec::new();
+    for item in entries {
+        let entry = item.map_err(|source| CoreError::Io {
+            path: themes_root.to_path_buf(),
+            source,
+        })?;
+        if let Some(summary) = inspect_theme_directory(&entry, xdg) {
+            themes.push(summary);
+        }
+    }
+
+    themes.sort_by(|left, right| left.id.as_str().cmp(right.id.as_str()));
+    Ok(themes)
+}
+
+/// Lists all valid wallpaper variants inside `<themes_root>/<theme_id>/wallpapers/`
+/// and `<themes_root>/<theme_id>/animated/` sorted deterministically (`wallpapers/` first,
+/// then `animated/`) and paired with their cached BLAKE3 `.webp` thumbnail paths.
+pub fn discover_theme_wallpapers(
+    themes_root: &Path,
+    theme_id: &ThemeId,
+    xdg: &XdgPaths,
+) -> Result<Vec<WallpaperVariant>, CoreError> {
+    let theme_dir = themes_root.join(theme_id.as_str());
+    let mut variants = Vec::new();
+
+    for subdir in WALLPAPER_SUBDIRS {
+        let dir_path = theme_dir.join(subdir);
+        if !dir_path.exists() {
+            continue;
+        }
+
+        let entries = fs::read_dir(&dir_path).map_err(|source| CoreError::Io {
+            path: dir_path.clone(),
+            source,
+        })?;
+
+        for item in entries {
+            let entry = item.map_err(|source| CoreError::Io {
+                path: dir_path.clone(),
+                source,
+            })?;
+            if let Some(variant) = inspect_wallpaper_entry(&entry, subdir, xdg)? {
+                variants.push(variant);
+            }
+        }
+    }
+
+    variants.sort_by(|left, right| {
+        let left_rank = usize::from(!left.path.as_str().starts_with("wallpapers/"));
+        let right_rank = usize::from(!right.path.as_str().starts_with("wallpapers/"));
+        (left_rank, left.path.as_str()).cmp(&(right_rank, right.path.as_str()))
+    });
+    Ok(variants)
+}
+
+/// Generates any missing `$XDG_CACHE_HOME/aether/thumbs/<blake3>.webp` thumbnails for
+/// `theme_id` synchronously (designed to run inside `tokio::task::spawn_blocking`).
+/// Corrupt or unreadable images are safely skipped without aborting the batch.
+pub fn precompute_missing_thumbnails(
+    themes_root: &Path,
+    theme_id: &ThemeId,
+    xdg: &XdgPaths,
+) -> Result<usize, CoreError> {
+    let theme_dir = themes_root.join(theme_id.as_str());
+    let mut generated = 0usize;
+
+    for subdir in WALLPAPER_SUBDIRS {
+        let dir_path = theme_dir.join(subdir);
+        if !dir_path.exists() {
+            continue;
+        }
+
+        let entries = fs::read_dir(&dir_path).map_err(|source| CoreError::Io {
+            path: dir_path.clone(),
+            source,
+        })?;
+
+        for item in entries {
+            let entry = item.map_err(|source| CoreError::Io {
+                path: dir_path.clone(),
+                source,
+            })?;
+            if precompute_single_thumbnail(&entry, xdg) {
+                generated += 1;
+            }
+        }
+    }
+
+    Ok(generated)
+}
+
+/// Selects the next wallpaper variant in circular order for `< 15 ms` instant rotation.
+#[must_use]
+pub fn select_next_wallpaper_variant<'a>(
+    variants: &'a [WallpaperVariant],
+    current: Option<&SafeRelativePath>,
+) -> Option<&'a WallpaperVariant> {
+    if variants.is_empty() {
+        return None;
+    }
+
+    let Some(active_path) = current else {
+        return variants.first();
+    };
+
+    let next_index = variants
+        .iter()
+        .position(|variant| variant.path == *active_path)
+        .map_or(0, |index| (index + 1) % variants.len());
+    variants.get(next_index)
+}
+
+/// Classifies a wallpaper relative path by file extension.
+#[must_use]
+pub fn classify_wallpaper_extension(path: &str) -> WallpaperKind {
+    let lower = path.to_ascii_lowercase();
+    if lower.ends_with(".webm") || lower.ends_with(".mp4") {
+        WallpaperKind::Video
+    } else if lower.ends_with(".webp") {
+        WallpaperKind::AnimatedWebp
+    } else if lower.ends_with(".gif") {
+        WallpaperKind::AnimatedGif
+    } else {
+        WallpaperKind::Static
+    }
+}
+
+/// Inspects the actual file header (WebM EBML, MP4 `ftyp`, RIFF/WEBP `ANIM`, or GIF header)
+/// to classify video, animated, and static wallpapers accurately, falling back to
+/// `classify_wallpaper_extension`.
+#[must_use]
+pub fn classify_wallpaper_file(path: &Path) -> WallpaperKind {
+    let ext_guess = classify_wallpaper_extension(path.to_str().unwrap_or_default());
+    let Ok(mut file) = fs::File::open(path) else {
+        return ext_guess;
+    };
+    let mut header = [0u8; 64];
+    let Ok(read_len) = file.read(&mut header) else {
+        return ext_guess;
+    };
+    let slice = &header[..read_len];
+    if slice.starts_with(&[0x1a, 0x45, 0xdf, 0xa3]) || (slice.len() >= 8 && &slice[4..8] == b"ftyp")
+    {
+        return WallpaperKind::Video;
+    }
+    if slice.len() >= 12 && &slice[0..4] == b"RIFF" && &slice[8..12] == b"WEBP" {
+        let has_anim = slice.windows(4).any(|chunk| chunk == b"ANIM");
+        return if has_anim {
+            WallpaperKind::AnimatedWebp
+        } else {
+            WallpaperKind::Static
+        };
+    }
+    if slice.starts_with(b"GIF87a") || slice.starts_with(b"GIF89a") {
+        return WallpaperKind::AnimatedGif;
+    }
+    ext_guess
+}
+
+/// Scans `/dev` (or an injected directory in tests) for connected Arduino/serial devices
+/// (`ttyACM*`, `ttyUSB*`) on demand — never called from an idle polling loop.
+#[must_use]
+pub fn detect_serial_ports_in(dev_dir: &Path) -> Vec<String> {
+    let Ok(entries) = fs::read_dir(dev_dir) else {
+        return Vec::new();
+    };
+
+    let mut ports = Vec::new();
+    for entry in entries.flatten() {
+        let Some(name) = entry.file_name().to_str().map(str::to_owned) else {
+            continue;
+        };
+        let is_serial = SERIAL_DEVICE_PREFIXES
+            .iter()
+            .any(|prefix| name.starts_with(prefix));
+        if is_serial {
+            ports.push(format!("/dev/{name}"));
+        }
+    }
+
+    ports.sort();
+    ports
+}
+
+fn inspect_theme_directory(entry: &fs::DirEntry, xdg: &XdgPaths) -> Option<ThemeSummary> {
+    let file_type = entry.file_type().ok()?;
+    if !file_type.is_dir() || file_type.is_symlink() {
+        return None;
+    }
+
+    let theme_dir = entry.path();
+    let manifest_raw = fs::read_to_string(theme_dir.join("manifest.json")).ok()?;
+    let manifest = ThemeManifest::from_json_str(&manifest_raw).ok()?;
+    let default_wp_path = theme_dir.join(manifest.default_wallpaper.as_str());
+    let default_wallpaper_thumb = resolve_cached_thumb_path(&default_wp_path, xdg);
+    let harmony = manifest
+        .palette_overrides
+        .as_ref()
+        .map_or(PaletteHarmony::Analogous, |ov| ov.harmony);
+    let derived = derive_palette_with_overrides(
+        OklchColor::new(0.58, 0.13, 150.0),
+        manifest.mode,
+        manifest.palette_overrides.as_ref(),
+    )
+    .ok();
+
+    Some(ThemeSummary {
+        id: manifest.id,
+        name: manifest.name,
+        author: manifest.author,
+        mode: manifest.mode,
+        default_wallpaper_thumb,
+        primary_color: derived.as_ref().map(|p| p.material.primary.clone()),
+        secondary_color: derived.as_ref().map(|p| p.material.secondary.clone()),
+        tertiary_color: derived.as_ref().map(|p| p.material.tertiary.clone()),
+        harmony,
+    })
+}
+
+fn precompute_single_thumbnail(entry: &fs::DirEntry, xdg: &XdgPaths) -> bool {
+    let Ok(file_type) = entry.file_type() else {
+        return false;
+    };
+    if !file_type.is_file() || file_type.is_symlink() {
+        return false;
+    }
+
+    let Some(file_name) = entry.file_name().to_str().map(str::to_owned) else {
+        return false;
+    };
+    if file_name.starts_with('.') || !has_supported_wallpaper_ext(&file_name) {
+        return false;
+    }
+
+    let path = entry.path();
+    let Ok(hash) = ContentHash::from_file(&path) else {
+        return false;
+    };
+    let thumb_path = xdg.cached_thumb_path(&hash);
+    if thumb_path.exists() {
+        return false;
+    }
+
+    let source_image_bytes = if classify_wallpaper_file(&path) == WallpaperKind::Video {
+        let Some(frame_png) = extract_video_first_frame_png(&path) else {
+            return false;
+        };
+        frame_png
+    } else {
+        let Ok(bytes) = fs::read(&path) else {
+            return false;
+        };
+        bytes
+    };
+
+    let Ok(decoder) = select_decoder(&source_image_bytes) else {
+        return false;
+    };
+    let Ok(decoded) = decoder.decode_rgb(&source_image_bytes, DEFAULT_THUMB_BACKDROP) else {
+        return false;
+    };
+    let Ok(target_dims) = decoded.dimensions().fit_within(THUMBNAIL_MAX_SIDE) else {
+        return false;
+    };
+    let Ok(resized) = resize_rgb_simd(&decoded, target_dims) else {
+        return false;
+    };
+    let Ok(webp_bytes) = encode_thumbnail_webp(&resized) else {
+        return false;
+    };
+    write_atomic(&thumb_path, &webp_bytes).is_ok()
+}
+
+/// Extracts the first frame of a video wallpaper as PNG bytes using `ffmpeg` (run inside
+/// `spawn_blocking`). Degrades safely to `None` when `ffmpeg` is missing or decoding fails.
+fn extract_video_first_frame_png(video_path: &Path) -> Option<Vec<u8>> {
+    let output = Command::new("ffmpeg")
+        .args([
+            "-y",
+            "-loglevel",
+            "error",
+            "-i",
+            video_path.to_str()?,
+            "-frames:v",
+            "1",
+            "-f",
+            "image2pipe",
+            "-vcodec",
+            "png",
+            "-",
+        ])
+        .stdin(Stdio::null())
+        .stderr(Stdio::null())
+        .output()
+        .ok()?;
+    if !output.status.success() || output.stdout.is_empty() {
+        return None;
+    }
+    Some(output.stdout)
+}
+
+fn inspect_wallpaper_entry(
+    entry: &fs::DirEntry,
+    subdir: &str,
+    xdg: &XdgPaths,
+) -> Result<Option<WallpaperVariant>, CoreError> {
+    let path = entry.path();
+    let file_type = entry.file_type().map_err(|source| CoreError::Io {
+        path: path.clone(),
+        source,
+    })?;
+    if !file_type.is_file() || file_type.is_symlink() {
+        return Ok(None);
+    }
+
+    let Some(file_name) = entry.file_name().to_str().map(str::to_owned) else {
+        return Ok(None);
+    };
+    if file_name.starts_with('.') || !has_supported_wallpaper_ext(&file_name) {
+        return Ok(None);
+    }
+
+    let rel_str = format!("{subdir}/{file_name}");
+    let safe_path = SafeRelativePath::new(rel_str)?;
+    let kind = classify_wallpaper_file(&path);
+    let thumbnail_path = resolve_cached_thumb_path(&path, xdg);
+    let resolved_path = Some(
+        fs::canonicalize(&path)
+            .unwrap_or(path)
+            .to_string_lossy()
+            .into_owned(),
+    );
+
+    Ok(Some(WallpaperVariant {
+        path: safe_path,
+        kind,
+        thumbnail_path,
+        resolved_path,
+    }))
+}
+
+fn has_supported_wallpaper_ext(file_name: &str) -> bool {
+    let Some((_, ext)) = file_name.rsplit_once('.') else {
+        return false;
+    };
+    let lower_ext = ext.to_ascii_lowercase();
+    SUPPORTED_WALLPAPER_EXTENSIONS.contains(&lower_ext.as_str())
+}
+
+fn resolve_cached_thumb_path(wallpaper_file: &Path, xdg: &XdgPaths) -> Option<String> {
+    let hash = ContentHash::from_file(wallpaper_file).ok()?;
+    let thumb = xdg.cached_thumb_path(&hash);
+    if thumb.exists() {
+        return Some(thumb.display().to_string());
+    }
+    None
+}

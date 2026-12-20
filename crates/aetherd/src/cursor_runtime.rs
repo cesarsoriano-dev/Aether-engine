@@ -1,0 +1,736 @@
+//! Theme-coupled Hyprcursor / XCursor installer, resolver, and non-blocking live applier.
+
+use std::collections::BTreeSet;
+use std::fs;
+use std::io::Cursor as IoCursor;
+use std::os::unix::fs as unix_fs;
+use std::path::{Path, PathBuf};
+use std::process::{Command as StdCommand, Stdio};
+
+use aether_protocol::{CursorSize, CursorThemeName, CursorThemeSource, ThemeId};
+use tokio::process::Command;
+use tracing::{debug, info};
+
+/// Preferred silent system fallback cursor themes when a theme does not ship `cursor/` or `default_cursor`.
+const PREFERRED_FALLBACK_CURSORS: &[&str] = &[
+    "Bibata-Modern-Ice",
+    "Bibata-Modern-Classic",
+    "breeze_cursors",
+    "capitaine-cursors",
+    "Adwaita",
+];
+
+const XCURSOR_IMAGE_TYPE: u32 = 0xfffd_0002;
+const XCURSOR_IMAGE_VERSION: u32 = 1;
+const XCURSOR_RENDER_SIZES: &[u32] = &[24, 32, 48];
+
+const XCURSOR_ALIASES: &[(&str, &[&str])] = &[
+    (
+        "left_ptr",
+        &["default", "arrow", "top_left_arrow", "left-arrow"],
+    ),
+    ("hand2", &["pointer", "hand1", "pointing_hand", "link"]),
+    ("xterm", &["text", "ibeam"]),
+    (
+        "fleur",
+        &["move", "all-scroll", "grab", "grabbing", "size_all"],
+    ),
+    ("watch", &["wait", "progress", "left_ptr_watch"]),
+    (
+        "not-allowed",
+        &["no-drop", "forbidden", "crossed_circle", "circle"],
+    ),
+    ("question_arrow", &["help", "whats_this"]),
+    ("crosshair", &["cross", "tcross"]),
+    (
+        "sb_h_double_arrow",
+        &["ew-resize", "col-resize", "size_hor", "h_double_arrow"],
+    ),
+    (
+        "sb_v_double_arrow",
+        &["ns-resize", "row-resize", "size_ver", "v_double_arrow"],
+    ),
+    (
+        "bd_double_arrow",
+        &[
+            "nwse-resize",
+            "size_fdiag",
+            "top_left_corner",
+            "bottom_right_corner",
+        ],
+    ),
+    (
+        "fd_double_arrow",
+        &[
+            "nesw-resize",
+            "size_bdiag",
+            "top_right_corner",
+            "bottom_left_corner",
+        ],
+    ),
+];
+
+struct XCursorFrame {
+    nominal_size: u32,
+    width: u32,
+    height: u32,
+    xhot: u32,
+    yhot: u32,
+    rgba: Vec<u8>,
+}
+
+/// Scans `~/.local/share/icons`, `~/.icons`, and `/usr/share/icons` for cursor themes supporting
+/// `hyprcursors` or `cursors`, returning a sorted deduplicated list.
+#[must_use]
+pub fn discover_installed_cursor_themes() -> Vec<String> {
+    let mut dirs = Vec::new();
+    if let Ok(home) = std::env::var("HOME")
+        && !home.is_empty()
+    {
+        dirs.push(PathBuf::from(&home).join(".local/share/icons"));
+        dirs.push(PathBuf::from(home).join(".icons"));
+    }
+    dirs.push(PathBuf::from("/usr/share/icons"));
+
+    discover_cursor_themes_in_roots(&dirs)
+}
+
+/// Pure helper scanning explicit root directories for cursor themes.
+#[must_use]
+pub fn discover_cursor_themes_in_roots(roots: &[PathBuf]) -> Vec<String> {
+    let mut found = BTreeSet::new();
+    for root in roots {
+        let Ok(entries) = fs::read_dir(root) else {
+            continue;
+        };
+        for entry in entries.flatten() {
+            let path = entry.path();
+            if !path.is_dir() {
+                continue;
+            }
+            let has_cursors = path.join("hyprcursors").is_dir() || path.join("cursors").is_dir();
+            if !has_cursors {
+                continue;
+            }
+            if let Some(name) = entry.file_name().to_str()
+                && CursorThemeName::new(name).is_ok()
+                && name != "default"
+            {
+                found.insert(name.to_owned());
+            }
+        }
+    }
+    found.into_iter().collect()
+}
+
+/// Resolves the effective cursor theme name combining user preference, bundled theme cursor,
+/// active theme manifest `default_cursor`, and silent system fallbacks.
+#[must_use]
+pub fn resolve_effective_cursor_theme(
+    source: &CursorThemeSource,
+    theme_default: Option<&CursorThemeName>,
+    bundled_theme_cursor: Option<&str>,
+    installed: &[String],
+) -> String {
+    match source {
+        CursorThemeSource::CustomTheme { name } => name.as_str().to_owned(),
+        CursorThemeSource::ThemeDefault => {
+            if let Some(bundled) = bundled_theme_cursor {
+                return bundled.to_owned();
+            }
+            if let Some(manifest_cursor) = theme_default {
+                return manifest_cursor.as_str().to_owned();
+            }
+            for candidate in PREFERRED_FALLBACK_CURSORS {
+                if installed.iter().any(|item| item == candidate) {
+                    return (*candidate).to_owned();
+                }
+            }
+            installed
+                .first()
+                .cloned()
+                .unwrap_or_else(|| "default".to_owned())
+        }
+    }
+}
+
+/// Parses the validated `name = <theme_name>` field from a Hyprcursor `manifest.hl` file.
+#[must_use]
+pub fn parse_manifest_cursor_name(manifest_path: &Path) -> Option<String> {
+    let raw = fs::read_to_string(manifest_path).ok()?;
+    let trimmed = raw.strip_prefix('\u{feff}').unwrap_or(&raw);
+    for line in trimmed.lines() {
+        let Some((key, value)) = line.split_once('=') else {
+            continue;
+        };
+        if key.trim().eq_ignore_ascii_case("name") {
+            let candidate = value.trim();
+            if CursorThemeName::new(candidate).is_ok() {
+                return Some(candidate.to_owned());
+            }
+        }
+    }
+    None
+}
+
+/// Installs a theme's bundled `themes/<id>/cursor/` directory into `<icons_root>/<manifest_name>/`
+/// respecting `name =` in `manifest.hl` (falling back to `<theme_id>`). Generates runtime XCursor
+/// fallbacks (`index.theme` + `cursors/` + alias symlinks) strictly inside `<icons_root>` without
+/// ever writing symlinks into theme bundles.
+#[must_use]
+pub fn install_theme_cursor_into(
+    theme_root: Option<&Path>,
+    theme_id: &ThemeId,
+    accent_hex: &str,
+    icons_root: &Path,
+) -> Option<String> {
+    let cursor_dir = theme_root?.join("cursor");
+    if !cursor_dir.is_dir() {
+        return None;
+    }
+
+    fs::create_dir_all(icons_root).ok()?;
+
+    let has_native_bundle = cursor_dir.join("manifest.hl").is_file()
+        || cursor_dir.join("hyprcursors").is_dir()
+        || cursor_dir.join("cursors").is_dir();
+
+    if has_native_bundle {
+        let installed_name = parse_manifest_cursor_name(&cursor_dir.join("manifest.hl"))
+            .unwrap_or_else(|| theme_id.as_str().to_owned());
+        let dest_root = icons_root.join(&installed_name);
+        return install_native_bundle(&cursor_dir, &dest_root, &installed_name);
+    }
+
+    install_tinted_svg_cursors(&cursor_dir, theme_id, accent_hex, icons_root)
+}
+
+fn install_native_bundle(
+    cursor_dir: &Path,
+    dest_root: &Path,
+    installed_name: &str,
+) -> Option<String> {
+    let canonical_src = fs::canonicalize(cursor_dir).unwrap_or_else(|_| cursor_dir.to_path_buf());
+    if dest_root.is_symlink() {
+        let _ = fs::remove_file(dest_root);
+    }
+    fs::create_dir_all(dest_root).ok()?;
+
+    let manifest_src = canonical_src.join("manifest.hl");
+    if manifest_src.is_file() {
+        replace_symlink(&manifest_src, &dest_root.join("manifest.hl"))?;
+    }
+
+    let hypr_src = canonical_src.join("hyprcursors");
+    if hypr_src.is_dir() {
+        replace_symlink(&hypr_src, &dest_root.join("hyprcursors"))?;
+    }
+
+    let xcur_src = canonical_src.join("cursors");
+    if xcur_src.is_dir() {
+        replace_symlink(&xcur_src, &dest_root.join("cursors"))?;
+        let index_src = canonical_src.join("index.theme");
+        if index_src.is_file() {
+            let _ = replace_symlink(&index_src, &dest_root.join("index.theme"));
+        } else {
+            write_xcursor_index_theme(dest_root, installed_name);
+        }
+    } else if hypr_src.is_dir() && !dest_root.join("cursors/left_ptr").is_file() {
+        generate_xcursor_fallback_into(&canonical_src, dest_root, installed_name);
+    }
+
+    Some(installed_name.to_owned())
+}
+
+fn install_tinted_svg_cursors(
+    cursor_dir: &Path,
+    theme_id: &ThemeId,
+    accent_hex: &str,
+    icons_root: &Path,
+) -> Option<String> {
+    let entries = fs::read_dir(cursor_dir).ok()?;
+    let mut svg_files = Vec::new();
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if path
+            .extension()
+            .and_then(|ext| ext.to_str())
+            .is_some_and(|ext| ext.eq_ignore_ascii_case("svg"))
+        {
+            svg_files.push(path);
+        }
+    }
+    if svg_files.is_empty() {
+        return None;
+    }
+
+    let installed_name = theme_id.as_str().to_owned();
+    let dest_root = icons_root.join(&installed_name);
+    if dest_root.is_symlink() {
+        let _ = fs::remove_file(&dest_root);
+    }
+    let dest_svgs = dest_root.join("hyprcursors");
+    fs::create_dir_all(&dest_svgs).ok()?;
+
+    let manifest = format!(
+        "name = {installed_name}\ndescription = Aether Engine tinted cursor for {}\nversion = 1.0\ncursors_directory = hyprcursors\n",
+        theme_id.as_str()
+    );
+    let _ = fs::write(dest_root.join("manifest.hl"), manifest);
+
+    for svg_path in svg_files {
+        let Ok(raw) = fs::read_to_string(&svg_path) else {
+            continue;
+        };
+        let tinted = raw
+            .replace("{{PRIMARY}}", accent_hex)
+            .replace("#PRIMARY", accent_hex);
+        if let Some(file_name) = svg_path.file_name() {
+            let _ = fs::write(dest_svgs.join(file_name), tinted);
+        }
+    }
+
+    Some(installed_name)
+}
+
+fn replace_symlink(target: &Path, link_path: &Path) -> Option<()> {
+    if let Ok(meta) = link_path.symlink_metadata() {
+        if meta.file_type().is_symlink() || meta.is_file() {
+            let _ = fs::remove_file(link_path);
+        } else if meta.is_dir() {
+            let _ = fs::remove_dir_all(link_path);
+        }
+    }
+    unix_fs::symlink(target, link_path).ok()
+}
+
+fn write_xcursor_index_theme(dest_root: &Path, theme_name: &str) {
+    let content = format!(
+        "[Icon Theme]\nName={theme_name}\nComment=Aether Engine Hyprcursor + XCursor Theme\n"
+    );
+    let _ = fs::write(dest_root.join("index.theme"), content);
+}
+
+fn generate_xcursor_fallback_into(src_cursor_dir: &Path, dest_root: &Path, theme_name: &str) {
+    let hypr_src = src_cursor_dir.join("hyprcursors");
+    let Ok(entries) = fs::read_dir(&hypr_src) else {
+        return;
+    };
+    let tmp_root =
+        std::env::temp_dir().join(format!("aether-xcur-{theme_name}-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&tmp_root);
+    let cursors_out = dest_root.join("cursors");
+    if fs::create_dir_all(&tmp_root).is_err() || fs::create_dir_all(&cursors_out).is_err() {
+        return;
+    }
+
+    let mut generated = 0usize;
+    for entry in entries.flatten() {
+        let path = entry.path();
+        let is_hlc = path
+            .extension()
+            .and_then(|ext| ext.to_str())
+            .is_some_and(|ext| ext.eq_ignore_ascii_case("hlc"));
+        if !is_hlc {
+            continue;
+        }
+        let Some(shape_name) = path.file_stem().and_then(|s| s.to_str()) else {
+            continue;
+        };
+        let shape_tmp = tmp_root.join(shape_name);
+        if extract_hlc_zip(&path, &shape_tmp)
+            && render_single_xcursor_shape(&shape_tmp, &cursors_out.join(shape_name))
+        {
+            generated += 1;
+        }
+    }
+
+    if generated > 0 {
+        create_xcursor_alias_symlinks(&cursors_out);
+        write_xcursor_index_theme(dest_root, theme_name);
+    }
+
+    let _ = fs::remove_dir_all(&tmp_root);
+}
+
+fn extract_hlc_zip(hlc_path: &Path, out_dir: &Path) -> bool {
+    if fs::create_dir_all(out_dir).is_err() {
+        return false;
+    }
+    let unzip_ok = StdCommand::new("unzip")
+        .args(["-oq"])
+        .arg(hlc_path)
+        .args(["-d"])
+        .arg(out_dir)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status()
+        .is_ok_and(|s| s.success());
+    if unzip_ok {
+        return true;
+    }
+    StdCommand::new("bsdtar")
+        .args(["-xf"])
+        .arg(hlc_path)
+        .args(["-C"])
+        .arg(out_dir)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status()
+        .is_ok_and(|s| s.success())
+}
+
+fn render_single_xcursor_shape(shape_dir: &Path, out_file: &Path) -> bool {
+    let Ok(entries) = fs::read_dir(shape_dir) else {
+        return false;
+    };
+    let svg_path = entries.flatten().map(|e| e.path()).find(|p| {
+        p.extension()
+            .and_then(|ext| ext.to_str())
+            .is_some_and(|ext| ext.eq_ignore_ascii_case("svg"))
+    });
+    let Some(svg_path) = svg_path else {
+        return false;
+    };
+
+    let (hx, hy) = parse_meta_hotspots(&shape_dir.join("meta.hl"));
+    let mut frames = Vec::with_capacity(XCURSOR_RENDER_SIZES.len());
+    for &size in XCURSOR_RENDER_SIZES {
+        let Some((width, height, rgba)) = render_svg_to_rgba(&svg_path, size) else {
+            return false;
+        };
+        let xhot = compute_hotspot(hx, width);
+        let yhot = compute_hotspot(hy, height);
+        frames.push(XCursorFrame {
+            nominal_size: size,
+            width,
+            height,
+            xhot,
+            yhot,
+            rgba,
+        });
+    }
+
+    let encoded = encode_xcursor_binary(&frames);
+    fs::write(out_file, encoded).is_ok()
+}
+
+fn parse_meta_hotspots(meta_path: &Path) -> (f64, f64) {
+    let Ok(raw) = fs::read_to_string(meta_path) else {
+        return (0.0, 0.0);
+    };
+    let trimmed = raw.strip_prefix('\u{feff}').unwrap_or(&raw);
+    let mut hx = 0.0;
+    let mut hy = 0.0;
+    for line in trimmed.lines() {
+        let Some((key, val)) = line.split_once('=') else {
+            continue;
+        };
+        match key.trim() {
+            "hotspot_x" => {
+                if let Ok(parsed) = val.trim().parse::<f64>() {
+                    hx = parsed;
+                }
+            }
+            "hotspot_y" => {
+                if let Ok(parsed) = val.trim().parse::<f64>() {
+                    hy = parsed;
+                }
+            }
+            _ => {}
+        }
+    }
+    (hx, hy)
+}
+
+#[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+fn compute_hotspot(raw: f64, dim: u32) -> u32 {
+    if dim == 0 {
+        return 0;
+    }
+    let px = if raw <= 1.0 {
+        (raw * f64::from(dim)).round()
+    } else {
+        raw.round()
+    };
+    let clamped = px.clamp(0.0, f64::from(dim.saturating_sub(1)));
+    clamped as u32
+}
+
+fn render_svg_to_rgba(svg_path: &Path, size: u32) -> Option<(u32, u32, Vec<u8>)> {
+    let size_arg = size.to_string();
+    let output = StdCommand::new("rsvg-convert")
+        .args(["-w", &size_arg, "-h", &size_arg])
+        .arg(svg_path)
+        .stdin(Stdio::null())
+        .stderr(Stdio::null())
+        .output()
+        .ok()?;
+    if !output.status.success() || output.stdout.is_empty() {
+        return None;
+    }
+    decode_png_rgba(&output.stdout)
+}
+
+fn decode_png_rgba(png_bytes: &[u8]) -> Option<(u32, u32, Vec<u8>)> {
+    let mut decoder = png::Decoder::new(IoCursor::new(png_bytes));
+    decoder.set_transformations(png::Transformations::EXPAND | png::Transformations::STRIP_16);
+    let mut reader = decoder.read_info().ok()?;
+    let mut buf = vec![0u8; reader.output_buffer_size()];
+    let info = reader.next_frame(&mut buf).ok()?;
+    let slice = &buf[..info.buffer_size()];
+    let rgba = match info.color_type {
+        png::ColorType::Rgba => slice.to_vec(),
+        png::ColorType::Rgb => {
+            let mut out = Vec::with_capacity((info.width * info.height * 4) as usize);
+            for chunk in slice.chunks_exact(3) {
+                out.extend_from_slice(&[chunk[0], chunk[1], chunk[2], 255]);
+            }
+            out
+        }
+        png::ColorType::GrayscaleAlpha => {
+            let mut out = Vec::with_capacity((info.width * info.height * 4) as usize);
+            for chunk in slice.chunks_exact(2) {
+                out.extend_from_slice(&[chunk[0], chunk[0], chunk[0], chunk[1]]);
+            }
+            out
+        }
+        png::ColorType::Grayscale => {
+            let mut out = Vec::with_capacity((info.width * info.height * 4) as usize);
+            for &g in slice {
+                out.extend_from_slice(&[g, g, g, 255]);
+            }
+            out
+        }
+        png::ColorType::Indexed => return None,
+    };
+    Some((info.width, info.height, rgba))
+}
+
+fn encode_xcursor_binary(frames: &[XCursorFrame]) -> Vec<u8> {
+    let ntoc = u32::try_from(frames.len()).unwrap_or(0);
+    let header_size = 16u32;
+    let mut offset = header_size.saturating_add(ntoc.saturating_mul(12));
+    let mut toc = Vec::with_capacity((ntoc as usize) * 12);
+    let mut chunks = Vec::new();
+
+    for frame in frames {
+        toc.extend_from_slice(&XCURSOR_IMAGE_TYPE.to_le_bytes());
+        toc.extend_from_slice(&frame.nominal_size.to_le_bytes());
+        toc.extend_from_slice(&offset.to_le_bytes());
+
+        let chunk_start = chunks.len();
+        for val in [
+            36u32,
+            XCURSOR_IMAGE_TYPE,
+            frame.nominal_size,
+            XCURSOR_IMAGE_VERSION,
+            frame.width,
+            frame.height,
+            frame.xhot,
+            frame.yhot,
+            50u32,
+        ] {
+            chunks.extend_from_slice(&val.to_le_bytes());
+        }
+        for px in frame.rgba.chunks_exact(4) {
+            let a = u16::from(px[3]);
+            let r = u8::try_from((u16::from(px[0]) * a) / 255).unwrap_or(0);
+            let g = u8::try_from((u16::from(px[1]) * a) / 255).unwrap_or(0);
+            let b = u8::try_from((u16::from(px[2]) * a) / 255).unwrap_or(0);
+            chunks.extend_from_slice(&[b, g, r, px[3]]);
+        }
+        let chunk_len = u32::try_from(chunks.len().saturating_sub(chunk_start)).unwrap_or(0);
+        offset = offset.saturating_add(chunk_len);
+    }
+
+    let mut out = Vec::with_capacity(16 + toc.len() + chunks.len());
+    out.extend_from_slice(b"Xcur");
+    out.extend_from_slice(&header_size.to_le_bytes());
+    out.extend_from_slice(&0x0001_0000u32.to_le_bytes());
+    out.extend_from_slice(&ntoc.to_le_bytes());
+    out.extend_from_slice(&toc);
+    out.extend_from_slice(&chunks);
+    out
+}
+
+fn create_xcursor_alias_symlinks(cursors_dir: &Path) {
+    for &(target, aliases) in XCURSOR_ALIASES {
+        if !cursors_dir.join(target).is_file() {
+            continue;
+        }
+        for &alias in aliases {
+            let link_path = cursors_dir.join(alias);
+            if link_path.symlink_metadata().is_ok_and(|m| m.is_file()) {
+                continue;
+            }
+            let _ = replace_symlink(Path::new(target), &link_path);
+        }
+    }
+}
+
+/// Convenience wrapper installing a theme's bundled cursor into `$HOME/.local/share/icons/`.
+#[must_use]
+pub fn sync_theme_bundled_cursor(
+    theme_root: Option<&Path>,
+    theme_id: &ThemeId,
+    accent_hex: &str,
+) -> Option<String> {
+    let home = std::env::var("HOME").ok()?;
+    let icons_root = PathBuf::from(home).join(".local/share/icons");
+    install_theme_cursor_into(theme_root, theme_id, accent_hex, &icons_root)
+}
+
+/// Applies cursor theme and pixel size live across Hyprland (`hyprctl setcursor`) and GTK
+/// (`gsettings`). Runs non-blocking, avoids deprecated `hyprctl keyword env` requests, and
+/// never modifies user dotfiles silently.
+pub async fn apply_cursor_live(theme_name: &str, size: CursorSize) {
+    let size_str = size.value().to_string();
+
+    let hypr_status = Command::new("hyprctl")
+        .args(["setcursor", theme_name, &size_str])
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status()
+        .await;
+
+    match hypr_status {
+        Ok(status) if status.success() => {
+            info!(
+                cursor_theme = theme_name,
+                cursor_size = size.value(),
+                "applied live hyprcursor via hyprctl setcursor"
+            );
+        }
+        Ok(status) => debug!(
+            cursor_theme = theme_name,
+            code = ?status.code(),
+            "hyprctl setcursor returned non-zero status"
+        ),
+        Err(err) => debug!(error = %err, "hyprctl unavailable; skipped live hyprcursor"),
+    }
+
+    let _ = Command::new("gsettings")
+        .args([
+            "set",
+            "org.gnome.desktop.interface",
+            "cursor-theme",
+            theme_name,
+        ])
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status()
+        .await;
+
+    let _ = Command::new("gsettings")
+        .args([
+            "set",
+            "org.gnome.desktop.interface",
+            "cursor-size",
+            &size_str,
+        ])
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status()
+        .await;
+}
+
+#[cfg(test)]
+mod tests {
+    use tempfile::tempdir;
+
+    use super::*;
+
+    #[test]
+    fn resolves_custom_cursor_theme_over_theme_default() -> Result<(), Box<dyn std::error::Error>> {
+        let custom = CursorThemeName::new("Bibata-Modern-Ice")?;
+        let manifest_default = CursorThemeName::new("breeze_cursors")?;
+        let resolved = resolve_effective_cursor_theme(
+            &CursorThemeSource::CustomTheme { name: custom },
+            Some(&manifest_default),
+            None,
+            &["Adwaita".to_owned()],
+        );
+        assert_eq!(resolved, "Bibata-Modern-Ice");
+        Ok(())
+    }
+
+    #[test]
+    fn installs_bundled_hyprcursor_using_manifest_name_without_prefix()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let dir = tempdir()?;
+        let theme_dir = dir.path().join("themes/aquascape");
+        let icons_dir = dir.path().join("icons");
+        fs::create_dir_all(theme_dir.join("cursor/hyprcursors"))?;
+        fs::write(
+            theme_dir.join("cursor/manifest.hl"),
+            "\u{feff}name = Aquascape-Cursor\ncursors_directory = hyprcursors\n",
+        )?;
+
+        let theme_id = ThemeId::new("aquascape")?;
+        let installed =
+            install_theme_cursor_into(Some(&theme_dir), &theme_id, "#38bdf8", &icons_dir);
+        assert_eq!(installed.as_deref(), Some("Aquascape-Cursor"));
+        assert!(icons_dir.join("Aquascape-Cursor/manifest.hl").is_symlink());
+        assert!(icons_dir.join("Aquascape-Cursor/hyprcursors").is_symlink());
+        Ok(())
+    }
+
+    #[test]
+    fn encodes_valid_xcursor_binary_header_and_aliases() -> Result<(), Box<dyn std::error::Error>> {
+        let frame = XCursorFrame {
+            nominal_size: 24,
+            width: 2,
+            height: 2,
+            xhot: 0,
+            yhot: 0,
+            rgba: vec![255; 16],
+        };
+        let bytes = encode_xcursor_binary(&[frame]);
+        assert_eq!(&bytes[0..4], b"Xcur");
+        assert_eq!(bytes.len(), 16 + 12 + 36 + 16);
+
+        let dir = tempdir()?;
+        let cursors_dir = dir.path().join("cursors");
+        fs::create_dir_all(&cursors_dir)?;
+        fs::write(cursors_dir.join("left_ptr"), &bytes)?;
+        create_xcursor_alias_symlinks(&cursors_dir);
+        assert!(cursors_dir.join("default").is_symlink());
+        Ok(())
+    }
+
+    #[test]
+    fn falls_back_to_manifest_default_cursor_when_no_bundled_dir()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let manifest_default = CursorThemeName::new("evergreen")?;
+        let resolved = resolve_effective_cursor_theme(
+            &CursorThemeSource::ThemeDefault,
+            Some(&manifest_default),
+            None,
+            &["Adwaita".to_owned()],
+        );
+        assert_eq!(resolved, "evergreen");
+        Ok(())
+    }
+
+    #[test]
+    fn discovers_directories_with_hyprcursors_or_cursors() -> Result<(), Box<dyn std::error::Error>>
+    {
+        let dir = tempdir()?;
+        fs::create_dir_all(dir.path().join("Bibata-Modern-Ice/hyprcursors"))?;
+        fs::create_dir_all(dir.path().join("Adwaita/cursors"))?;
+        fs::create_dir_all(dir.path().join("NotACursorTheme/scalable"))?;
+
+        let found = discover_cursor_themes_in_roots(&[dir.path().to_path_buf()]);
+        assert_eq!(
+            found,
+            vec!["Adwaita".to_owned(), "Bibata-Modern-Ice".to_owned()]
+        );
+        Ok(())
+    }
+}

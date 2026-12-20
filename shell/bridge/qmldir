@@ -1,0 +1,3 @@
+module bridge
+singleton AetherBridge 1.0 AetherBridge.qml
+singleton AetherI18n 1.0 AetherI18n.qml

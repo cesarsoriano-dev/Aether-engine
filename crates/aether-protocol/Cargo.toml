@@ -1,0 +1,18 @@
+[package]
+name = "aether-protocol"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+description = "Shared data contracts, validated newtypes, manifest v2 schema, and NDJSON IPC protocol for Aether Engine v2.1"
+
+[dependencies]
+schemars.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+
+[lints]
+workspace = true

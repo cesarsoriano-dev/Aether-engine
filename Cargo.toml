@@ -1,0 +1,60 @@
+[workspace]
+resolver = "2"
+members = ["crates/*"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+authors = ["cesarsoriano-dev"]
+repository = "https://github.com/cesarsoriano-dev/aether-engine"
+rust-version = "1.85"
+
+[workspace.dependencies]
+aether-compositor = { version = "0.1.0", path = "crates/aether-compositor" }
+aether-core = { version = "0.1.0", path = "crates/aether-core" }
+aether-protocol = { version = "0.1.0", path = "crates/aether-protocol" }
+base64 = "0.22"
+blake3 = "1"
+clap = { version = "4", features = ["derive"] }
+fast_image_resize = "5"
+image = { version = "0.25", default-features = false, features = ["webp", "gif"] }
+insta = "1"
+minijinja = "2"
+png = "0.17"
+proptest = "1"
+rustix = { version = "1", features = ["process", "fs"] }
+schemars = "0.8"
+sd-notify = "0.4"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+tar = "0.4"
+tempfile = "3"
+thiserror = "2"
+tokio = { version = "1", features = ["rt-multi-thread", "net", "sync", "time", "signal", "process", "macros", "io-util"] }
+tracing = "0.1"
+tracing-journald = "0.3"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+zbus = { version = "5", default-features = false, features = ["tokio"] }
+zeroize = { version = "1", features = ["derive"] }
+zstd = "0.13"
+zune-jpeg = "0.4"
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+[workspace.lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+too_many_arguments = "deny"
+fn_params_excessive_bools = "deny"
+cognitive_complexity = "deny"
+too_many_lines = "deny"
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = true
+opt-level = 3

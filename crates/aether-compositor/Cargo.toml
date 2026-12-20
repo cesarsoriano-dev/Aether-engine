@@ -1,0 +1,19 @@
+[package]
+name = "aether-compositor"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+description = "Polymorphic Wayland compositor backend abstraction for Hyprland and Niri in Aether Engine v2.1"
+
+[dependencies]
+aether-protocol.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+
+[lints]
+workspace = true

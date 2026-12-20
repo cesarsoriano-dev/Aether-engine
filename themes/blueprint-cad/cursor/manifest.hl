@@ -1,0 +1,4 @@
+name = blueprint-cad
+description = Precision architectural CAD drafting cursor in sky cyan (#38BDF8) & technical white (#F8FAFC) over Prussian blue (#07182B) for Aether Engine blueprint-cad theme
+version = 1.0
+cursors_directory = hyprcursors

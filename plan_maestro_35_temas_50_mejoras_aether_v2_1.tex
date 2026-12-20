@@ -1,0 +1,517 @@
+\documentclass[10pt,a4paper]{article}
+
+% ============================================================================
+% Paquetes y tipografía (100% compatible con TeX Live Arch Linux sin babel-es)
+% ============================================================================
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\renewcommand{\contentsname}{Índice de Contenidos}
+\renewcommand{\tablename}{Tabla}
+\renewcommand{\figurename}{Figura}
+\usepackage[margin=1.8cm, headheight=14pt]{geometry}
+\usepackage{lmodern}
+\renewcommand{\familydefault}{\sfdefault}
+
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{longtable}
+\usepackage{array}
+\usepackage{enumitem}
+\usepackage{hyperref}
+\usepackage{fancyhdr}
+\usepackage{tcolorbox}
+\usepackage{listings}
+\usepackage{amssymb}
+\emergencystretch=3em
+\sloppy
+
+% Paleta corporativa Aether Engine v2.1
+\definecolor{AetherNavy}{HTML}{0F294A}
+\definecolor{AetherBlue}{HTML}{1D5FA7}
+\definecolor{AetherTeal}{HTML}{0D7C72}
+\definecolor{AetherPurple}{HTML}{6B3FA0}
+\definecolor{AetherRose}{HTML}{AD1F5C}
+\definecolor{AetherSlate}{HTML}{334155}
+\definecolor{AetherGold}{HTML}{9A5B0C}
+\definecolor{AetherIndigo}{HTML}{3730A3}
+\definecolor{AetherBg}{HTML}{F4F7FB}
+\definecolor{AetherBorder}{HTML}{CBD5E1}
+\definecolor{AetherGreen}{HTML}{1B7A37}
+\definecolor{AetherAmber}{HTML}{B4690E}
+\definecolor{AetherRed}{HTML}{C02929}
+\definecolor{CodeBg}{HTML}{F8FAFC}
+
+\hypersetup{
+    colorlinks=true,
+    linkcolor=AetherNavy,
+    urlcolor=AetherBlue,
+    pdftitle={Plan Maestro: 35 Temas Oficiales y 50 Mejoras de Elite - Aether Engine v2.1},
+    pdfauthor={Cesar Leonardo Soriano Salirrosas}
+}
+
+% Encabezado y pie
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\textcolor{gray}{Plan Maestro: 35 Temas Oficiales + 50 Mejoras de Élite}}
+\fancyhead[R]{\small\textbf{\textcolor{AetherNavy}{Aether Engine v2.1}}}
+\fancyfoot[C]{\small\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+% Cajas temáticas
+\tcbuselibrary{skins,breakable}
+\newtcolorbox{execbox}[1]{
+    colback=AetherBg,
+    colframe=AetherNavy,
+    coltitle=white,
+    fonttitle=\bfseries,
+    title={#1},
+    boxrule=0.85pt,
+    arc=3pt,
+    breakable
+}
+\newtcolorbox{warnbox}[1]{
+    colback=orange!5!white,
+    colframe=AetherAmber,
+    coltitle=white,
+    fonttitle=\bfseries,
+    title={#1},
+    boxrule=0.85pt,
+    arc=3pt,
+    breakable
+}
+\newtcolorbox{missingbox}[1]{
+    colback=red!4!white,
+    colframe=AetherRed,
+    coltitle=white,
+    fonttitle=\bfseries,
+    title={#1},
+    boxrule=0.85pt,
+    arc=3pt,
+    breakable
+}
+\newtcolorbox{pillarbox}[2]{
+    colback=white,
+    colframe=#2,
+    coltitle=white,
+    fonttitle=\bfseries\small,
+    title={#1},
+    boxrule=0.8pt,
+    arc=2.5pt,
+    top=5pt,
+    bottom=5pt,
+    left=7pt,
+    right=7pt,
+    breakable
+}
+
+% Bloques de código
+\lstset{
+    backgroundcolor=\color{CodeBg},
+    basicstyle=\ttfamily\scriptsize,
+    breaklines=true,
+    frame=single,
+    rulecolor=\color{AetherBorder},
+    xleftmargin=4pt,
+    xrightmargin=4pt,
+    aboveskip=5pt,
+    belowskip=5pt,
+    columns=flexible
+}
+
+% Macros de estado y prioridad
+\newcommand{\parcial}{\textcolor{AetherAmber}{\textbf{INCOMPLETO}}}
+\newcommand{\falta}{\textcolor{AetherRed}{\textbf{FALTA (ORIG.)}}}
+\newcommand{\nueva}{\textcolor{AetherBlue}{\textbf{NUEVO (\#14--35)}}}
+\newcommand{\bonus}{\textcolor{AetherPurple}{\textbf{BONUS (PARC.)}}}
+
+\newcommand{\pzero}{\textcolor{AetherRed}{\textbf{[P0]}}}
+\newcommand{\pone}{\textcolor{AetherBlue}{\textbf{[P1]}}}
+\newcommand{\ptwo}{\textcolor{AetherTeal}{\textbf{[P2]}}}
+
+% Swatch de color compacto
+\newcommand{\swatch}[1]{\colorbox[HTML]{#1}{\rule{0pt}{4.5pt}\rule{4.5pt}{0pt}}\,\texttt{\##1}}
+
+% ============================================================================
+\begin{document}
+
+% Portada ejecutiva
+\begin{center}
+    {\Huge\bfseries\textcolor{AetherNavy}{Plan Maestro de Expansión y Excelencia Técnica}}\\[0.25cm]
+    {\Large\textcolor{AetherBlue}{Catálogo Oficial de 35 Temas (Estándar 7+3+1+1+1+1) y 50 Mejoras de Élite para Aether Engine v2.1}}\\[0.45cm]
+    {\normalsize\textbf{Cesar Leonardo Soriano Salirrosas}}\\
+    {\small\textcolor{gray}{Fecha: 11 de Diciembre de 2026 \quad|\quad Workspace: \texttt{/home/lesorius/aether-engine/} \quad|\quad Auditoría Exhaustiva con Serena MCP + Memory MCP}}
+\end{center}
+
+\vspace{0.15cm}
+
+\begin{execbox}{Visión Estratégica del Documento}
+Este plan maestro consolida la ruta definitiva para llevar \textbf{Aether Engine v2.1} (48,826 LOC actuales en Rust + Quickshell Qt6/QML, 272 tests aprobados, 0 warnings Clippy) a la cima absoluta de los entornos Wayland modernos:
+\begin{enumerate}[leftmargin=*, itemsep=2pt]
+    \item \textbf{Catálogo Oficial Expandido a 35 Temas de Alta Atracción:} Combina los \textbf{12 temas fundacionales + 1 bonus (\texttt{chroma-flow})} con \textbf{22 nuevos temas de alto impacto visual} que abarcan \textbf{Pixel Art / Retro-Gaming} (6 temas), \textbf{Estética Femenina, Cozy y Pastel} (8 temas) y \textbf{Arte, Cultura, Arquitectura y Sci-Fi} (8 temas), logrando un balance ideal de \textbf{22 temas oscuros y 13 temas claros} con mascotas y acentos únicos.
+    \item \textbf{Estándar Unificado de Producción (7+3+1+1+1+1):} Documenta paso a paso la creación, validación, cuotas anti Zip-Bomb ($\le 50$ MiB / $\le 50$ archivos) y empaquetado de cada tema con \textbf{7 wallpapers 4K + 3 live wallpapers + 1 puntero + 1 mascota de terminal + 1 mascota animada + 1 preview}.
+    \item \textbf{50 Mejoras de Ingeniería en 8 Pilares:} Resultado de la auditoría simbólica exhaustiva de cada crate y archivo QML con \textbf{Serena MCP}, abarcando optimización Zero-Idle, Lockscreen biométrico/aislado, internacionalización en 15 idiomas, apps nativas (\texttt{AetherFiles}, \texttt{AetherPalette}, \texttt{AetherRecorder}, \texttt{AetherAudioMixer}), widgets, mascotas reactivas, gaming quirúrgico, shaders QSB y seguridad criptográfica Ed25519.
+\end{enumerate}
+\end{execbox}
+
+\tableofcontents
+\newpage
+
+% ============================================================================
+\section{Catálogo Oficial Completo de 35 Temas y Auditoría de Estado}
+% ============================================================================
+
+El catálogo se divide en \textbf{4 familias curadas} para cubrir desde desarrolladores minimalistas y gamers hasta entusiastas del \textit{pixel art}, diseño editorial y estética femenina/\textit{cozy pastel}. Todos los IDs cumplen las reglas de \texttt{ThemeId} (\texttt{kebab-case}).
+
+\subsection{Familia 1 -- Colección Fundacional (12 Temas Originales + 1 Bonus Ya en Proyecto)}
+
+\begin{center}
+\scriptsize
+\setlength{\tabcolsep}{2.8pt}
+\begin{longtable}{@{}r l l l p{2.35cm} p{2.05cm} c p{3.95cm}@{}}
+\toprule
+\textbf{\#} & \textbf{ID del Tema} & \textbf{Tipo} & \textbf{Modo} & \textbf{Acento(s)} & \textbf{Mascota} & \textbf{Estado} & \textbf{Auditoría Real / Faltantes} \\
+\midrule
+\endhead
+1 & \texttt{evergreen} & Puro & Oscuro & \swatch{34D399} & Lobo con runa & \parcial & 7 est. + 2 live (en \texttt{wallpapers/}), 20.3 MB. \textbf{Falta:} +1 live, mover a \texttt{animated/}, \texttt{preview.webp} y \texttt{cursor/}. \\
+\addlinespace[2.5pt]
+2 & \texttt{sparta} & Puro & Oscuro & \swatch{E11D48} & Guerrero Espartano & \parcial & 5 est. + 5 live, 42.9 MB (cerca de 50 MiB). \textbf{Falta:} +2 est., bajar a 3 live y \texttt{cursor/}. \\
+\addlinespace[2.5pt]
+3 & \texttt{glacial} & Puro & Claro & \swatch{0284C7} & Gólem de Hielo & \parcial & 5 est. + 2 live, 24.1 MB. \textbf{Falta:} +2 est., +1 live y \texttt{cursor/}. \\
+\addlinespace[2.5pt]
+4 & \texttt{obsidian-eden} & Puro & Oscuro & \swatch{A855F7} & Zorro Astral & \parcial & 6 est. + 3 live, 13.9 MB. \textbf{Falta:} +1 est. y \texttt{cursor/}. \\
+\addlinespace[2.5pt]
+5 & \texttt{kernel-dev} & Puro & Oscuro & \swatch{22C55E} & Pato Goma Cyber & \falta & Crear paquete completo 7+3+cursor+fetch+pet+preview. \\
+\addlinespace[2.5pt]
+6 & \texttt{deep-cosmos} & Puro & Oscuro & \swatch{38BDF8} & Gato Astronauta & \falta & Crear paquete completo 7+3+cursor+fetch+pet+preview. \\
+\addlinespace[2.5pt]
+7 & \texttt{aquascape} & Híbrido & Oscuro & \swatch{14B8A6} \swatch{F97316} & Cangrejo Acuario & \falta & Crear paquete híbrido completo 7+3+1+1+1+1. \\
+\addlinespace[2.5pt]
+8 & \texttt{sunflower-haven} & Híbrido & Claro & \swatch{EAB308} \swatch{16A34A} & Colibrí & \parcial & 7 est. + 3 live + fetch + pet + preview (31.2 MB). \textbf{Solo falta:} \texttt{cursor/}. \\
+\addlinespace[2.5pt]
+9 & \texttt{espresso-craft} & Híbrido & Oscuro & \swatch{E09F5A} \swatch{6D9F71} & Panda Rojo Barista & \parcial & 8 est. + 3 live + fetch + pet + preview (33.7 MB). \textbf{Solo falta:} \texttt{cursor/}. \\
+\addlinespace[2.5pt]
+10 & \texttt{paleo-amber} & Híbrido & Oscuro & \swatch{F59E0B} \swatch{10B981} & Cría de Raptor & \falta & Crear paquete híbrido completo 7+3+1+1+1+1. \\
+\addlinespace[2.5pt]
+11 & \texttt{chrono-eclipse} & Híbrido & Oscuro & \swatch{FBBF24} \swatch{818CF8} & Fénix Orbital & \falta & Crear paquete híbrido completo 7+3+1+1+1+1. \\
+\addlinespace[2.5pt]
+12 & \texttt{sakura-cherry} & Híbrido & Claro & \swatch{F472B6} \swatch{BE123C} & Kitsune Cerezo & \falta & Crear paquete híbrido claro completo 7+3+1+1+1+1. \\
+\midrule
+13 & \texttt{chroma-flow} & Spectrum & Oscuro & \swatch{06B6D4} +12 slots & Espíritu Chroma & \bonus & 7 est. + 3 live + fetch + pet + preview (18.1 MB). \textbf{Solo falta:} \texttt{cursor/}. \\
+\bottomrule
+\caption{Auditoría real de los 13 temas base (7 ya creados parcialmente + 6 faltantes originales).}
+\end{longtable}
+\end{center}
+
+\subsection{Familia 2 -- Pixel Art \& Retro-Gaming (6 Nuevos Temas de Alto Impacto)}
+
+\begin{center}
+\scriptsize
+\setlength{\tabcolsep}{2.8pt}
+\begin{longtable}{@{}r l l l p{2.35cm} p{2.15cm} c p{3.85cm}@{}}
+\toprule
+\textbf{\#} & \textbf{ID del Tema} & \textbf{Categoría} & \textbf{Modo} & \textbf{Acento(s)} & \textbf{Mascota} & \textbf{Estado} & \textbf{Concepto Visual y Dirección Artística} \\
+\midrule
+\endhead
+14 & \texttt{pixel-arcade} & Pixel Art & Oscuro & \swatch{FF2E93} \swatch{00F0FF} & Slime Neón 16-bit & \nueva & Salón arcade nocturno Neo-Tokyo en pixel art 16-bit con brillo CRT sutil y sprites vibrantes. \\
+\addlinespace[2.5pt]
+15 & \texttt{pixel-valley} & Pixel Art & Claro & \swatch{65A30D} \swatch{F59E0B} & Pollo Granjero Pixel & \nueva & Praderas soleadas estilo RPG cozy GBA/Stardew, cabañas, molinos y nubes pixeladas. \\
+\addlinespace[2.5pt]
+16 & \texttt{pixel-dungeon} & Pixel Art & Oscuro & \swatch{C084FC} \swatch{F43F5E} & Mago Fantasma 8-bit & \nueva & Castillo gótico 16-bit, antorchas, pociones rúnicas y bibliotecas encantadas. \\
+\addlinespace[2.5pt]
+17 & \texttt{gameboy-sage} & Pixel Art & Claro & \swatch{4A6B3E} \swatch{8BAC0F} & Rana Pocket DMG & \nueva & Homenaje monocromo olivo de consola portátil clásica con contraste APCA ultra-legible. \\
+\addlinespace[2.5pt]
+18 & \texttt{pixel-lofi} & Pixel Art & Oscuro & \swatch{FB923C} \swatch{818CF8} & Gato en Ventana & \nueva & Habitación nocturna lluviosa en pixel art, tornamesa, plantas colgantes y ciudad lejana. \\
+\addlinespace[2.5pt]
+19 & \texttt{cyber-bit} & Pixel Art & Oscuro & \swatch{2DD4BF} \swatch{FACC15} & Mecha Chibi Pixel & \nueva & Metrópoli cyberpunk isométrica en pixel art denso con trenes monorriel y hologramas. \\
+\bottomrule
+\caption{Familia Pixel Art \& Retro-Gaming (Temas \#14--\#19).}
+\end{longtable}
+\end{center}
+
+\subsection{Familia 3 -- Estética Femenina, Cozy, Pastel \& Editorial (8 Nuevos Temas)}
+
+\begin{center}
+\scriptsize
+\setlength{\tabcolsep}{2.8pt}
+\begin{longtable}{@{}r l l l p{2.35cm} p{2.15cm} c p{3.85cm}@{}}
+\toprule
+\textbf{\#} & \textbf{ID del Tema} & \textbf{Categoría} & \textbf{Modo} & \textbf{Acento(s)} & \textbf{Mascota} & \textbf{Estado} & \textbf{Concepto Visual y Dirección Artística} \\
+\midrule
+\endhead
+20 & \texttt{velvet-rose} & Cozy/Pastel & Oscuro & \swatch{F43F5E} \swatch{FBCFE8} & Mariposa Terciopelo & \nueva & Elegancia nocturna en borgoña, seda oscura, pétalos de rosa y reflejos oro rosa. \\
+\addlinespace[2.5pt]
+21 & \texttt{lavender-mist} & Cozy/Pastel & Claro & \swatch{9333EA} \swatch{C084FC} & Conejo Lunar Pastel & \nueva & Campos de lavanda al amanecer, nubes suaves, cristal lila y tipografía aireada. \\
+\addlinespace[2.5pt]
+22 & \texttt{strawberry-milk} & Cozy/Pastel & Claro & \swatch{FB7185} \swatch{FDE68A} & Gatito Fresa Crema & \nueva & Estética kawaii/soft-cream con fresas, lazos pastel, pastelería y brillo perlado. \\
+\addlinespace[2.5pt]
+23 & \texttt{matcha-latte} & Cozy/Pastel & Claro & \swatch{4D7C0F} \swatch{D97706} & Shiba Inu Matcha & \nueva & Minimalismo zen japonés: té matcha, cerámica artesanal, lino crema y madera clara. \\
+\addlinespace[2.5pt]
+24 & \texttt{peach-cloud} & Cozy/Pastel & Claro & \swatch{FB923C} \swatch{F472B6} & Cisne Nube Durazno & \nueva & Cielos algodón de azúcar al atardecer en tonos melocotón, coral suave y dorado cálido. \\
+\addlinespace[2.5pt]
+25 & \texttt{moonlight-pearl} & Cozy/Pastel & Oscuro & \swatch{E2E8F0} \swatch{A5B4FC} & Polilla Lunar Perla & \nueva & Noche estrellada nacarada, fases lunares, perlas plateadas y seda azul medianoche. \\
+\addlinespace[2.5pt]
+26 & \texttt{cottage-berry} & Cozy/Pastel & Claro & \swatch{BE185D} \swatch{15803D} & Erizo del Jardín & \nueva & Cottagecore botánico ilustrado con moras, flores silvestres, cuadernos y tazas de té. \\
+\addlinespace[2.5pt]
+27 & \texttt{lilac-dream} & Cozy/Pastel & Oscuro & \swatch{D8B4FE} \swatch{F9A8D4} & Medusa de Ensueño & \nueva & Aesthetic dreamy lo-fi violeta-rosa suave con bioluminiscencia calmada para sesiones nocturnas. \\
+\bottomrule
+\caption{Familia Estética Femenina, Cozy \& Pastel (Temas \#20--\#27).}
+\end{longtable}
+\end{center}
+
+\subsection{Familia 4 -- Arte, Cultura, Arquitectura y Sci-Fi de Autor (8 Nuevos Temas)}
+
+\begin{center}
+\scriptsize
+\setlength{\tabcolsep}{2.8pt}
+\begin{longtable}{@{}r l l l p{2.35cm} p{2.15cm} c p{3.85cm}@{}}
+\toprule
+\textbf{\#} & \textbf{ID del Tema} & \textbf{Categoría} & \textbf{Modo} & \textbf{Acento(s)} & \textbf{Mascota} & \textbf{Estado} & \textbf{Concepto Visual y Dirección Artística} \\
+\midrule
+\endhead
+28 & \texttt{inti-andes} & Arte/Cultura & Oscuro & \swatch{F59E0B} \swatch{0EA5E9} & Cóndor Dorado & \nueva & Tributo andino/inca (par estrella del idioma Runasimi/Quechua): piedra volcánica, oro solar y cordillera. \\
+\addlinespace[2.5pt]
+29 & \texttt{ukiyo-ink} & Arte/Cultura & Claro & \swatch{1E3A8A} \swatch{DC2626} & Grulla de Papel & \nueva & Grabado japonés sobre papel washi, tinta sumi índigo y sello bermellón estilo Hokusai. \\
+\addlinespace[2.5pt]
+30 & \texttt{solarpunk-bloom} & Sci-Fi/Diseño & Claro & \swatch{059669} \swatch{D97706} & Abeja Mecánica & \nueva & Arquitectura bioclimática optimista: cristal, jardines verticales, bronce y luz solar. \\
+\addlinespace[2.5pt]
+31 & \texttt{noir-artdeco} & Arte/Cultura & Oscuro & \swatch{D4AF37} \swatch{94A3B8} & Pantera Geométrica & \nueva & Lujo arquitectónico años 20: obsidiana mate, latón dorado, simetría Art Déco y mármol. \\
+\addlinespace[2.5pt]
+32 & \texttt{synthwave-84} & Sci-Fi/Diseño & Oscuro & \swatch{F472B6} \swatch{22D3EE} & Tigre Neón Chrome & \nueva & Atardecer ochentero retrowave, horizonte láser, cromo líquido y superdeportivos. \\
+\addlinespace[2.5pt]
+33 & \texttt{dark-academia} & Arte/Cultura & Oscuro & \swatch{B45309} \swatch{166534} & Búho Bibliotecario & \nueva & Biblioteca universitaria clásica: madera nogal, cuero envejecido, latón y lámpara verde. \\
+\addlinespace[2.5pt]
+34 & \texttt{polar-aurora} & Naturaleza & Oscuro & \swatch{2DD4BF} \swatch{A855F7} & Zorro Ártico & \nueva & Noche polar nórdica con cortinas dinámicas de aurora boreal turquesa-violeta sobre fiordos. \\
+\addlinespace[2.5pt]
+35 & \texttt{bauhaus-swiss} & Sci-Fi/Diseño & Claro & \swatch{DC2626} \swatch{2563EB} & Pajarito Geométrico & \nueva & Diseño suizo/Bauhaus ultra-limpio, retícula precisa y acentos primarios de estudio gráfico. \\
+\bottomrule
+\caption{Familia Arte, Cultura, Arquitectura y Sci-Fi (Temas \#28--\#35). Total global: 35 temas (22 oscuros / 13 claros).}
+\end{longtable}
+\end{center}
+
+\begin{missingbox}{Resumen de Inventario: Qué Te Falta Exactamente Hoy}
+\begin{itemize}[leftmargin=*, itemsep=2pt]
+    \item \textbf{7 temas ya creados en \texttt{themes/} (solo pulir faltantes):} Añadir \texttt{cursor/} a los 7; añadir \texttt{preview.webp} y +1 live a \texttt{evergreen} (y mover sus loops a \texttt{animated/}); +1 estático a \texttt{obsidian-eden}; +2 estáticos y +1 live a \texttt{glacial}; +2 estáticos y reducir de 5 a 3 live en \texttt{sparta} para liberar peso bajo la cuota de 50 MiB.
+    \item \textbf{6 temas originales faltantes (Prioridad 1):} \texttt{kernel-dev}, \texttt{deep-cosmos}, \texttt{aquascape}, \texttt{paleo-amber}, \texttt{chrono-eclipse}, \texttt{sakura-cherry}.
+    \item \textbf{22 temas innovadores nuevos (Prioridad 2 -- Expansión a 35):} 6 de \textit{Pixel Art} (\#14--\#19), 8 \textit{Cozy/Pastel/Femeninos} (\#20--\#27) y 8 de \textit{Arte/Cultura/Sci-Fi} (\#28--\#35).
+\end{itemize}
+\end{missingbox}
+
+% ============================================================================
+\section{Guía Paso a Paso para Crear Cada Tema (Estándar 7+3+1+1+1+1)}
+% ============================================================================
+
+Todo tema debe cumplir estrictamente los contratos de \texttt{aether-protocol/src/manifest.rs}, \texttt{aether-core/src/gallery.rs} (\texttt{WALLPAPER\_SUBDIRS = ["wallpapers", "animated"]}), \texttt{aetherd/src/cursor\_runtime.rs} y \texttt{aether-core/src/supply\_chain.rs} (\textbf{$\le 50$ MiB descomprimidos} y \textbf{$\le 50$ archivos}).
+
+\subsection{Estructura Obligatoria de Directorios}
+\begin{lstlisting}
+themes/<theme_id>/
+|-- manifest.json                     # Esquema v2 estricto (#[serde(deny_unknown_fields)])
+|-- preview.webp                      # [1] Portada 1600x900 WebP q=85 (~150 KB)
+|-- wallpapers/                       # [7] Estaticos 3840x2160 WebP q=88 (o JPG q=90)
+|   |-- 01_<principal>.webp           #     default_wallpaper en manifest.json
+|   `-- 02..07_<escena>.webp
+|-- animated/                         # [3] Live wallpapers 1920x1080 24fps (libwebp_anim)
+|   `-- 01..03_<escena>_anim.webp     #     ~3.5-4.5 MB c/u (total <= 14 MB)
+|-- cursor/                           # [1] Puntero del tema (Hyprcursor .hlc o SVGs {{PRIMARY}})
+|   |-- manifest.hl
+|   `-- hyprcursors/*.hlc             #     10-14 cursores esenciales (~1.5 MB, <= 15 archivos)
+|-- fetch/<theme_id>_fetch.webp       # [1] Mascota de terminal 400x400 WebP anim transparente
+|-- pets/<theme_id>_pet.webp          # [1] Mascota escritorio <=384x512 WebP anim transparente
+|-- icons/folder.svg.tpl              # Plantilla SVG parametrizada ({{ primary }})
+|-- shaders/<efecto>.{frag,qsb}       # (Opcional) Shader GLSL auditable + binario Qt6 QSB
+`-- <theme_id>.aether.tar.zst(.sha256)# Paquete verificado generado por `aetherctl theme build`
+\end{lstlisting}
+
+\begin{warnbox}{Presupuesto de Cuota Anti Zip-Bomb (50 MiB / 50 Archivos) y Nota Pixel Art}
+\textbf{Presupuesto seguro por tema:} 7 estáticos ($\sim$9.5 MB, 7 arch.) + 3 live ($\sim$13.5 MB, 3 arch.) + \texttt{cursor/} compacto ($\sim$1.5 MB, 12--15 arch.) + \texttt{fetch}/\texttt{pet}/\texttt{preview}/\texttt{manifest}/\texttt{icons} ($\sim$1.2 MB, 6 arch.) = \textbf{$\sim$26 MB y $\sim$31 archivos} (48\% de margen libre).\\
+\textbf{Regla especial para los 6 temas Pixel Art (\#14--\#19):} Al escalar fondos, mascotas o iconos pixel art con \texttt{magick} o \texttt{ffmpeg}, usa siempre \textbf{vecino más cercano} (\texttt{-filter Point} en ImageMagick y \texttt{-sws\_flags neighbor} en FFmpeg) y \texttt{webp:lossless=true} en sprites pequeños (\texttt{pet}/\texttt{fetch}) para conservar píxeles 100\% nítidos sin borrosidad.
+\end{warnbox}
+
+\subsection{Comandos Exactos de Producción, Validación y Empaquetado}
+\begin{lstlisting}[language=bash]
+THEME_ID="pixel-arcade"
+DEST="/home/lesorius/aether-engine/themes/${THEME_ID}"
+mkdir -p "${DEST}"/{wallpapers,animated,cursor,fetch,pets,icons,shaders}
+
+# 1. Estaticos 4K (anadir `-filter Point` si es tema Pixel Art)
+magick raw_01.png -auto-orient -resize 3840x2160^ -gravity center -extent 3840x2160 \
+  -strip -quality 88 "${DEST}/wallpapers/01_scene.webp"
+
+# 2. Live wallpapers 1080p 24fps WebP animado (anadir `-sws_flags neighbor` en Pixel Art)
+ffmpeg -y -i clip_01.mp4 \
+  -vf "fps=24,scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080" \
+  -c:v libwebp_anim -lossless 0 -compression_level 4 -q:v 74 -loop 0 \
+  "${DEST}/animated/01_scene_anim.webp"
+
+# 3. Mascota terminal (fetch), mascota escritorio (pet) y preview
+magick raw_fetch.webp -coalesce -background none -resize 400x400 -gravity center \
+  -extent 400x400 -define webp:lossless=false -quality 82 -loop 0 "${DEST}/fetch/${THEME_ID}_fetch.webp"
+magick raw_pet.webp -coalesce -background none -resize 384x512\> \
+  -define webp:lossless=false -quality 78 -loop 0 "${DEST}/pets/${THEME_ID}_pet.webp"
+magick "${DEST}/wallpapers/01_scene.webp" -resize 1600x900^ -gravity center \
+  -extent 1600x900 -strip -quality 85 "${DEST}/preview.webp"
+
+# 4. Puntero del tema: Modo A (Hyprcursor compilado) o Modo B (SVGs con {{PRIMARY}})
+hyprcursor-util --create ./cursor_src --output "${DEST}/cursor"
+
+# 5. Validar manifest v2, compilar .aether.tar.zst + .sha256 y probar en vivo
+cd /home/lesorius/aether-engine
+./target/release/aetherctl validate "themes/${THEME_ID}/manifest.json"
+./target/release/aetherctl theme build "themes/${THEME_ID}"
+./target/release/aetherctl theme apply "${THEME_ID}" && ./target/release/aetherctl fetch
+\end{lstlisting}
+Finalmente registra el ID y el hash \texttt{.sha256} generado en \texttt{themes/registry.json}.
+
+% ============================================================================
+\section{Diagnóstico Técnico Exhaustivo del Código Actual (Serena MCP)}
+% ============================================================================
+
+La auditoría simbólica profunda sobre los 5 crates Rust (25,292 LOC) y 42 archivos QML (22,083 LOC) + 1 librería JS (1,451 LOC) reveló hallazgos quirúrgicos que fundamentan las 50 mejoras:
+\begin{itemize}[leftmargin=*, itemsep=2pt]
+    \item \textbf{Lockscreen dual sin unificar:} Coexisten \texttt{shell/AetherLockScreen.qml} (610 LOC, montado en \texttt{shell.qml} por \texttt{Loader}) y \texttt{shell/lockscreen/\{Lockscreen,FailSafeLockscreen\}.qml} (66/65 LOC, lanzados como subproceso aislado por \texttt{LockscreenSupervisor} en \texttt{lockscreen.rs}). Unificar ambos en un proceso aislado con biometría y widgets elevará la seguridad y UX.
+    \item \textbf{Monolitos por encima del estándar 200--400 LOC:} \texttt{AetherSettingsHub.qml} (4,553 LOC), \texttt{state.rs} (2,335 LOC), \texttt{settings.rs} (2,310 LOC), \texttt{DesktopWidgetsLayer.qml} (2,032 LOC), \texttt{AetherBridge.qml} (1,987 LOC), \texttt{Bar.qml} (1,689 LOC) y \texttt{server.rs} (1,503 LOC); más el archivo huérfano \texttt{shell/components/TopBar.qml} (97 LOC).
+    \item \textbf{Internacionalización concentrada:} \texttt{shell/bridge/i18n/locales.js} (1,451 LOC) soporta 8 idiomas, pero no cubre CJK/RTL, carece de verificación automática de claves faltantes en CI y el binario \texttt{aetherctl} aún no está localizado.
+    \item \textbf{Paridad de compositor y cursores:} \texttt{niri.rs} conserva 9 retornos no-op \texttt{Ok(())}; \texttt{cursor\_runtime.rs} en modo SVG aún no compila \texttt{.hlc}/XCursor automáticamente; y \texttt{cargo fmt} + \texttt{cargo update -p serde\_json} (\texttt{RUSTSEC-2026-0659}) deben ejecutarse antes del primer \texttt{git init}.
+\end{itemize}
+
+% ============================================================================
+\section{50 Mejoras de Élite para Aether Engine v2.1 (8 Pilares Estratégicos)}
+% ============================================================================
+
+Cada mejora está numerada, priorizada (\pzero{} Pre-Release, \pone{} Alto Impacto v1.1, \ptwo{} Diferenciador v1.2+) y anclada a archivos y contratos reales del repositorio.
+
+% --- PILAR 1 ---
+\subsection{Pilar 1 -- Optimización Extrema, Memoria y Arquitectura Zero-Idle (Mejoras 1--7)}
+\begin{pillarbox}{Rendimiento de Nivel Kernel, Modularidad Vertical Slice y 0.0\% GPU Idle}{AetherNavy}
+\begin{enumerate}[leftmargin=*, itemsep=3.5pt, start=1]
+    \item \textbf{Descomposición Lazy por Pestaña de \texttt{AetherSettingsHub.qml} \pzero:} Dividir las 4,553 LOC en 6 módulos bajo \texttt{shell/hub/} cargados por \texttt{Loader} asíncrono al abrir cada sección. Reduce apertura a $< 40$ ms y corta el pico de RAM en $\sim$60\%.
+    \item \textbf{Refactorización \textit{Vertical Slice} de Monolitos Rust + Limpieza de Huérfanos \pzero:} Modularizar \texttt{state.rs}, \texttt{settings.rs}, \texttt{server.rs} y \texttt{aetherctl/main.rs} en submódulos de 200--400 LOC (regla \texttt{AGENTS.md}) y eliminar el huérfano \texttt{shell/components/TopBar.qml}.
+    \item \textbf{Pipeline \texttt{assemble-theme.sh} v2 y Compilación Dual Hyprcursor + XCursor \pzero:} Automatizar separación \texttt{wallpapers/}+\texttt{animated/}, generación de \texttt{preview.webp}, soporte híbrido (\texttt{secondary}/\texttt{harmony}) y compilación automática de SVGs tintados a \texttt{.hlc} + XCursor fallback dentro de \texttt{aetherctl theme build}.
+    \item \textbf{Caché BLAKE3 con Evicción LRU en Disco y Precarga Especulativa \pone:} Imponer cuota configurable (ej. 512 MiB LRU) en \texttt{aether-core/src/media.rs} para los 35 temas 4K y pre-decodificar en baja prioridad solo el siguiente wallpaper de la galería ($< 5$ ms percibidos).
+    \item \textbf{Paridad Total del Backend Niri (\texttt{niri.rs}) y Suite de Contrato Multi-Compositor \pone:} Reemplazar los 9 no-op de \texttt{niri.rs} con soporte real de reglas quirúrgicas, bordes, layout de teclado, puntero y perfiles KDL, validados por una suite compartida sobre \texttt{CompositorBackend}.
+    \item \textbf{Desacoplamiento Reactivo de \texttt{AetherBridge.qml} (Sub-Stores + Diffing) \pone:} Dividir las 1,987 LOC de \texttt{AetherBridge.qml} en sub-stores especializados (\texttt{ThemeStore}, \texttt{WidgetsStore}, \texttt{SystemStore}, \texttt{OverlayStore}) para evitar re-evaluaciones QML en cascada cuando cambia un solo campo IPC.
+    \item \textbf{Compilación AOT de QML (\texttt{qmlcachegen}) y Auditoría Automática de Wakeups \ptwo:} Precompilar el árbol \texttt{shell/} con Qt6 QML Compiler para reducir tiempo de arranque en frío y añadir un chequeo automatizado de \texttt{0 FrameAnimation} y \texttt{0 wakeups/s} en idle.
+\end{enumerate}
+\end{pillarbox}
+
+% --- PILAR 2 ---
+\subsection{Pilar 2 -- Lockscreen de Próxima Generación y Seguridad de Sesión (Mejoras 8--14)}
+\begin{pillarbox}{Aislamiento \texttt{ext-session-lock-v1}, Biometría y Resiliencia Fail-Safe}{AetherRed}
+\begin{enumerate}[leftmargin=*, itemsep=3.5pt, start=8]
+    \item \textbf{Unificación y Aislamiento Real de \texttt{AetherLockScreen.qml} bajo \texttt{LockscreenSupervisor} \pzero:} Fusionar el diseño rico de \texttt{AetherLockScreen.qml} (610 LOC) con el lanzador aislado de \texttt{crates/aetherd/src/lockscreen.rs}, garantizando 0 MB desbloqueado y respaldo \texttt{FailSafeLockscreen.qml} en $< 500$ ms ante cualquier fallo.
+    \item \textbf{Autenticación Biométrica Paralela (Huella \texttt{fprintd} + FIDO2/YubiKey) \pone:} Permitir desbloquear simultáneamente por lector de huellas (D-Bus \texttt{net.reactivated.Fprint}), llave hardware \texttt{pam\_u2f} o contraseña PAM sin esperar timeouts secuenciales, con indicador animado de estado.
+    \item \textbf{Controles MPRIS, Clima y Batería en Lockscreen Zero-Idle \pone:} Mostrar portada del tema musical en reproducción con botones \textit{Anterior/Pausa/Siguiente}, píldora de clima Open-Meteo y porcentaje de batería sobre el fondo desenfocado, congelado a 0 FPS sin interacción.
+    \item \textbf{Indicador de Layout XKB, Aviso \texttt{CapsLock}/\texttt{NumLock} y Teclado Táctil \pone:} Evitar fallos de contraseña mostrando el idioma XKB activo (con cambio en 1 clic), alerta clara de mayúsculas activas y teclado en pantalla bajo demanda para portátiles 2-en-1.
+    \item \textbf{Modo Privacidad de Notificaciones en Sesión Bloqueada \pone:} Integrar \texttt{notifications.rs} con el estado de bloqueo para mostrar únicamente contadores (``3 notificaciones nuevas'') ocultando contenido y remitentes sensibles hasta autenticarse.
+    \item \textbf{Período de Gracia (\textit{Grace Period}) y Bloqueo por Proximidad Bluetooth/USB \ptwo:} Permitir desbloqueo instantáneo al mover el ratón durante los primeros 3--10 s tras activar el salvapantallas, y bloqueo automático al desconectar una llave USB o alejar un teléfono Bluetooth emparejado.
+    \item \textbf{Telemetría de Intentos Fallidos y Endurecimiento PAM (\texttt{zeroize}) \pzero:} Registrar hora y conteo de intentos fallidos de desbloqueo en \texttt{aetherd} (mostrando aviso discreto al iniciar sesión), aplicar \textit{backoff} anti-fuerza bruta y auditar borrado inmediato de buffers de contraseña con \texttt{zeroize}.
+\end{enumerate}
+\end{pillarbox}
+
+% --- PILAR 3 ---
+\subsection{Pilar 3 -- Internacionalización (i18n) Global y Accesibilidad (Mejoras 15--19)}
+\begin{pillarbox}{De 8 a 15 Idiomas, RTL, CLI Localizado y Accesibilidad Visual APCA}{AetherIndigo}
+\begin{enumerate}[leftmargin=*, itemsep=3.5pt, start=15]
+    \item \textbf{Expansión a 15 Idiomas Oficiales + Soporte RTL \pone:} Sumar a los 8 actuales (\texttt{es-419}, \texttt{es-ES}, \texttt{qu}, \texttt{en}, \texttt{de}, \texttt{pt}, \texttt{fr}, \texttt{it}) los idiomas \textbf{Japonés (\texttt{ja}), Chino Simplificado (\texttt{zh-CN}), Coreano (\texttt{ko}), Ruso (\texttt{ru}), Polaco (\texttt{pl}), Turco (\texttt{tr}) y Árabe (\texttt{ar})} activando \texttt{LayoutMirroring.enabled} para interfaces RTL.
+    \item \textbf{Modularización de \texttt{locales.js} + Validador Automático de Claves en CI \pzero:} Dividir las 1,451 LOC en diccionarios individuales por idioma (\texttt{shell/bridge/i18n/lang/<code>.json}) cargados bajo demanda y añadir una prueba en \texttt{cargo nextest} / CI que falle si falta una sola clave traducida en cualquiera de los 15 idiomas.
+    \item \textbf{Localización Nativa del CLI \texttt{aetherctl} y Mensajes de \texttt{aetherd} \pone:} Traducir descripciones de comandos, salidas de \texttt{aetherctl doctor}/\texttt{status}, errores \texttt{thiserror} y notificaciones del sistema respetando la preferencia \texttt{UiLanguage} o \texttt{\$LC\_ALL}.
+    \item \textbf{Formateo Regional Inteligente (12h/24h, Semana y °C/°F) \pone:} Hacer configurables en \texttt{settings.rs} el formato de reloj (12h/24h), el primer día de la semana en \texttt{CalendarDesktopWidget.qml} (lunes/domingo) y las unidades métricas/imperiales en \texttt{weather.rs} y \texttt{telemetry.rs}.
+    \item \textbf{Perfiles de Accesibilidad Visual en \texttt{aether-core/src/color.rs} \ptwo:} Añadir matrices de corrección para daltonismo (Deuteranopía, Protanopía, Tritanopía), modo \textbf{Alto Contraste APCA ($|L_c| \ge 90$)} y multiplicador global de escala tipográfica (90\%--140\%) sin romper layouts.
+\end{enumerate}
+\end{pillarbox}
+
+% --- PILAR 4 ---
+\subsection{Pilar 4 -- Aplicaciones Nativas Adaptive Glassmorphism (Mejoras 20--26)}
+\begin{pillarbox}{Ecosistema de Herramientas Nativas en Rust + Quickshell (0 MB Cerradas)}{AetherBlue}
+\begin{enumerate}[leftmargin=*, itemsep=3.5pt, start=20]
+    \item \textbf{\texttt{AetherFiles} -- Gestor de Archivos Nativo Zero-Idle con QuickLook \pone:} Backend en \texttt{aether-core/src/files.rs} (\texttt{inotify} sin polling, miniaturas BLAKE3 compartidas, papelera XDG, operaciones atómicas y pestañas) + ventana efímera \texttt{AetherFiles.qml} con iconos \texttt{folder.svg.tpl} del tema y \textbf{QuickLook en \texttt{Space}} (imágenes, WebP animados, PDF y código con sintaxis OKLCH).
+    \item \textbf{\texttt{AetherPalette} -- Command Palette Universal (\texttt{Super+K}) \pone:} Evolucionar \texttt{AetherLauncher.qml} con búsqueda difusa unificada de apps, comandos \texttt{aetherctl} (\texttt{>}), salto a ventanas abiertas (\texttt{@}), calculadora en vivo (\texttt{=}) y conversor \texttt{HEX $\leftrightarrow$ OKLCH} con contraste APCA.
+    \item \textbf{\texttt{AetherRecorder} -- Grabador GPU de Pantalla y Creador de Live Wallpapers \ptwo:} Reutilizar \texttt{AetherScreenshotOverlay.qml} para grabar región/ventana vía \texttt{wf-recorder}/\texttt{gpu-screen-recorder} (VAAPI/NVENC) con píldora en \texttt{Bar.qml} y exportación directa a MP4 o WebP animado listo para tema.
+    \item \textbf{\texttt{AetherVault} -- Perfiles de Workspace y Restauración de Proyectos \ptwo:} Guardar y alternar en 1 clic perfiles completos (\textit{Rust Dev}, \textit{Gaming}, \textit{Estudio}, \textit{Diseño}) cambiando tema, energía, widgets, apps y distribución de workspaces vía \texttt{aetherctl profile switch}.
+    \item \textbf{\texttt{AetherAudioMixer} -- Consola PipeWire por Aplicación en \texttt{ControlCenterPopover} \pone:} Módulo reactivo PipeWire/WirePlumber en \texttt{aetherd} (cero polling) con sliders de volumen por app (navegador, juego, Discord, música), cambio de micrófono/salida y toggle de filtro de ruido RNNoise.
+    \item \textbf{\texttt{AetherClipboard} v2 -- Snippets Fijados, Auto-Expiración de Secretos y OCR \pone:} Añadir elementos fijados permanentes en \texttt{AetherClipboardModal.qml}, ignorar/expirar en 30 s contraseñas marcadas con \texttt{x-kde-passwordManagerHint} (Bitwarden/KeePassXC) y botón OCR local (\texttt{tesseract}) sobre capturas copiadas.
+    \item \textbf{Centro de Red y Bluetooth v2 (QR Wi-Fi, VPN y Batería de Periféricos) \pone:} Mostrar código QR para compartir el Wi-Fi activo en \texttt{ControlCenterPopover.qml}, conmutador rápido de túneles WireGuard/Tailscale vía NetworkManager D-Bus y porcentaje de batería de audífonos/ratón Bluetooth vía UPower.
+\end{enumerate}
+\end{pillarbox}
+
+% --- PILAR 5 ---
+\subsection{Pilar 5 -- Widgets, Mascotas Interactivas y Productividad Dev-First (Mejoras 27--33)}
+\begin{pillarbox}{Extensibilidad Multi-Lenguaje y Superpoderes para Ingeniería}{AetherTeal}
+\begin{enumerate}[leftmargin=*, itemsep=3.5pt, start=27]
+    \item \textbf{SDK Público \texttt{crates/aether-ipc} + Widgets de Escritorio Externos Declarativos \pone:} Extender \texttt{aetherctl widget register} para permitir widgets de escritorio escritos en Python, Rust, Go o Bash usando primitivos NDJSON seguros (\texttt{Metric}, \texttt{Sparkline}, \texttt{Progress}, \texttt{ActionButton}) sin tocar QML.
+    \item \textbf{Dev HUD Unificado como 11.\textsuperscript{o} Widget Nativo de Escritorio \pone:} Llevar \texttt{dev\_hud.rs} y \texttt{aetherctl watch} (OSC 133) a un widget nativo de la galería mostrando puertos TCP locales (abrir/matar en 1 clic), contenedores Docker/Podman, rama Git activa y progreso de compilaciones largas.
+    \item \textbf{Mascota de Escritorio Interactiva v2 (Reacción Contextual por Eventos IPC) \ptwo:} Enriquecer \texttt{PetPatrolEngine} para que las 35 mascotas reaccionen a eventos reales: celebración al terminar un build con \texttt{exit 0}, alerta visual si la Guardia SSH entra en \texttt{root/prod}, animación dormida en Eco/batería baja, micro-rebote musical con \texttt{AudioVisualizer} e interacción al clic.
+    \item \textbf{Sincronización Markdown/ICS de \texttt{QuickNotes} y \texttt{CalendarDesktopWidget} \ptwo:} Persistir notas rápidas como checklist Markdown compatible con Obsidian/Logseq y leer calendarios \texttt{.ics} locales/CalDAV (vía \texttt{vdirsyncer}) en el widget de calendario sin servicios propietarios.
+    \item \textbf{Widget de Telemetría Avanzada (Top Procesos Bajo Demanda + NVMe S.M.A.R.T.) \ptwo:} Al hacer clic en el widget de hardware, desplegar un popover perezoso con los 5 procesos de mayor CPU/RAM (con botón \texttt{SIGTERM}), tasa I/O de disco y temperatura NVMe sin polling continuo.
+    \item \textbf{Centro de Notificaciones Inteligente v2 (Agrupación, Reglas y Snooze) \pone:} Ampliar \texttt{notifications.rs} para agrupar por aplicación, soportar reglas de silenciamiento por app/palabra clave, botones de acción nativos de \texttt{org.freedesktop.Notifications} y posponer (\textit{snooze}) recordatorios.
+    \item \textbf{\texttt{AetherFetch} v2 -- Modo Pixel-Perfect y Fallback Multi-Terminal \ptwo:} Mejorar \texttt{crates/aetherctl/src/fetch.rs} con escalado nítido para mascotas pixel art, plantillas configurables de módulos (\texttt{user.toml}) y respaldo automático vía Sixel o bloques Unicode half-block en terminales que no soporten Kitty Graphics Protocol.
+\end{enumerate}
+\end{pillarbox}
+
+% --- PILAR 6 ---
+\subsection{Pilar 6 -- Modo Juego Quirúrgico v2, Audio y Ecosistema de Apps (Mejoras 34--38)}
+\begin{pillarbox}{Cero Fricción en Gaming, Integración Total de Escritorio y Audio Temático}{AetherGold}
+\begin{enumerate}[leftmargin=*, itemsep=3.5pt, start=34]
+    \item \textbf{Perfiles Gaming por \texttt{SteamAppId} + \textit{Game Keyboard Lock} \pone:} Guardar reglas quirúrgicas por título en \texttt{user.toml} (tamaño ventana, VRR, \texttt{allow\_tearing}, perfil \texttt{Performance}) y bloquear pulsaciones accidentales de la tecla \texttt{Super} mientras el juego tiene foco, restaurando todo en $< 20$ ms al cerrar.
+    \item \textbf{Telemetría FPS/Frametime (MangoHud/Gamescope) y Toggle HDR/VRR por Ventana \ptwo:} Exponer en la barra/Hub el estado de VRR, Tearing y HDR por monitor/juego, e inyectar variables de perfil MangoHud coordinadas con la paleta OKLCH del tema activo.
+    \item \textbf{Adaptadores de Aplicaciones Capa 3 (Navegadores, Media y Terminal Avanzada) \pone:} Ampliar \texttt{app\_integrations.rs} (siempre auto-detectando sin crear carpetas basura) para sincronizar \textbf{Firefox/Zen Browser} (\texttt{userChrome.css}), \textbf{Spotify/Spicetify}, \textbf{Discord/Vesktop}, \textbf{Obsidian}, \textbf{Zellij/tmux} y \textbf{Starship prompt}.
+    \item \textbf{Perfiles Acústicos Temáticos en \texttt{sound.rs} (Síntesis PCM Pura) \ptwo:} Mantener 0 dependencias de archivos de audio generando firmas sonoras matemáticas por familia de tema: \textit{chiptune 8-bit} en temas Pixel Art, campanas cristalinas en \texttt{glacial}/\texttt{moonlight-pearl}, toques de madera cálida en \texttt{evergreen}/\texttt{matcha-latte} y clicks suaves en \texttt{espresso-craft}.
+    \item \textbf{Perfiles Automáticos de Monitores por EDID + Modo Presentación \pone:} Detectar automáticamente configuraciones multi-monitor por identificador EDID (ej. \textit{Portátil solo}, \textit{Dock oficina 2 pantallas}, \textit{Proyector/TV}) aplicando \texttt{monitors.conf} atómicamente y añadiendo botón rápido de espejo/extender en \texttt{ControlCenterPopover}.
+\end{enumerate}
+\end{pillarbox}
+
+% --- PILAR 7 ---
+\subsection{Pilar 7 -- Motor Visual, Shaders QSB y Automatización Contextual (Mejoras 39--44)}
+\begin{pillarbox}{Identidad Visual Cinematográfica y Entorno Vivo Sin Polling}{AetherRose}
+\begin{enumerate}[leftmargin=*, itemsep=3.5pt, start=39]
+    \item \textbf{Biblioteca de 6 Shaders QSB de Firma Zero-Idle \ptwo:} Crear 6 fuentes GLSL 440 auditables compiladas en CI a \texttt{.qsb}: \texttt{crossfade\_organic}, \texttt{radial\_mist}, \texttt{prismatic\_wipe}, \texttt{glacial\_fracture}, \texttt{pixel\_dissolve} (ideal para Pixel Art) y \texttt{eclipse\_iris}, congelando la textura a 0 FPS tras 350--580 ms.
+    \item \textbf{Motor de Automatización Solar Claro/Oscuro (Cálculo Astronómico Local) \ptwo:} Usar las coordenadas de \texttt{weather.rs} y \texttt{tokio::time::sleep\_until} (cero polling) para alternar automáticamente un tema claro de día (ej. \texttt{sunflower-haven}, \texttt{sakura-cherry}, \texttt{matcha-latte}) con uno oscuro de noche (ej. \texttt{evergreen}, \texttt{velvet-rose}, \texttt{inti-andes}).
+    \item \textbf{Modo Pixel Art Nativo en el Motor Visual \pone:} Añadir opción declarativa \texttt{"rendering\_style": "pixel\_art"} en \texttt{manifest.json} v2 para activar automáticamente \texttt{smooth: false} en fondos/mascotas, bordes nítidos sin blur excesivo y soporte opcional de tipografía pixel/retro legible.
+    \item \textbf{\texttt{ThemeStudio} v2 -- Editor Multi-Acento, Generador de Cursor y Preview de Lockscreen \ptwo:} Actualizar \texttt{shell/tools/ThemeStudio.qml} para editar en vivo los 2--12 acentos de temas Híbridos/Spectrum, previsualizar el tintado de \texttt{cursor/} y probar el \texttt{Lockscreen} antes de exportar \texttt{.aether.tar.zst}.
+    \item \textbf{Interpolación Perceptual OKLCH en Transiciones de Color UI \ptwo:} Interpolar los cambios de acento y superficie en espacio OKLCH (en lugar de sRGB lineal) durante los 350 ms de cambio de tema, evitando la zona grisácea intermedia y logrando transiciones de color cinematográficas.
+    \item \textbf{Fondos Dinámicos por Franja Horaria dentro del Mismo Tema \ptwo:} Permitir mapear opcionalmente en \texttt{manifest.json} variantes de los 7 wallpapers del mismo tema a franjas (\texttt{dawn}, \texttt{day}, \texttt{dusk}, \texttt{night}) para que el paisaje evolucione durante el día sin cambiar de paleta base.
+\end{enumerate}
+\end{pillarbox}
+
+% --- PILAR 8 ---
+\subsection{Pilar 8 -- Seguridad de Cadena de Suministro, Comunidad y Lanzamiento (Mejoras 45--50)}
+\begin{pillarbox}{Distribución Profesional, Confianza Criptográfica y Marketing Técnico}{AetherPurple}
+\begin{enumerate}[leftmargin=*, itemsep=3.5pt, start=45]
+    \item \textbf{\texttt{AetherWelcome} -- Asistente Interactivo de Primer Arranque \pzero:} Proceso QML efímero (0 MB al cerrarse) activado en la primera ejecución: elige idioma (de 15), tema inicial (vitrina visual de los 35), posición de barra/dock y sincronización automática de apps con respaldo \texttt{.aether.bak}.
+    \item \textbf{Firmas Criptográficas Ed25519 para \texttt{registry.json} y Paquetes de Temas \pzero:} Complementar SHA-256 en \texttt{supply\_chain.rs} con verificación de firma Ed25519 antes de instalar cualquier tema vía \texttt{aether://install/<tema>}, protegiendo al usuario incluso ante compromiso del hosting.
+    \item \textbf{CI Auditor Automático de Pull Requests de Temas Comunitarios \pzero:} Añadir \texttt{.github/workflows/theme-audit.yml} que valide en cada PR: esquema JSON v2, cuotas anti Zip-Bomb ($\le 50$ MiB / $\le 50$ archivos), contraste APCA ($\ge 60$/$75$), ausencia de symlinks y compilación reproducible \texttt{.frag} $\to$ \texttt{.qsb}.
+    \item \textbf{Portal Web Interactivo de Galería de los 35 Temas (\texttt{aether://} One-Click Store) \ptwo:} Sitio estático en GitHub Pages generado desde \texttt{themes/registry.json} con filtros (Oscuro/Claro/Pixel Art/Cozy/Arte), inspector OKLCH/APCA en vivo y botón \textbf{``Instalar en Aether''} (\texttt{aether://install/<id>}).
+    \item \textbf{Suite de Benchmarks Reproducibles (\texttt{aetherctl bench --report}) + CI Gate \pzero:} Exportar métricas verificables en JSON/Markdown (latencia IPC p99, ruta caliente $< 15$ ms / fría 4K $< 80$ ms, RSS real en \texttt{/proc}, failover lockscreen $< 500$ ms y 0 wakeups/s idle) para respaldar el README oficial con datos duros.
+    \item \textbf{Instalador Universal (\texttt{aether-setup}), Flake NixOS y Documentación Viva \pzero:} Probar y publicar empaquetados limpios (AUR, Fedora COPR, openSUSE OBS y \texttt{flake.nix} completo), un instalador interactivo con \texttt{aetherctl restore} y documentación técnica navegable en \texttt{mdBook} con guías para creadores de temas y widgets.
+\end{enumerate}
+\end{pillarbox}
+
+% ============================================================================
+\section{Hoja de Ruta de Ejecución por Oleadas (Sin Perder el Foco)}
+% ============================================================================
+
+\begin{table}[h!]
+\centering
+\footnotesize
+\begin{tabularx}{\textwidth}{@{}l l X@{}}
+\toprule
+\textbf{Oleada} & \textbf{Objetivo} & \textbf{Acciones Exactas (Orden Recomendado)} \\
+\midrule
+\textbf{Oleada 0} (Hoy) & \textbf{Higiene y Herramientas} & Ejecutar \texttt{cargo fmt} y \texttt{cargo update -p serde\_json} (deja \texttt{cargo deny} en verde); implementar \textbf{Mejora 3} (\texttt{assemble-theme.sh} v2 + cursores duales) e inicializar Git + GitHub CI. \\
+\addlinespace[3pt]
+\textbf{Oleada 1} (Temas Base) & \textbf{Cerrar los 12+1 Originales} & Completar los \textbf{6 temas originales faltantes} (\texttt{kernel-dev}, \texttt{deep-cosmos}, \texttt{aquascape}, \texttt{paleo-amber}, \texttt{chrono-eclipse}, \texttt{sakura-cherry}) y añadir \texttt{cursor/} + faltantes a los 7 ya existentes. \\
+\addlinespace[3pt]
+\textbf{Oleada 2} (Release v1.0) & \textbf{Todas las Mejoras \pzero{}} & Ejecutar \textbf{\#1} (Hub lazy), \textbf{\#2} (Vertical Slice Rust), \textbf{\#8 y \#14} (Lockscreen aislado + PAM), \textbf{\#16} (i18n modular + CI), \textbf{\#45} (\texttt{AetherWelcome}), \textbf{\#46--\#47} (Ed25519 + CI temas) y \textbf{\#49--\#50} (Benchmarks + Packaging). \\
+\addlinespace[3pt]
+\textbf{Oleada 3} (Expansión 35) & \textbf{22 Temas Nuevos + Modo Pixel} & Producir por lotes los 6 \textit{Pixel Art} (con \textbf{\#41} Modo Pixel Art), los 8 \textit{Cozy/Pastel} y los 8 \textit{Arte/Cultura/Sci-Fi}, completando la vitrina oficial de \textbf{35 temas}. \\
+\addlinespace[3pt]
+\textbf{Oleada 4} (v1.1 Estrella) & \textbf{Mejoras \pone{} de Alto Impacto} & Lanzar \textbf{\#20} (\texttt{AetherFiles} + QuickLook), \textbf{\#21} (\texttt{AetherPalette}), \textbf{\#24} (\texttt{AetherAudioMixer}), \textbf{\#9--\#12} (Lockscreen biométrico/MPRIS/privacidad), \textbf{\#15 y \#17} (15 idiomas + CLI), \textbf{\#4--\#6}, \textbf{\#25--\#28}, \textbf{\#32}, \textbf{\#34}, \textbf{\#36} y \textbf{\#38}. \\
+\addlinespace[3pt]
+\textbf{Oleada 5} (v1.2 Viral) & \textbf{Diferenciadores \ptwo{}} & Implementar \textbf{\#22} (\texttt{AetherRecorder}), \textbf{\#23} (\texttt{AetherVault}), \textbf{\#29} (Mascota interactiva v2), \textbf{\#37} (Audio temático), \textbf{\#39--\#40} (6 shaders QSB + ciclo solar), \textbf{\#42--\#44} y \textbf{\#48} (Portal Web \texttt{aether://}). \\
+\bottomrule
+\end{tabularx}
+\caption{Secuencia estratégica por oleadas para cerrar v1.0 sin agotamiento y escalar hasta los 35 temas y 50 mejoras.}
+\end{table}
+
+\end{document}

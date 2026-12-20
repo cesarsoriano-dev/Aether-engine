@@ -1,0 +1,24 @@
+---
+source: crates/aether-core/tests/template_snapshots.rs
+expression: rendered.vscode_json
+---
+{
+  "name": "Aether evergreen (light)",
+  "type": "light",
+  "colors": {
+    "editor.background": "#eff8ef",
+    "editor.foreground": "#5e635d",
+    "sideBar.background": "#dfe7df",
+    "focusBorder": "#4c914f",
+    "badge.background": "#006751",
+    "editorInfo.foreground": "#545800"
+  },
+  "tokenColors": [
+    { "scope": "comment", "settings": { "foreground": "#455145" } },
+    { "scope": "keyword", "settings": { "foreground": "#045e17" } },
+    { "scope": "entity.name.function", "settings": { "foreground": "#00615d" } },
+    { "scope": "string", "settings": { "foreground": "#294793" } },
+    { "scope": "constant", "settings": { "foreground": "#7b285d" } },
+    { "scope": "entity.name.type", "settings": { "foreground": "#783b00" } }
+  ]
+}

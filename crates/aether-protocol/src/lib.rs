@@ -1,0 +1,681 @@
+//! `aether-protocol` — Pure data contracts for Aether Engine v2.1.
+//!
+//! Contains strictly validated domain newtypes, the `manifest.json` v2 schema,
+//! versioned NDJSON IPC messages with monotonic `state_revision`, and typed errors.
+
+pub mod error;
+pub mod ipc;
+pub mod manifest;
+pub mod screenshot;
+pub mod settings;
+pub mod types;
+
+pub use error::ProtocolError;
+pub use ipc::{
+    ActiveState, BuildStatus, IPC_PROTOCOL_VERSION, IpcCommand, IpcEvent, IpcEventPayload,
+    IpcRequest, MAX_IPC_FRAME_BYTES, NetworkDetailSnapshot, OsdKind, ProcessMetricEntry,
+    SystemMetrics, ThemeSummary, WallpaperKind, WallpaperState, WallpaperVariant, WidgetUpdate,
+    decode_ndjson, default_pinned_dock_apps, encode_ndjson,
+};
+pub use manifest::{
+    ACCENT_SLOT_COUNT, AccentMode, ColorStrategy, EffectsConfig, FetchConfig, FetchLoopMode,
+    GeometryConfig, MANIFEST_SCHEMA_VERSION, MAX_PALETTE_ACCENTS, PaletteHarmony, PaletteOverrides,
+    PhysicsConfig, ThemeManifest, ThemeMode,
+};
+pub use screenshot::{
+    AnnotationColor, AnnotationOp, AnnotationStrokeWidth, CropRect, ImagePoint,
+    ScreenshotCaptureMode, ScreenshotExportAction, ScreenshotSessionInfo,
+};
+pub use settings::{
+    AUDIO_SPECTRUM_BANDS, AppIntegrationEntry, AppIntegrationTarget, AudioPlaybackState,
+    AudioSpectrumState, BarPosition, BarStyle, CaffeineMode, CalendarEventDraft, CalendarEventItem,
+    ClockFormat, ClockQuote, ClockQuoteSource, ClockWidgetConfig, ColorTemperature, CursorSize,
+    CursorThemeName, CursorThemeSource, DesktopAppId, DesktopWidgetsConfig,
+    DesktopWidgetsSuspendReason, DockVisibilityMode, EditModeState, EventAccentTag,
+    FacingDirection, GameModeState, GpuPowerState, HardwareWidgetConfig, IntegrationPresence,
+    IntegrationTier, IsoDateString, KeyboardLayout, MAX_CALENDAR_EVENTS, MAX_NOTIFICATION_HISTORY,
+    MAX_QUICK_NOTES, MotionPreference, NetworkConnectionState, NightLightState,
+    NotificationDisposition, NotificationMode, NotificationUrgency, OverlayVisibility,
+    PerformanceProfile, PetAssetPath, PetAssetSource, PetMotionMode, PetSpeed, PetWidgetConfig,
+    PointerAccelProfile, QuickNoteDraft, QuickNoteItem, QuickNoteKind, QuickNoteState,
+    QuickNoteText, ReadStatus, ResolvedWidgetAppearance, SettingsHubState, SoundEffectsMode,
+    StoredNotification, SystemSoundEvent, ThemeWidgetsProfile, UiLanguage, VisualizerStyle,
+    WeatherFetchState, WeatherForecastDay, WeatherLocation, WeatherSnapshot, WidgetAnchor,
+    WidgetGaugeStyle, WidgetGlowLevel, WidgetKind, WidgetLayoutPreset, WidgetPlacement,
+    WidgetScale, WidgetStyleSource, WidgetSurfaceStyle, WidgetToggle, WidgetVisibility,
+    default_widget_placements,
+};
+pub use types::{HexColor, MonitorName, SafeRelativePath, ThemeId, WidgetId, WindowId};
+
+#[cfg(test)]
+mod tests {
+    use std::collections::BTreeMap;
+
+    use super::*;
+
+    const REFERENCE_MANIFEST: &str = r#"{
+        "schema_version": 2,
+        "id": "evergreen",
+        "name": "Evergreen / Bosque",
+        "author": "cesarsoriano-dev",
+        "version": "1.0.0",
+        "mode": "dark",
+        "color_strategy": "oklch_apca",
+        "default_wallpaper": "lluvia.jpg",
+        "geometry": {
+            "rounding": 16,
+            "border_size": 2,
+            "gaps_in": 6,
+            "gaps_out": 12
+        },
+        "physics": {
+            "bezier": [0.05, 0.9, 0.1, 1.05],
+            "duration_ms": 350
+        },
+        "effects": {
+            "blur_enabled": true,
+            "blur_size": 8,
+            "blur_passes": 3,
+            "wallpaper_transition": "crossfade_organic.qsb",
+            "screen_shader": "forest_warmth.frag"
+        },
+        "fetch": {
+            "asset": "fetch/logo.webp",
+            "loop_mode": "once_or_loop"
+        }
+    }"#;
+
+    #[test]
+    fn parses_reference_manifest_v2() -> Result<(), ProtocolError> {
+        let manifest = ThemeManifest::from_json_str(REFERENCE_MANIFEST)?;
+        assert_eq!(manifest.schema_version, MANIFEST_SCHEMA_VERSION);
+        assert_eq!(manifest.id.as_str(), "evergreen");
+        assert_eq!(manifest.mode, ThemeMode::Dark);
+        assert_eq!(manifest.color_strategy, ColorStrategy::OklchApca);
+        assert_eq!(manifest.default_wallpaper.as_str(), "lluvia.jpg");
+        assert_eq!(manifest.geometry.rounding, 16);
+        assert_eq!(manifest.physics.duration_ms, 350);
+        assert!(manifest.effects.blur_enabled);
+        Ok(())
+    }
+
+    #[test]
+    fn rejects_unknown_fields_in_manifest() {
+        let invalid = r#"{
+            "schema_version": 2,
+            "id": "evergreen",
+            "name": "Evergreen",
+            "author": "cesarsoriano-dev",
+            "version": "1.0.0",
+            "mode": "dark",
+            "color_strategy": "oklch_apca",
+            "default_wallpaper": "lluvia.jpg",
+            "geometry": { "rounding": 16, "border_size": 2, "gaps_in": 6, "gaps_out": 12 },
+            "physics": { "bezier": [0.05, 0.9, 0.1, 1.05], "duration_ms": 350 },
+            "effects": { "blur_enabled": true, "blur_size": 8, "blur_passes": 3 },
+            "unexpected_field": true
+        }"#;
+
+        let result = ThemeManifest::from_json_str(invalid);
+        assert!(result.is_err());
+    }
+
+    #[test]
+    fn rejects_path_traversal_in_manifest_and_newtype() {
+        assert!(SafeRelativePath::new("../secret.png").is_err());
+        assert!(SafeRelativePath::new("wallpapers/../../etc/passwd").is_err());
+        assert!(SafeRelativePath::new("/etc/passwd").is_err());
+        assert!(SafeRelativePath::new("fetch\\logo.webp").is_err());
+        assert!(SafeRelativePath::new("").is_err());
+        assert!(SafeRelativePath::new("wallpapers/lluvia.jpg").is_ok());
+
+        let traversal_manifest = REFERENCE_MANIFEST.replace("lluvia.jpg", "../lluvia.jpg");
+        assert!(ThemeManifest::from_json_str(&traversal_manifest).is_err());
+    }
+
+    #[test]
+    fn validates_hex_colors_and_other_newtypes() -> Result<(), ProtocolError> {
+        let color = HexColor::new("#A1B2C3")?;
+        assert_eq!(color.as_str(), "#a1b2c3");
+        assert!(HexColor::new("#112233ff").is_ok());
+        assert!(HexColor::new("112233").is_err());
+        assert!(HexColor::new("#12345").is_err());
+        assert!(HexColor::new("#zzzzzz").is_err());
+
+        assert!(ThemeId::new("evergreen-2").is_ok());
+        assert!(ThemeId::new("Evergreen").is_err());
+        assert!(ThemeId::new("-bad").is_err());
+
+        assert!(MonitorName::new("DP-1").is_ok());
+        assert!(MonitorName::new("DP 1").is_err());
+        assert!(MonitorName::new("../DP-1").is_err());
+
+        assert!(WindowId::new("0x55a8f12c").is_ok());
+        assert!(WindowId::new("").is_err());
+        assert!(WindowId::new("bad id").is_err());
+
+        Ok(())
+    }
+
+    #[test]
+    fn roundtrips_ipc_ndjson_frames_and_enforces_limits() -> Result<(), ProtocolError> {
+        let req = IpcRequest::new(IpcCommand::ApplyTheme {
+            theme_id: ThemeId::new("evergreen")?,
+        });
+        req.validate()?;
+
+        let encoded = encode_ndjson(&req)?;
+        assert!(encoded.ends_with('\n'));
+        let decoded: IpcRequest = decode_ndjson(&encoded)?;
+        assert_eq!(decoded, req);
+
+        let mut wallpapers = BTreeMap::new();
+        wallpapers.insert(
+            MonitorName::new("DP-1")?,
+            WallpaperState {
+                path: SafeRelativePath::new("wallpapers/lluvia.jpg")?,
+                resolved_path: None,
+                kind: WallpaperKind::Static,
+                blake3_hash: Some("abcdef0123456789".to_owned()),
+                paused: false,
+            },
+        );
+
+        let state = sample_active_state(wallpapers)?;
+        let event = IpcEvent::new(
+            42,
+            IpcEventPayload::FullStateSnapshot {
+                state: Box::new(state),
+            },
+        );
+        event.validate()?;
+
+        let encoded_event = encode_ndjson(&event)?;
+        let decoded_event: IpcEvent = decode_ndjson(&encoded_event)?;
+        assert_eq!(decoded_event, event);
+
+        let oversized = "x".repeat(MAX_IPC_FRAME_BYTES + 1);
+        assert!(matches!(
+            decode_ndjson::<IpcRequest>(&oversized),
+            Err(ProtocolError::FrameTooLarge { .. })
+        ));
+        assert!(matches!(
+            decode_ndjson::<IpcRequest>("{\"a\":1}\n{\"b\":2}\n"),
+            Err(ProtocolError::FrameContainsNewline)
+        ));
+        Ok(())
+    }
+
+    fn sample_active_state(
+        wallpapers: BTreeMap<MonitorName, WallpaperState>,
+    ) -> Result<ActiveState, ProtocolError> {
+        Ok(ActiveState {
+            protocol_version: IPC_PROTOCOL_VERSION,
+            state_revision: 42,
+            active_theme: ThemeId::new("evergreen")?,
+            mode: ThemeMode::Dark,
+            accent_color: HexColor::new("#4c9a6e")?,
+            secondary_color: None,
+            tertiary_color: None,
+            palette_harmony: PaletteHarmony::Analogous,
+            accents: Vec::new(),
+            accent_slots: Vec::new(),
+            accent_text_slots: Vec::new(),
+            accent_mode: AccentMode::Mono,
+            geometry: GeometryConfig {
+                rounding: 16,
+                border_size: 2,
+                gaps_in: 6,
+                gaps_out: 12,
+            },
+            wallpapers,
+            available_wallpapers: Vec::new(),
+            available_themes: Vec::new(),
+            eco_mode: false,
+            serial_ports: Vec::new(),
+            keyboard_layout: KeyboardLayout::default(),
+            night_light: NightLightState::Disabled,
+            performance_profile: PerformanceProfile::Balanced,
+            pointer_accel: PointerAccelProfile::Adaptive,
+            notification_mode: NotificationMode::Normal,
+            caffeine_mode: CaffeineMode::Inactive,
+            settings_hub: SettingsHubState::Hidden,
+            active_workspace: 1,
+            occupied_workspaces: vec![1],
+            active_window_class: None,
+            ui_language: UiLanguage::EsLatam,
+            launcher: OverlayVisibility::Hidden,
+            clipboard: OverlayVisibility::Hidden,
+            wallpaper_picker: OverlayVisibility::Hidden,
+            session_overlay: OverlayVisibility::Hidden,
+            screenshot_session: None,
+            widget_gallery: OverlayVisibility::Hidden,
+            widget_edit_mode: EditModeState::Inactive,
+            favorite_apps: Vec::new(),
+            pinned_dock_apps: default_pinned_dock_apps(),
+            dock_mode: DockVisibilityMode::IntelliHide,
+            motion_preference: MotionPreference::Full,
+            effective_motion_ms: MotionPreference::FULL_DURATION_MS,
+            sound_effects_mode: SoundEffectsMode::Enabled,
+            game_mode: GameModeState::Inactive,
+            app_integrations: Vec::new(),
+            desktop_widgets: DesktopWidgetsConfig::default(),
+            desktop_widgets_state: DesktopWidgetsSuspendReason::Active,
+            resolved_pet_asset: None,
+            resolved_fetch_asset: None,
+            resolved_widget_style: WidgetSurfaceStyle::LuminousGlass,
+            resolved_gauge_style: WidgetGaugeStyle::RadialArc,
+            resolved_clock_quote: ClockQuote::default(),
+            resolved_glow_level: WidgetGlowLevel::Subtle,
+            resolved_visualizer_style: VisualizerStyle::LiquidWave,
+            cursor_size: CursorSize::default(),
+            cursor_theme_source: CursorThemeSource::ThemeDefault,
+            resolved_cursor_theme: String::from("default"),
+            available_cursor_themes: Vec::new(),
+            wallpaper_transition_shader: None,
+            bar_style: BarStyle::FloatingIslands,
+            bar_position: BarPosition::Top,
+            quick_notes: Vec::new(),
+            calendar_events: Vec::new(),
+            weather: None,
+            weather_state: WeatherFetchState::Loading,
+            notifications: Vec::new(),
+            unread_notifications: 0,
+        })
+    }
+
+    #[test]
+    fn generates_valid_json_schema_matching_checked_in_file() -> Result<(), ProtocolError> {
+        let schema = ThemeManifest::json_schema();
+        let rendered = serde_json::to_string_pretty(&schema)?;
+        assert!(rendered.contains("ThemeManifest"));
+        assert!(rendered.contains("schema_version"));
+        assert!(rendered.contains("\"additionalProperties\": false"));
+
+        let checked_in = include_str!("../../../themes/manifest.schema.json").trim_end();
+        assert_eq!(
+            rendered, checked_in,
+            "themes/manifest.schema.json is out of date; regenerate with `cargo run -p aether-protocol --example gen_schema > themes/manifest.schema.json`"
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn keyboard_layout_accepts_single_and_multi_layouts() -> Result<(), ProtocolError> {
+        let layout = KeyboardLayout::new("latam,us")?;
+        assert_eq!(layout.as_str(), "latam,us");
+        Ok(())
+    }
+
+    #[test]
+    fn keyboard_layout_rejects_shell_metacharacters() {
+        assert!(matches!(
+            KeyboardLayout::new("us;rm -rf"),
+            Err(ProtocolError::InvalidKeyboardLayout(_))
+        ));
+    }
+
+    #[test]
+    fn color_temperature_accepts_warm_preset_within_safe_bounds() -> Result<(), ProtocolError> {
+        let temp = ColorTemperature::new(3400)?;
+        assert_eq!(temp.kelvin(), 3400);
+        Ok(())
+    }
+
+    #[test]
+    fn color_temperature_rejects_out_of_range_kelvin() {
+        assert!(matches!(
+            ColorTemperature::new(1500),
+            Err(ProtocolError::InvalidColorTemperature(1500))
+        ));
+    }
+
+    #[test]
+    fn night_light_state_roundtrips_enabled_temperature_over_ndjson() -> Result<(), ProtocolError> {
+        let req = IpcRequest::new(IpcCommand::SetNightLight {
+            state: NightLightState::Enabled(ColorTemperature::warm()),
+        });
+        let encoded = encode_ndjson(&req)?;
+        let decoded: IpcRequest = decode_ndjson(&encoded)?;
+        assert_eq!(decoded, req);
+        Ok(())
+    }
+
+    #[test]
+    fn pointer_accel_profile_maps_flat_to_compositor_token() {
+        assert_eq!(PointerAccelProfile::Flat.as_compositor_token(), "flat");
+    }
+
+    #[test]
+    fn notification_mode_serializes_do_not_disturb_as_snake_case() -> Result<(), ProtocolError> {
+        let encoded = serde_json::to_string(&NotificationMode::DoNotDisturb)?;
+        assert_eq!(encoded, "\"do_not_disturb\"");
+        Ok(())
+    }
+
+    #[test]
+    fn ui_language_parses_supported_locale_codes() -> Result<(), ProtocolError> {
+        let lang: UiLanguage = "pt".parse()?;
+        assert_eq!(lang, UiLanguage::Pt);
+        Ok(())
+    }
+
+    #[test]
+    fn ui_language_rejects_unsupported_locale() {
+        assert!(matches!(
+            "ja".parse::<UiLanguage>(),
+            Err(ProtocolError::InvalidUiLanguage(_))
+        ));
+    }
+
+    #[test]
+    fn ui_language_deserializes_legacy_es_as_es_latam() -> Result<(), ProtocolError> {
+        let decoded: UiLanguage = serde_json::from_str("\"es\"")?;
+        assert_eq!(decoded, UiLanguage::EsLatam);
+        Ok(())
+    }
+
+    #[test]
+    fn ui_language_parses_quechua_locale_code() -> Result<(), ProtocolError> {
+        let lang: UiLanguage = "qu".parse()?;
+        assert_eq!(lang, UiLanguage::Qu);
+        Ok(())
+    }
+
+    #[test]
+    fn bar_style_parses_full_glass_token() -> Result<(), ProtocolError> {
+        let style: BarStyle = "full".parse()?;
+        assert_eq!(style, BarStyle::FullGlass);
+        Ok(())
+    }
+
+    #[test]
+    fn bar_position_accepts_left_edge() -> Result<(), ProtocolError> {
+        let pos: BarPosition = "left".parse()?;
+        assert_eq!(pos, BarPosition::Left);
+        Ok(())
+    }
+
+    #[test]
+    fn bar_position_rejects_bottom_edge() {
+        assert!(matches!(
+            "bottom".parse::<BarPosition>(),
+            Err(ProtocolError::InvalidBarPosition(_))
+        ));
+    }
+
+    #[test]
+    fn quick_note_text_rejects_html_angle_brackets() {
+        assert!(matches!(
+            QuickNoteText::new("<script>alert(1)</script>"),
+            Err(ProtocolError::InvalidQuickNote(_))
+        ));
+    }
+
+    #[test]
+    fn quick_note_text_accepts_clean_unicode_task() -> Result<(), ProtocolError> {
+        let note = QuickNoteText::new("Revisar PR de Aether Engine")?;
+        assert_eq!(note.as_str(), "Revisar PR de Aether Engine");
+        Ok(())
+    }
+
+    #[test]
+    fn switch_workspace_command_roundtrips_over_ndjson() -> Result<(), ProtocolError> {
+        let req = IpcRequest::new(IpcCommand::SwitchWorkspace { id: 3 });
+        let encoded = encode_ndjson(&req)?;
+        let decoded: IpcRequest = decode_ndjson(&encoded)?;
+        assert_eq!(decoded, req);
+        Ok(())
+    }
+
+    #[test]
+    fn desktop_app_id_accepts_reverse_dns_identifier() -> Result<(), ProtocolError> {
+        let app = DesktopAppId::new("com.mitchellh.ghostty")?;
+        assert_eq!(app.as_str(), "com.mitchellh.ghostty");
+        Ok(())
+    }
+
+    #[test]
+    fn desktop_app_id_rejects_path_traversal() {
+        assert!(matches!(
+            DesktopAppId::new("../etc/passwd"),
+            Err(ProtocolError::InvalidDesktopAppId(_))
+        ));
+    }
+
+    #[test]
+    fn dock_visibility_mode_parses_intellihide_cli_token() -> Result<(), ProtocolError> {
+        let mode: DockVisibilityMode = "intellihide".parse()?;
+        assert_eq!(mode, DockVisibilityMode::IntelliHide);
+        Ok(())
+    }
+
+    #[test]
+    fn motion_preference_full_returns_180ms_when_not_gaming() {
+        let ms = MotionPreference::Full
+            .effective_duration_ms(GameModeState::Inactive, PerformanceProfile::Balanced);
+        assert_eq!(ms, 180);
+    }
+
+    #[test]
+    fn motion_preference_reduced_returns_90ms_when_not_gaming() {
+        let ms = MotionPreference::Reduced
+            .effective_duration_ms(GameModeState::Inactive, PerformanceProfile::Balanced);
+        assert_eq!(ms, 90);
+    }
+
+    #[test]
+    fn motion_preference_forces_zero_ms_during_active_game_mode() {
+        let ms = MotionPreference::Full
+            .effective_duration_ms(GameModeState::Active, PerformanceProfile::Performance);
+        assert_eq!(ms, 0);
+    }
+
+    #[test]
+    fn motion_preference_forces_zero_ms_under_power_saver() {
+        let ms = MotionPreference::Full
+            .effective_duration_ms(GameModeState::Inactive, PerformanceProfile::PowerSaver);
+        assert_eq!(ms, 0);
+    }
+
+    #[test]
+    fn widget_scale_accepts_bounds_between_50_and_200() -> Result<(), ProtocolError> {
+        let scale = WidgetScale::new(125)?;
+        assert_eq!(scale.percent(), 125);
+        Ok(())
+    }
+
+    #[test]
+    fn widget_scale_rejects_below_minimum_bound() {
+        assert!(matches!(
+            WidgetScale::new(40),
+            Err(ProtocolError::InvalidWidgetScale(40))
+        ));
+    }
+
+    #[test]
+    fn pet_speed_rejects_above_maximum_bound() {
+        assert!(matches!(
+            PetSpeed::new(300),
+            Err(ProtocolError::InvalidPetSpeed(300))
+        ));
+    }
+
+    #[test]
+    fn pet_asset_path_accepts_gif_and_webp_extensions() -> Result<(), ProtocolError> {
+        let asset = PetAssetPath::new("/home/lesorius/pets/fox.webp")?;
+        assert_eq!(asset.as_str(), "/home/lesorius/pets/fox.webp");
+        Ok(())
+    }
+
+    #[test]
+    fn pet_asset_path_rejects_parent_traversal() {
+        assert!(matches!(
+            PetAssetPath::new("../secret/cat.gif"),
+            Err(ProtocolError::InvalidPetAssetPath(_))
+        ));
+    }
+
+    #[test]
+    fn pet_asset_path_rejects_unsupported_extension() {
+        assert!(matches!(
+            PetAssetPath::new("/home/lesorius/pets/cat.png"),
+            Err(ProtocolError::InvalidPetAssetPath(_))
+        ));
+    }
+
+    #[test]
+    fn update_desktop_widgets_config_roundtrips_over_ndjson() -> Result<(), ProtocolError> {
+        let req = IpcRequest::new(IpcCommand::UpdateDesktopWidgetsConfig {
+            config: Box::new(DesktopWidgetsConfig::default()),
+        });
+        let encoded = encode_ndjson(&req)?;
+        let decoded: IpcRequest = decode_ndjson(&encoded)?;
+        assert_eq!(decoded, req);
+        Ok(())
+    }
+
+    #[test]
+    fn manifest_accepts_valid_relative_default_pet() -> Result<(), ProtocolError> {
+        let with_pet = REFERENCE_MANIFEST.replace(
+            "\"default_wallpaper\": \"lluvia.jpg\",",
+            "\"default_wallpaper\": \"lluvia.jpg\",\n        \"default_pet\": \"pets/forest_spirit.webp\",",
+        );
+        let manifest = ThemeManifest::from_json_str(&with_pet)?;
+        assert_eq!(
+            manifest.default_pet.as_ref().map(PetAssetPath::as_str),
+            Some("pets/forest_spirit.webp")
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn manifest_rejects_traversal_in_default_pet() {
+        let bad_pet = REFERENCE_MANIFEST.replace(
+            "\"default_wallpaper\": \"lluvia.jpg\",",
+            "\"default_wallpaper\": \"lluvia.jpg\",\n        \"default_pet\": \"../escape.gif\",",
+        );
+        assert!(ThemeManifest::from_json_str(&bad_pet).is_err());
+    }
+
+    #[test]
+    fn manifest_rejects_absolute_path_in_default_pet() {
+        let abs_pet = REFERENCE_MANIFEST.replace(
+            "\"default_wallpaper\": \"lluvia.jpg\",",
+            "\"default_wallpaper\": \"lluvia.jpg\",\n        \"default_pet\": \"/etc/evil.webp\",",
+        );
+        assert!(ThemeManifest::from_json_str(&abs_pet).is_err());
+    }
+
+    #[test]
+    fn manifest_parses_optional_theme_widgets_profile() -> Result<(), ProtocolError> {
+        let with_widgets = REFERENCE_MANIFEST.replace(
+            "\"default_wallpaper\": \"lluvia.jpg\",",
+            "\"default_wallpaper\": \"lluvia.jpg\",\n        \"widgets\": { \"surface_style\": \"technical_frame\", \"gauge_style\": \"linear_bar\", \"default_quote\": \"Modo enfoque.\", \"accent_glow\": \"vivid\" },",
+        );
+        let manifest = ThemeManifest::from_json_str(&with_widgets)?;
+        assert_eq!(
+            manifest.widgets.as_ref().map(|w| w.surface_style),
+            Some(WidgetSurfaceStyle::TechnicalFrame)
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn clock_quote_rejects_html_angle_brackets() {
+        assert!(matches!(
+            ClockQuote::new("<b>hola</b>"),
+            Err(ProtocolError::InvalidClockQuote(_))
+        ));
+    }
+
+    #[test]
+    fn clock_quote_rejects_control_characters() {
+        assert!(matches!(
+            ClockQuote::new("linea1\nlinea2"),
+            Err(ProtocolError::InvalidClockQuote(_))
+        ));
+    }
+
+    #[test]
+    fn manifest_parses_optional_palette_overrides() -> Result<(), ProtocolError> {
+        let with_palette = REFERENCE_MANIFEST.replace(
+            "\"default_wallpaper\": \"lluvia.jpg\",",
+            "\"default_wallpaper\": \"lluvia.jpg\",\n        \"palette_overrides\": { \"seed\": \"#34d399\", \"primary\": \"#34d399\" },",
+        );
+        let manifest = ThemeManifest::from_json_str(&with_palette)?;
+        assert_eq!(
+            manifest
+                .palette_overrides
+                .as_ref()
+                .and_then(|p| p.seed.as_ref())
+                .map(HexColor::as_str),
+            Some("#34d399")
+        );
+        assert_eq!(
+            manifest.palette_overrides.as_ref().map(|p| p.harmony),
+            Some(PaletteHarmony::Analogous)
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn manifest_parses_hybrid_multicolor_palette_overrides() -> Result<(), ProtocolError> {
+        let hybrid = REFERENCE_MANIFEST.replace(
+            "\"default_wallpaper\": \"lluvia.jpg\",",
+            "\"default_wallpaper\": \"lluvia.jpg\",\n        \"palette_overrides\": { \"seed\": \"#a855f7\", \"primary\": \"#a855f7\", \"secondary\": \"#38bdf8\", \"tertiary\": \"#f472b6\", \"surface\": \"#0f0b18\", \"harmony\": \"triadic\" },",
+        );
+        let manifest = ThemeManifest::from_json_str(&hybrid)?;
+        let overrides = manifest
+            .palette_overrides
+            .as_ref()
+            .ok_or_else(|| ProtocolError::InvalidHexColor("missing overrides".to_owned()))?;
+        assert_eq!(
+            overrides.secondary.as_ref().map(HexColor::as_str),
+            Some("#38bdf8")
+        );
+        assert_eq!(
+            overrides.tertiary.as_ref().map(HexColor::as_str),
+            Some("#f472b6")
+        );
+        assert_eq!(overrides.harmony, PaletteHarmony::Triadic);
+        Ok(())
+    }
+
+    #[test]
+    fn manifest_validates_multihybrid_accents_bounds_1_to_12() {
+        let make_json = |accents_json: &str| {
+            format!(
+                r##"{{
+                    "schema_version": 2,
+                    "id": "prism-test",
+                    "name": "Prism Test",
+                    "author": "aether",
+                    "version": "1.0.0",
+                    "mode": "dark",
+                    "color_strategy": "oklch_apca",
+                    "default_wallpaper": "wallpapers/01.webp",
+                    "palette_overrides": {{
+                        "surface": "#100e14",
+                        "harmony": "multihybrid",
+                        "accents": {accents_json}
+                    }},
+                    "geometry": {{ "rounding": 16, "border_size": 2, "gaps_in": 6, "gaps_out": 12 }},
+                    "physics": {{ "bezier": [0.05, 0.9, 0.1, 1.05], "duration_ms": 350 }},
+                    "effects": {{ "blur_enabled": true, "blur_size": 8, "blur_passes": 3 }}
+                }}"##
+            )
+        };
+        assert!(matches!(
+            ThemeManifest::from_json_str(&make_json("[]")),
+            Err(ProtocolError::InvalidAccentPalette { count: 0 })
+        ));
+        let thirteen = r##"["#ef4444","#f97316","#f59e0b","#eab308","#84cc16","#22c55e","#10b981","#14b8a6","#06b6d4","#3b82f6","#6366f1","#a855f7","#ec4899"]"##;
+        assert!(matches!(
+            ThemeManifest::from_json_str(&make_json(thirteen)),
+            Err(ProtocolError::InvalidAccentPalette { count: 13 })
+        ));
+        let twelve = r##"["#ef4444","#f97316","#f59e0b","#eab308","#84cc16","#22c55e","#10b981","#14b8a6","#06b6d4","#3b82f6","#6366f1","#a855f7"]"##;
+        assert!(ThemeManifest::from_json_str(&make_json(twelve)).is_ok());
+    }
+}

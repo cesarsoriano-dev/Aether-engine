@@ -1,0 +1,18 @@
+[Unit]
+Description=Aether Engine v2.1 Zero-Idle Theme & Shell Daemon
+Documentation=https://github.com/cesarsoriano-dev/aether-engine
+PartOf=graphical-session.target
+After=graphical-session.target
+
+[Service]
+Type=notify
+ExecStart=/usr/bin/aetherd
+ExecStartPost=-/usr/bin/aetherctl sound play startup
+ExecStop=-/usr/bin/aetherctl sound play shutdown
+Restart=on-failure
+RestartSec=2s
+WatchdogSec=15s
+Environment=RUST_LOG=info
+
+[Install]
+WantedBy=graphical-session.target

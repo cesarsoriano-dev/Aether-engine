@@ -1,0 +1,195 @@
+//! `aether-compositor` — Polymorphic Wayland compositor adapters (Hyprland & Niri).
+
+pub mod backend;
+pub mod error;
+pub mod hyprland;
+pub mod niri;
+
+pub use backend::{
+    BackendFuture, CompositorAction, CompositorBackend, CompositorBatch, CompositorEvent,
+    FeatureToggle, SurgicalWindowRule, WorkspaceSnapshot,
+};
+pub use error::CompositorError;
+pub use hyprland::{
+    HyprlandBackend, HyprlandPaths, format_hyprland_batch, parse_hyprland_event_line,
+    parse_hyprland_workspace_snapshot,
+};
+pub use niri::{NiriBackend, format_niri_actions, parse_niri_event_line};
+
+#[cfg(test)]
+mod tests {
+    use aether_protocol::{
+        GeometryConfig, HexColor, KeyboardLayout, MonitorName, PointerAccelProfile, WindowId,
+    };
+
+    use super::*;
+
+    #[test]
+    fn hyprland_batch_formats_geometry_with_batch_prefix() {
+        let mut batch = CompositorBatch::new();
+        batch.push(CompositorAction::ApplyGeometry(GeometryConfig {
+            rounding: 16,
+            border_size: 2,
+            gaps_in: 6,
+            gaps_out: 12,
+        }));
+
+        let payload = format_hyprland_batch(&batch);
+        assert_eq!(
+            payload,
+            "[[BATCH]] keyword decoration:rounding 16; keyword general:border_size 2; keyword general:gaps_in 6; keyword general:gaps_out 12"
+        );
+    }
+
+    #[test]
+    fn hyprland_surgical_rule_formats_border_color_for_window() -> Result<(), CompositorError> {
+        let rule = SurgicalWindowRule::for_window(WindowId::new("0x55a8f12c")?)
+            .with_border_color(HexColor::new("#ff3333")?);
+        let mut batch = CompositorBatch::new();
+        batch.push(CompositorAction::ApplySurgicalRule(rule));
+
+        let payload = format_hyprland_batch(&batch);
+        assert_eq!(
+            payload,
+            "[[BATCH]] dispatch setprop address:0x55a8f12c activebordercolor rgb(ff3333)"
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn hyprland_parses_openwindow_event_line() -> Result<(), CompositorError> {
+        let event = parse_hyprland_event_line("openwindow>>55a8f12c,1,ghostty,nvim main.rs\n")?;
+        assert_eq!(
+            event,
+            Some(CompositorEvent::WindowOpened {
+                window_id: WindowId::new("0x55a8f12c")?,
+                class: "ghostty".to_owned(),
+                title: "nvim main.rs".to_owned(),
+            })
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn hyprland_parses_monitoradded_event_line() -> Result<(), CompositorError> {
+        let event = parse_hyprland_event_line("monitoradded>>DP-1\n")?;
+        assert_eq!(
+            event,
+            Some(CompositorEvent::MonitorAdded {
+                monitor: MonitorName::new("DP-1")?,
+            })
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn niri_formats_floating_surgical_rule_as_ndjson() -> Result<(), CompositorError> {
+        let rule = SurgicalWindowRule::for_window(WindowId::new("42")?)
+            .with_floating_centered(FeatureToggle::Enabled);
+        let mut batch = CompositorBatch::new();
+        batch.push(CompositorAction::ApplySurgicalRule(rule));
+
+        let lines = format_niri_actions(&batch)?;
+        assert_eq!(
+            lines,
+            vec!["{\"Action\":{\"MoveWindowToFloating\":{\"id\":42}}}\n".to_owned()]
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn niri_parses_window_opened_event_line() -> Result<(), CompositorError> {
+        let raw = r#"{"WindowOpenedOrChanged":{"window":{"id":42,"app_id":"steam_app_730","title":"CS2"}}}"#;
+        let event = parse_niri_event_line(raw)?;
+        assert_eq!(
+            event,
+            Some(CompositorEvent::WindowOpened {
+                window_id: WindowId::new("42")?,
+                class: "steam_app_730".to_owned(),
+                title: "CS2".to_owned(),
+            })
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn hyprland_batch_formats_keyboard_layout_keyword() -> Result<(), CompositorError> {
+        let mut batch = CompositorBatch::new();
+        batch.push(CompositorAction::SetKeyboardLayout(KeyboardLayout::new(
+            "latam",
+        )?));
+
+        let payload = format_hyprland_batch(&batch);
+        assert_eq!(payload, "[[BATCH]] keyword input:kb_layout latam");
+        Ok(())
+    }
+
+    #[test]
+    fn hyprland_batch_formats_pointer_accel_profile_keyword() {
+        let mut batch = CompositorBatch::new();
+        batch.push(CompositorAction::SetPointerAccel(PointerAccelProfile::Flat));
+
+        let payload = format_hyprland_batch(&batch);
+        assert_eq!(payload, "[[BATCH]] keyword input:accel_profile flat");
+    }
+
+    #[test]
+    fn niri_reloads_config_for_keyboard_and_pointer_updates() -> Result<(), CompositorError> {
+        let mut batch = CompositorBatch::new();
+        batch.push(CompositorAction::SetKeyboardLayout(KeyboardLayout::new(
+            "es",
+        )?));
+
+        let lines = format_niri_actions(&batch)?;
+        assert_eq!(lines, vec!["{\"Action\":\"LoadConfigFile\"}\n".to_owned()]);
+        Ok(())
+    }
+
+    #[test]
+    fn hyprland_parses_workspacev2_and_activewindow_events() -> Result<(), CompositorError> {
+        let ws = parse_hyprland_event_line("workspacev2>>3,3\n")?;
+        assert_eq!(ws, Some(CompositorEvent::WorkspaceFocused { id: 3 }));
+        Ok(())
+    }
+
+    #[test]
+    fn hyprland_parses_activewindow_class_event() -> Result<(), CompositorError> {
+        let win = parse_hyprland_event_line("activewindow>>com.mitchellh.ghostty,nvim\n")?;
+        assert_eq!(
+            win,
+            Some(CompositorEvent::ActiveWindowChanged {
+                class: Some("com.mitchellh.ghostty".to_owned()),
+                title: "nvim".to_owned(),
+            })
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn hyprland_batch_formats_workspace_switch_and_move() {
+        let mut batch = CompositorBatch::new();
+        batch.push(CompositorAction::SwitchWorkspace(4));
+        batch.push(CompositorAction::MoveWindowToWorkspace(2));
+        assert_eq!(
+            format_hyprland_batch(&batch),
+            "[[BATCH]] dispatch workspace 4; dispatch movetoworkspace 2"
+        );
+    }
+
+    #[test]
+    fn hyprland_workspace_snapshot_hydrates_sorted_occupied_ids() {
+        let snap = parse_hyprland_workspace_snapshot(
+            r#"{"id": 2, "name": "2"}"#,
+            r#"[{"id": 4, "windows": 1}, {"id": 1, "windows": 2}, {"id": 3, "windows": 0}]"#,
+            Some(r#"{"class": "firefox"}"#),
+        );
+        assert_eq!(
+            snap,
+            Some(WorkspaceSnapshot {
+                active_workspace: 2,
+                occupied_workspaces: vec![1, 2, 4],
+                active_window_class: Some("firefox".to_owned()),
+            })
+        );
+    }
+}

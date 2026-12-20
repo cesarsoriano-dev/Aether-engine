@@ -1,0 +1,29 @@
+# Rust build artifacts
+/target/
+
+# Local AI / LSP agent metadata (contains local paths)
+/.serena/
+
+# Exported theme bundles and sidecar checksums
+*.aether.tar.zst
+*.sha256
+
+# Local environment, editor swaps, and temp files
+.env
+.env.*
+*.tmp.*
+*.swp
+*.swo
+*~
+.DS_Store
+
+# Activos pesados y artefactos de temas
+target/
+*.aether.tar.zst
+*.sha256
+themes/*/wallpapers/
+themes/*/animated/
+themes/*/cursor/hyprcursors/
+themes/*/fetch/
+themes/*/pets/
+themes/*/preview.webp

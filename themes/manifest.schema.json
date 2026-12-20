@@ -1,0 +1,451 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "ThemeManifest",
+  "description": "Strict declarative contract for `manifest.json` (schema v2).",
+  "type": "object",
+  "required": [
+    "author",
+    "color_strategy",
+    "default_wallpaper",
+    "effects",
+    "geometry",
+    "id",
+    "mode",
+    "name",
+    "physics",
+    "schema_version",
+    "version"
+  ],
+  "properties": {
+    "author": {
+      "type": "string"
+    },
+    "color_strategy": {
+      "$ref": "#/definitions/ColorStrategy"
+    },
+    "default_cursor": {
+      "anyOf": [
+        {
+          "$ref": "#/definitions/CursorThemeName"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "default_pet": {
+      "anyOf": [
+        {
+          "$ref": "#/definitions/PetAssetPath"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "default_wallpaper": {
+      "$ref": "#/definitions/SafeRelativePath"
+    },
+    "effects": {
+      "$ref": "#/definitions/EffectsConfig"
+    },
+    "fetch": {
+      "anyOf": [
+        {
+          "$ref": "#/definitions/FetchConfig"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "geometry": {
+      "$ref": "#/definitions/GeometryConfig"
+    },
+    "id": {
+      "$ref": "#/definitions/ThemeId"
+    },
+    "mode": {
+      "$ref": "#/definitions/ThemeMode"
+    },
+    "name": {
+      "type": "string"
+    },
+    "palette_overrides": {
+      "anyOf": [
+        {
+          "$ref": "#/definitions/PaletteOverrides"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "physics": {
+      "$ref": "#/definitions/PhysicsConfig"
+    },
+    "schema_version": {
+      "type": "integer",
+      "format": "uint32",
+      "minimum": 0.0
+    },
+    "version": {
+      "type": "string"
+    },
+    "widgets": {
+      "anyOf": [
+        {
+          "$ref": "#/definitions/ThemeWidgetsProfile"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "additionalProperties": false,
+  "definitions": {
+    "ClockQuote": {
+      "description": "Validated motivational quote displayed beneath the wallpaper clock (`0..=96` chars).",
+      "type": "string"
+    },
+    "ColorStrategy": {
+      "description": "Strategy used by `aether-core` to derive UI and syntax palettes.",
+      "type": "string",
+      "enum": [
+        "oklch_apca",
+        "material3",
+        "static"
+      ]
+    },
+    "CursorThemeName": {
+      "description": "Validated cursor theme identifier (`1..=128` safe printable characters without path separators).",
+      "type": "string"
+    },
+    "EffectsConfig": {
+      "description": "Visual effects and auditable shader references.",
+      "type": "object",
+      "required": [
+        "blur_enabled",
+        "blur_passes",
+        "blur_size"
+      ],
+      "properties": {
+        "blur_enabled": {
+          "type": "boolean"
+        },
+        "blur_passes": {
+          "type": "integer",
+          "format": "uint8",
+          "minimum": 0.0
+        },
+        "blur_size": {
+          "type": "integer",
+          "format": "uint8",
+          "minimum": 0.0
+        },
+        "screen_shader": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/SafeRelativePath"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "wallpaper_transition": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/SafeRelativePath"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "FetchConfig": {
+      "description": "Optional animated asset configuration for `aetherctl fetch`.",
+      "type": "object",
+      "required": [
+        "asset",
+        "loop_mode"
+      ],
+      "properties": {
+        "asset": {
+          "$ref": "#/definitions/SafeRelativePath"
+        },
+        "loop_mode": {
+          "$ref": "#/definitions/FetchLoopMode"
+        }
+      },
+      "additionalProperties": false
+    },
+    "FetchLoopMode": {
+      "description": "Loop behavior for animated WebP/GIF assets rendered by `aetherctl fetch`.",
+      "type": "string",
+      "enum": [
+        "once",
+        "loop",
+        "once_or_loop"
+      ]
+    },
+    "GeometryConfig": {
+      "description": "Window geometry tokens applied to the active Wayland compositor.",
+      "type": "object",
+      "required": [
+        "border_size",
+        "gaps_in",
+        "gaps_out",
+        "rounding"
+      ],
+      "properties": {
+        "border_size": {
+          "type": "integer",
+          "format": "uint16",
+          "minimum": 0.0
+        },
+        "gaps_in": {
+          "type": "integer",
+          "format": "uint16",
+          "minimum": 0.0
+        },
+        "gaps_out": {
+          "type": "integer",
+          "format": "uint16",
+          "minimum": 0.0
+        },
+        "rounding": {
+          "type": "integer",
+          "format": "uint16",
+          "minimum": 0.0
+        }
+      },
+      "additionalProperties": false
+    },
+    "HexColor": {
+      "description": "Validated hexadecimal sRGB/sRGBA color (`#RRGGBB` or `#RRGGBBAA`), normalized to lowercase.",
+      "type": "string"
+    },
+    "PaletteHarmony": {
+      "description": "Color harmony rule used to derive `secondary` and `tertiary` accents in OKLCH space when omitted from `palette_overrides`.",
+      "type": "string",
+      "enum": [
+        "monochrome",
+        "analogous",
+        "complementary",
+        "triadic",
+        "spectrum",
+        "multihybrid"
+      ]
+    },
+    "PaletteOverrides": {
+      "description": "Optional declarative palette seed/accent overrides in `manifest.json` v2.",
+      "type": "object",
+      "properties": {
+        "accents": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "$ref": "#/definitions/HexColor"
+          }
+        },
+        "harmony": {
+          "default": "analogous",
+          "allOf": [
+            {
+              "$ref": "#/definitions/PaletteHarmony"
+            }
+          ]
+        },
+        "primary": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/HexColor"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "secondary": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/HexColor"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "seed": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/HexColor"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "surface": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/HexColor"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "tertiary": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/HexColor"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "PetAssetPath": {
+      "description": "Validated path to a user-provided animated `.gif` or `.webp` desktop pet asset. Rejects path traversal (`..`), backslashes, control characters, and unsupported extensions.",
+      "type": "string"
+    },
+    "PhysicsConfig": {
+      "description": "Motion physics parameters (cubic Bézier curve + transition duration).",
+      "type": "object",
+      "required": [
+        "bezier",
+        "duration_ms"
+      ],
+      "properties": {
+        "bezier": {
+          "type": "array",
+          "items": {
+            "type": "number",
+            "format": "float"
+          },
+          "maxItems": 4,
+          "minItems": 4
+        },
+        "duration_ms": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0.0
+        }
+      },
+      "additionalProperties": false
+    },
+    "SafeRelativePath": {
+      "description": "Validated relative asset path guaranteed to be free of path traversal (`..`), absolute roots, backslashes, or control characters.",
+      "type": "string"
+    },
+    "ThemeId": {
+      "description": "Validated theme identifier (e.g., `evergreen`, `catppuccin-mocha`).",
+      "type": "string"
+    },
+    "ThemeMode": {
+      "description": "Color polarity of a theme.",
+      "type": "string",
+      "enum": [
+        "dark",
+        "light"
+      ]
+    },
+    "ThemeWidgetsProfile": {
+      "description": "Optional declarative widgets styling profile embedded in `manifest.json` v2.",
+      "type": "object",
+      "properties": {
+        "accent_glow": {
+          "default": "subtle",
+          "allOf": [
+            {
+              "$ref": "#/definitions/WidgetGlowLevel"
+            }
+          ]
+        },
+        "default_quote": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/ClockQuote"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "gauge_style": {
+          "default": "radial_arc",
+          "allOf": [
+            {
+              "$ref": "#/definitions/WidgetGaugeStyle"
+            }
+          ]
+        },
+        "surface_style": {
+          "default": "luminous_glass",
+          "allOf": [
+            {
+              "$ref": "#/definitions/WidgetSurfaceStyle"
+            }
+          ]
+        },
+        "visualizer_style": {
+          "default": "theme_default",
+          "allOf": [
+            {
+              "$ref": "#/definitions/VisualizerStyle"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "VisualizerStyle": {
+      "description": "Adaptive rendering style for the desktop Zero-Idle audio visualizer widget.",
+      "type": "string",
+      "enum": [
+        "theme_default",
+        "liquid_wave",
+        "harmonic_bars",
+        "minimal_line"
+      ]
+    },
+    "WidgetGaugeStyle": {
+      "description": "Telemetry indicator presentation style inside the system widget card.",
+      "type": "string",
+      "enum": [
+        "radial_arc",
+        "linear_bar",
+        "compact_numeric"
+      ]
+    },
+    "WidgetGlowLevel": {
+      "description": "Static SDF glow halo intensity around wallpaper widget cards (`0 FPS` idle).",
+      "type": "string",
+      "enum": [
+        "subtle",
+        "vivid",
+        "none"
+      ]
+    },
+    "WidgetSurfaceStyle": {
+      "description": "Visual surface treatment applied to wallpaper widget cards.",
+      "type": "string",
+      "enum": [
+        "luminous_glass",
+        "frosted_minimal",
+        "technical_frame"
+      ]
+    }
+  }
+}

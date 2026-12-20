@@ -1,0 +1,4 @@
+name = pixel-arcade
+description = 16-bit pixel art neon magenta (#FF2E93) & electric cyan (#00F0FF) cursor for Aether Engine pixel-arcade theme
+version = 1.0
+cursors_directory = hyprcursors

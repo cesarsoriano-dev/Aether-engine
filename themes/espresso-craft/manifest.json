@@ -1,0 +1,50 @@
+{
+  "schema_version": 2,
+  "id": "espresso-craft",
+  "name": "Espresso Craft",
+  "author": "cesarsoriano-dev",
+  "version": "1.1.0",
+  "mode": "dark",
+  "color_strategy": "oklch_apca",
+  "default_wallpaper": "wallpapers/01_midnight_roastery.webp",
+  "palette_overrides": {
+    "seed": "#e09f5a",
+    "primary": "#e09f5a",
+    "secondary": "#6d9f71",
+    "tertiary": "#c96f4b",
+    "surface": "#120e0c",
+    "harmony": "triadic"
+  },
+  "geometry": {
+    "rounding": 16,
+    "border_size": 2,
+    "gaps_in": 6,
+    "gaps_out": 12
+  },
+  "physics": {
+    "bezier": [
+      0.05,
+      0.9,
+      0.1,
+      1.05
+    ],
+    "duration_ms": 350
+  },
+  "effects": {
+    "blur_enabled": true,
+    "blur_size": 8,
+    "blur_passes": 3
+  },
+  "fetch": {
+    "asset": "fetch/espresso_fetch.webp",
+    "loop_mode": "once_or_loop"
+  },
+  "default_pet": "pets/espresso-craft_pet.webp",
+  "widgets": {
+    "surface_style": "luminous_glass",
+    "gauge_style": "radial_arc",
+    "default_quote": "Calma, aroma y código — Espresso Craft.",
+    "accent_glow": "vivid"
+  },
+  "default_cursor": "espresso-craft"
+}

@@ -1,0 +1,15 @@
+[Unit]
+Description=Aether Engine v2.1 Zero-Idle Quickshell Frontend
+Documentation=https://github.com/cesarsoriano-dev/aether-engine
+PartOf=graphical-session.target
+BindsTo=aetherd.service
+After=aetherd.service graphical-session.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/quickshell -p /usr/share/aether-engine/shell/shell.qml
+Restart=on-failure
+RestartSec=2s
+
+[Install]
+WantedBy=graphical-session.target

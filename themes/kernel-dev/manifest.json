@@ -1,0 +1,46 @@
+{
+  "schema_version": 2,
+  "id": "kernel-dev",
+  "name": "Kernel Dev",
+  "author": "cesarsoriano-dev",
+  "version": "1.0.0",
+  "mode": "dark",
+  "color_strategy": "oklch_apca",
+  "default_wallpaper": "wallpapers/01_kernel_core.webp",
+  "palette_overrides": {
+    "seed": "#22c55e",
+    "primary": "#22c55e",
+    "secondary": "#86efac"
+  },
+  "geometry": {
+    "rounding": 16,
+    "border_size": 2,
+    "gaps_in": 6,
+    "gaps_out": 12
+  },
+  "physics": {
+    "bezier": [
+      0.05,
+      0.9,
+      0.1,
+      1.05
+    ],
+    "duration_ms": 350
+  },
+  "effects": {
+    "blur_enabled": true,
+    "blur_size": 8,
+    "blur_passes": 3
+  },
+  "widgets": {
+    "surface_style": "luminous_glass",
+    "gauge_style": "radial_arc",
+    "default_quote": "Sigue avanzando.",
+    "accent_glow": "subtle"
+  },
+  "fetch": {
+    "asset": "fetch/kernel-dev_fetch.webp",
+    "loop_mode": "once_or_loop"
+  },
+  "default_cursor": "kernel-dev"
+}

@@ -1,0 +1,4 @@
+name = chroma-flow
+description = Spectrum prism dark-mode cursor anchored in cyan (#06B6D4) with full chromatic flow for Aether Engine chroma-flow theme
+version = 1.0
+cursors_directory = hyprcursors

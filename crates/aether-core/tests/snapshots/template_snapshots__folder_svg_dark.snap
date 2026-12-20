@@ -1,0 +1,8 @@
+---
+source: crates/aether-core/tests/template_snapshots.rs
+expression: rendered.folder_svg
+---
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <path d="M6 14a4 4 0 0 1 4-4h16l6 6h22a4 4 0 0 1 4 4v30a4 4 0 0 1-4 4H10a4 4 0 0 1-4-4V14z" fill="#7bc27d" stroke="#4b5a4b" stroke-width="2"/>
+  <rect x="10" y="24" width="44" height="24" rx="2" fill="#161d16" opacity="0.25"/>
+</svg>

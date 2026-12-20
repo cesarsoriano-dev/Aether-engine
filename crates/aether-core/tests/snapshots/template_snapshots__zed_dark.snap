@@ -1,0 +1,32 @@
+---
+source: crates/aether-core/tests/template_snapshots.rs
+expression: rendered.zed_json
+---
+{
+  "$schema": "https://zed.dev/schema/themes/v0.2.0.json",
+  "name": "Aether evergreen",
+  "author": "Aether Engine v2.1",
+  "themes": [
+    {
+      "name": "Aether evergreen (dark)",
+      "appearance": "dark",
+      "style": {
+        "background": "#0b110b",
+        "editor.background": "#0b110b",
+        "editor.foreground": "#d9e0d9",
+        "border": "#4b5a4b",
+        "accent": "#7bc27d",
+        "syntax": {
+          "comment": { "color": "#a8b6a7" },
+          "keyword": { "color": "#75c378" },
+          "function": { "color": "#00c5bd" },
+          "string": { "color": "#8bb2ff" },
+          "constant": { "color": "#f194c9" },
+          "type": { "color": "#e8a44d" },
+          "property": { "color": "#40c5aa" },
+          "operator": { "color": "#b0b858" }
+        }
+      }
+    }
+  ]
+}

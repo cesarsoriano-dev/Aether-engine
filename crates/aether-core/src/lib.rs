@@ -1,0 +1,1117 @@
+//! `aether-core` — Pure deterministic color, media, and POSIX atomic storage engine.
+
+pub mod app_integrations;
+pub mod color;
+pub mod desktop_widgets;
+pub mod dev_hud;
+pub mod error;
+pub mod gallery;
+pub mod media;
+pub mod monitors;
+pub mod rollback;
+pub mod rules;
+pub mod screenshot_editor;
+pub mod sound;
+pub mod storage;
+pub mod studio;
+pub mod supply_chain;
+pub mod telemetry;
+pub mod templates;
+
+pub use app_integrations::{
+    AppAdapter, inspect_app_integrations, inspect_app_integrations_in, resolve_config_home,
+    sync_app_integrations, sync_app_integrations_in,
+};
+pub use color::{
+    ApcaContrast, COLOR_SAMPLE_SIDE, HarmonicAccentSlots, MIN_APCA_BASE_TEXT,
+    MIN_APCA_SYNTAX_TOKEN, MaterialTokens, OklchColor, RgbColor, SyntaxPalette, ThemePalette,
+    build_harmonic_accent_slots, derive_palette_from_seed, derive_palette_with_overrides,
+    ensure_apca_contrast, extract_palette_from_rgb, quantize_dominant_oklch,
+};
+pub use desktop_widgets::{
+    MAX_PET_ASSET_BYTES, PatrolLaneBounds, PetPatrolEngine, PetPatrolLane, PetPatrolState,
+    apply_widget_layout_preset, build_widget_layout_preset, compute_safe_pet_patrol_lane,
+    ensure_all_widget_placements, evaluate_audio_visualizer_state, evaluate_widgets_runtime_state,
+    resolve_effective_pet_asset, resolve_effective_widget_appearance, set_widget_visibility,
+    sync_placements_from_toggles, sync_toggles_from_placements, upsert_widget_placement,
+    validate_pet_asset_file,
+};
+pub use dev_hud::{
+    ContainerSocketInfo, DevHudSnapshot, ListeningPort, collect_dev_hud_snapshot,
+    detect_container_sockets, parse_proc_net_tcp,
+};
+pub use error::CoreError;
+pub use gallery::{
+    classify_wallpaper_extension, classify_wallpaper_file, detect_serial_ports_in,
+    discover_installed_themes, discover_theme_wallpapers, precompute_missing_thumbnails,
+    select_next_wallpaper_variant,
+};
+pub use media::{
+    ContentHash, Dimensions, GifFirstFrameDecoder, ImageDecoder, JpegImageDecoder,
+    MAX_IMAGE_DIMENSION, PngImageDecoder, ProcessedMedia, RgbImage, THUMBNAIL_MAX_SIDE,
+    WebpImageDecoder, encode_png, encode_thumbnail_webp, process_wallpaper_bytes, resize_rgb_simd,
+    select_decoder,
+};
+pub use monitors::{
+    MONITOR_CONFIRM_TIMEOUT, MonitorLayoutEntry, MonitorProfile, MonitorTransactionSnapshot,
+    VrrMode, XWaylandScaling, apply_monitor_profile_atomic, render_hyprland_monitors_conf,
+    render_niri_outputs_kdl,
+};
+pub use rollback::{create_state_snapshot, find_latest_snapshot, restore_state_snapshot};
+pub use rules::{
+    GUARD_AMBER_HEX, GUARD_RED_HEX, GameModeSignal, Osc133Marker, VisualGuardSeverity,
+    WindowGameClass, classify_window_game, evaluate_visual_guard, has_steam_app_id,
+    parse_osc133_marker, visual_guard_border_color,
+};
+pub use screenshot_editor::{
+    decode_png_rgba, encode_png_rgba, read_png_dimensions, render_annotated_crop,
+};
+pub use sound::{
+    SoundPlaybackDecision, ensure_cached_sound_file, evaluate_sound_playback, synthesize_wav_bytes,
+};
+pub use storage::{XdgPaths, write_atomic};
+pub use studio::{
+    COMPOSITOR_GEOMETRY_MIN_INTERVAL, ExportedThemeBundle, GeometryThrottleGate, StudioApcaReport,
+    ThemeBundleEntry, ThrottleDecision, build_verified_theme_bundle, evaluate_studio_apca,
+    sha256_hex, write_verified_theme_bundle,
+};
+pub use supply_chain::{
+    MAX_ARCHIVE_FILE_COUNT, MAX_ARCHIVE_UNCOMPRESSED_BYTES, VerifiedArchiveFile,
+    VerifiedThemePackage, install_verified_theme_package, parse_aether_install_uri,
+    verify_and_unpack_theme_archive, verify_and_unpack_with_limits, verify_sha256_digest,
+};
+pub use telemetry::{
+    CpuCounters, MemoryUsage, NetCounters, SystemMetricsCollector, compute_cpu_percent,
+    compute_disk_percent, compute_net_kib_per_sec, is_nvidia_gpu_awake, parse_proc_meminfo,
+    parse_proc_net_dev, parse_proc_stat_cpu, read_hwmon_temperature_c,
+};
+pub use templates::{
+    RenderedTemplates, TemplateContext, render_all_templates, write_rendered_templates,
+};
+
+#[cfg(test)]
+mod tests {
+    use std::fs;
+
+    use aether_protocol::{HexColor, ThemeMode};
+    use proptest::prelude::*;
+    use tempfile::tempdir;
+
+    use super::*;
+
+    fn hex_to_rgb(hex: &HexColor) -> Result<RgbColor, CoreError> {
+        let digits = hex.as_str().trim_start_matches('#');
+        let red = u8::from_str_radix(&digits[0..2], 16).map_err(|err| CoreError::CorruptImage {
+            format: "hex",
+            detail: err.to_string(),
+        })?;
+        let green =
+            u8::from_str_radix(&digits[2..4], 16).map_err(|err| CoreError::CorruptImage {
+                format: "hex",
+                detail: err.to_string(),
+            })?;
+        let blue =
+            u8::from_str_radix(&digits[4..6], 16).map_err(|err| CoreError::CorruptImage {
+                format: "hex",
+                detail: err.to_string(),
+            })?;
+        Ok(RgbColor::new(red, green, blue))
+    }
+
+    fn build_sample_png() -> Result<Vec<u8>, CoreError> {
+        let dims = Dimensions::new(16, 12)?;
+        let mut pixels = Vec::with_capacity(16 * 12 * 3);
+        for _ in 0..(16 * 12) {
+            pixels.extend_from_slice(&[42, 138, 92]);
+        }
+        let image = RgbImage::new(dims, pixels)?;
+        encode_png(&image)
+    }
+
+    #[test]
+    fn apca_black_on_white_meets_base_text_threshold() {
+        let contrast =
+            ApcaContrast::calculate(RgbColor::new(0, 0, 0), RgbColor::new(255, 255, 255));
+        assert!(contrast.meets_base_text_threshold());
+    }
+
+    #[test]
+    fn apca_identical_colors_produce_zero_contrast() {
+        let gray = RgbColor::new(128, 128, 128);
+        let contrast = ApcaContrast::calculate(gray, gray);
+        assert_eq!(contrast.abs_lc(), 0.0);
+    }
+
+    #[test]
+    fn rejects_zero_dimensions() {
+        let result = Dimensions::new(0, 1080);
+        assert!(matches!(result, Err(CoreError::InvalidDimensions { .. })));
+    }
+
+    #[test]
+    fn rejects_unrecognized_image_signature() {
+        let result = select_decoder(b"not-a-valid-image-header");
+        assert!(matches!(result, Err(CoreError::UnsupportedMediaFormat)));
+    }
+
+    #[test]
+    fn rejects_corrupt_jpeg_payload() {
+        let corrupt_jpeg = [0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x02, 0xDE, 0xAD];
+        let target = Dimensions::new(64, 64);
+        assert!(target.is_ok());
+        if let Ok(dims) = target {
+            let result = process_wallpaper_bytes(&corrupt_jpeg, dims, RgbColor::new(0, 0, 0));
+            assert!(matches!(
+                result,
+                Err(CoreError::CorruptImage { format: "jpeg", .. })
+            ));
+        }
+    }
+
+    #[test]
+    fn rejects_corrupt_png_payload() {
+        let corrupt_png = b"\x89PNG\r\n\x1a\ncorrupt-payload";
+        let target = Dimensions::new(64, 64);
+        assert!(target.is_ok());
+        if let Ok(dims) = target {
+            let result = process_wallpaper_bytes(corrupt_png, dims, RgbColor::new(0, 0, 0));
+            assert!(matches!(
+                result,
+                Err(CoreError::CorruptImage { format: "png", .. })
+            ));
+        }
+    }
+
+    #[test]
+    fn process_wallpaper_produces_requested_monitor_dimensions() -> Result<(), CoreError> {
+        let png_bytes = build_sample_png()?;
+        let target = Dimensions::new(32, 24)?;
+        let processed = process_wallpaper_bytes(&png_bytes, target, RgbColor::new(0, 0, 0))?;
+        assert_eq!(processed.resized_wallpaper.dimensions(), target);
+        Ok(())
+    }
+
+    #[test]
+    fn process_wallpaper_generates_valid_webp_thumbnail() -> Result<(), CoreError> {
+        let png_bytes = build_sample_png()?;
+        let target = Dimensions::new(32, 24)?;
+        let processed = process_wallpaper_bytes(&png_bytes, target, RgbColor::new(0, 0, 0))?;
+        assert!(processed.thumbnail_webp.starts_with(b"RIFF"));
+        Ok(())
+    }
+
+    #[test]
+    fn write_atomic_persists_exact_content_without_leftover_temp_files() -> Result<(), CoreError> {
+        let dir = tempdir().map_err(|source| CoreError::Io {
+            path: std::path::PathBuf::from("tempdir"),
+            source,
+        })?;
+        let target = dir.path().join("state").join("active_state.json");
+        write_atomic(&target, br#"{"state_revision":1}"#)?;
+
+        let content = fs::read_to_string(&target).map_err(|source| CoreError::Io {
+            path: target.clone(),
+            source,
+        })?;
+        assert_eq!(content, r#"{"state_revision":1}"#);
+        Ok(())
+    }
+
+    #[test]
+    fn xdg_paths_builds_blake3_addressed_cache_path() -> Result<(), CoreError> {
+        let dir = tempdir().map_err(|source| CoreError::Io {
+            path: std::path::PathBuf::from("tempdir"),
+            source,
+        })?;
+        let paths = XdgPaths::from_roots(dir.path().join("state"), dir.path().join("cache"));
+        let hash = ContentHash::from_bytes(b"evergreen");
+        let dims = Dimensions::new(1920, 1080)?;
+        let expected_name = format!("{}_1920x1080.png", hash.as_str());
+        assert_eq!(
+            paths
+                .cached_wallpaper_path(&hash, dims)
+                .file_name()
+                .and_then(|n| n.to_str()),
+            Some(expected_name.as_str())
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn classifies_steam_window_class_as_surgical_game() {
+        let kind = classify_window_game("steam_app_730", None, GameModeSignal::Inactive);
+        assert_eq!(kind, WindowGameClass::SurgicalGame);
+    }
+
+    #[test]
+    fn detects_steam_app_id_inside_proc_environ() {
+        let env = b"HOME=/home/user\0SteamAppId=1091500\0USER=user\0";
+        let kind = classify_window_game("unknown_game", Some(env), GameModeSignal::Inactive);
+        assert_eq!(kind, WindowGameClass::SurgicalGame);
+    }
+
+    #[test]
+    fn visual_guard_flags_root_ssh_as_red() -> Result<(), CoreError> {
+        let severity = evaluate_visual_guard("ghostty - ssh root@prod.example.com");
+        let color = visual_guard_border_color(severity)?;
+        assert_eq!(color.as_ref().map(HexColor::as_str), Some(GUARD_RED_HEX));
+        Ok(())
+    }
+
+    #[test]
+    fn visual_guard_flags_sudo_as_amber() -> Result<(), CoreError> {
+        let severity = evaluate_visual_guard("sudo pacman -Syu");
+        let color = visual_guard_border_color(severity)?;
+        assert_eq!(color.as_ref().map(HexColor::as_str), Some(GUARD_AMBER_HEX));
+        Ok(())
+    }
+
+    #[test]
+    fn parses_osc133_finished_exit_code() {
+        assert_eq!(
+            parse_osc133_marker("133;D;127"),
+            Some(Osc133Marker::CommandFinished { exit_code: 127 })
+        );
+    }
+
+    #[test]
+    fn parses_listening_ipv4_port_from_proc_net_tcp() {
+        let sample = "\
+  sl  local_address rem_address   st tx_queue rx_queue tr tm->when retrnsmt   uid  timeout inode\n\
+   0: 0100007F:1F90 00000000:0000 0A 00000000:00000000 00:00000000 00:00000000  1000        0 424242\n\
+   1: 0100007F:1F91 0100007F:9999 01 00000000:00000000 00:00000000 00:00000000  1000        0 999999\n";
+        let ports = parse_proc_net_tcp(sample);
+        assert_eq!(
+            ports,
+            vec![ListeningPort {
+                bind_addr: "127.0.0.1".to_owned(),
+                port: 8080,
+                inode: 424_242,
+            }]
+        );
+    }
+
+    #[test]
+    fn hyprland_monitors_conf_enables_xwayland_zero_scaling() -> Result<(), CoreError> {
+        let profile = MonitorProfile {
+            outputs: vec![MonitorLayoutEntry {
+                name: aether_protocol::MonitorName::new("DP-1")?,
+                width: 2560,
+                height: 1440,
+                refresh_hz: 144.0,
+                pos_x: 0,
+                pos_y: 0,
+                scale: 1.25,
+                vrr: VrrMode::FullscreenOnly,
+            }],
+            xwayland_scaling: XWaylandScaling::ForceZeroScaling,
+        };
+        let rendered = render_hyprland_monitors_conf(&profile);
+        assert!(rendered.contains("force_zero_scaling = true"));
+        Ok(())
+    }
+
+    #[test]
+    fn geometry_throttle_gate_coalesces_within_30hz_window() {
+        let mut gate = GeometryThrottleGate::default();
+        let t0 = std::time::Instant::now();
+        let first = gate.evaluate(t0);
+        let second = gate.evaluate(t0 + std::time::Duration::from_millis(10));
+        let third = gate.evaluate(t0 + COMPOSITOR_GEOMETRY_MIN_INTERVAL);
+        assert!(
+            first == ThrottleDecision::Dispatch
+                && second == ThrottleDecision::Coalesce
+                && third == ThrottleDecision::Dispatch
+        );
+    }
+
+    #[test]
+    fn studio_apca_preview_passes_all_thresholds() -> Result<(), CoreError> {
+        let report = evaluate_studio_apca(OklchColor::new(0.55, 0.14, 145.0), ThemeMode::Dark)?;
+        assert!(report.passes_all_thresholds);
+        Ok(())
+    }
+
+    #[test]
+    fn verified_theme_bundle_exports_zstd_archive_with_sha256() -> Result<(), CoreError> {
+        let manifest = aether_protocol::ThemeManifest::from_json_str(
+            r#"{
+                "schema_version": 2,
+                "id": "evergreen",
+                "name": "Evergreen",
+                "author": "cesarsoriano-dev",
+                "version": "1.0.0",
+                "mode": "dark",
+                "color_strategy": "oklch_apca",
+                "default_wallpaper": "lluvia.jpg",
+                "geometry": { "rounding": 16, "border_size": 2, "gaps_in": 6, "gaps_out": 12 },
+                "physics": { "bezier": [0.05, 0.9, 0.1, 1.05], "duration_ms": 350 },
+                "effects": { "blur_enabled": true, "blur_size": 8, "blur_passes": 3 }
+            }"#,
+        )?;
+        let bundle = build_verified_theme_bundle(&manifest, &[])?;
+        assert!(bundle.sha256_hex.len() == 64 && !bundle.archive_bytes.is_empty());
+        Ok(())
+    }
+
+    #[test]
+    fn discover_theme_wallpapers_lists_supported_images_sorted() -> Result<(), CoreError> {
+        let dir = tempdir().map_err(|source| CoreError::Io {
+            path: std::path::PathBuf::from("tempdir"),
+            source,
+        })?;
+        let themes_root = dir.path().join("themes");
+        let wp_dir = themes_root.join("evergreen").join("wallpapers");
+        write_atomic(&wp_dir.join("lluvia.jpg"), b"jpg-bytes")?;
+        write_atomic(&wp_dir.join("amanecer.png"), b"png-bytes")?;
+        write_atomic(&wp_dir.join("notes.txt"), b"ignored")?;
+
+        let xdg = XdgPaths::from_roots(dir.path().join("state"), dir.path().join("cache"));
+        let variants = discover_theme_wallpapers(
+            &themes_root,
+            &aether_protocol::ThemeId::new("evergreen")?,
+            &xdg,
+        )?;
+        let paths: Vec<&str> = variants.iter().map(|v| v.path.as_str()).collect();
+        assert_eq!(
+            paths,
+            vec!["wallpapers/amanecer.png", "wallpapers/lluvia.jpg"]
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn discover_theme_wallpapers_attaches_cached_blake3_thumbnail() -> Result<(), CoreError> {
+        let dir = tempdir().map_err(|source| CoreError::Io {
+            path: std::path::PathBuf::from("tempdir"),
+            source,
+        })?;
+        let themes_root = dir.path().join("themes");
+        let wp_bytes = b"sample-wallpaper-bytes";
+        write_atomic(
+            &themes_root
+                .join("evergreen")
+                .join("wallpapers")
+                .join("bosque.webp"),
+            wp_bytes,
+        )?;
+
+        let xdg = XdgPaths::from_roots(dir.path().join("state"), dir.path().join("cache"));
+        let thumb_path = xdg.cached_thumb_path(&ContentHash::from_bytes(wp_bytes));
+        write_atomic(&thumb_path, b"RIFFWEBP")?;
+
+        let variants = discover_theme_wallpapers(
+            &themes_root,
+            &aether_protocol::ThemeId::new("evergreen")?,
+            &xdg,
+        )?;
+        assert_eq!(
+            variants.first().and_then(|v| v.thumbnail_path.as_deref()),
+            Some(thumb_path.to_string_lossy().as_ref())
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn select_next_wallpaper_variant_wraps_circularly() -> Result<(), CoreError> {
+        let first = aether_protocol::WallpaperVariant {
+            path: aether_protocol::SafeRelativePath::new("wallpapers/a.png")?,
+            kind: aether_protocol::WallpaperKind::Static,
+            thumbnail_path: None,
+            resolved_path: None,
+        };
+        let second = aether_protocol::WallpaperVariant {
+            path: aether_protocol::SafeRelativePath::new("wallpapers/b.webp")?,
+            kind: aether_protocol::WallpaperKind::AnimatedWebp,
+            thumbnail_path: None,
+            resolved_path: None,
+        };
+        let variants = [first.clone(), second.clone()];
+        let next = select_next_wallpaper_variant(&variants, Some(&second.path));
+        assert_eq!(next, Some(&first));
+        Ok(())
+    }
+
+    #[test]
+    fn detect_serial_ports_finds_arduino_tty_devices() -> Result<(), CoreError> {
+        let dir = tempdir().map_err(|source| CoreError::Io {
+            path: std::path::PathBuf::from("tempdir"),
+            source,
+        })?;
+        write_atomic(&dir.path().join("ttyACM0"), b"")?;
+        write_atomic(&dir.path().join("ttyUSB1"), b"")?;
+        write_atomic(&dir.path().join("null"), b"")?;
+        assert_eq!(
+            detect_serial_ports_in(dir.path()),
+            vec!["/dev/ttyACM0".to_owned(), "/dev/ttyUSB1".to_owned()]
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn discover_installed_themes_returns_valid_summaries_sorted() -> Result<(), CoreError> {
+        let dir = tempdir().map_err(|source| CoreError::Io {
+            path: std::path::PathBuf::from("tempdir"),
+            source,
+        })?;
+        let themes_root = dir.path().join("themes");
+        write_atomic(
+            &themes_root.join("evergreen").join("manifest.json"),
+            br#"{
+                "schema_version": 2,
+                "id": "evergreen",
+                "name": "Evergreen",
+                "author": "cesarsoriano-dev",
+                "version": "1.0.0",
+                "mode": "dark",
+                "color_strategy": "oklch_apca",
+                "default_wallpaper": "wallpapers/lluvia.jpg",
+                "geometry": { "rounding": 16, "border_size": 2, "gaps_in": 6, "gaps_out": 12 },
+                "physics": { "bezier": [0.05, 0.9, 0.1, 1.05], "duration_ms": 350 },
+                "effects": { "blur_enabled": true, "blur_size": 8, "blur_passes": 3 }
+            }"#,
+        )?;
+        write_atomic(
+            &themes_root.join("broken").join("manifest.json"),
+            b"{invalid",
+        )?;
+
+        let xdg = XdgPaths::from_roots(dir.path().join("state"), dir.path().join("cache"));
+        let summaries = discover_installed_themes(&themes_root, &xdg)?;
+        assert_eq!(summaries.len(), 1);
+        Ok(())
+    }
+
+    #[test]
+    fn precompute_missing_thumbnails_creates_webp_and_skips_cached() -> Result<(), CoreError> {
+        let dir = tempdir().map_err(|source| CoreError::Io {
+            path: std::path::PathBuf::from("tempdir"),
+            source,
+        })?;
+        let themes_root = dir.path().join("themes");
+        let png_bytes = build_sample_png()?;
+        write_atomic(
+            &themes_root
+                .join("evergreen")
+                .join("wallpapers")
+                .join("sample.png"),
+            &png_bytes,
+        )?;
+
+        let xdg = XdgPaths::from_roots(dir.path().join("state"), dir.path().join("cache"));
+        let theme_id = aether_protocol::ThemeId::new("evergreen")?;
+        let first_run = precompute_missing_thumbnails(&themes_root, &theme_id, &xdg)?;
+        let second_run = precompute_missing_thumbnails(&themes_root, &theme_id, &xdg)?;
+        assert!(first_run == 1 && second_run == 0);
+        Ok(())
+    }
+
+    #[test]
+    fn compute_cpu_percent_calculates_delta_accurately() {
+        let prev = parse_proc_stat_cpu("cpu  100 0 50 850 0 0 0 0\n");
+        let curr = parse_proc_stat_cpu("cpu  130 0 70 900 0 0 0 0\n");
+        let pct = match (prev, curr) {
+            (Some(a), Some(b)) => compute_cpu_percent(a, b),
+            _ => 0,
+        };
+        assert_eq!(pct, 50);
+    }
+
+    #[test]
+    fn parse_proc_meminfo_computes_used_mib_from_available() {
+        let sample = "MemTotal:       16777216 kB\nMemFree:         2097152 kB\nMemAvailable:   12582912 kB\n";
+        let mem = parse_proc_meminfo(sample);
+        assert_eq!(
+            mem,
+            Some(MemoryUsage {
+                used_mib: 4096,
+                total_mib: 16384,
+                percent: 25,
+            })
+        );
+    }
+
+    #[test]
+    fn read_hwmon_temperature_parses_k10temp_millidegrees() -> Result<(), CoreError> {
+        let dir = tempdir().map_err(|source| CoreError::Io {
+            path: std::path::PathBuf::from("tempdir"),
+            source,
+        })?;
+        let hwmon0 = dir.path().join("hwmon0");
+        write_atomic(&hwmon0.join("name"), b"k10temp\n")?;
+        write_atomic(&hwmon0.join("temp1_input"), b"54300\n")?;
+        assert_eq!(read_hwmon_temperature_c(dir.path(), &["k10temp"]), Some(54));
+        Ok(())
+    }
+
+    #[test]
+    fn compute_disk_percent_calculates_used_ratio() {
+        assert_eq!(compute_disk_percent(1000, 250), Some(75));
+    }
+
+    #[test]
+    fn parse_proc_net_dev_ignores_loopback_and_sums_non_loopback() {
+        let sample = "\
+Inter-|   Receive                                                |  Transmit
+ face |bytes    packets errs drop fifo frame compressed multicast|bytes    packets errs drop fifo colls carrier compressed
+    lo: 9999999     100    0    0    0     0          0         0  9999999     100    0    0    0     0       0          0
+ wlan0:  204800     200    0    0    0     0          0         0   102400     150    0    0    0     0       0          0
+";
+        let parsed = parse_proc_net_dev(sample);
+        assert_eq!(
+            parsed,
+            Some(NetCounters {
+                rx_bytes: 204_800,
+                tx_bytes: 102_400,
+                state: aether_protocol::NetworkConnectionState::Connected,
+            })
+        );
+    }
+
+    #[test]
+    fn compute_net_kib_per_sec_returns_exact_delta_rate() {
+        let prev = NetCounters {
+            rx_bytes: 1024 * 100,
+            tx_bytes: 1024 * 50,
+            state: aether_protocol::NetworkConnectionState::Connected,
+        };
+        let curr = NetCounters {
+            rx_bytes: 1024 * 300,
+            tx_bytes: 1024 * 110,
+            state: aether_protocol::NetworkConnectionState::Connected,
+        };
+        assert_eq!(compute_net_kib_per_sec(prev, curr, 2000), (100, 30));
+    }
+
+    #[test]
+    fn safe_pet_patrol_lane_never_overlaps_centered_dock() {
+        let lane = compute_safe_pet_patrol_lane(PatrolLaneBounds {
+            screen_width: 1920.0,
+            screen_height: 1080.0,
+            pet_size: 86.0,
+            safe_left: 28.0,
+            safe_right: 28.0,
+            safe_bottom: 92.0,
+            dock_width: 420.0,
+            dock_visible: aether_protocol::WidgetToggle::Enabled,
+        });
+        let dock_right_edge = (1920.0 * 0.5) + (420.0 * 0.5);
+        assert!(lane.min_x > dock_right_edge && lane.max_x > lane.min_x);
+    }
+
+    #[test]
+    fn synthesize_wav_bytes_emits_valid_riff_wave_header() {
+        let wav = synthesize_wav_bytes(aether_protocol::SystemSoundEvent::VolumeTick);
+        assert!(wav.len() > 44 && &wav[0..4] == b"RIFF" && &wav[8..12] == b"WAVE");
+    }
+
+    #[test]
+    fn evaluate_sound_playback_suppresses_under_do_not_disturb() {
+        let decision = evaluate_sound_playback(
+            aether_protocol::SoundEffectsMode::Enabled,
+            aether_protocol::NotificationMode::DoNotDisturb,
+            aether_protocol::GameModeState::Inactive,
+        );
+        assert_eq!(decision, SoundPlaybackDecision::Suppressed);
+    }
+
+    #[test]
+    fn evaluate_sound_playback_suppresses_when_muted() {
+        let decision = evaluate_sound_playback(
+            aether_protocol::SoundEffectsMode::Muted,
+            aether_protocol::NotificationMode::Normal,
+            aether_protocol::GameModeState::Inactive,
+        );
+        assert_eq!(decision, SoundPlaybackDecision::Suppressed);
+    }
+
+    #[test]
+    fn sync_app_integrations_backs_up_preexisting_regular_file() -> Result<(), CoreError> {
+        let dir = tempdir().map_err(|source| CoreError::Io {
+            path: std::path::PathBuf::from("tempdir"),
+            source,
+        })?;
+        let config_home = dir.path().join("config");
+        let xdg = XdgPaths::from_roots(dir.path().join("state"), dir.path().join("cache"));
+        let existing_gtk = config_home.join("gtk-3.0").join("gtk.css");
+        write_atomic(&existing_gtk, b"/* user custom css */")?;
+
+        let _ = sync_app_integrations_in(&config_home, &xdg, "")?;
+        let backup = config_home.join("gtk-3.0").join("gtk.css.aether.bak");
+        assert!(backup.is_file());
+        Ok(())
+    }
+
+    #[test]
+    fn sync_app_integrations_never_creates_dirs_for_uninstalled_apps() -> Result<(), CoreError> {
+        let dir = tempdir().map_err(|source| CoreError::Io {
+            path: std::path::PathBuf::from("tempdir"),
+            source,
+        })?;
+        let config_home = dir.path().join("config");
+        let xdg = XdgPaths::from_roots(dir.path().join("state"), dir.path().join("cache"));
+
+        let entries = sync_app_integrations_in(&config_home, &xdg, "")?;
+        let kitty_entry = entries
+            .iter()
+            .find(|e| e.target == aether_protocol::AppIntegrationTarget::Kitty);
+        assert!(
+            kitty_entry
+                .is_some_and(|e| e.presence == aether_protocol::IntegrationPresence::NotInstalled)
+                && !config_home.join("kitty").exists()
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn sync_app_integrations_links_detected_app_from_path_idempotently() -> Result<(), CoreError> {
+        let dir = tempdir().map_err(|source| CoreError::Io {
+            path: std::path::PathBuf::from("tempdir"),
+            source,
+        })?;
+        let config_home = dir.path().join("config");
+        let fake_bin = dir.path().join("bin");
+        write_atomic(&fake_bin.join("kitty"), b"#!/bin/sh\n")?;
+        let xdg = XdgPaths::from_roots(dir.path().join("state"), dir.path().join("cache"));
+        let path_env = fake_bin.to_string_lossy().into_owned();
+
+        let _ = sync_app_integrations_in(&config_home, &xdg, &path_env)?;
+        let second = sync_app_integrations_in(&config_home, &xdg, &path_env)?;
+        let kitty = second
+            .iter()
+            .find(|e| e.target == aether_protocol::AppIntegrationTarget::Kitty);
+        assert_eq!(
+            kitty.map(|e| e.presence),
+            Some(aether_protocol::IntegrationPresence::InstalledAndLinked)
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn pet_patrol_engine_bounces_off_right_edge_and_flips_direction() -> Result<(), CoreError> {
+        let mut engine = PetPatrolEngine::new(0.95, aether_protocol::FacingDirection::Right);
+        let speed = aether_protocol::PetSpeed::new(100)?;
+        let state = engine.step(1.0, speed, 1000.0);
+        assert!(
+            state.direction == aether_protocol::FacingDirection::Left
+                && (state.normalized_x - 0.95).abs() < 1e-6
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn pet_patrol_engine_bounces_off_left_edge_and_flips_direction() -> Result<(), CoreError> {
+        let mut engine = PetPatrolEngine::new(0.05, aether_protocol::FacingDirection::Left);
+        let speed = aether_protocol::PetSpeed::new(100)?;
+        let state = engine.step(1.0, speed, 1000.0);
+        assert!(
+            state.direction == aether_protocol::FacingDirection::Right
+                && (state.normalized_x - 0.05).abs() < 1e-6
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn desktop_widgets_auto_suspend_during_active_game_mode() {
+        let cfg = aether_protocol::DesktopWidgetsConfig::default();
+        let state = evaluate_widgets_runtime_state(
+            &cfg,
+            aether_protocol::GameModeState::Active,
+            aether_protocol::PerformanceProfile::Performance,
+            aether_protocol::WidgetToggle::Disabled,
+        );
+        assert_eq!(
+            state,
+            aether_protocol::DesktopWidgetsSuspendReason::SuspendedByGameMode
+        );
+    }
+
+    #[test]
+    fn desktop_widgets_suspend_under_power_saver_eco_mode() {
+        let cfg = aether_protocol::DesktopWidgetsConfig::default();
+        let state = evaluate_widgets_runtime_state(
+            &cfg,
+            aether_protocol::GameModeState::Inactive,
+            aether_protocol::PerformanceProfile::PowerSaver,
+            aether_protocol::WidgetToggle::Disabled,
+        );
+        assert_eq!(
+            state,
+            aether_protocol::DesktopWidgetsSuspendReason::SuspendedByEcoMode
+        );
+    }
+
+    #[test]
+    fn desktop_widgets_report_disabled_by_user_when_master_toggle_off() {
+        let cfg = aether_protocol::DesktopWidgetsConfig {
+            enabled: aether_protocol::WidgetToggle::Disabled,
+            ..aether_protocol::DesktopWidgetsConfig::default()
+        };
+        let state = evaluate_widgets_runtime_state(
+            &cfg,
+            aether_protocol::GameModeState::Inactive,
+            aether_protocol::PerformanceProfile::Balanced,
+            aether_protocol::WidgetToggle::Disabled,
+        );
+        assert_eq!(
+            state,
+            aether_protocol::DesktopWidgetsSuspendReason::DisabledByUser
+        );
+    }
+
+    #[test]
+    fn resolve_effective_pet_uses_theme_default_when_present_on_disk() -> Result<(), CoreError> {
+        let dir = tempdir().map_err(|source| CoreError::Io {
+            path: std::path::PathBuf::from("tempdir"),
+            source,
+        })?;
+        let themes_root = dir.path().join("themes");
+        let theme_id = aether_protocol::ThemeId::new("evergreen")?;
+        let pet_file = themes_root
+            .join("evergreen")
+            .join("pets")
+            .join("forest_spirit.webp");
+        write_atomic(&pet_file, b"RIFFWEBP")?;
+
+        let rel = aether_protocol::PetAssetPath::new("pets/forest_spirit.webp")?;
+        let resolved = resolve_effective_pet_asset(
+            &aether_protocol::PetAssetSource::ThemeDefault,
+            &themes_root,
+            &theme_id,
+            Some(&rel),
+        );
+        assert_eq!(resolved, Some(pet_file.to_string_lossy().into_owned()));
+        Ok(())
+    }
+
+    #[test]
+    fn resolve_effective_pet_preserves_custom_override_across_themes() -> Result<(), CoreError> {
+        let dir = tempdir().map_err(|source| CoreError::Io {
+            path: std::path::PathBuf::from("tempdir"),
+            source,
+        })?;
+        let theme_id = aether_protocol::ThemeId::new("nordic-pine")?;
+        let theme_pet = aether_protocol::PetAssetPath::new("pets/wolf.gif")?;
+        let custom = aether_protocol::PetAssetPath::new("/home/lesorius/custom.webp")?;
+
+        let resolved = resolve_effective_pet_asset(
+            &aether_protocol::PetAssetSource::CustomOverride(custom),
+            dir.path(),
+            &theme_id,
+            Some(&theme_pet),
+        );
+        assert_eq!(resolved.as_deref(), Some("/home/lesorius/custom.webp"));
+        Ok(())
+    }
+
+    #[test]
+    fn resolve_widget_appearance_follows_theme_profile_under_theme_default() -> Result<(), CoreError>
+    {
+        let cfg = aether_protocol::DesktopWidgetsConfig::default();
+        let profile = aether_protocol::ThemeWidgetsProfile {
+            surface_style: aether_protocol::WidgetSurfaceStyle::FrostedMinimal,
+            gauge_style: aether_protocol::WidgetGaugeStyle::CompactNumeric,
+            default_quote: Some(aether_protocol::ClockQuote::new("Respira profundo.")?),
+            accent_glow: aether_protocol::WidgetGlowLevel::Vivid,
+            visualizer_style: aether_protocol::VisualizerStyle::ThemeDefault,
+        };
+        let resolved = resolve_effective_widget_appearance(&cfg, Some(&profile));
+        assert_eq!(
+            resolved.surface_style,
+            aether_protocol::WidgetSurfaceStyle::FrostedMinimal
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn resolve_widget_appearance_preserves_custom_override_across_themes() {
+        let cfg = aether_protocol::DesktopWidgetsConfig {
+            style_source: aether_protocol::WidgetStyleSource::CustomOverride {
+                surface_style: aether_protocol::WidgetSurfaceStyle::TechnicalFrame,
+                gauge_style: aether_protocol::WidgetGaugeStyle::LinearBar,
+                accent_glow: aether_protocol::WidgetGlowLevel::None,
+            },
+            ..aether_protocol::DesktopWidgetsConfig::default()
+        };
+        let profile = aether_protocol::ThemeWidgetsProfile {
+            surface_style: aether_protocol::WidgetSurfaceStyle::FrostedMinimal,
+            gauge_style: aether_protocol::WidgetGaugeStyle::RadialArc,
+            default_quote: None,
+            accent_glow: aether_protocol::WidgetGlowLevel::Vivid,
+            visualizer_style: aether_protocol::VisualizerStyle::ThemeDefault,
+        };
+        let resolved = resolve_effective_widget_appearance(&cfg, Some(&profile));
+        assert_eq!(
+            resolved.gauge_style,
+            aether_protocol::WidgetGaugeStyle::LinearBar
+        );
+    }
+
+    proptest! {
+        #![proptest_config(ProptestConfig::with_cases(1000))]
+
+        #[test]
+        fn proptest_dark_mode_palettes_always_meet_apca_thresholds(
+            lightness in 0.0f64..=1.0,
+            chroma in 0.0f64..=0.35,
+            hue in 0.0f64..360.0,
+        ) {
+            let seed = OklchColor::new(lightness, chroma, hue);
+            let palette = derive_palette_from_seed(seed, ThemeMode::Dark);
+            prop_assert!(palette.is_ok());
+            if let Ok(palette) = palette {
+                let bg = hex_to_rgb(&palette.syntax.background);
+                let fg = hex_to_rgb(&palette.syntax.foreground);
+                let kw = hex_to_rgb(&palette.syntax.keyword);
+                let fn_tok = hex_to_rgb(&palette.syntax.function);
+                let str_tok = hex_to_rgb(&palette.syntax.string);
+                let const_tok = hex_to_rgb(&palette.syntax.constant);
+                let comment = hex_to_rgb(&palette.syntax.comment);
+                let ty = hex_to_rgb(&palette.syntax.type_name);
+                if let (Ok(bg), Ok(fg), Ok(kw), Ok(fn_tok), Ok(str_tok), Ok(const_tok), Ok(comment), Ok(ty)) =
+                    (bg, fg, kw, fn_tok, str_tok, const_tok, comment, ty)
+                {
+                    let all_pass = ApcaContrast::calculate(fg, bg).meets_base_text_threshold()
+                        && [kw, fn_tok, str_tok, const_tok, comment, ty]
+                            .into_iter()
+                            .all(|tok| ApcaContrast::calculate(tok, bg).meets_syntax_threshold());
+                    prop_assert!(all_pass);
+                }
+            }
+        }
+
+        #[test]
+        fn proptest_light_mode_palettes_always_meet_apca_thresholds(
+            lightness in 0.0f64..=1.0,
+            chroma in 0.0f64..=0.35,
+            hue in 0.0f64..360.0,
+        ) {
+            let seed = OklchColor::new(lightness, chroma, hue);
+            let palette = derive_palette_from_seed(seed, ThemeMode::Light);
+            prop_assert!(palette.is_ok());
+            if let Ok(palette) = palette {
+                let bg = hex_to_rgb(&palette.syntax.background);
+                let fg = hex_to_rgb(&palette.syntax.foreground);
+                let kw = hex_to_rgb(&palette.syntax.keyword);
+                let fn_tok = hex_to_rgb(&palette.syntax.function);
+                let str_tok = hex_to_rgb(&palette.syntax.string);
+                let const_tok = hex_to_rgb(&palette.syntax.constant);
+                let comment = hex_to_rgb(&palette.syntax.comment);
+                let ty = hex_to_rgb(&palette.syntax.type_name);
+                if let (Ok(bg), Ok(fg), Ok(kw), Ok(fn_tok), Ok(str_tok), Ok(const_tok), Ok(comment), Ok(ty)) =
+                    (bg, fg, kw, fn_tok, str_tok, const_tok, comment, ty)
+                {
+                    let all_pass = ApcaContrast::calculate(fg, bg).meets_base_text_threshold()
+                        && [kw, fn_tok, str_tok, const_tok, comment, ty]
+                            .into_iter()
+                            .all(|tok| ApcaContrast::calculate(tok, bg).meets_syntax_threshold());
+                    prop_assert!(all_pass);
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn classify_wallpaper_file_detects_animated_webp_via_anim_chunk() -> Result<(), CoreError> {
+        let dir = tempdir().map_err(|source| CoreError::Io {
+            path: std::path::PathBuf::from("tempdir"),
+            source,
+        })?;
+        let webp_path = dir.path().join("08_lluvia_bosque_loop.webp");
+        let mut bytes = Vec::from(*b"RIFF\x24\x00\x00\x00WEBPVP8X");
+        bytes.extend_from_slice(&[0u8; 10]);
+        bytes.extend_from_slice(b"ANIM");
+        bytes.extend_from_slice(&[0u8; 8]);
+        write_atomic(&webp_path, &bytes)?;
+        assert_eq!(
+            classify_wallpaper_file(&webp_path),
+            aether_protocol::WallpaperKind::AnimatedWebp
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn classify_wallpaper_file_treats_static_webp_without_anim_chunk_as_static()
+    -> Result<(), CoreError> {
+        let dir = tempdir().map_err(|source| CoreError::Io {
+            path: std::path::PathBuf::from("tempdir"),
+            source,
+        })?;
+        let webp_path = dir.path().join("still.webp");
+        let bytes = b"RIFF\x18\x00\x00\x00WEBPVP8 \x0c\x00\x00\x00\x00\x00\x00\x00";
+        write_atomic(&webp_path, bytes)?;
+        assert_eq!(
+            classify_wallpaper_file(&webp_path),
+            aether_protocol::WallpaperKind::Static
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn classify_wallpaper_file_detects_webm_and_mp4_as_video() -> Result<(), CoreError> {
+        let dir = tempdir().map_err(|source| CoreError::Io {
+            path: std::path::PathBuf::from("tempdir"),
+            source,
+        })?;
+        let webm_path = dir.path().join("01_loop.webm");
+        write_atomic(
+            &webm_path,
+            &[0x1a, 0x45, 0xdf, 0xa3, 0x9f, 0x42, 0x86, 0x81],
+        )?;
+        assert_eq!(
+            classify_wallpaper_file(&webm_path),
+            aether_protocol::WallpaperKind::Video
+        );
+
+        let mp4_path = dir.path().join("02_loop.mp4");
+        write_atomic(&mp4_path, b"\x00\x00\x00\x18ftypisom\x00\x00\x02\x00")?;
+        assert_eq!(
+            classify_wallpaper_file(&mp4_path),
+            aether_protocol::WallpaperKind::Video
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn hybrid_palette_derives_apca_safe_secondary_and_tertiary_for_all_harmonies()
+    -> Result<(), CoreError> {
+        let seed = OklchColor::new(0.62, 0.14, 290.0);
+        for harmony in [
+            aether_protocol::PaletteHarmony::Monochrome,
+            aether_protocol::PaletteHarmony::Analogous,
+            aether_protocol::PaletteHarmony::Complementary,
+            aether_protocol::PaletteHarmony::Triadic,
+        ] {
+            let overrides = aether_protocol::PaletteOverrides {
+                harmony,
+                ..Default::default()
+            };
+            let palette = derive_palette_with_overrides(seed, ThemeMode::Dark, Some(&overrides))?;
+            let surface = hex_to_rgb(&palette.material.surface)?;
+            let secondary = hex_to_rgb(&palette.material.secondary)?;
+            let tertiary = hex_to_rgb(&palette.material.tertiary)?;
+            assert!(ApcaContrast::calculate(secondary, surface).meets_syntax_threshold());
+            assert!(ApcaContrast::calculate(tertiary, surface).meets_syntax_threshold());
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn hybrid_palette_preserves_explicit_apca_safe_secondary_and_tertiary() -> Result<(), CoreError>
+    {
+        let overrides = aether_protocol::PaletteOverrides {
+            seed: Some(HexColor::new("#a855f7")?),
+            primary: Some(HexColor::new("#c084fc")?),
+            secondary: Some(HexColor::new("#38bdf8")?),
+            tertiary: Some(HexColor::new("#f472b6")?),
+            surface: Some(HexColor::new("#0f0b18")?),
+            accents: None,
+            harmony: aether_protocol::PaletteHarmony::Triadic,
+        };
+        let palette = derive_palette_with_overrides(
+            OklchColor::new(0.62, 0.14, 290.0),
+            ThemeMode::Dark,
+            Some(&overrides),
+        )?;
+        assert_eq!(palette.material.surface.as_str(), "#0f0b18");
+        assert_eq!(palette.material.secondary.as_str(), "#38bdf8");
+        assert_eq!(
+            palette.material.accent_mode,
+            aether_protocol::AccentMode::Hybrid
+        );
+        assert_eq!(palette.material.accent_slots.len(), 12);
+        let surface = hex_to_rgb(&palette.material.surface)?;
+        let tertiary = hex_to_rgb(&palette.material.tertiary)?;
+        assert!(ApcaContrast::calculate(tertiary, surface).meets_syntax_threshold());
+        Ok(())
+    }
+
+    #[test]
+    fn mono_theme_evergreen_preserves_mono_mode_and_12_slots() -> Result<(), CoreError> {
+        let overrides = aether_protocol::PaletteOverrides {
+            seed: Some(HexColor::new("#34d399")?),
+            primary: Some(HexColor::new("#34d399")?),
+            secondary: None,
+            tertiary: None,
+            surface: None,
+            accents: None,
+            harmony: aether_protocol::PaletteHarmony::Analogous,
+        };
+        let palette = derive_palette_with_overrides(
+            OklchColor::new(0.74, 0.14, 160.0),
+            ThemeMode::Dark,
+            Some(&overrides),
+        )?;
+        assert_eq!(
+            palette.material.accent_mode,
+            aether_protocol::AccentMode::Mono
+        );
+        assert_eq!(palette.material.accent_count, 1);
+        assert_eq!(palette.material.accent_slots.len(), 12);
+        assert_eq!(palette.material.accent_text_slots.len(), 12);
+        Ok(())
+    }
+
+    #[test]
+    fn multihybrid_five_and_twelve_accents_guarantee_apca_text_slots() -> Result<(), CoreError> {
+        let five_hex = ["#ef4444", "#f59e0b", "#10b981", "#3b82f6", "#a855f7"];
+        let five: Vec<HexColor> = five_hex
+            .iter()
+            .map(|h| HexColor::new(*h))
+            .collect::<Result<_, _>>()?;
+        let ov5 = aether_protocol::PaletteOverrides {
+            seed: Some(HexColor::new("#ef4444")?),
+            surface: Some(HexColor::new("#100d14")?),
+            accents: Some(five),
+            harmony: aether_protocol::PaletteHarmony::Spectrum,
+            ..Default::default()
+        };
+        let pal5 = derive_palette_with_overrides(
+            OklchColor::new(0.65, 0.16, 25.0),
+            ThemeMode::Dark,
+            Some(&ov5),
+        )?;
+        assert_eq!(
+            pal5.material.accent_mode,
+            aether_protocol::AccentMode::Multihybrid
+        );
+        assert_eq!(pal5.material.accent_count, 5);
+        assert_eq!(pal5.material.accent_slots.len(), 12);
+        let surf5 = hex_to_rgb(&pal5.material.surface)?;
+        for txt in &pal5.material.accent_text_slots {
+            assert!(ApcaContrast::calculate(hex_to_rgb(txt)?, surf5).meets_syntax_threshold());
+        }
+
+        let twelve_hex = [
+            "#ef4444", "#f97316", "#f59e0b", "#eab308", "#84cc16", "#22c55e", "#10b981", "#14b8a6",
+            "#06b6d4", "#3b82f6", "#6366f1", "#a855f7",
+        ];
+        let twelve: Vec<HexColor> = twelve_hex
+            .iter()
+            .map(|h| HexColor::new(*h))
+            .collect::<Result<_, _>>()?;
+        let ov12 = aether_protocol::PaletteOverrides {
+            seed: Some(HexColor::new("#ef4444")?),
+            surface: Some(HexColor::new("#f8fafc")?),
+            accents: Some(twelve),
+            harmony: aether_protocol::PaletteHarmony::Multihybrid,
+            ..Default::default()
+        };
+        let pal12 = derive_palette_with_overrides(
+            OklchColor::new(0.55, 0.16, 25.0),
+            ThemeMode::Light,
+            Some(&ov12),
+        )?;
+        assert_eq!(
+            pal12.material.accent_mode,
+            aether_protocol::AccentMode::Multihybrid
+        );
+        assert_eq!(pal12.material.accent_count, 12);
+        assert_eq!(pal12.material.accent_slots.len(), 12);
+        let surf12 = hex_to_rgb(&pal12.material.surface)?;
+        for txt in &pal12.material.accent_text_slots {
+            assert!(ApcaContrast::calculate(hex_to_rgb(txt)?, surf12).meets_syntax_threshold());
+        }
+        Ok(())
+    }
+}

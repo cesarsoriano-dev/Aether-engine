@@ -1,0 +1,33 @@
+[package]
+name = "aether-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+description = "Pure deterministic core for Aether Engine v2.1: OKLCH/APCA color engine, SIMD media pipeline with BLAKE3 cache, and POSIX atomic storage"
+
+[dependencies]
+aether-protocol.workspace = true
+blake3.workspace = true
+fast_image_resize.workspace = true
+image.workspace = true
+minijinja.workspace = true
+png.workspace = true
+rustix.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+tar.workspace = true
+thiserror.workspace = true
+zstd.workspace = true
+zune-jpeg.workspace = true
+
+[dev-dependencies]
+insta.workspace = true
+proptest.workspace = true
+tempfile.workspace = true
+
+[lints]
+workspace = true

@@ -1,0 +1,4 @@
+name = gameboy-sage
+description = 8-bit Game Boy DMG olive-sage monochrome light-mode cursor (#4A6B3E & #8BAC0F) for Aether Engine gameboy-sage theme
+version = 1.0
+cursors_directory = hyprcursors

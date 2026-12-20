@@ -1,0 +1,50 @@
+{
+  "schema_version": 2,
+  "id": "glacial",
+  "name": "Glacial",
+  "author": "cesarsoriano-dev",
+  "version": "1.1.0",
+  "mode": "light",
+  "color_strategy": "oklch_apca",
+  "default_wallpaper": "wallpapers/01_catedral_hielo.webp",
+  "palette_overrides": {
+    "seed": "#0284c7",
+    "primary": "#0369a1",
+    "secondary": "#0891b2",
+    "tertiary": "#4f46e5",
+    "surface": "#eff6ff",
+    "harmony": "analogous"
+  },
+  "geometry": {
+    "rounding": 16,
+    "border_size": 2,
+    "gaps_in": 6,
+    "gaps_out": 12
+  },
+  "physics": {
+    "bezier": [
+      0.05,
+      0.9,
+      0.1,
+      1.05
+    ],
+    "duration_ms": 350
+  },
+  "effects": {
+    "blur_enabled": true,
+    "blur_size": 8,
+    "blur_passes": 3
+  },
+  "fetch": {
+    "asset": "fetch/glacial_fetch.webp",
+    "loop_mode": "once_or_loop"
+  },
+  "default_pet": "pets/glacial_pet.webp",
+  "widgets": {
+    "surface_style": "luminous_glass",
+    "gauge_style": "radial_arc",
+    "default_quote": "Claridad absoluta en cada cristal — Glacial.",
+    "accent_glow": "vivid"
+  },
+  "default_cursor": "glacial"
+}

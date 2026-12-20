@@ -1,0 +1,8 @@
+[Desktop Entry]
+Name=Aether Theme URI Handler
+Comment=Install verified Aether Engine themes via aether://
+Exec=aetherctl theme install %u --sha256 ""
+Type=Application
+Terminal=true
+NoDisplay=true
+MimeType=x-scheme-handler/aether;

@@ -1,0 +1,4 @@
+name = clockwork-brass
+description = Steampunk horology & glowing Nixie cursor in brushed brass (#D97706) & incandescent orange (#F97316) for Aether Engine clockwork-brass theme
+version = 1.0
+cursors_directory = hyprcursors

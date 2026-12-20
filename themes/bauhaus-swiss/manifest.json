@@ -1,0 +1,44 @@
+{
+  "schema_version": 2,
+  "id": "bauhaus-swiss",
+  "name": "Bauhaus Swiss",
+  "author": "cesarsoriano-dev",
+  "version": "1.0.0",
+  "mode": "light",
+  "color_strategy": "oklch_apca",
+  "default_wallpaper": "wallpapers/01_swiss_grid_primary_composition.webp",
+  "palette_overrides": {
+    "seed": "#f8f7f4",
+    "primary": "#f8f7f4",
+    "secondary": "#111827",
+    "tertiary": "#dc2626"
+  },
+  "geometry": {
+    "rounding": 16,
+    "border_size": 2,
+    "gaps_in": 6,
+    "gaps_out": 12
+  },
+  "physics": {
+    "bezier": [
+      0.05,
+      0.9,
+      0.1,
+      1.05
+    ],
+    "duration_ms": 350
+  },
+  "effects": {
+    "blur_enabled": true,
+    "blur_size": 8,
+    "blur_passes": 3
+  },
+  "widgets": {
+    "surface_style": "luminous_glass",
+    "gauge_style": "radial_arc",
+    "default_quote": "Sigue avanzando.",
+    "accent_glow": "subtle"
+  },
+  "default_pet": "pets/bauhaus-swiss_pet.webp",
+  "default_cursor": "bauhaus-swiss"
+}
