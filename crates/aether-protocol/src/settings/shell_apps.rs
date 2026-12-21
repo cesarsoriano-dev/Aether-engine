@@ -165,6 +165,53 @@ impl FromStr for MotionPreference {
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
+pub enum WallpaperTransition {
+    #[default]
+    Auto,
+    CrossfadeOrganic,
+    RadialMist,
+    PrismaticWipe,
+    GlacialFracture,
+    PixelDissolve,
+    EclipseIris,
+}
+
+impl WallpaperTransition {
+    #[must_use]
+    pub const fn as_shader_name(self) -> Option<&'static str> {
+        match self {
+            Self::Auto => None,
+            Self::CrossfadeOrganic => Some("crossfade_organic"),
+            Self::RadialMist => Some("radial_mist"),
+            Self::PrismaticWipe => Some("prismatic_wipe"),
+            Self::GlacialFracture => Some("glacial_fracture"),
+            Self::PixelDissolve => Some("pixel_dissolve"),
+            Self::EclipseIris => Some("eclipse_iris"),
+        }
+    }
+}
+
+impl FromStr for WallpaperTransition {
+    type Err = ProtocolError;
+
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        match s.trim().to_ascii_lowercase().as_str() {
+            "auto" => Ok(Self::Auto),
+            "crossfade_organic" | "crossfade" | "organic" | "smooth_dissolve" => {
+                Ok(Self::CrossfadeOrganic)
+            }
+            "radial_mist" | "radial" | "mist" => Ok(Self::RadialMist),
+            "prismatic_wipe" | "prismatic" | "wipe" => Ok(Self::PrismaticWipe),
+            "glacial_fracture" | "glacial" | "fracture" => Ok(Self::GlacialFracture),
+            "pixel_dissolve" | "pixel" | "bayer" => Ok(Self::PixelDissolve),
+            "eclipse_iris" | "eclipse" | "iris" => Ok(Self::EclipseIris),
+            other => Err(ProtocolError::InvalidWallpaperTransition(other.to_owned())),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
 pub enum GameModeState {
     #[default]
     Inactive,

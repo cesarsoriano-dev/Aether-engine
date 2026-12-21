@@ -24,12 +24,15 @@ Singleton {
 
     property alias activeTheme: themeStore.activeTheme
     property alias themeMode: themeStore.themeMode
-    property alias surfaceColor: themeStore.surfaceColor
-    property alias surfaceContainerColor: themeStore.surfaceContainerColor
-    property alias textColor: themeStore.textColor
-    property alias accentColor: themeStore.accentColor
-    property alias secondaryColor: themeStore.secondaryColor
-    property alias tertiaryColor: themeStore.tertiaryColor
+    property alias renderingStyle: themeStore.renderingStyle
+    readonly property alias isPixelArtTheme: themeStore.isPixelArtTheme
+    readonly property alias effectiveRounding: themeStore.effectiveRounding
+    readonly property alias surfaceColor: themeStore.surfaceColor
+    readonly property alias surfaceContainerColor: themeStore.surfaceContainerColor
+    readonly property alias textColor: themeStore.textColor
+    readonly property alias accentColor: themeStore.accentColor
+    readonly property alias secondaryColor: themeStore.secondaryColor
+    readonly property alias tertiaryColor: themeStore.tertiaryColor
     property alias paletteHarmony: themeStore.paletteHarmony
     property alias accentPalette: themeStore.accentPalette
     property alias accentSlots: themeStore.accentSlots
@@ -79,6 +82,7 @@ Singleton {
     property alias availableCursorThemes: themeStore.availableCursorThemes
     property alias wallpaperTransitionShader: themeStore.wallpaperTransitionShader
     property alias wallpaperTransitionMode: themeStore.wallpaperTransitionMode
+    readonly property alias transitionPreviewNonce: themeStore.transitionPreviewNonce
     property alias resolvedPetAsset: themeStore.resolvedPetAsset
     property alias resolvedFetchAsset: themeStore.resolvedFetchAsset
     readonly property alias activeWallpaperThumb: themeStore.activeWallpaperThumb
@@ -220,6 +224,7 @@ Singleton {
     function toFileUrl(rawPath) { return themeStore.toFileUrl(rawPath) }
     function resolveWallpaperUrl(entry) { return themeStore.resolveWallpaperUrl(entry) }
     function setWallpaperTransitionMode(mode) { themeStore.setWallpaperTransitionMode(mode) }
+    function requestPreviewWallpaperTransition() { themeStore.requestPreviewWallpaperTransition() }
     function requestApplyTheme(themeId) { themeStore.requestApplyTheme(themeId) }
     function requestNextWallpaper(monitorName) { themeStore.requestNextWallpaper(monitorName) }
     function requestSetWallpaper(monitorName, relativePath) { themeStore.requestSetWallpaper(monitorName, relativePath) }
@@ -353,6 +358,8 @@ Singleton {
 
     ThemeStore {
         id: themeStore
+        motionDurationMs: systemStore.effectiveMotionMs
+        ecoMode: systemStore.ecoMode
         sendCommandFn: function (cmd) { ipcTransport.sendCommand(cmd) }
         requestSnapshotFn: function () { ipcTransport.requestFullSnapshot() }
         clearErrorFn: function () { systemStore.clearError() }

@@ -84,6 +84,14 @@
     "physics": {
       "$ref": "#/definitions/PhysicsConfig"
     },
+    "rendering_style": {
+      "default": "standard",
+      "allOf": [
+        {
+          "$ref": "#/definitions/RenderingStyle"
+        }
+      ]
+    },
     "schema_version": {
       "type": "integer",
       "format": "uint32",
@@ -344,6 +352,14 @@
         }
       },
       "additionalProperties": false
+    },
+    "RenderingStyle": {
+      "description": "Rendering aesthetic hint for wallpaper scaling, geometry sharpness, and default shader.",
+      "type": "string",
+      "enum": [
+        "standard",
+        "pixel_art"
+      ]
     },
     "SafeRelativePath": {
       "description": "Validated relative asset path guaranteed to be free of path traversal (`..`), absolute roots, backslashes, or control characters.",

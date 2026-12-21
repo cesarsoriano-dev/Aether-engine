@@ -26,7 +26,8 @@ pub use color::{
     ApcaContrast, COLOR_SAMPLE_SIDE, HarmonicAccentSlots, MIN_APCA_BASE_TEXT,
     MIN_APCA_SYNTAX_TOKEN, MaterialTokens, OklchColor, RgbColor, SyntaxPalette, ThemePalette,
     build_harmonic_accent_slots, derive_palette_from_seed, derive_palette_with_overrides,
-    ensure_apca_contrast, extract_palette_from_rgb, quantize_dominant_oklch,
+    ensure_apca_contrast, extract_palette_from_rgb, interpolate_oklch, interpolate_rgb_oklch,
+    quantize_dominant_oklch,
 };
 pub use desktop_widgets::{
     MAX_PET_ASSET_BYTES, PatrolLaneBounds, PetPatrolEngine, PetPatrolLane, PetPatrolState,

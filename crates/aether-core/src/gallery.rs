@@ -278,11 +278,14 @@ fn inspect_theme_directory(entry: &fs::DirEntry, xdg: &XdgPaths) -> Option<Theme
     )
     .ok();
 
+    let rendering_style = manifest.effective_rendering_style();
+
     Some(ThemeSummary {
         id: manifest.id,
         name: manifest.name,
         author: manifest.author,
         mode: manifest.mode,
+        rendering_style,
         default_wallpaper_thumb,
         primary_color: derived.as_ref().map(|p| p.material.primary.clone()),
         secondary_color: derived.as_ref().map(|p| p.material.secondary.clone()),

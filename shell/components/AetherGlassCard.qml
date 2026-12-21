@@ -39,9 +39,14 @@ Item {
         return AetherBridge.outline
     }
 
-    readonly property int effectiveRadius: card.surfaceVariant === "technical_frame"
-        ? Math.min(6, card.cardRadius)
-        : card.cardRadius
+    readonly property int effectiveRadius: {
+        if (AetherBridge.isPixelArtTheme) {
+            return Math.min(4, card.cardRadius)
+        }
+        return card.surfaceVariant === "technical_frame"
+            ? Math.min(6, card.cardRadius)
+            : card.cardRadius
+    }
     readonly property int effectiveBorderWidth: (card.active || card.surfaceVariant === "technical_frame") ? 2 : 1
     readonly property real borderGradientOpacity: {
         if (card.customBorderColor.a > 0.01) {
@@ -140,6 +145,8 @@ Item {
             fillMode: Image.PreserveAspectCrop
             asynchronous: true
             cache: false
+            smooth: !AetherBridge.isPixelArtTheme
+            mipmap: !AetherBridge.isPixelArtTheme
             opacity: card.ambientOpacity
         }
 

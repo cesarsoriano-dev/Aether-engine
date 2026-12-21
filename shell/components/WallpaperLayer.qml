@@ -1,8 +1,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
-import QtQuick.Shapes
-import QtQuick.Window
+import QtMultimedia
 import Quickshell
 import Quickshell.Wayland
 import "../bridge"
@@ -11,129 +10,173 @@ PanelWindow {
     id: wallpaperWindow
 
     required property var targetScreen
-    readonly property string monitorName: targetScreen ? targetScreen.name : ""
-    readonly property var wallpaperState: AetherBridge.wallpaperForMonitor(monitorName)
-    readonly property bool isPaused: AetherBridge.isMonitorPaused(monitorName)
-    readonly property bool shouldAnimate: !wallpaperWindow.isPaused
+
+    readonly property string monitorName: wallpaperWindow.targetScreen ? wallpaperWindow.targetScreen.name : ""
+    readonly property var wpEntry: AetherBridge.wallpaperForMonitor(wallpaperWindow.monitorName)
+    readonly property string wpKind: wallpaperWindow.wpEntry && wallpaperWindow.wpEntry.kind
+        ? String(wallpaperWindow.wpEntry.kind)
+        : "static"
+    readonly property string wpUrl: AetherBridge.resolveWallpaperUrl(wallpaperWindow.wpEntry)
+    readonly property bool isPaused: AetherBridge.ecoMode || AetherBridge.isMonitorPaused(wallpaperWindow.monitorName)
+    readonly property bool isPixelArtTheme: AetherBridge.isPixelArtTheme
+    readonly property bool isVideo: wallpaperWindow.wpKind === "video"
+    readonly property bool isAnimatedImage: wallpaperWindow.wpKind === "animated_webp" || wallpaperWindow.wpKind === "animated_gif"
+    readonly property string fallbackThumbUrl: {
+        const entry = wallpaperWindow.wpEntry
+        if (!entry || !Array.isArray(AetherBridge.availableWallpapers)) {
+            return ""
+        }
+        const targetPath = String(entry.path || "")
+        for (let i = 0; i < AetherBridge.availableWallpapers.length; i++) {
+            const item = AetherBridge.availableWallpapers[i]
+            if (item && String(item.path) === targetPath && item.thumbnail_path) {
+                return AetherBridge.toFileUrl(item.thumbnail_path)
+            }
+        }
+        return ""
+    }
+    readonly property string effectiveShaderName: {
+        const mode = String(AetherBridge.wallpaperTransitionMode || "auto")
+        const known = [
+            "crossfade_organic",
+            "radial_mist",
+            "prismatic_wipe",
+            "glacial_fracture",
+            "pixel_dissolve",
+            "eclipse_iris"
+        ]
+        if (known.indexOf(mode) >= 0) {
+            return mode
+        }
+        if (wallpaperWindow.isPixelArtTheme) {
+            return "pixel_dissolve"
+        }
+        const manifestShader = String(AetherBridge.wallpaperTransitionShader || "")
+        for (let i = 0; i < known.length; i++) {
+            if (manifestShader.indexOf(known[i]) >= 0) {
+                return known[i]
+            }
+        }
+        return "crossfade_organic"
+    }
+    readonly property url effectiveShaderUrl: Qt.resolvedUrl(
+        "../shaders/" + wallpaperWindow.effectiveShaderName + ".frag.qsb"
+    )
+    readonly property bool transitionsEnabled: !AetherBridge.ecoMode
         && !AetherBridge.gameModeActive
-        && !AetherBridge.ecoMode
+        && AetherBridge.effectiveMotionMs > 0
+    readonly property int effectiveTransitionDurationMs: !wallpaperWindow.transitionsEnabled
+        ? 0
+        : (AetherBridge.effectiveMotionMs <= 100 ? 290 : 580)
 
-    readonly property real pixelRatio: Math.max(1.0, Number(Screen.devicePixelRatio || 1.0))
-    readonly property bool isPixelArtTheme: {
-        const id = String(AetherBridge.activeTheme || "").toLowerCase()
-        return id.startsWith("pixel-") || id === "gameboy-sage" || id === "cyber-bit"
-    }
-    readonly property string activeSource: AetherBridge.resolveWallpaperUrl(wallpaperState)
-    readonly property string activeKind: wallpaperState && wallpaperState.kind
-        ? String(wallpaperState.kind)
-        : ""
-    readonly property int transitionMs: AetherBridge.effectiveMotionMs > 0
-        ? 350
-        : 0
-    readonly property bool useRadialMist: AetherBridge.wallpaperTransitionMode === "radial_mist"
-        || AetherBridge.wallpaperTransitionShader.length > 0
+    property string committedUrl: ""
+    property string committedKind: "static"
+    property string committedThumbUrl: ""
+    property bool transitionPending: false
+    property bool shaderTransitionActive: false
+    property bool previewBackdropActive: false
+    property real transitionProgress: 0.0
 
-    property string settledSource: ""
-    property string settledKind: ""
-    property bool waitingForFrontReady: false
-    property real mistProgress: 1.0
-
-    function isVideoAsset(kind, url) {
-        if (kind === "video") {
-            return true
-        }
-        const lower = String(url || "").toLowerCase()
-        return lower.endsWith(".webm") || lower.endsWith(".mp4")
-    }
-
-    function isAnimatedAsset(kind, url) {
-        if (kind === "animated_webp" || kind === "animated_gif") {
-            return true
-        }
-        if (kind === "static" || kind === "video") {
-            return false
-        }
-        const lower = String(url || "").toLowerCase()
-        return lower.endsWith(".webp") || lower.endsWith(".gif")
-    }
-
-    function commitImmediateTransition() {
+    function finishTransition() {
+        shaderTransitionAnim.stop()
         frameSettleTimer.stop()
-        revealAnim.stop()
-        wallpaperWindow.waitingForFrontReady = false
-        wallpaperWindow.mistProgress = 1.0
+        wallpaperWindow.transitionPending = false
+        wallpaperWindow.shaderTransitionActive = false
+        wallpaperWindow.previewBackdropActive = false
+        wallpaperWindow.transitionProgress = 0.0
         frontLayer.opacity = 1.0
-        frontLayer.scale = 1.0
-        backLayer.opacity = 1.0
-        backLayer.mediaSource = ""
-        backLayer.mediaKind = ""
+        backLayer.visible = false
+        backLayer.sourceUrl = ""
+        backLayer.wallpaperKind = "static"
+        backLayer.fallbackThumbUrl = ""
     }
 
-    function scheduleRevealAfterVramUpload() {
-        if (!wallpaperWindow.waitingForFrontReady || !frontLayer.isReady) {
+    function beginTransitionAnimation() {
+        if (!wallpaperWindow.transitionPending) {
             return
         }
-        wallpaperWindow.waitingForFrontReady = false
-        if (wallpaperWindow.transitionMs <= 0) {
-            wallpaperWindow.commitImmediateTransition()
+        if (!wallpaperWindow.transitionsEnabled || wallpaperWindow.effectiveTransitionDurationMs <= 0) {
+            wallpaperWindow.finishTransition()
             return
         }
-        frameSettleTimer.restart()
+        frontLayer.opacity = 1.0
+        wallpaperWindow.transitionProgress = 0.0
+        wallpaperWindow.shaderTransitionActive = true
+        shaderTransitionAnim.restart()
     }
 
-    function syncWallpaperBuffers() {
-        const nextUrl = wallpaperWindow.activeSource
-        const nextKind = wallpaperWindow.activeKind
+    function applyNextWallpaper(nextUrl, nextKind, nextThumb) {
         if (nextUrl.length === 0) {
             return
         }
-        if (nextUrl === wallpaperWindow.settledSource) {
-            if (nextKind !== wallpaperWindow.settledKind) {
-                wallpaperWindow.settledKind = nextKind
-                frontLayer.mediaKind = nextKind
-            }
+        if (nextUrl === wallpaperWindow.committedUrl && nextKind === wallpaperWindow.committedKind) {
             return
         }
 
+        const hadPrevious = wallpaperWindow.committedUrl.length > 0
+        const prevUrl = wallpaperWindow.committedUrl
+        const prevKind = wallpaperWindow.committedKind
+        const prevThumb = wallpaperWindow.committedThumbUrl
+
+        wallpaperWindow.committedUrl = nextUrl
+        wallpaperWindow.committedKind = nextKind
+        wallpaperWindow.committedThumbUrl = nextThumb
+
+        shaderTransitionAnim.stop()
         frameSettleTimer.stop()
-        revealAnim.stop()
-        if (wallpaperWindow.settledSource.length > 0 && wallpaperWindow.transitionMs > 0) {
-            backLayer.opacity = 1.0
-            backLayer.mediaKind = wallpaperWindow.settledKind
-            backLayer.mediaSource = wallpaperWindow.settledSource
-        } else {
-            backLayer.mediaSource = ""
-            backLayer.mediaKind = ""
-        }
+        wallpaperWindow.shaderTransitionActive = false
+        wallpaperWindow.previewBackdropActive = false
+        wallpaperWindow.transitionProgress = 0.0
 
-        wallpaperWindow.settledSource = nextUrl
-        wallpaperWindow.settledKind = nextKind
-
-        if (backLayer.mediaSource.length === 0 || wallpaperWindow.transitionMs <= 0) {
-            wallpaperWindow.mistProgress = 1.0
-            frontLayer.opacity = 1.0
-            frontLayer.scale = 1.0
-            frontLayer.mediaKind = nextKind
-            frontLayer.mediaSource = nextUrl
-            backLayer.mediaSource = ""
-            backLayer.mediaKind = ""
+        if (!hadPrevious || !wallpaperWindow.transitionsEnabled) {
+            frontLayer.sourceUrl = nextUrl
+            frontLayer.wallpaperKind = nextKind
+            frontLayer.fallbackThumbUrl = nextThumb
+            wallpaperWindow.finishTransition()
             return
         }
 
-        wallpaperWindow.mistProgress = 0.0
+        backLayer.sourceUrl = prevUrl
+        backLayer.wallpaperKind = prevKind
+        backLayer.fallbackThumbUrl = prevThumb
+        backLayer.visible = true
+
         frontLayer.opacity = 0.0
-        frontLayer.scale = 1.012
-        wallpaperWindow.waitingForFrontReady = true
-        frontLayer.mediaKind = nextKind
-        frontLayer.mediaSource = nextUrl
-        Qt.callLater(wallpaperWindow.scheduleRevealAfterVramUpload)
+        frontLayer.sourceUrl = nextUrl
+        frontLayer.wallpaperKind = nextKind
+        frontLayer.fallbackThumbUrl = nextThumb
+        wallpaperWindow.transitionPending = true
+
+        if (frontLayer.mediaReady) {
+            frameSettleTimer.restart()
+        }
     }
 
-    screen: targetScreen
-    exclusionMode: ExclusionMode.Ignore
-    WlrLayershell.layer: WlrLayer.Background
-    WlrLayershell.namespace: "aether:wallpaper"
+    function replayPreviewTransition() {
+        if (wallpaperWindow.committedUrl.length === 0 || !wallpaperWindow.transitionsEnabled) {
+            return
+        }
+        shaderTransitionAnim.stop()
+        frameSettleTimer.stop()
+        wallpaperWindow.shaderTransitionActive = false
+        wallpaperWindow.transitionProgress = 0.0
+        backLayer.sourceUrl = ""
+        backLayer.wallpaperKind = "static"
+        backLayer.fallbackThumbUrl = ""
+        backLayer.visible = true
+        wallpaperWindow.previewBackdropActive = true
+        frontLayer.opacity = 1.0
+        wallpaperWindow.transitionPending = true
+        frameSettleTimer.restart()
+    }
+
+    screen: wallpaperWindow.targetScreen
+    visible: true
     color: AetherBridge.surfaceColor
+    WlrLayershell.layer: WlrLayer.Background
+    WlrLayershell.namespace: "aether-wallpaper"
+    WlrLayershell.exclusiveZone: -1
+    WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
 
     anchors {
         top: true
@@ -142,124 +185,204 @@ PanelWindow {
         right: true
     }
 
-    onActiveSourceChanged: wallpaperWindow.syncWallpaperBuffers()
-    onActiveKindChanged: wallpaperWindow.syncWallpaperBuffers()
-    Component.onCompleted: wallpaperWindow.syncWallpaperBuffers()
+    Component.onCompleted: {
+        if (wallpaperWindow.wpUrl.length > 0) {
+            wallpaperWindow.applyNextWallpaper(
+                wallpaperWindow.wpUrl,
+                wallpaperWindow.wpKind,
+                wallpaperWindow.fallbackThumbUrl
+            )
+        }
+    }
+
+    onWpUrlChanged: {
+        wallpaperWindow.applyNextWallpaper(
+            wallpaperWindow.wpUrl,
+            wallpaperWindow.wpKind,
+            wallpaperWindow.fallbackThumbUrl
+        )
+    }
+
+    onWpKindChanged: {
+        wallpaperWindow.applyNextWallpaper(
+            wallpaperWindow.wpUrl,
+            wallpaperWindow.wpKind,
+            wallpaperWindow.fallbackThumbUrl
+        )
+    }
+
+    Connections {
+        target: AetherBridge
+        function onTransitionPreviewNonceChanged() {
+            wallpaperWindow.replayPreviewTransition()
+        }
+    }
 
     Timer {
         id: frameSettleTimer
         interval: 16
         repeat: false
-        running: false
-        onTriggered: {
-            if (wallpaperWindow.transitionMs <= 0) {
-                wallpaperWindow.commitImmediateTransition()
-            } else {
-                revealAnim.restart()
-            }
-        }
+        onTriggered: wallpaperWindow.beginTransitionAnimation()
+    }
+
+    NumberAnimation {
+        id: shaderTransitionAnim
+        target: wallpaperWindow
+        property: "transitionProgress"
+        from: 0.0
+        to: 1.0
+        duration: wallpaperWindow.effectiveTransitionDurationMs
+        easing.type: Easing.InOutCubic
+        onFinished: wallpaperWindow.finishTransition()
     }
 
     component WallpaperBuffer: Item {
         id: bufferRoot
 
-        property string mediaSource: ""
-        property string mediaKind: ""
-        property bool animatePlayback: true
-
-        readonly property bool useVideo: mediaSource.length > 0
-            && wallpaperWindow.isVideoAsset(mediaKind, mediaSource)
-        readonly property bool useAnimated: mediaSource.length > 0
-            && !useVideo
-            && wallpaperWindow.isAnimatedAsset(mediaKind, mediaSource)
-        readonly property var videoSurface: videoLoader.item
-        readonly property bool videoReady: videoLoader.status === Loader.Ready
-            && videoSurface !== null
-            && Boolean(videoSurface.isReady)
-            && !Boolean(videoSurface.hasError)
-        readonly property bool videoFailed: useVideo
-            && (videoLoader.status === Loader.Error
-                || (videoSurface !== null && Boolean(videoSurface.hasError)))
-        readonly property bool isReady: mediaSource.length > 0
-            && (useVideo
-                ? (videoReady || videoFailed || videoFallbackImg.status === Image.Ready)
-                : (useAnimated ? animImg.status === Image.Ready : staticImg.status === Image.Ready))
-
-        onIsReadyChanged: {
-            if (isReady && bufferRoot === frontLayer) {
-                wallpaperWindow.scheduleRevealAfterVramUpload()
+        property string sourceUrl: ""
+        property string wallpaperKind: "static"
+        property string fallbackThumbUrl: ""
+        property bool paused: false
+        property bool isPixelArt: false
+        property bool previewSurface: false
+        property real dpr: Math.max(1.0, Screen.devicePixelRatio || 1.0)
+        property int decodeWidth: Math.max(1, Math.ceil(width * dpr))
+        property int decodeHeight: Math.max(1, Math.ceil(height * dpr))
+        readonly property bool isVideoKind: wallpaperKind === "video"
+        readonly property bool isAnimKind: wallpaperKind === "animated_webp" || wallpaperKind === "animated_gif"
+        readonly property bool isStaticKind: !isVideoKind && !isAnimKind
+        readonly property bool mediaReady: {
+            if (previewSurface) {
+                return true
             }
+            if (sourceUrl.length === 0) {
+                return false
+            }
+            if (isStaticKind) {
+                return staticImg.status === Image.Ready
+            }
+            if (isAnimKind) {
+                return animImg.status === AnimatedImage.Ready
+            }
+            return videoLoader.item !== null && videoLoader.item.videoReady
         }
 
-        readonly property int decodeWidth: Math.max(1, Math.ceil(bufferRoot.width * wallpaperWindow.pixelRatio))
-        readonly property int decodeHeight: Math.max(1, Math.ceil(bufferRoot.height * wallpaperWindow.pixelRatio))
+        signal becameReady()
+
+        Rectangle {
+            visible: bufferRoot.previewSurface
+            anchors.fill: parent
+            gradient: Gradient {
+                GradientStop { position: 0.0; color: AetherBridge.surfaceContainerColor }
+                GradientStop { position: 0.5; color: AetherBridge.surfaceColor }
+                GradientStop { position: 1.0; color: AetherBridge.primarySubtle }
+            }
+        }
 
         Image {
             id: staticImg
             anchors.fill: parent
-            visible: !bufferRoot.useAnimated && !bufferRoot.useVideo && bufferRoot.mediaSource.length > 0
+            visible: !bufferRoot.previewSurface && bufferRoot.isStaticKind && bufferRoot.sourceUrl.length > 0
+            source: (bufferRoot.isStaticKind && !bufferRoot.previewSurface) ? bufferRoot.sourceUrl : ""
+            fillMode: Image.PreserveAspectCrop
             asynchronous: true
             cache: false
-            smooth: !wallpaperWindow.isPixelArtTheme
-            mipmap: !wallpaperWindow.isPixelArtTheme
-            fillMode: Image.PreserveAspectCrop
-            source: (!bufferRoot.useAnimated && !bufferRoot.useVideo && bufferRoot.mediaSource.length > 0)
-                ? bufferRoot.mediaSource
-                : ""
+            smooth: !bufferRoot.isPixelArt
+            mipmap: !bufferRoot.isPixelArt
             sourceSize.width: bufferRoot.decodeWidth
             sourceSize.height: bufferRoot.decodeHeight
+            onStatusChanged: {
+                if (status === Image.Ready) {
+                    bufferRoot.becameReady()
+                }
+            }
         }
 
         AnimatedImage {
             id: animImg
             anchors.fill: parent
-            visible: bufferRoot.useAnimated && bufferRoot.mediaSource.length > 0
+            visible: !bufferRoot.previewSurface && bufferRoot.isAnimKind && bufferRoot.sourceUrl.length > 0
+            source: (bufferRoot.isAnimKind && !bufferRoot.previewSurface) ? bufferRoot.sourceUrl : ""
+            fillMode: Image.PreserveAspectCrop
             asynchronous: true
             cache: false
-            smooth: !wallpaperWindow.isPixelArtTheme
-            fillMode: Image.PreserveAspectCrop
-            source: (bufferRoot.useAnimated && bufferRoot.mediaSource.length > 0)
-                ? bufferRoot.mediaSource
-                : ""
+            smooth: !bufferRoot.isPixelArt
+            playing: visible && !bufferRoot.paused
+            paused: bufferRoot.paused
             sourceSize.width: bufferRoot.decodeWidth
             sourceSize.height: bufferRoot.decodeHeight
-            playing: bufferRoot.animatePlayback && visible && status === Image.Ready
-
             onStatusChanged: {
-                if (status === Image.Ready && bufferRoot.animatePlayback && visible) {
-                    playing = false
-                    playing = true
+                if (status === AnimatedImage.Ready) {
+                    bufferRoot.becameReady()
                 }
             }
-        }
-
-        Image {
-            id: videoFallbackImg
-            anchors.fill: parent
-            visible: bufferRoot.useVideo && !bufferRoot.videoReady
-            asynchronous: true
-            cache: false
-            smooth: !wallpaperWindow.isPixelArtTheme
-            mipmap: !wallpaperWindow.isPixelArtTheme
-            fillMode: Image.PreserveAspectCrop
-            source: bufferRoot.useVideo ? AetherBridge.activeWallpaperThumb : ""
-            sourceSize.width: bufferRoot.decodeWidth
-            sourceSize.height: bufferRoot.decodeHeight
         }
 
         Loader {
             id: videoLoader
             anchors.fill: parent
-            active: bufferRoot.useVideo
-            asynchronous: true
-            visible: bufferRoot.useVideo && !bufferRoot.videoFailed
-            source: bufferRoot.useVideo ? "VideoWallpaperSurface.qml" : ""
+            active: !bufferRoot.previewSurface && bufferRoot.isVideoKind && bufferRoot.sourceUrl.length > 0
+            sourceComponent: Item {
+                id: videoItem
+                anchors.fill: parent
 
-            onLoaded: {
-                const surface = bufferRoot.videoSurface
-                if (surface) {
-                    surface.mediaSource = Qt.binding(function() { return bufferRoot.mediaSource })
-                    surface.animatePlayback = Qt.binding(function() { return bufferRoot.animatePlayback })
+                readonly property bool videoReady: videoPlayer.playbackState === MediaPlayer.PlayingState
+                    || videoPlayer.mediaStatus === MediaPlayer.BufferedMedia
+                    || videoPlayer.mediaStatus === MediaPlayer.LoadedMedia
+
+                onVideoReadyChanged: {
+                    if (videoReady) {
+                        bufferRoot.becameReady()
+                    }
+                }
+
+                Image {
+                    anchors.fill: parent
+                    visible: bufferRoot.fallbackThumbUrl.length > 0 && !videoItem.videoReady
+                    source: bufferRoot.fallbackThumbUrl
+                    fillMode: Image.PreserveAspectCrop
+                    asynchronous: true
+                    cache: false
+                    smooth: !bufferRoot.isPixelArt
+                    mipmap: !bufferRoot.isPixelArt
+                    sourceSize.width: bufferRoot.decodeWidth
+                    sourceSize.height: bufferRoot.decodeHeight
+                }
+
+                MediaPlayer {
+                    id: videoPlayer
+                    source: bufferRoot.sourceUrl
+                    loops: MediaPlayer.Infinite
+                    videoOutput: videoSurface
+
+                    Component.onCompleted: {
+                        if (!bufferRoot.paused) {
+                            play()
+                        }
+                    }
+
+                    onSourceChanged: {
+                        if (source !== "" && !bufferRoot.paused) {
+                            play()
+                        }
+                    }
+                }
+
+                Connections {
+                    target: bufferRoot
+                    function onPausedChanged() {
+                        if (bufferRoot.paused) {
+                            videoPlayer.pause()
+                        } else if (bufferRoot.sourceUrl.length > 0) {
+                            videoPlayer.play()
+                        }
+                    }
+                }
+
+                VideoOutput {
+                    id: videoSurface
+                    anchors.fill: parent
+                    fillMode: VideoOutput.PreserveAspectCrop
                 }
             }
         }
@@ -268,103 +391,72 @@ PanelWindow {
     WallpaperBuffer {
         id: backLayer
         anchors.fill: parent
-        opacity: 1.0
-        animatePlayback: false
+        z: 1
+        visible: false
+        paused: true
+        isPixelArt: wallpaperWindow.isPixelArtTheme
+        previewSurface: wallpaperWindow.previewBackdropActive
     }
 
     WallpaperBuffer {
         id: frontLayer
         anchors.fill: parent
-        transformOrigin: Item.Center
-        animatePlayback: wallpaperWindow.shouldAnimate
+        z: 2
+        opacity: 1.0
+        paused: wallpaperWindow.isPaused
+        isPixelArt: wallpaperWindow.isPixelArtTheme
+        onBecameReady: {
+            if (wallpaperWindow.transitionPending) {
+                frameSettleTimer.restart()
+            }
+        }
     }
 
-    Shape {
-        id: radialMistVeil
+    Loader {
+        id: shaderTransitionLoader
         anchors.fill: parent
-        visible: wallpaperWindow.useRadialMist && revealAnim.running
-        opacity: Math.sin(wallpaperWindow.mistProgress * Math.PI) * 0.24
-        preferredRendererType: Shape.CurveRenderer
+        z: 10
+        active: wallpaperWindow.shaderTransitionActive
+        sourceComponent: Item {
+            anchors.fill: parent
 
-        ShapePath {
-            strokeWidth: 0
-            strokeColor: "transparent"
-            fillGradient: RadialGradient {
-                centerX: radialMistVeil.width * 0.5
-                centerY: radialMistVeil.height * 0.5
-                centerRadius: Math.max(radialMistVeil.width, radialMistVeil.height)
-                    * (0.25 + wallpaperWindow.mistProgress * 0.85)
-                focalX: centerX
-                focalY: centerY
-
-                GradientStop {
-                    position: 0.0
-                    color: Qt.rgba(AetherBridge.primary.r, AetherBridge.primary.g, AetherBridge.primary.b, 0.35)
-                }
-                GradientStop {
-                    position: 0.6
-                    color: Qt.rgba(AetherBridge.surfaceColor.r, AetherBridge.surfaceColor.g, AetherBridge.surfaceColor.b, 0.12)
-                }
-                GradientStop {
-                    position: 1.0
-                    color: "transparent"
-                }
+            ShaderEffectSource {
+                id: previousTexture
+                sourceItem: backLayer
+                hideSource: false
+                live: false
+                recursive: false
+                smooth: !wallpaperWindow.isPixelArtTheme
             }
 
-            PathMove { x: 0; y: 0 }
-            PathLine { x: radialMistVeil.width; y: 0 }
-            PathLine { x: radialMistVeil.width; y: radialMistVeil.height }
-            PathLine { x: 0; y: radialMistVeil.height }
-            PathLine { x: 0; y: 0 }
+            ShaderEffectSource {
+                id: currentTexture
+                sourceItem: frontLayer
+                hideSource: false
+                live: frontLayer.wallpaperKind !== "static"
+                recursive: false
+                smooth: !wallpaperWindow.isPixelArtTheme
+            }
+
+            ShaderEffect {
+                anchors.fill: parent
+                fragmentShader: wallpaperWindow.effectiveShaderUrl
+                property variant sourcePrevious: previousTexture
+                property variant sourceCurrent: currentTexture
+                property real progress: wallpaperWindow.transitionProgress
+                property real aspect: width / Math.max(1.0, height)
+                property color accentColor: AetherBridge.primary
+            }
         }
     }
 
-    ParallelAnimation {
-        id: revealAnim
-
-        NumberAnimation {
-            target: backLayer
-            property: "opacity"
-            from: 1.0
-            to: 0.0
-            duration: wallpaperWindow.transitionMs
-            easing.type: Easing.InOutSine
-        }
-
-        NumberAnimation {
-            target: frontLayer
-            property: "opacity"
-            from: 0.0
-            to: 1.0
-            duration: wallpaperWindow.transitionMs
-            easing.type: Easing.InOutSine
-        }
-
-        NumberAnimation {
-            target: frontLayer
-            property: "scale"
-            from: 1.012
-            to: 1.0
-            duration: wallpaperWindow.transitionMs
-            easing.type: Easing.OutCubic
-        }
-
-        NumberAnimation {
-            target: wallpaperWindow
-            property: "mistProgress"
-            from: 0.0
-            to: 1.0
-            duration: wallpaperWindow.transitionMs
-            easing.type: Easing.InOutSine
-        }
-
-        onRunningChanged: {
-            if (!running) {
-                wallpaperWindow.mistProgress = 1.0
-                backLayer.opacity = 1.0
-                backLayer.mediaSource = ""
-                backLayer.mediaKind = ""
-            }
+    Rectangle {
+        visible: wallpaperWindow.wpUrl.length === 0
+        anchors.fill: parent
+        z: 0
+        gradient: Gradient {
+            GradientStop { position: 0.0; color: AetherBridge.surfaceColor }
+            GradientStop { position: 1.0; color: AetherBridge.surfaceContainerColor }
         }
     }
 }

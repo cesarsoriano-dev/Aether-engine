@@ -51,6 +51,11 @@ pub enum ProtocolError {
     InvalidMotionPreference(String),
 
     #[error(
+        "invalid wallpaper transition '{0}': expected 'auto', 'crossfade_organic', 'radial_mist', 'prismatic_wipe', 'glacial_fracture', 'pixel_dissolve', or 'eclipse_iris'"
+    )]
+    InvalidWallpaperTransition(String),
+
+    #[error(
         "invalid sound event '{0}': expected 'volume', 'startup', 'shutdown', 'lock', 'theme', or 'overlay'"
     )]
     InvalidSystemSoundEvent(String),

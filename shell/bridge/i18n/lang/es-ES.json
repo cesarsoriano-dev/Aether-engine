@@ -206,6 +206,7 @@
     "pet_source_theme": "Mascota del tema",
     "pet_speed": "Velocidad",
     "pet_widget_title": "Compañero Animado (GIF / WebP)",
+    "pixel_art_native_badge": "Pixel Art Nativo",
     "pointer_accel": "Aceleración de Ratón (Compositor)",
     "pomodoro_break": "Descanso 5m",
     "pomodoro_focus": "Enfoque 25m",
@@ -367,8 +368,14 @@
     "wifi_networks": "Redes Wi-Fi",
     "wifi_refresh": "Actualizar",
     "wifi_scanning": "Buscando redes Wi-Fi...",
+    "wp_transition_auto": "Automático",
     "wp_transition_dissolve": "Fundido Orgánico",
+    "wp_transition_eclipse": "Iris Eclipse",
+    "wp_transition_glacial": "Fractura Glacial",
     "wp_transition_mist": "Revelado Suave",
+    "wp_transition_pixel": "Disolución Pixel",
+    "wp_transition_preview": "Vista previa",
+    "wp_transition_prismatic": "Barrido Prismático",
     "wp_transition_title": "Transición de Wallpaper"
   }
 }

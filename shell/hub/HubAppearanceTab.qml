@@ -189,6 +189,25 @@ ColumnLayout {
                     gap: 7
                 }
 
+                Rectangle {
+                    visible: AetherBridge.isPixelArtTheme
+                    implicitWidth: pixelBadgeLabel.implicitWidth + 14
+                    implicitHeight: 22
+                    radius: 4
+                    color: AetherBridge.primarySubtle
+                    border.width: 1
+                    border.color: AetherBridge.primary
+
+                    Text {
+                        id: pixelBadgeLabel
+                        anchors.centerIn: parent
+                        text: AetherI18n.t("pixel_art_native_badge")
+                        color: AetherBridge.accentLabel
+                        font.pixelSize: 10
+                        font.bold: true
+                    }
+                }
+
                 Item { Layout.fillWidth: true }
 
                 AetherSearchField {
@@ -314,6 +333,10 @@ ColumnLayout {
                         required property var modelData
                         readonly property bool isSelected: String(themeSlot.modelData.id) === AetherBridge.activeTheme
                         readonly property string modeStr: String(themeSlot.modelData.mode || "dark")
+                        readonly property bool cardIsPixelArt: String(themeSlot.modelData.rendering_style || "") === "pixel_art"
+                            || String(themeSlot.modelData.id || "").startsWith("pixel-")
+                            || String(themeSlot.modelData.id || "") === "gameboy-sage"
+                            || String(themeSlot.modelData.id || "") === "cyber-bit"
 
                         width: themesGrid.cellWidth
                         height: themesGrid.cellHeight
@@ -322,7 +345,7 @@ ColumnLayout {
                             anchors.fill: parent
                             anchors.rightMargin: 8
                             anchors.bottomMargin: 8
-                            cardRadius: 12
+                            cardRadius: themeSlot.cardIsPixelArt ? 4 : 12
                             interactive: true
                             active: themeSlot.isSelected
                             padding: 9
@@ -339,7 +362,7 @@ ColumnLayout {
                                 ClippingRectangle {
                                     implicitWidth: 74
                                     implicitHeight: 54
-                                    radius: 8
+                                    radius: themeSlot.cardIsPixelArt ? 3 : 8
                                     color: AetherBridge.glassPillBg
                                     contentUnderBorder: true
                                     border.width: 1
@@ -349,8 +372,8 @@ ColumnLayout {
                                         anchors.fill: parent
                                         asynchronous: true
                                         cache: false
-                                        smooth: true
-                                        mipmap: true
+                                        smooth: !themeSlot.cardIsPixelArt
+                                        mipmap: !themeSlot.cardIsPixelArt
                                         fillMode: Image.PreserveAspectCrop
                                         sourceSize.width: 148
                                         sourceSize.height: 108
@@ -685,30 +708,60 @@ ColumnLayout {
                 }
             }
 
-            RowLayout {
+            ColumnLayout {
                 Layout.fillWidth: true
                 Layout.topMargin: 4
                 spacing: 8
 
-                Text {
-                    text: AetherI18n.t("wp_transition_title")
-                    color: AetherBridge.onSurfaceMuted
-                    font.pixelSize: 11
-                    Layout.preferredWidth: 165
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 8
+
+                    Text {
+                        text: AetherI18n.t("wp_transition_title")
+                        color: AetherBridge.onSurfaceMuted
+                        font.pixelSize: 11
+                        font.weight: Font.Medium
+                        Layout.fillWidth: true
+                    }
+
+                    AetherButton {
+                        icon: "\uf04b"
+                        text: AetherI18n.t("wp_transition_preview")
+                        variant: "secondary"
+                        implicitHeight: 26
+                        horizontalPadding: 10
+                        fontSize: 11
+                        onClicked: AetherBridge.requestPreviewWallpaperTransition()
+                    }
                 }
 
-                AetherButton {
+                Flow {
                     Layout.fillWidth: true
-                    text: AetherI18n.t("wp_transition_dissolve")
-                    active: AetherBridge.wallpaperTransitionMode === "smooth_dissolve"
-                    onClicked: AetherBridge.setWallpaperTransitionMode("smooth_dissolve")
-                }
+                    spacing: 6
 
-                AetherButton {
-                    Layout.fillWidth: true
-                    text: AetherI18n.t("wp_transition_mist")
-                    active: AetherBridge.wallpaperTransitionMode === "radial_mist"
-                    onClicked: AetherBridge.setWallpaperTransitionMode("radial_mist")
+                    Repeater {
+                        model: [
+                            { id: "auto", key: "wp_transition_auto" },
+                            { id: "crossfade_organic", key: "wp_transition_dissolve" },
+                            { id: "radial_mist", key: "wp_transition_mist" },
+                            { id: "prismatic_wipe", key: "wp_transition_prismatic" },
+                            { id: "glacial_fracture", key: "wp_transition_glacial" },
+                            { id: "pixel_dissolve", key: "wp_transition_pixel" },
+                            { id: "eclipse_iris", key: "wp_transition_eclipse" }
+                        ]
+
+                        delegate: AetherButton {
+                            id: shaderBtn
+                            required property var modelData
+                            text: AetherI18n.t(shaderBtn.modelData.key)
+                            implicitHeight: 28
+                            horizontalPadding: 10
+                            fontSize: 11
+                            active: AetherBridge.wallpaperTransitionMode === shaderBtn.modelData.id
+                            onClicked: AetherBridge.setWallpaperTransitionMode(shaderBtn.modelData.id)
+                        }
+                    }
                 }
             }
         }

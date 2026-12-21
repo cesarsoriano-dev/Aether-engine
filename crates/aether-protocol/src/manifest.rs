@@ -123,6 +123,31 @@ pub struct PaletteOverrides {
     pub harmony: PaletteHarmony,
 }
 
+/// Rendering aesthetic hint for wallpaper scaling, geometry sharpness, and default shader.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum RenderingStyle {
+    #[default]
+    Standard,
+    PixelArt,
+}
+
+/// Returns true when a theme identifier belongs to the curated retro Pixel Art family.
+#[must_use]
+pub fn is_retro_pixel_art_theme_id(theme_id: &str) -> bool {
+    let lower = theme_id.to_ascii_lowercase();
+    lower.starts_with("pixel-")
+        || matches!(
+            lower.as_str(),
+            "pixel-arcade"
+                | "pixel-valley"
+                | "pixel-dungeon"
+                | "gameboy-sage"
+                | "pixel-lofi"
+                | "cyber-bit"
+        )
+}
+
 /// Strict declarative contract for `manifest.json` (schema v2).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -133,6 +158,8 @@ pub struct ThemeManifest {
     pub author: String,
     pub version: String,
     pub mode: ThemeMode,
+    #[serde(default)]
+    pub rendering_style: RenderingStyle,
     pub color_strategy: ColorStrategy,
     pub default_wallpaper: SafeRelativePath,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -151,6 +178,24 @@ pub struct ThemeManifest {
 }
 
 impl ThemeManifest {
+    /// Resolves the effective rendering style, combining explicit manifest declaration
+    /// with retro auto-detection for curated Pixel Art themes.
+    #[must_use]
+    pub fn effective_rendering_style(&self) -> RenderingStyle {
+        if self.rendering_style == RenderingStyle::PixelArt
+            || is_retro_pixel_art_theme_id(self.id.as_str())
+        {
+            RenderingStyle::PixelArt
+        } else {
+            RenderingStyle::Standard
+        }
+    }
+
+    /// Returns true when the theme should render with native Pixel Art fidelity.
+    #[must_use]
+    pub fn is_pixel_art(&self) -> bool {
+        self.effective_rendering_style() == RenderingStyle::PixelArt
+    }
     /// Parses and validates a `manifest.json` string strictly against schema v2.
     pub fn from_json_str(input: &str) -> Result<Self, ProtocolError> {
         let manifest: Self = serde_json::from_str(input)?;

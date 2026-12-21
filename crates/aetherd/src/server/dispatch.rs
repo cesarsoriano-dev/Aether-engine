@@ -75,6 +75,14 @@ pub(super) async fn dispatch_command(command: IpcCommand, ctx: &ServerContext) -
             spawn_speculative_next_wallpaper_preload(&ctx.preload_cancel, candidate);
             reply
         }
+        IpcCommand::SetWallpaperTransition { transition } => {
+            let mut guard = ctx.state.lock().await;
+            map_mutation_error(
+                guard.set_wallpaper_transition(transition),
+                guard.state_revision(),
+                "set_wallpaper_transition_failed",
+            )
+        }
         IpcCommand::SetEcoMode { enabled } => {
             let reply = {
                 let mut guard = ctx.state.lock().await;

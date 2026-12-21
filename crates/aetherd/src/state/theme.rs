@@ -6,7 +6,7 @@ use aether_core::{
 };
 use aether_protocol::{
     CursorSize, CursorThemeSource, GameModeState, IpcEvent, IpcEventPayload, MonitorName,
-    SafeRelativePath, ThemeId, WallpaperState,
+    SafeRelativePath, ThemeId, WallpaperState, WallpaperTransition,
 };
 
 use crate::error::DaemonError;
@@ -196,6 +196,20 @@ impl DaemonState {
         let event = IpcEvent::new(
             self.active.state_revision,
             IpcEventPayload::AppIntegrationsUpdated { entries },
+        );
+        self.broadcast(&event);
+        Ok(event)
+    }
+
+    pub fn set_wallpaper_transition(
+        &mut self,
+        transition: WallpaperTransition,
+    ) -> Result<IpcEvent, DaemonError> {
+        self.active.wallpaper_transition = transition;
+        self.bump_and_persist()?;
+        let event = IpcEvent::new(
+            self.active.state_revision,
+            IpcEventPayload::WallpaperTransitionChanged { transition },
         );
         self.broadcast(&event);
         Ok(event)

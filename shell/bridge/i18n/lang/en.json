@@ -206,6 +206,7 @@
     "pet_source_theme": "Theme pet",
     "pet_speed": "Speed",
     "pet_widget_title": "Animated Companion (GIF / WebP)",
+    "pixel_art_native_badge": "Native Pixel Art",
     "pointer_accel": "Pointer Acceleration (Compositor)",
     "pomodoro_break": "Break 5m",
     "pomodoro_focus": "Focus 25m",
@@ -367,8 +368,14 @@
     "wifi_networks": "Wi-Fi Networks",
     "wifi_refresh": "Refresh",
     "wifi_scanning": "Scanning Wi-Fi networks...",
+    "wp_transition_auto": "Auto",
     "wp_transition_dissolve": "Smooth Dissolve",
+    "wp_transition_eclipse": "Eclipse Iris",
+    "wp_transition_glacial": "Glacial Fracture",
     "wp_transition_mist": "Radial Mist",
+    "wp_transition_pixel": "Pixel Dissolve",
+    "wp_transition_preview": "Preview",
+    "wp_transition_prismatic": "Prismatic Wipe",
     "wp_transition_title": "Wallpaper Transition"
   }
 }

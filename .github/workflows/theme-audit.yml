@@ -77,10 +77,10 @@ jobs:
           trap 'rm -rf "${tmp_qsb}"' EXIT
           checked=0
           while IFS= read -r -d '' frag; do
-            out_qsb="${tmp_qsb}/$(basename "${frag%.frag}.qsb")"
+            out_qsb="${tmp_qsb}/$(basename "${frag}.qsb")"
             /usr/lib/qt6/bin/qsb --qt6 -o "${out_qsb}" "${frag}"
             test -s "${out_qsb}"
-            committed_qsb="${frag%.frag}.qsb"
+            committed_qsb="${frag}.qsb"
             if [[ -f "${committed_qsb}" ]]; then
               test -s "${committed_qsb}"
             fi

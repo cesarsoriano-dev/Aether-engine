@@ -533,6 +533,8 @@ pub enum WallpaperCommand {
         #[arg(long)]
         monitor: Option<String>,
     },
+    /// Select wallpaper transition shader (`auto`, `crossfade_organic`, `radial_mist`, `prismatic_wipe`, `glacial_fracture`, `pixel_dissolve`, `eclipse_iris`).
+    Transition { mode: String },
 }
 
 #[derive(Debug, Subcommand)]

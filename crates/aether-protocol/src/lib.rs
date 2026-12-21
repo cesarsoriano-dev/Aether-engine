@@ -15,7 +15,7 @@ pub use ipc::{
 pub use manifest::{
     ACCENT_SLOT_COUNT, AccentMode, ColorStrategy, EffectsConfig, FetchConfig, FetchLoopMode,
     GeometryConfig, MANIFEST_SCHEMA_VERSION, MAX_PALETTE_ACCENTS, PaletteHarmony, PaletteOverrides,
-    PhysicsConfig, ThemeManifest, ThemeMode,
+    PhysicsConfig, RenderingStyle, ThemeManifest, ThemeMode, is_retro_pixel_art_theme_id,
 };
 pub use screenshot::{
     AnnotationColor, AnnotationOp, AnnotationStrokeWidth, CropRect, ImagePoint,
@@ -35,8 +35,8 @@ pub use settings::{
     PetMotionMode, PetSpeed, PetWidgetConfig, PointerAccelProfile, QuickNoteDraft, QuickNoteItem,
     QuickNoteKind, QuickNoteState, QuickNoteText, ReadStatus, ResolvedWidgetAppearance,
     SettingsHubState, SoundEffectsMode, StoredNotification, SystemSoundEvent, ThemeWidgetsProfile,
-    UiLanguage, VisualizerStyle, WeatherFetchState, WeatherForecastDay, WeatherLocation,
-    WeatherSnapshot, WidgetAnchor, WidgetGaugeStyle, WidgetGlowLevel, WidgetKind,
+    UiLanguage, VisualizerStyle, WallpaperTransition, WeatherFetchState, WeatherForecastDay,
+    WeatherLocation, WeatherSnapshot, WidgetAnchor, WidgetGaugeStyle, WidgetGlowLevel, WidgetKind,
     WidgetLayoutPreset, WidgetPlacement, WidgetScale, WidgetStyleSource, WidgetSurfaceStyle,
     WidgetToggle, WidgetVisibility, default_widget_placements,
 };
@@ -209,6 +209,7 @@ mod tests {
             state_revision: 42,
             active_theme: ThemeId::new("evergreen")?,
             mode: ThemeMode::Dark,
+            rendering_style: RenderingStyle::Standard,
             accent_color: HexColor::new("#4c9a6e")?,
             secondary_color: None,
             tertiary_color: None,
@@ -268,6 +269,7 @@ mod tests {
             resolved_cursor_theme: String::from("default"),
             available_cursor_themes: Vec::new(),
             wallpaper_transition_shader: None,
+            wallpaper_transition: WallpaperTransition::Auto,
             bar_style: BarStyle::FloatingIslands,
             bar_position: BarPosition::Top,
             quick_notes: Vec::new(),
@@ -675,5 +677,57 @@ mod tests {
         ));
         let twelve = r##"["#ef4444","#f97316","#f59e0b","#eab308","#84cc16","#22c55e","#10b981","#14b8a6","#06b6d4","#3b82f6","#6366f1","#a855f7"]"##;
         assert!(ThemeManifest::from_json_str(&make_json(twelve)).is_ok());
+    }
+
+    #[test]
+    fn manifest_defaults_rendering_style_and_detects_pixel_art() -> Result<(), ProtocolError> {
+        let standard = ThemeManifest::from_json_str(REFERENCE_MANIFEST)?;
+        assert_eq!(standard.rendering_style, RenderingStyle::Standard);
+        assert!(!standard.is_pixel_art());
+
+        let explicit = REFERENCE_MANIFEST.replace(
+            "\"mode\": \"dark\",",
+            "\"mode\": \"dark\",\n        \"rendering_style\": \"pixel_art\",",
+        );
+        let parsed_explicit = ThemeManifest::from_json_str(&explicit)?;
+        assert_eq!(parsed_explicit.rendering_style, RenderingStyle::PixelArt);
+        assert!(parsed_explicit.is_pixel_art());
+
+        let retro =
+            REFERENCE_MANIFEST.replace("\"id\": \"evergreen\",", "\"id\": \"gameboy-sage\",");
+        let parsed_retro = ThemeManifest::from_json_str(&retro)?;
+        assert_eq!(parsed_retro.rendering_style, RenderingStyle::Standard);
+        assert_eq!(
+            parsed_retro.effective_rendering_style(),
+            RenderingStyle::PixelArt
+        );
+        assert!(parsed_retro.is_pixel_art());
+        Ok(())
+    }
+
+    #[test]
+    fn wallpaper_transition_parses_all_six_shaders_and_roundtrips_ipc() -> Result<(), ProtocolError>
+    {
+        for (token, expected) in [
+            ("auto", WallpaperTransition::Auto),
+            ("crossfade_organic", WallpaperTransition::CrossfadeOrganic),
+            ("radial_mist", WallpaperTransition::RadialMist),
+            ("prismatic_wipe", WallpaperTransition::PrismaticWipe),
+            ("glacial_fracture", WallpaperTransition::GlacialFracture),
+            ("pixel_dissolve", WallpaperTransition::PixelDissolve),
+            ("eclipse_iris", WallpaperTransition::EclipseIris),
+        ] {
+            let parsed: WallpaperTransition = token.parse()?;
+            assert_eq!(parsed, expected);
+            let req = IpcRequest::new(IpcCommand::SetWallpaperTransition { transition: parsed });
+            let encoded = encode_ndjson(&req)?;
+            let decoded: IpcRequest = decode_ndjson(&encoded)?;
+            assert_eq!(decoded, req);
+        }
+        assert!(matches!(
+            "invalid_fx".parse::<WallpaperTransition>(),
+            Err(ProtocolError::InvalidWallpaperTransition(_))
+        ));
+        Ok(())
     }
 }

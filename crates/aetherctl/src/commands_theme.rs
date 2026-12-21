@@ -1,6 +1,6 @@
 use aether_protocol::{
     IpcCommand, IpcRequest, MonitorName, SafeRelativePath, SoundEffectsMode, SystemSoundEvent,
-    ThemeId,
+    ThemeId, WallpaperTransition,
 };
 
 use crate::cli::{SoundCommand, SoundEventArg, SoundModeArg, ThemeCommand, WallpaperCommand};
@@ -132,6 +132,11 @@ pub(crate) async fn execute_wallpaper_command(
         WallpaperCommand::Next { monitor } => IpcRequest::new(IpcCommand::NextWallpaper {
             monitor: monitor.map(MonitorName::new).transpose()?,
         }),
+        WallpaperCommand::Transition { mode } => {
+            IpcRequest::new(IpcCommand::SetWallpaperTransition {
+                transition: mode.parse::<WallpaperTransition>()?,
+            })
+        }
     };
     let reply = send_ipc_request(socket_path, &request).await?;
     print_json(&reply)
@@ -181,6 +186,20 @@ mod tests {
             Ok(Cli {
                 command: Command::Wallpaper {
                     action: WallpaperCommand::Next { monitor: Some(_) }
+                },
+                ..
+            })
+        ));
+    }
+
+    #[test]
+    fn parses_wallpaper_transition_subcommand() {
+        let parsed = Cli::try_parse_from(["aetherctl", "wallpaper", "transition", "eclipse_iris"]);
+        assert!(matches!(
+            parsed,
+            Ok(Cli {
+                command: Command::Wallpaper {
+                    action: WallpaperCommand::Transition { .. }
                 },
                 ..
             })

@@ -11,7 +11,7 @@
 
 **Prioridades:** `[P0]` Pre-Release v1.0 · `[P1]` Alto Impacto v2.0 · `[P2]` Supernova v3.0
 
-**Resumen de las 100 mejoras (`#1`–`#100`):** `16` `[x]` completadas · `2` `[~]` parciales · `82` `[ ]` pendientes *(actualizado: 2026-12-21)*.
+**Resumen de las 100 mejoras (`#1`–`#100`):** `19` `[x]` completadas · `1` `[~]` parcial · `80` `[ ]` pendientes *(actualizado: 2026-12-21)*.
 
 ---
 
@@ -123,7 +123,7 @@ Orden ejecutable inmediato para desbloquear v1.0 sin perder disciplina Zero-Idle
 - [ ] **#38 `[P1]`** Perfiles Automáticos de Monitores por EDID + Modo Presentación (espejo/extender).
 
 ### Pilar 7 — Motor Visual
-- [ ] **#41 `[P1]`** Modo Pixel Art Nativo en el Motor Visual (`"rendering_style": "pixel_art"` en `manifest.json`: `smooth: false`, bordes nítidos, fuente retro opcional).
+- [x] **#41 `[P1]`** Modo Pixel Art Nativo en el Motor Visual (`rendering_style: "pixel_art"` retrocompatible con `#[serde(default)]` en `manifest.json` v2 + auto-detección de los 6 temas Pixel Art: `smooth: false`, `mipmap: false`, esquinas nítidas `<= 4 px` y shader por defecto `pixel_dissolve`).
 
 ### Pilar 9 — Soporte Multi-Compositor Total: Sway / SwayFX
 - [ ] **#51 `[P1]`** Núcleo Compartido `i3ipc_common.rs` en `crates/aether-compositor` (cliente binario `i3-ipc` Tokio compartido entre Sway e i3).
@@ -183,10 +183,10 @@ Orden ejecutable inmediato para desbloquear v1.0 sin perder disciplina Zero-Idle
 - [ ] **#37 `[P2]`** Perfiles Acústicos Temáticos en `sound.rs` (PCM puro: chiptune 8-bit, campanas, madera zen, tubos analógicos, clicks).
 
 ### Pilar 7 — Motor Visual Avanzado
-- [~] **#39 `[P2]`** Biblioteca de 6 Shaders QSB de Firma Zero-Idle (`crossfade_organic`, `radial_mist`, `prismatic_wipe`, `glacial_fracture`, `pixel_dissolve`, `eclipse_iris`) *(verificado: `1/6` presente en `shell/shaders/crossfade_organic.{frag,qsb}`; faltan 5 shaders)*.
+- [x] **#39 `[P2]`** Biblioteca de 6 Shaders QSB de Firma Zero-Idle (`crossfade_organic`, `radial_mist`, `prismatic_wipe`, `glacial_fracture`, `pixel_dissolve`, `eclipse_iris` en `shell/shaders/*.{frag,frag.qsb}`, compilados con `qsb --qt6`, doble buffer `ShaderEffect` lazy `~580 ms` con `0 FPS` en reposo, selector IPC + Hub + `aetherctl wallpaper transition`).
 - [ ] **#40 `[P2]`** Motor de Automatización Solar Claro/Oscuro (astronomía local con `tokio::time::sleep_until`, cero polling).
 - [ ] **#42 `[P2]`** `ThemeStudio` v2 — Multi-Acento (2–12 acentos), previsualización de cursor y prueba de lockscreen.
-- [ ] **#43 `[P2]`** Interpolación Perceptual OKLCH en Transiciones de Color.
+- [x] **#43 `[P2]`** Interpolación Perceptual OKLCH en Transiciones de Color (`interpolate_oklch` / `interpolate_rgb_oklch` en `crates/aether-core/src/color.rs` + `shell/bridge/OklchTransition.js` + `ThemeStore.qml` event-driven sin grises sRGB ni `FrameAnimation`).
 - [ ] **#44 `[P2]`** Fondos Dinámicos por Franja Horaria (`dawn`/`day`/`dusk`/`night`) dentro del Mismo Tema.
 
 ### Pilar 8 — Portal Web

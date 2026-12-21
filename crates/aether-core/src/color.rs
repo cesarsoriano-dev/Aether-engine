@@ -590,17 +590,40 @@ fn project_twelve_slots(
     out
 }
 
-fn interpolate_oklch(a: OklchColor, b: OklchColor, t: f64) -> OklchColor {
+#[must_use]
+pub fn interpolate_oklch(a: OklchColor, b: OklchColor, t: f64) -> OklchColor {
     let frac = t.clamp(0.0, 1.0);
-    let mut delta_h = (b.hue_degrees - a.hue_degrees).rem_euclid(360.0);
-    if delta_h > 180.0 {
-        delta_h -= 360.0;
-    }
+    let a_achromatic = a.chroma < 0.004;
+    let b_achromatic = b.chroma < 0.004;
+    let hue = if a_achromatic && b_achromatic {
+        a.hue_degrees.rem_euclid(360.0)
+    } else if a_achromatic {
+        b.hue_degrees.rem_euclid(360.0)
+    } else if b_achromatic {
+        a.hue_degrees.rem_euclid(360.0)
+    } else {
+        let mut delta_h = (b.hue_degrees - a.hue_degrees).rem_euclid(360.0);
+        if delta_h > 180.0 {
+            delta_h -= 360.0;
+        }
+        (a.hue_degrees + delta_h * frac).rem_euclid(360.0)
+    };
     OklchColor::new(
         a.lightness + (b.lightness - a.lightness) * frac,
         a.chroma + (b.chroma - a.chroma) * frac,
-        (a.hue_degrees + delta_h * frac).rem_euclid(360.0),
+        hue,
     )
+}
+
+#[must_use]
+pub fn interpolate_rgb_oklch(a: RgbColor, b: RgbColor, t: f64) -> RgbColor {
+    if t <= 0.0 {
+        return a;
+    }
+    if t >= 1.0 {
+        return b;
+    }
+    RgbColor::from_oklch(interpolate_oklch(a.to_oklch(), b.to_oklch(), t))
 }
 
 fn vec_to_slot_array(values: Vec<HexColor>) -> Result<[HexColor; ACCENT_SLOT_COUNT], CoreError> {
@@ -819,5 +842,55 @@ fn soft_clamp_luminance(luminance: f64) -> f64 {
         luminance
     } else {
         luminance + (APCA_BLK_THRS - luminance).powf(APCA_BLK_CLMP)
+    }
+}
+
+#[cfg(test)]
+mod oklch_transition_tests {
+    use super::{OklchColor, RgbColor, interpolate_oklch, interpolate_rgb_oklch};
+
+    #[test]
+    fn red_to_blue_interpolates_through_shortest_hue_arc_preserving_chroma() {
+        let red = RgbColor::new(239, 68, 68);
+        let blue = RgbColor::new(59, 130, 246);
+
+        let mid_oklch = interpolate_oklch(red.to_oklch(), blue.to_oklch(), 0.5);
+        assert!(
+            mid_oklch.chroma > 0.14,
+            "expected vibrant OKLCH midpoint chroma, got {}",
+            mid_oklch.chroma
+        );
+        assert!(
+            mid_oklch.hue_degrees > 280.0 || mid_oklch.hue_degrees < 30.0,
+            "expected shortest magenta/violet arc between red and blue, got hue {}",
+            mid_oklch.hue_degrees
+        );
+
+        let mid_rgb = interpolate_rgb_oklch(red, blue, 0.5);
+        assert!(
+            mid_rgb.green < mid_rgb.red && mid_rgb.green < mid_rgb.blue,
+            "midpoint should stay magenta/purple rather than muddy green/gray: {:?}",
+            mid_rgb
+        );
+    }
+
+    #[test]
+    fn achromatic_to_chromatic_keeps_target_hue_without_rainbow_swing() {
+        let dark_gray = OklchColor::new(0.20, 0.0, 0.0);
+        let emerald = OklchColor::new(0.68, 0.16, 152.0);
+        let mid = interpolate_oklch(dark_gray, emerald, 0.5);
+        assert!((mid.hue_degrees - 152.0).abs() < 1e-6);
+        assert!((mid.chroma - 0.08).abs() < 1e-6);
+        assert!((mid.lightness - 0.44).abs() < 1e-6);
+    }
+
+    #[test]
+    fn interpolate_rgb_oklch_clamps_endpoints_exactly() {
+        let start = RgbColor::new(24, 34, 48);
+        let end = RgbColor::new(240, 180, 90);
+        assert_eq!(interpolate_rgb_oklch(start, end, 0.0), start);
+        assert_eq!(interpolate_rgb_oklch(start, end, -0.5), start);
+        assert_eq!(interpolate_rgb_oklch(start, end, 1.0), end);
+        assert_eq!(interpolate_rgb_oklch(start, end, 1.5), end);
     }
 }

@@ -4,7 +4,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 
 use crate::error::ProtocolError;
-use crate::manifest::{AccentMode, GeometryConfig, PaletteHarmony, ThemeMode};
+use crate::manifest::{AccentMode, GeometryConfig, PaletteHarmony, RenderingStyle, ThemeMode};
 use crate::screenshot::{
     AnnotationOp, CropRect, ScreenshotCaptureMode, ScreenshotExportAction, ScreenshotSessionInfo,
 };
@@ -17,8 +17,9 @@ use crate::settings::{
     NotificationMode, NotificationUrgency, OverlayVisibility, PerformanceProfile, PetAssetSource,
     PointerAccelProfile, QuickNoteDraft, QuickNoteItem, QuickNoteText, ResolvedWidgetAppearance,
     SettingsHubState, SoundEffectsMode, StoredNotification, SystemSoundEvent, UiLanguage,
-    VisualizerStyle, WeatherFetchState, WeatherLocation, WeatherSnapshot, WidgetGaugeStyle,
-    WidgetGlowLevel, WidgetKind, WidgetLayoutPreset, WidgetPlacement, WidgetSurfaceStyle,
+    VisualizerStyle, WallpaperTransition, WeatherFetchState, WeatherLocation, WeatherSnapshot,
+    WidgetGaugeStyle, WidgetGlowLevel, WidgetKind, WidgetLayoutPreset, WidgetPlacement,
+    WidgetSurfaceStyle,
 };
 use crate::types::{HexColor, MonitorName, SafeRelativePath, ThemeId, WidgetId, WindowId};
 
@@ -115,6 +116,8 @@ pub struct ThemeSummary {
     pub name: String,
     pub author: String,
     pub mode: ThemeMode,
+    #[serde(default)]
+    pub rendering_style: RenderingStyle,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub default_wallpaper_thumb: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -134,6 +137,8 @@ pub struct ActiveState {
     pub state_revision: u64,
     pub active_theme: ThemeId,
     pub mode: ThemeMode,
+    #[serde(default)]
+    pub rendering_style: RenderingStyle,
     pub accent_color: HexColor,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub secondary_color: Option<HexColor>,
@@ -240,6 +245,8 @@ pub struct ActiveState {
     pub available_cursor_themes: Vec<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub wallpaper_transition_shader: Option<String>,
+    #[serde(default)]
+    pub wallpaper_transition: WallpaperTransition,
     #[serde(default)]
     pub bar_style: BarStyle,
     #[serde(default)]
@@ -541,6 +548,9 @@ pub enum IpcCommand {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         monitor: Option<MonitorName>,
     },
+    SetWallpaperTransition {
+        transition: WallpaperTransition,
+    },
     SetEcoMode {
         enabled: bool,
     },
@@ -781,6 +791,9 @@ pub enum IpcEventPayload {
     WallpapersGalleryUpdated {
         theme_id: ThemeId,
         wallpapers: Vec<WallpaperVariant>,
+    },
+    WallpaperTransitionChanged {
+        transition: WallpaperTransition,
     },
     EcoModeChanged {
         enabled: bool,

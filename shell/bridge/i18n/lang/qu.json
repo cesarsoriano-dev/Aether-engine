@@ -206,6 +206,7 @@
     "pet_source_theme": "Llimp'ip uywachan",
     "pet_speed": "Velocidad",
     "pet_widget_title": "Kuyuq Uywacha (GIF / WebP)",
+    "pixel_art_native_badge": "Pixel Art Kikin",
     "pointer_accel": "Aceleración de Mouse (Compositor)",
     "pomodoro_break": "Samay 5m",
     "pomodoro_focus": "Yuyay 25m",
@@ -367,8 +368,14 @@
     "wifi_networks": "Wi-Fi Llikakuna",
     "wifi_refresh": "Actualizar",
     "wifi_scanning": "Buscando redes Wi-Fi...",
+    "wp_transition_auto": "Kikinmanta",
     "wp_transition_dissolve": "Llamp'u Chulluy",
+    "wp_transition_eclipse": "Inti Tutayay",
+    "wp_transition_glacial": "Rit'i P'akiy",
     "wp_transition_mist": "Llamp'u Rikuriy",
+    "wp_transition_pixel": "Pixel Chulluy",
+    "wp_transition_preview": "Ñawpaq Rikuy",
+    "wp_transition_prismatic": "K'uychi P'ichay",
     "wp_transition_title": "Wallpaper Tikray"
   }
 }

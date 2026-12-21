@@ -14,9 +14,10 @@ use aether_protocol::{
     DockVisibilityMode, EditModeState, GameModeState, GeometryConfig, HexColor,
     IPC_PROTOCOL_VERSION, KeyboardLayout, MonitorName, MotionPreference, NightLightState,
     NotificationMode, OverlayVisibility, PaletteHarmony, PerformanceProfile, PointerAccelProfile,
-    SafeRelativePath, SettingsHubState, SoundEffectsMode, ThemeId, ThemeManifest, ThemeMode,
-    UiLanguage, VisualizerStyle, WallpaperState, WeatherFetchState, WidgetGaugeStyle,
-    WidgetGlowLevel, WidgetSurfaceStyle, default_pinned_dock_apps,
+    RenderingStyle, SafeRelativePath, SettingsHubState, SoundEffectsMode, ThemeId, ThemeManifest,
+    ThemeMode, UiLanguage, VisualizerStyle, WallpaperState, WallpaperTransition, WeatherFetchState,
+    WidgetGaugeStyle, WidgetGlowLevel, WidgetSurfaceStyle, default_pinned_dock_apps,
+    is_retro_pixel_art_theme_id,
 };
 
 use crate::cursor_runtime::{
@@ -44,6 +45,16 @@ pub(super) fn refresh_theme_metadata(themes_root: &Path, xdg: &XdgPaths, active:
     }
 
     let manifest = read_active_theme_manifest(effective_themes_base, &active.active_theme);
+    active.rendering_style = manifest.as_ref().map_or_else(
+        || {
+            if is_retro_pixel_art_theme_id(active.active_theme.as_str()) {
+                RenderingStyle::PixelArt
+            } else {
+                RenderingStyle::Standard
+            }
+        },
+        ThemeManifest::effective_rendering_style,
+    );
     if let Some(ref parsed) = manifest {
         active.geometry = parsed.geometry.clone();
         active.mode = parsed.mode;
@@ -299,6 +310,7 @@ pub(super) fn default_active_state() -> Result<ActiveState, DaemonError> {
         state_revision: 0,
         active_theme: ThemeId::new(DEFAULT_THEME_ID)?,
         mode: ThemeMode::Dark,
+        rendering_style: RenderingStyle::Standard,
         accent_color: HexColor::new(DEFAULT_ACCENT_HEX)?,
         secondary_color: None,
         tertiary_color: None,
@@ -358,6 +370,7 @@ pub(super) fn default_active_state() -> Result<ActiveState, DaemonError> {
         resolved_cursor_theme: String::from("default"),
         available_cursor_themes: Vec::new(),
         wallpaper_transition_shader: None,
+        wallpaper_transition: WallpaperTransition::Auto,
         bar_style: BarStyle::FloatingIslands,
         bar_position: BarPosition::Top,
         quick_notes: Vec::new(),

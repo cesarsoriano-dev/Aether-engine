@@ -49,6 +49,7 @@ pub fn run_theme_new(theme_id: &str, output_root: &Path) -> Result<(), CliError>
         author: "Theme Author".to_owned(),
         version: "1.0.0".to_owned(),
         mode: ThemeMode::Dark,
+        rendering_style: aether_protocol::RenderingStyle::Standard,
         color_strategy: ColorStrategy::OklchApca,
         default_wallpaper: SafeRelativePath::new("wallpapers/default.png")?,
         palette_overrides: None,

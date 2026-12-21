@@ -1,5 +1,6 @@
 import QtQuick
 import "StateDiff.js" as StateDiff
+import "OklchTransition.js" as Oklch
 
 QtObject {
     id: store
@@ -7,15 +8,74 @@ QtObject {
     property var sendCommandFn: null
     property var requestSnapshotFn: null
     property var clearErrorFn: null
+    property int motionDurationMs: 180
+    property bool ecoMode: false
 
     property string activeTheme: "evergreen"
     property string themeMode: "dark"
-    property color surfaceColor: "#141816"
-    property color surfaceContainerColor: "#1d2420"
-    property color textColor: "#e6efe9"
-    property color accentColor: "#4c9a6e"
-    property color secondaryColor: "#63b3ed"
-    property color tertiaryColor: "#f6ad55"
+    property string renderingStyle: "standard"
+
+    property color fromSurfaceColor: "#141816"
+    property color targetSurfaceColor: "#141816"
+    property color fromSurfaceContainerColor: "#1d2420"
+    property color targetSurfaceContainerColor: "#1d2420"
+    property color fromTextColor: "#e6efe9"
+    property color targetTextColor: "#e6efe9"
+    property color fromAccentColor: "#4c9a6e"
+    property color targetAccentColor: "#4c9a6e"
+    property color fromSecondaryColor: "#63b3ed"
+    property color targetSecondaryColor: "#63b3ed"
+    property color fromTertiaryColor: "#f6ad55"
+    property color targetTertiaryColor: "#f6ad55"
+
+    property real colorMixProgress: 1.0
+    property bool initialHydrationDone: false
+    property int transitionPreviewNonce: 0
+
+    property NumberAnimation colorTransitionAnim: NumberAnimation {
+        target: store
+        property: "colorMixProgress"
+        from: 0.0
+        to: 1.0
+        duration: store.effectiveColorTransitionMs
+        easing.type: Easing.OutCubic
+    }
+
+    readonly property int effectiveColorTransitionMs: (store.ecoMode || store.motionDurationMs <= 0)
+        ? 0
+        : (store.motionDurationMs <= 100 ? 180 : 320)
+
+    readonly property color surfaceColor: store.blendOklch(
+        store.fromSurfaceColor,
+        store.targetSurfaceColor,
+        store.colorMixProgress
+    )
+    readonly property color surfaceContainerColor: store.blendOklch(
+        store.fromSurfaceContainerColor,
+        store.targetSurfaceContainerColor,
+        store.colorMixProgress
+    )
+    readonly property color textColor: store.blendOklch(
+        store.fromTextColor,
+        store.targetTextColor,
+        store.colorMixProgress
+    )
+    readonly property color accentColor: store.blendOklch(
+        store.fromAccentColor,
+        store.targetAccentColor,
+        store.colorMixProgress
+    )
+    readonly property color secondaryColor: store.blendOklch(
+        store.fromSecondaryColor,
+        store.targetSecondaryColor,
+        store.colorMixProgress
+    )
+    readonly property color tertiaryColor: store.blendOklch(
+        store.fromTertiaryColor,
+        store.targetTertiaryColor,
+        store.colorMixProgress
+    )
+
     property string paletteHarmony: "analogous"
     property var accentPalette: ["#4c9a6e"]
     property var accentSlots: []
@@ -24,6 +84,12 @@ QtObject {
     property int geometryRounding: 16
     property int geometryBorderSize: 2
     property int geometryGapsOut: 12
+
+    readonly property bool isPixelArtTheme: store.renderingStyle === "pixel_art"
+        || Oklch.isPixelArtThemeId(store.activeTheme)
+    readonly property int effectiveRounding: store.isPixelArtTheme
+        ? Math.min(4, store.geometryRounding)
+        : store.geometryRounding
 
     readonly property color primary: accentColor
     readonly property color secondary: secondaryColor
@@ -86,7 +152,7 @@ QtObject {
     property var availableCursorThemes: []
 
     property string wallpaperTransitionShader: ""
-    property string wallpaperTransitionMode: "smooth_dissolve"
+    property string wallpaperTransitionMode: "auto"
     property string resolvedPetAsset: ""
     property string resolvedFetchAsset: ""
 
@@ -121,6 +187,95 @@ QtObject {
             }
         }
         return ""
+    }
+
+    function blendOklch(fromCol, toCol, progress) {
+        if (progress >= 0.9999) {
+            return toCol
+        }
+        if (progress <= 0.0001) {
+            return fromCol
+        }
+        const rgba = Oklch.interpolateRgbaOklch(fromCol, toCol, progress)
+        return Qt.rgba(rgba.r, rgba.g, rgba.b, rgba.a)
+    }
+
+    function normalizeTransitionMode(rawMode) {
+        const clean = String(rawMode || "auto").trim().toLowerCase()
+        if (clean === "smooth_dissolve") {
+            return "crossfade_organic"
+        }
+        const allowed = [
+            "auto",
+            "crossfade_organic",
+            "radial_mist",
+            "prismatic_wipe",
+            "glacial_fracture",
+            "pixel_dissolve",
+            "eclipse_iris"
+        ]
+        return allowed.indexOf(clean) >= 0 ? clean : "auto"
+    }
+
+    function applyColorTargets(nextAccent, nextSecondary, nextTertiary, nextMode) {
+        const accentObj = Qt.color(String(nextAccent || store.targetAccentColor))
+        const secondaryObj = Qt.color(String(nextSecondary || store.targetSecondaryColor))
+        const tertiaryObj = Qt.color(String(nextTertiary || store.targetTertiaryColor))
+        const modeStr = String(nextMode || store.themeMode)
+
+        const surfRgba = Oklch.deriveSurfaceRgba(accentObj, modeStr, false)
+        const contRgba = Oklch.deriveSurfaceRgba(accentObj, modeStr, true)
+        const nextSurface = Qt.rgba(surfRgba.r, surfRgba.g, surfRgba.b, 1.0)
+        const nextContainer = Qt.rgba(contRgba.r, contRgba.g, contRgba.b, 1.0)
+        const nextText = Qt.color(modeStr === "light" ? "#141a17" : "#e6efe9")
+
+        const changed = (
+            String(store.targetAccentColor) !== String(accentObj)
+            || String(store.targetSecondaryColor) !== String(secondaryObj)
+            || String(store.targetTertiaryColor) !== String(tertiaryObj)
+            || String(store.targetSurfaceColor) !== String(nextSurface)
+            || String(store.targetSurfaceContainerColor) !== String(nextContainer)
+            || String(store.targetTextColor) !== String(nextText)
+        )
+        if (!changed) {
+            return 0
+        }
+
+        if (!store.initialHydrationDone || store.effectiveColorTransitionMs <= 0) {
+            store.colorTransitionAnim.stop()
+            store.fromAccentColor = accentObj
+            store.targetAccentColor = accentObj
+            store.fromSecondaryColor = secondaryObj
+            store.targetSecondaryColor = secondaryObj
+            store.fromTertiaryColor = tertiaryObj
+            store.targetTertiaryColor = tertiaryObj
+            store.fromSurfaceColor = nextSurface
+            store.targetSurfaceColor = nextSurface
+            store.fromSurfaceContainerColor = nextContainer
+            store.targetSurfaceContainerColor = nextContainer
+            store.fromTextColor = nextText
+            store.targetTextColor = nextText
+            store.colorMixProgress = 1.0
+            return 1
+        }
+
+        store.fromAccentColor = store.accentColor
+        store.fromSecondaryColor = store.secondaryColor
+        store.fromTertiaryColor = store.tertiaryColor
+        store.fromSurfaceColor = store.surfaceColor
+        store.fromSurfaceContainerColor = store.surfaceContainerColor
+        store.fromTextColor = store.textColor
+
+        store.targetAccentColor = accentObj
+        store.targetSecondaryColor = secondaryObj
+        store.targetTertiaryColor = tertiaryObj
+        store.targetSurfaceColor = nextSurface
+        store.targetSurfaceContainerColor = nextContainer
+        store.targetTextColor = nextText
+
+        store.colorMixProgress = 0.0
+        store.colorTransitionAnim.restart()
+        return 1
     }
 
     function accentAt(index) {
@@ -210,8 +365,25 @@ QtObject {
     }
 
     function setWallpaperTransitionMode(mode) {
-        const nextMode = (String(mode) === "radial_mist") ? "radial_mist" : "smooth_dissolve"
+        const nextMode = store.normalizeTransitionMode(mode)
         StateDiff.setScalar(store, "wallpaperTransitionMode", nextMode)
+        if (store.clearErrorFn) {
+            store.clearErrorFn()
+        }
+        if (store.sendCommandFn) {
+            store.sendCommandFn({
+                type: "set_wallpaper_transition",
+                transition: nextMode
+            })
+        }
+    }
+
+    function requestPreviewWallpaperTransition() {
+        if (Array.isArray(store.availableWallpapers) && store.availableWallpapers.length > 1) {
+            store.requestNextWallpaper("")
+            return
+        }
+        store.transitionPreviewNonce = store.transitionPreviewNonce + 1
     }
 
     function setResolvedPetAsset(rawPath) {
@@ -317,15 +489,22 @@ QtObject {
         if (state.mode) {
             changed += StateDiff.setString(store, "themeMode", state.mode, store.themeMode)
         }
-        if (state.accent_color) {
-            changed += StateDiff.setColor(store, "accentColor", state.accent_color)
+        if (state.rendering_style) {
+            changed += StateDiff.setString(store, "renderingStyle", state.rendering_style, "standard")
+        } else {
+            changed += StateDiff.setString(
+                store,
+                "renderingStyle",
+                Oklch.isPixelArtThemeId(store.activeTheme) ? "pixel_art" : "standard",
+                "standard"
+            )
         }
-        if (state.secondary_color) {
-            changed += StateDiff.setColor(store, "secondaryColor", state.secondary_color)
-        }
-        if (state.tertiary_color) {
-            changed += StateDiff.setColor(store, "tertiaryColor", state.tertiary_color)
-        }
+        changed += store.applyColorTargets(
+            state.accent_color || store.targetAccentColor,
+            state.secondary_color || store.targetSecondaryColor,
+            state.tertiary_color || store.targetTertiaryColor,
+            state.mode || store.themeMode
+        )
         if (state.palette_harmony) {
             changed += StateDiff.setString(store, "paletteHarmony", state.palette_harmony, store.paletteHarmony)
         }
@@ -370,6 +549,13 @@ QtObject {
         }
         const nextShader = state.wallpaper_transition_shader ? String(state.wallpaper_transition_shader) : ""
         changed += StateDiff.setScalar(store, "wallpaperTransitionShader", nextShader)
+        if (state.wallpaper_transition) {
+            changed += StateDiff.setScalar(
+                store,
+                "wallpaperTransitionMode",
+                store.normalizeTransitionMode(state.wallpaper_transition)
+            )
+        }
         if (state.wallpapers) {
             changed += StateDiff.setDeep(store, "wallpapersByMonitor", state.wallpapers)
             const pausedMap = {}
@@ -380,6 +566,7 @@ QtObject {
             }
             changed += StateDiff.setDeep(store, "pausedByMonitor", pausedMap)
         }
+        store.initialHydrationDone = true
         return changed
     }
 
@@ -415,6 +602,16 @@ QtObject {
             return {
                 handled: true,
                 mutations: StateDiff.setDeep(store, "availableWallpapers", payload.wallpapers)
+            }
+        }
+        if (payload.type === "wallpaper_transition_changed" && payload.transition) {
+            return {
+                handled: true,
+                mutations: StateDiff.setScalar(
+                    store,
+                    "wallpaperTransitionMode",
+                    store.normalizeTransitionMode(payload.transition)
+                )
             }
         }
         if (payload.type === "cursor_config_changed") {
