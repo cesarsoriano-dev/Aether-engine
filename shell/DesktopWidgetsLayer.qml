@@ -23,13 +23,21 @@ PanelWindow {
     required property var targetScreen
     readonly property string monitorName: targetScreen ? targetScreen.name : ""
     readonly property bool desktopCovered: AetherBridge.isMonitorPaused(monitorName)
+    readonly property bool isPrimaryMonitor: {
+        const screens = Quickshell.screens
+        if (!screens || screens.length === 0 || !screens[0]) {
+            return true
+        }
+        return widgetsWindow.targetScreen === screens[0]
+            || (widgetsWindow.monitorName.length > 0 && widgetsWindow.monitorName === String(screens[0].name))
+    }
+    readonly property bool petEnabledOnMonitor: widgetsWindow.isPrimaryMonitor
+        && AetherBridge.isWidgetVisible("theme_pet")
+    readonly property real pixelRatio: Math.max(1.0, Number(Screen.devicePixelRatio || 1.0))
     readonly property bool shouldAnimatePet: AetherBridge.desktopWidgetsActive
         && !widgetsWindow.desktopCovered
         && !AetherBridge.gameModeActive
         && !AetherBridge.ecoMode
-
-    property real petNormX: 0.5
-    property bool petFacingLeft: false
 
     // Dynamic Safe Area Insets reactive to BarPosition (top/left/right) and AetherDock visibility.
     // Generous clearance accounts for RectangularShadow outward spread (16-22px) and Text.Outline.
@@ -109,17 +117,17 @@ PanelWindow {
     // Collision-free Animated Pet corridor avoiding centered AetherDock and side widget columns.
     readonly property bool isPatrolling: widgetsWindow.shouldAnimatePet
         && !AetherBridge.widgetEditModeActive
-        && AetherBridge.isWidgetVisible("theme_pet")
+        && widgetsWindow.petEnabledOnMonitor
         && (AetherBridge.petMotionMode === "patrol_bottom" || AetherBridge.petMotionMode === "patrol_wallpaper")
     readonly property int petBasePx: Math.round(152 * (AetherBridge.petScale / 100.0))
     readonly property bool dockVisibleBottom: AetherBridge.dockMode !== "disabled"
     readonly property real dockRightClearX: Math.round((widgetsWindow.width * 0.5) + 236)
     readonly property real petRightLimitX: Math.max(
         widgetsWindow.safeLeftInset,
-        widgetsWindow.width - widgetsWindow.safeRightInset - petContainer.width
+        widgetsWindow.width - widgetsWindow.safeRightInset - widgetsWindow.petBasePx
     )
     readonly property bool useRightDockCorridor: widgetsWindow.dockVisibleBottom
-        && (widgetsWindow.petRightLimitX - widgetsWindow.dockRightClearX) >= (petContainer.width * 1.4)
+        && (widgetsWindow.petRightLimitX - widgetsWindow.dockRightClearX) >= (widgetsWindow.petBasePx * 1.4)
     readonly property real petLaneMinX: widgetsWindow.useRightDockCorridor
         ? widgetsWindow.dockRightClearX
         : widgetsWindow.safeLeftInset
@@ -129,25 +137,6 @@ PanelWindow {
         Math.round((widgetsWindow.petLaneSpan / Math.max(20, AetherBridge.petSpeed)) * 1000)
     )
     readonly property string resolvedPetUrl: AetherBridge.toFileUrl(AetherBridge.resolvedPetAsset)
-
-    function reloadPetSprite() {
-        petAnimatedImage.source = ""
-        const targetUrl = widgetsWindow.resolvedPetUrl
-        if (targetUrl.length > 0) {
-            Qt.callLater(function() {
-                if (widgetsWindow.resolvedPetUrl === targetUrl) {
-                    petAnimatedImage.source = targetUrl
-                }
-            })
-        }
-    }
-
-    Connections {
-        target: AetherBridge
-        function onResolvedPetAssetChanged() {
-            widgetsWindow.reloadPetSprite()
-        }
-    }
 
     readonly property string resolvedTrackArtUrl: {
         if (!widgetsWindow.activePlayer) {
@@ -174,10 +163,10 @@ PanelWindow {
         return Math.max(0.0, Math.min(1.0, Number(p.position || 0) / Number(p.length)))
     }
 
-    readonly property var netSparklinePoints: {
-        const hist = Array.isArray(AetherBridge.netRxHistory) ? AetherBridge.netRxHistory : []
+    function buildNetSparklinePoints(boxWidth, history) {
+        const hist = Array.isArray(history) ? history : []
         const n = hist.length
-        const w = Math.max(120, Math.round(netChartBox.width > 0 ? netChartBox.width : 224))
+        const w = Math.max(120, Math.round(boxWidth > 0 ? boxWidth : 224))
         const h = 36
         if (n < 2) {
             return [Qt.point(0, h - 3), Qt.point(w, h - 3)]
@@ -196,8 +185,7 @@ PanelWindow {
         return pts
     }
 
-    readonly property var netSparklineAreaPoints: {
-        const linePts = widgetsWindow.netSparklinePoints
+    function buildNetSparklineAreaPoints(linePts) {
         if (!linePts || linePts.length < 2) {
             return []
         }
@@ -329,10 +317,10 @@ PanelWindow {
 
     Region {
         id: interactiveMask
-        Region { item: mediaSlot.visible ? mediaSlot : null }
-        Region { item: notesSlot.visible ? notesSlot : null }
-        Region { item: focusTimerSlot.visible ? focusTimerSlot : null }
-        Region { item: weatherSlot.visible ? weatherSlot : null }
+        Region { item: mediaLoader.slotItem && mediaLoader.slotItem.visible ? mediaLoader.slotItem : null }
+        Region { item: notesLoader.slotItem && notesLoader.slotItem.visible ? notesLoader.slotItem : null }
+        Region { item: focusTimerLoader.slotItem && focusTimerLoader.slotItem.visible ? focusTimerLoader.slotItem : null }
+        Region { item: weatherLoader.slotItem && weatherLoader.slotItem.visible ? weatherLoader.slotItem : null }
     }
 
     onWidthChanged: widgetsWindow.syncInteractiveMask()
@@ -340,7 +328,6 @@ PanelWindow {
     Component.onCompleted: {
         Qt.callLater(widgetsWindow.syncInteractiveMask)
         AetherBridge.requestSetAudioPlaybackState(widgetsWindow.isMediaPlaying)
-        widgetsWindow.reloadPetSprite()
     }
 
     anchors {
@@ -350,11 +337,13 @@ PanelWindow {
         right: true
     }
 
+    Item {
+        id: windowAnchor
+        visible: false
+    }
+
     Component.onDestruction: {
-        petPatrolAnim.stop()
-        petAnimatedImage.playing = false
-        petAnimatedImage.source = ""
-        const win = editModeBackdrop.Window.window
+        const win = windowAnchor.Window.window
         if (win) {
             win.releaseResources()
         }
@@ -369,14 +358,18 @@ PanelWindow {
 
     // =========================================================================
     // INTERACTIVE EDIT MODE OVERLAY: Safe Area Guides + 16px Grid + Top Pill
-    // Visible ONLY when `AetherBridge.widgetEditModeActive === true` (0 FPS idle).
+    // Mounted ONLY when `AetherBridge.widgetEditModeActive === true` (0 MB / 0 FPS idle).
     // =========================================================================
-    Item {
-        id: editModeBackdrop
+    Loader {
+        id: editModeBackdropLoader
         anchors.fill: parent
-        visible: AetherBridge.widgetEditModeActive
-        focus: AetherBridge.widgetEditModeActive
         z: 1
+        active: AetherBridge.widgetEditModeActive
+        sourceComponent: Component {
+            Item {
+                id: editModeBackdrop
+                anchors.fill: parent
+                focus: true
 
         Keys.onEscapePressed: AetherBridge.requestSetWidgetEditMode(false)
 
@@ -418,18 +411,24 @@ PanelWindow {
         }
     }
 
+        }
+    }
+
     // Floating top-center Edit Mode toolbar pill ("+ Add Widget", "Reset", "Save & Done").
-    AetherGlassCard {
-        id: editModeToolbar
-        visible: AetherBridge.widgetEditModeActive
+    Loader {
+        id: editModeToolbarLoader
         anchors.horizontalCenter: parent.horizontalCenter
         y: Math.max(16, widgetsWindow.safeTopInset - 44)
-        implicitWidth: editToolbarRow.implicitWidth + 28
-        implicitHeight: 42
-        padding: 7
-        popoverSurface: true
-        showGlow: true
         z: 100
+        active: AetherBridge.widgetEditModeActive
+        sourceComponent: Component {
+            AetherGlassCard {
+                id: editModeToolbar
+                implicitWidth: editToolbarRow.implicitWidth + 28
+                implicitHeight: 42
+                padding: 7
+                popoverSurface: true
+                showGlow: true
 
         RowLayout {
             id: editToolbarRow
@@ -473,6 +472,8 @@ PanelWindow {
             }
         }
     }
+        }
+    }
 
     // Runs ONLY while MPRIS track is actively playing (0 FPS when paused/idle).
     Timer {
@@ -493,6 +494,12 @@ PanelWindow {
     // =========================================================================
     // 1. SYSTEM TELEMETRY WIDGET (Free normalized placement + Edit Mode drag)
     // =========================================================================
+    Loader {
+        id: hwLoader
+        readonly property Item slotItem: item as Item
+        active: AetherBridge.isWidgetVisible("system_hardware")
+        z: slotItem ? slotItem.z : 5
+        sourceComponent: Component {
     DraggableWidgetSlot {
         id: hwSlot
         widgetKind: "system_hardware"
@@ -767,10 +774,19 @@ PanelWindow {
             }
         }
     }
+        }
+    }
 
     // =========================================================================
     // 2. MPRIS MEDIA PLAYER WIDGET (Interactive: cover art + seek + controls)
     // =========================================================================
+    Loader {
+        id: mediaLoader
+        readonly property Item slotItem: item as Item
+        active: AetherBridge.isWidgetVisible("media_player")
+        z: slotItem ? slotItem.z : 5
+        onItemChanged: Qt.callLater(widgetsWindow.syncInteractiveMask)
+        sourceComponent: Component {
     DraggableWidgetSlot {
         id: mediaSlot
         widgetKind: "media_player"
@@ -1008,10 +1024,18 @@ PanelWindow {
             }
         }
     }
+        }
+    }
 
     // =========================================================================
     // 3. NETWORK MONITOR WIDGET (/proc/net/dev deltas + ShapePath sparkline)
     // =========================================================================
+    Loader {
+        id: netLoader
+        readonly property Item slotItem: item as Item
+        active: AetherBridge.isWidgetVisible("network_monitor")
+        z: slotItem ? slotItem.z : 5
+        sourceComponent: Component {
     DraggableWidgetSlot {
         id: netSlot
         widgetKind: "network_monitor"
@@ -1088,6 +1112,13 @@ PanelWindow {
                     id: netChartBox
                     Layout.fillWidth: true
                     implicitHeight: 36
+                    readonly property var sparklinePoints: widgetsWindow.buildNetSparklinePoints(
+                        netChartBox.width,
+                        AetherBridge.netRxHistory
+                    )
+                    readonly property var sparklineAreaPoints: widgetsWindow.buildNetSparklineAreaPoints(
+                        netChartBox.sparklinePoints
+                    )
 
                     Shape {
                         anchors.fill: parent
@@ -1113,7 +1144,7 @@ PanelWindow {
                             }
 
                             PathPolyline {
-                                path: widgetsWindow.netSparklineAreaPoints
+                                path: netChartBox.sparklineAreaPoints
                             }
                         }
 
@@ -1126,7 +1157,7 @@ PanelWindow {
                             joinStyle: ShapePath.RoundJoin
 
                             PathPolyline {
-                                path: widgetsWindow.netSparklinePoints
+                                path: netChartBox.sparklinePoints
                             }
                         }
                     }
@@ -1134,10 +1165,18 @@ PanelWindow {
             }
         }
     }
+        }
+    }
 
     // =========================================================================
     // 4. ADAPTIVE ZERO-IDLE AUDIO VISUALIZER (0% CPU & 0 FPS when paused/idle)
     // =========================================================================
+    Loader {
+        id: visualizerLoader
+        readonly property Item slotItem: item as Item
+        active: AetherBridge.isWidgetVisible("audio_visualizer")
+        z: slotItem ? slotItem.z : 5
+        sourceComponent: Component {
     DraggableWidgetSlot {
         id: visualizerSlot
         widgetKind: "audio_visualizer"
@@ -1293,10 +1332,18 @@ PanelWindow {
             }
         }
     }
+        }
+    }
 
     // =========================================================================
     // 5. TYPOGRAPHIC CLOCK + LOCALIZED DATE + CONFIGURABLE QUOTE
     // =========================================================================
+    Loader {
+        id: clockLoader
+        readonly property Item slotItem: item as Item
+        active: AetherBridge.isWidgetVisible("clock")
+        z: slotItem ? slotItem.z : 5
+        sourceComponent: Component {
     DraggableWidgetSlot {
         id: clockSlot
         widgetKind: "clock"
@@ -1404,10 +1451,19 @@ PanelWindow {
             }
         }
     }
+        }
+    }
 
     // =========================================================================
     // 6. CACHED WEATHER WIDGET (Long-TTL 30 min, theme-coupled)
     // =========================================================================
+    Loader {
+        id: weatherLoader
+        readonly property Item slotItem: item as Item
+        active: AetherBridge.isWidgetVisible("weather")
+        z: slotItem ? slotItem.z : 5
+        onItemChanged: Qt.callLater(widgetsWindow.syncInteractiveMask)
+        sourceComponent: Component {
     DraggableWidgetSlot {
         id: weatherSlot
         widgetKind: "weather"
@@ -1568,10 +1624,19 @@ PanelWindow {
             }
         }
     }
+        }
+    }
 
     // =========================================================================
     // 7. INTERACTIVE QUICK NOTES WIDGET
     // =========================================================================
+    Loader {
+        id: notesLoader
+        readonly property Item slotItem: item as Item
+        active: AetherBridge.isWidgetVisible("quick_notes")
+        z: slotItem ? slotItem.z : 5
+        onItemChanged: Qt.callLater(widgetsWindow.syncInteractiveMask)
+        sourceComponent: Component {
     DraggableWidgetSlot {
         id: notesSlot
         widgetKind: "quick_notes"
@@ -1709,10 +1774,18 @@ PanelWindow {
             }
         }
     }
+        }
+    }
 
     // =========================================================================
     // 8. NATIVE MONTHLY CALENDAR WIDGET (Localized 8 Languages, 0 FPS Idle)
     // =========================================================================
+    Loader {
+        id: calendarLoader
+        readonly property Item slotItem: item as Item
+        active: AetherBridge.isWidgetVisible("calendar")
+        z: slotItem ? slotItem.z : 5
+        sourceComponent: Component {
     DraggableWidgetSlot {
         id: calendarSlot
         widgetKind: "calendar"
@@ -1730,10 +1803,19 @@ PanelWindow {
             currentDate: desktopClock.date
         }
     }
+        }
+    }
 
     // =========================================================================
     // 9. NATIVE POMODORO FOCUS TIMER WIDGET (25/5, 0 FPS when stopped)
     // =========================================================================
+    Loader {
+        id: focusTimerLoader
+        readonly property Item slotItem: item as Item
+        active: AetherBridge.isWidgetVisible("focus_timer")
+        z: slotItem ? slotItem.z : 5
+        onItemChanged: Qt.callLater(widgetsWindow.syncInteractiveMask)
+        sourceComponent: Component {
     DraggableWidgetSlot {
         id: focusTimerSlot
         widgetKind: "focus_timer"
@@ -1750,19 +1832,53 @@ PanelWindow {
             anchors.fill: parent
         }
     }
+        }
+    }
 
     // =========================================================================
-    // 10. COLLISION-FREE ANIMATED DESKTOP PET (152px Base + Double Ambient Halo)
+    // 10. COLLISION-FREE ANIMATED DESKTOP PET (Primary Monitor Only, Lazy Loader)
     // =========================================================================
+    Loader {
+        id: petLoader
+        active: widgetsWindow.petEnabledOnMonitor
+        z: AetherBridge.widgetEditModeActive ? 25 : 8
+        sourceComponent: Component {
     Item {
         id: petContainer
-        visible: AetherBridge.isWidgetVisible("theme_pet")
+        property real petNormX: 0.5
+        property bool petFacingLeft: false
         width: widgetsWindow.petBasePx
         height: widgetsWindow.petBasePx
-        z: AetherBridge.widgetEditModeActive ? 25 : 8
+
+        function reloadPetSprite() {
+            petAnimatedImage.source = ""
+            const targetUrl = widgetsWindow.resolvedPetUrl
+            if (targetUrl.length > 0) {
+                Qt.callLater(function() {
+                    if (widgetsWindow.resolvedPetUrl === targetUrl) {
+                        petAnimatedImage.source = targetUrl
+                    }
+                })
+            }
+        }
+
+        Connections {
+            target: AetherBridge
+            function onResolvedPetAssetChanged() {
+                petContainer.reloadPetSprite()
+            }
+        }
+
+        Component.onCompleted: petContainer.reloadPetSprite()
+        Component.onDestruction: {
+            petPatrolAnim.stop()
+            petAnimatedImage.playing = false
+            petAnimatedImage.source = ""
+        }
+
         x: {
             const rawX = widgetsWindow.isPatrolling
-                ? Math.round(widgetsWindow.petLaneMinX + (widgetsWindow.petLaneSpan * widgetsWindow.petNormX))
+                ? Math.round(widgetsWindow.petLaneMinX + (widgetsWindow.petLaneSpan * petContainer.petNormX))
                 : widgetsWindow.computeAnchorX(AetherBridge.petAnchor, width)
             return Math.max(
                 widgetsWindow.safeLeftInset,
@@ -1853,11 +1969,11 @@ PanelWindow {
                 asynchronous: true
                 cache: false
                 smooth: true
-                sourceSize.width: Math.max(1, widgetsWindow.petBasePx)
-                sourceSize.height: Math.max(1, widgetsWindow.petBasePx)
+                sourceSize.width: Math.max(1, Math.ceil(widgetsWindow.petBasePx * widgetsWindow.pixelRatio))
+                sourceSize.height: Math.max(1, Math.ceil(widgetsWindow.petBasePx * widgetsWindow.pixelRatio))
                 fillMode: Image.PreserveAspectFit
                 verticalAlignment: Image.AlignBottom
-                mirror: widgetsWindow.petFacingLeft
+                mirror: petContainer.petFacingLeft
             }
 
             // Built-in adaptive Aether Spirit vector mascot when theme/user GIF/WebP is not present.
@@ -1869,7 +1985,7 @@ PanelWindow {
             transform: Scale {
                 origin.x: builtinMascot.width / 2
                 origin.y: builtinMascot.height / 2
-                xScale: widgetsWindow.petFacingLeft ? -1 : 1
+                xScale: petContainer.petFacingLeft ? -1 : 1
             }
 
             Rectangle {
@@ -2012,30 +2128,32 @@ PanelWindow {
                 }
             }
         }
-    }
 
-    SequentialAnimation {
-        id: petPatrolAnim
-        running: widgetsWindow.isPatrolling
-        loops: Animation.Infinite
+        SequentialAnimation {
+            id: petPatrolAnim
+            running: widgetsWindow.isPatrolling
+            loops: Animation.Infinite
 
-        ScriptAction { script: widgetsWindow.petFacingLeft = false }
-        NumberAnimation {
-            target: widgetsWindow
-            property: "petNormX"
-            from: 0.02
-            to: 0.98
-            duration: widgetsWindow.patrolDurationMs
-            easing.type: Easing.Linear
+            ScriptAction { script: petContainer.petFacingLeft = false }
+            NumberAnimation {
+                target: petContainer
+                property: "petNormX"
+                from: 0.02
+                to: 0.98
+                duration: widgetsWindow.patrolDurationMs
+                easing.type: Easing.Linear
+            }
+            ScriptAction { script: petContainer.petFacingLeft = true }
+            NumberAnimation {
+                target: petContainer
+                property: "petNormX"
+                from: 0.98
+                to: 0.02
+                duration: widgetsWindow.patrolDurationMs
+                easing.type: Easing.Linear
+            }
         }
-        ScriptAction { script: widgetsWindow.petFacingLeft = true }
-        NumberAnimation {
-            target: widgetsWindow
-            property: "petNormX"
-            from: 0.98
-            to: 0.02
-            duration: widgetsWindow.patrolDurationMs
-            easing.type: Easing.Linear
+    }
         }
     }
 }

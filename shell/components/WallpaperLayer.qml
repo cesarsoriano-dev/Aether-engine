@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import QtQuick.Shapes
+import QtQuick.Window
 import Quickshell
 import Quickshell.Wayland
 import "../bridge"
@@ -20,6 +21,11 @@ PanelWindow {
         && !AetherBridge.gameModeActive
         && !AetherBridge.ecoMode
 
+    readonly property real pixelRatio: Math.max(1.0, Number(Screen.devicePixelRatio || 1.0))
+    readonly property bool isPixelArtTheme: {
+        const id = String(AetherBridge.activeTheme || "").toLowerCase()
+        return id.startsWith("pixel-") || id === "gameboy-sage" || id === "cyber-bit"
+    }
     readonly property string activeSource: AetherBridge.resolveWallpaperUrl(wallpaperState)
     readonly property string activeKind: wallpaperState && wallpaperState.kind
         ? String(wallpaperState.kind)
@@ -190,18 +196,23 @@ PanelWindow {
             }
         }
 
+        readonly property int decodeWidth: Math.max(1, Math.ceil(bufferRoot.width * wallpaperWindow.pixelRatio))
+        readonly property int decodeHeight: Math.max(1, Math.ceil(bufferRoot.height * wallpaperWindow.pixelRatio))
+
         Image {
             id: staticImg
             anchors.fill: parent
             visible: !bufferRoot.useAnimated && !bufferRoot.useVideo && bufferRoot.mediaSource.length > 0
             asynchronous: true
             cache: false
+            smooth: !wallpaperWindow.isPixelArtTheme
+            mipmap: !wallpaperWindow.isPixelArtTheme
             fillMode: Image.PreserveAspectCrop
             source: (!bufferRoot.useAnimated && !bufferRoot.useVideo && bufferRoot.mediaSource.length > 0)
                 ? bufferRoot.mediaSource
                 : ""
-            sourceSize.width: Math.max(1, bufferRoot.width)
-            sourceSize.height: Math.max(1, bufferRoot.height)
+            sourceSize.width: bufferRoot.decodeWidth
+            sourceSize.height: bufferRoot.decodeHeight
         }
 
         AnimatedImage {
@@ -210,12 +221,13 @@ PanelWindow {
             visible: bufferRoot.useAnimated && bufferRoot.mediaSource.length > 0
             asynchronous: true
             cache: false
+            smooth: !wallpaperWindow.isPixelArtTheme
             fillMode: Image.PreserveAspectCrop
             source: (bufferRoot.useAnimated && bufferRoot.mediaSource.length > 0)
                 ? bufferRoot.mediaSource
                 : ""
-            sourceSize.width: Math.max(1, bufferRoot.width)
-            sourceSize.height: Math.max(1, bufferRoot.height)
+            sourceSize.width: bufferRoot.decodeWidth
+            sourceSize.height: bufferRoot.decodeHeight
             playing: bufferRoot.animatePlayback && visible && status === Image.Ready
 
             onStatusChanged: {
@@ -233,10 +245,12 @@ PanelWindow {
             visible: bufferRoot.useVideo && !bufferRoot.videoReady
             asynchronous: true
             cache: false
+            smooth: !wallpaperWindow.isPixelArtTheme
+            mipmap: !wallpaperWindow.isPixelArtTheme
             fillMode: Image.PreserveAspectCrop
             source: bufferRoot.useVideo ? AetherBridge.activeWallpaperThumb : ""
-            sourceSize.width: Math.max(1, bufferRoot.width)
-            sourceSize.height: Math.max(1, bufferRoot.height)
+            sourceSize.width: bufferRoot.decodeWidth
+            sourceSize.height: bufferRoot.decodeHeight
         }
 
         // Zero-Idle lazy video loader: stays unloaded (0 MB / 0 threads) for static & WebP wallpapers.
