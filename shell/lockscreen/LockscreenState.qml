@@ -3,7 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell
 import Quickshell.Io
-import "../bridge/i18n/I18nRuntime.js" as I18nRuntime
+import "LockscreenI18n.js" as LockscreenI18n
 
 Item {
     id: lockState
@@ -27,7 +27,13 @@ Item {
     property string keyboardLayout: "latam"
     property var availableLayouts: ["latam", "es", "us", "de", "br", "fr"]
     property string uiLanguage: "es-419"
-    readonly property string i18nBaseUrl: String(Qt.resolvedUrl("../bridge/i18n/"))
+    readonly property string i18nLangDir: {
+        const fromEnv = Quickshell.env("AETHER_I18N_LANG_DIR") || ""
+        if (fromEnv.length > 0) {
+            return fromEnv
+        }
+        return LockscreenI18n.fallbackLangDir(String(Quickshell.shellDir || ""))
+    }
     property var localeDict: ({})
     property var localeDate: null
     property int localeRevision: 0
@@ -48,28 +54,28 @@ Item {
     }
     readonly property color surfaceBase: lockState.isLight ? "#f4f6fa" : "#0b0f14"
     readonly property color glassTop: lockState.isLight
-        ? Qt.rgba(0.98, 0.99, 1.0, 0.80)
-        : Qt.rgba(0.08, 0.11, 0.15, 0.72)
+        ? Qt.rgba(0.99, 0.99, 1.0, 0.78)
+        : Qt.rgba(0.08, 0.11, 0.16, 0.70)
     readonly property color glassBottom: lockState.isLight
         ? Qt.rgba(0.93, 0.95, 0.98, 0.86)
-        : Qt.rgba(0.05, 0.07, 0.10, 0.82)
+        : Qt.rgba(0.05, 0.07, 0.11, 0.82)
     readonly property color pillBg: lockState.isLight
         ? Qt.rgba(0.98, 0.99, 1.0, 0.72)
-        : Qt.rgba(0.07, 0.10, 0.14, 0.64)
+        : Qt.rgba(0.07, 0.10, 0.15, 0.62)
     readonly property color glassBorder: lockState.isLight
-        ? Qt.rgba(0.10, 0.14, 0.20, 0.14)
-        : Qt.rgba(1.0, 1.0, 1.0, 0.14)
+        ? Qt.rgba(0.10, 0.14, 0.20, 0.16)
+        : Qt.rgba(1.0, 1.0, 1.0, 0.16)
     readonly property color specularTop: lockState.isLight
-        ? Qt.rgba(1.0, 1.0, 1.0, 0.75)
-        : Qt.rgba(1.0, 1.0, 1.0, 0.18)
-    readonly property color surfaceText: lockState.isLight ? "#0f172a" : "#f1f5f9"
+        ? Qt.rgba(1.0, 1.0, 1.0, 0.82)
+        : Qt.rgba(1.0, 1.0, 1.0, 0.22)
+    readonly property color surfaceText: lockState.isLight ? "#0f172a" : "#f8fafc"
     readonly property color mutedText: lockState.isLight ? "#475569" : "#94a3b8"
     readonly property color scrimCenter: lockState.isLight
-        ? Qt.rgba(0.96, 0.97, 0.99, 0.28)
-        : Qt.rgba(0.02, 0.04, 0.07, 0.34)
+        ? Qt.rgba(0.96, 0.97, 0.99, 0.22)
+        : Qt.rgba(0.02, 0.04, 0.08, 0.28)
     readonly property color scrimOuter: lockState.isLight
-        ? Qt.rgba(0.88, 0.91, 0.95, 0.62)
-        : Qt.rgba(0.01, 0.02, 0.04, 0.74)
+        ? Qt.rgba(0.86, 0.90, 0.95, 0.62)
+        : Qt.rgba(0.01, 0.02, 0.05, 0.72)
     readonly property color dangerColor: lockState.isLight ? "#dc2626" : "#f87171"
     readonly property color warningColor: lockState.isLight ? "#d97706" : "#fbbf24"
     readonly property color inputFill: lockState.isLight
@@ -138,7 +144,7 @@ Item {
         if (rev < 0) {
             return String(key)
         }
-        return I18nRuntime.translateFromDict(lockState.localeDict, null, key)
+        return LockscreenI18n.translateFromDict(lockState.localeDict, key)
     }
 
     function formatDateLong(dateObj) {
@@ -146,7 +152,7 @@ Item {
         if (rev < 0) {
             return ""
         }
-        return I18nRuntime.formatDateLong(lockState.localeDate, dateObj)
+        return LockscreenI18n.formatDateLong(lockState.localeDate, dateObj)
     }
 
     function greetingForHour(hour) {
@@ -244,6 +250,37 @@ Item {
         if (lang === "it") return "Spegni"
         if (lang === "qu") return "Wañuchiy"
         return "Apagar"
+    }
+
+    function mediaStatusLabel(isPlaying) {
+        const lang = lockState.uiLanguage
+        if (isPlaying) {
+            if (lang === "en") return "Playing"
+            if (lang === "de") return "Wiedergabe"
+            if (lang === "pt") return "Reproduzindo"
+            if (lang === "fr") return "Lecture"
+            if (lang === "it") return "In riproduzione"
+            if (lang === "qu") return "Takichkan"
+            return "Reproduciendo"
+        }
+        if (lang === "en") return "Paused"
+        if (lang === "de") return "Pausiert"
+        if (lang === "pt") return "Pausado"
+        if (lang === "fr") return "En pause"
+        if (lang === "it") return "In pausa"
+        if (lang === "qu") return "Samarisqa"
+        return "En pausa"
+    }
+
+    function capsLockWarningLabel() {
+        const lang = lockState.uiLanguage
+        if (lang === "en") return "Caps Lock is on"
+        if (lang === "de") return "Feststelltaste aktiv"
+        if (lang === "pt") return "Caps Lock ativado"
+        if (lang === "fr") return "Verr. Maj activé"
+        if (lang === "it") return "Bloc Maiusc attivo"
+        if (lang === "qu") return "Hatun qillqa kichasqa"
+        return "Bloq Mayús activado"
     }
 
     function applyPublicPayload(p) {
@@ -374,7 +411,7 @@ Item {
 
     FileView {
         id: localeFileView
-        path: I18nRuntime.localeFilePath(lockState.i18nBaseUrl, lockState.uiLanguage)
+        path: LockscreenI18n.localeFilePath(lockState.i18nLangDir, lockState.uiLanguage)
         blockLoading: true
         onLoaded: {
             lockState.applyLocaleJson(localeFileView.text())

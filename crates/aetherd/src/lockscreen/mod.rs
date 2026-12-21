@@ -3,7 +3,7 @@ pub mod security;
 
 use std::env;
 use std::future::Future;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::pin::Pin;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -21,6 +21,7 @@ pub use payload::{
 pub use security::{AuthBackoffGuard, BACKOFF_SCHEDULE_SECS, PamSecretBuffer};
 
 pub const LOCKSCREEN_WATCHDOG_TIMEOUT: Duration = Duration::from_millis(500);
+pub const LOCKSCREEN_COLD_START_WATCHDOG: Duration = Duration::from_millis(1_800);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum LockscreenMode {
@@ -168,15 +169,21 @@ impl QuickshellLockscreenSpawner {
         if let Some(path) = socket_path {
             cmd.env("AETHER_SOCKET", path);
         }
-
-        let child = cmd.spawn().map_err(|source| DaemonError::Io {
-            path: qml_path.clone(),
-            source,
-        })?;
+        if let Some(lang_dir) = resolve_i18n_lang_dir(qml_path) {
+            cmd.env("AETHER_I18N_LANG_DIR", lang_dir);
+        }
 
         if let Some(notify) = ready_notify {
-            let mut guard = ChildKillGuard::new(child);
             let notified = notify.notified();
+            tokio::pin!(notified);
+            notified.as_mut().enable();
+
+            let child = cmd.spawn().map_err(|source| DaemonError::Io {
+                path: qml_path.clone(),
+                source,
+            })?;
+            let mut guard = ChildKillGuard::new(child);
+
             tokio::select! {
                 () = notified => {
                     guard.disarm();
@@ -195,7 +202,10 @@ impl QuickshellLockscreenSpawner {
             }
         }
 
-        let mut child = child;
+        let mut child = cmd.spawn().map_err(|source| DaemonError::Io {
+            path: qml_path.clone(),
+            source,
+        })?;
 
         tokio::time::sleep(Duration::from_millis(60)).await;
         if let Some(status) = child.try_wait().map_err(|source| DaemonError::Io {
@@ -267,6 +277,14 @@ impl LockscreenSpawner for QuickshellLockscreenSpawner {
 }
 
 #[must_use]
+pub fn resolve_i18n_lang_dir(qml_path: &Path) -> Option<PathBuf> {
+    let lockscreen_dir = qml_path.parent()?;
+    let shell_dir = lockscreen_dir.parent()?;
+    let lang_dir = shell_dir.join("bridge").join("i18n").join("lang");
+    lang_dir.is_dir().then_some(lang_dir)
+}
+
+#[must_use]
 pub fn resolve_lockscreen_qml_paths() -> (PathBuf, PathBuf) {
     let candidates = [
         env::var("AETHER_SHELL_DIR").ok().map(PathBuf::from),
@@ -287,4 +305,63 @@ pub fn resolve_lockscreen_qml_paths() -> (PathBuf, PathBuf) {
         PathBuf::from("shell/lockscreen/Lockscreen.qml"),
         PathBuf::from("shell/lockscreen/FailSafeLockscreen.qml"),
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::fs;
+
+    fn collect_lockscreen_sources(dir: &Path, out: &mut Vec<PathBuf>) -> std::io::Result<()> {
+        for entry in fs::read_dir(dir)? {
+            let path = entry?.path();
+            if path.is_dir() {
+                collect_lockscreen_sources(&path, out)?;
+            } else if matches!(
+                path.extension().and_then(|ext| ext.to_str()),
+                Some("qml" | "js")
+            ) {
+                out.push(path);
+            }
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn resolve_i18n_lang_dir_finds_workspace_lang_folder() {
+        let primary =
+            PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../shell/lockscreen/Lockscreen.qml");
+        let resolved = resolve_i18n_lang_dir(&primary);
+        assert!(resolved.is_some());
+        if let Some(dir) = resolved {
+            assert!(dir.join("es-419.json").is_file());
+            assert!(dir.join("en.json").is_file());
+        }
+    }
+
+    #[test]
+    fn lockscreen_qml_sources_never_import_parent_directory_outside_vfs_root()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let lockscreen_root =
+            PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../shell/lockscreen");
+        let mut sources = Vec::new();
+        collect_lockscreen_sources(&lockscreen_root, &mut sources)?;
+        assert!(!sources.is_empty());
+
+        for path in sources {
+            let content = fs::read_to_string(&path)?;
+            for (idx, line) in content.lines().enumerate() {
+                let trimmed = line.trim();
+                assert!(
+                    !trimmed.starts_with("import \"../")
+                        && !trimmed.contains("Qt.resolvedUrl(\"../"),
+                    "parent-escape QML reference in {}:{} breaks Quickshell VFS sandbox: {}",
+                    path.display(),
+                    idx + 1,
+                    trimmed
+                );
+            }
+        }
+        Ok(())
+    }
 }

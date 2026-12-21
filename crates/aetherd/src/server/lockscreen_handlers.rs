@@ -4,8 +4,8 @@ use aether_protocol::{IpcEvent, IpcEventPayload, SystemSoundEvent};
 use tracing::{info, warn};
 
 use crate::lockscreen::{
-    LockscreenSupervisor, QuickshellLockscreenSpawner, remove_lockscreen_payload,
-    resolve_lockscreen_qml_paths, write_lockscreen_payload_atomic,
+    LOCKSCREEN_COLD_START_WATCHDOG, LockscreenSupervisor, QuickshellLockscreenSpawner,
+    remove_lockscreen_payload, resolve_lockscreen_qml_paths, write_lockscreen_payload_atomic,
 };
 
 use super::media_widget_handlers::handle_play_system_sound;
@@ -43,7 +43,8 @@ pub(super) async fn handle_lock_session(ctx: &ServerContext) -> Option<IpcEvent>
                 socket_path,
                 ready_notify,
             );
-            let supervisor = LockscreenSupervisor::new(spawner);
+            let supervisor =
+                LockscreenSupervisor::with_timeout(spawner, LOCKSCREEN_COLD_START_WATCHDOG);
             match supervisor.activate().await {
                 Ok(outcome) => {
                     info!(

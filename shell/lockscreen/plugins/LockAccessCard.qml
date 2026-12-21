@@ -19,6 +19,8 @@ Item {
     required property string passwordValue
     required property string placeholderText
     required property string errorText
+    required property bool capsLockOn
+    required property string capsLockText
     required property bool showPassword
     required property bool authenticating
     required property bool unlockedSuccess
@@ -28,6 +30,7 @@ Item {
     required property int typingPulseRev
     required property int effectiveMotionMs
     required property int cardRadius
+    required property bool isLight
     required property color glassTop
     required property color glassBottom
     required property color glassBorder
@@ -36,6 +39,7 @@ Item {
     required property color mutedText
     required property color primary
     required property color secondary
+    required property color warningColor
     required property color dangerColor
     required property color inputFill
 
@@ -43,7 +47,7 @@ Item {
         passwordInput.forceActiveFocus()
     }
 
-    implicitWidth: 368
+    implicitWidth: 380
     implicitHeight: accessCard.implicitHeight
 
     SequentialAnimation {
@@ -69,13 +73,22 @@ Item {
     }
 
     Rectangle {
+        x: accessCard.x + 6
+        y: 12
+        width: accessCard.width - 12
+        height: accessCard.implicitHeight
+        radius: accessCard.radius + 4
+        color: cardHost.isLight ? Qt.rgba(0.06, 0.10, 0.18, 0.12) : Qt.rgba(0.0, 0.0, 0.0, 0.36)
+    }
+
+    Rectangle {
         id: accessCard
         width: cardHost.implicitWidth
-        implicitHeight: cardColumn.implicitHeight + 40
-        radius: Math.min(26, Math.max(16, cardHost.cardRadius + 6))
+        implicitHeight: cardColumn.implicitHeight + 44
+        radius: Math.min(28, Math.max(18, cardHost.cardRadius + 8))
         border.width: 1
         border.color: cardHost.errorText.length > 0 || cardHost.inBackoff
-            ? Qt.rgba(cardHost.dangerColor.r, cardHost.dangerColor.g, cardHost.dangerColor.b, 0.58)
+            ? Qt.rgba(cardHost.dangerColor.r, cardHost.dangerColor.g, cardHost.dangerColor.b, 0.62)
             : cardHost.glassBorder
         clip: true
 
@@ -88,8 +101,22 @@ Item {
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.top: parent.top
-            anchors.leftMargin: parent.radius * 0.6
-            anchors.rightMargin: parent.radius * 0.6
+            height: 52
+            gradient: Gradient {
+                GradientStop {
+                    position: 0.0
+                    color: Qt.rgba(cardHost.primary.r, cardHost.primary.g, cardHost.primary.b, cardHost.isLight ? 0.09 : 0.12)
+                }
+                GradientStop { position: 1.0; color: "transparent" }
+            }
+        }
+
+        Rectangle {
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.top: parent.top
+            anchors.leftMargin: parent.radius * 0.55
+            anchors.rightMargin: parent.radius * 0.55
             height: 1
             color: cardHost.specularTop
         }
@@ -104,8 +131,8 @@ Item {
 
             Item {
                 Layout.alignment: Qt.AlignHCenter
-                implicitWidth: 80
-                implicitHeight: 80
+                implicitWidth: 82
+                implicitHeight: 82
 
                 Shape {
                     anchors.fill: parent
@@ -114,12 +141,12 @@ Item {
                     ShapePath {
                         fillColor: "transparent"
                         strokeWidth: 2.5
-                        strokeColor: Qt.rgba(cardHost.primary.r, cardHost.primary.g, cardHost.primary.b, 0.20)
+                        strokeColor: Qt.rgba(cardHost.primary.r, cardHost.primary.g, cardHost.primary.b, 0.22)
                         PathAngleArc {
-                            centerX: 40
-                            centerY: 40
-                            radiusX: 37
-                            radiusY: 37
+                            centerX: 41
+                            centerY: 41
+                            radiusX: 38
+                            radiusY: 38
                             startAngle: 0
                             sweepAngle: 360
                         }
@@ -133,10 +160,10 @@ Item {
                             ? cardHost.dangerColor
                             : (cardHost.authenticating ? cardHost.secondary : cardHost.primary)
                         PathAngleArc {
-                            centerX: 40
-                            centerY: 40
-                            radiusX: 37
-                            radiusY: 37
+                            centerX: 41
+                            centerY: 41
+                            radiusX: 38
+                            radiusY: 38
                             startAngle: -90
                             sweepAngle: cardHost.inBackoff
                                 ? Math.max(8, 360 * cardHost.backoffProgress)
@@ -153,9 +180,19 @@ Item {
                     width: 64
                     height: 64
                     radius: 32
-                    color: Qt.rgba(cardHost.primary.r, cardHost.primary.g, cardHost.primary.b, 0.16)
                     border.width: 1
-                    border.color: Qt.rgba(cardHost.primary.r, cardHost.primary.g, cardHost.primary.b, 0.36)
+                    border.color: Qt.rgba(cardHost.primary.r, cardHost.primary.g, cardHost.primary.b, 0.44)
+
+                    gradient: Gradient {
+                        GradientStop {
+                            position: 0.0
+                            color: Qt.rgba(cardHost.primary.r, cardHost.primary.g, cardHost.primary.b, 0.28)
+                        }
+                        GradientStop {
+                            position: 1.0
+                            color: Qt.rgba(cardHost.secondary.r, cardHost.secondary.g, cardHost.secondary.b, 0.16)
+                        }
+                    }
 
                     Text {
                         anchors.centerIn: parent
@@ -180,119 +217,167 @@ Item {
                 color: cardHost.surfaceText
                 font.pixelSize: 16
                 font.weight: Font.DemiBold
+                font.letterSpacing: 0.2
+            }
+
+            Item {
+                Layout.fillWidth: true
+                implicitHeight: 52
+
+                Rectangle {
+                    anchors.fill: parent
+                    radius: 26
+                    color: "transparent"
+                    border.width: 2
+                    border.color: cardHost.inBackoff || cardHost.errorText.length > 0
+                        ? Qt.rgba(cardHost.dangerColor.r, cardHost.dangerColor.g, cardHost.dangerColor.b, 0.28)
+                        : (passwordInput.activeFocus
+                            ? Qt.rgba(cardHost.primary.r, cardHost.primary.g, cardHost.primary.b, 0.28)
+                            : "transparent")
+                }
+
+                Rectangle {
+                    anchors.fill: parent
+                    anchors.margins: 2
+                    radius: 24
+                    color: cardHost.inputFill
+                    border.width: 1.2
+                    border.color: cardHost.inBackoff || cardHost.errorText.length > 0
+                        ? cardHost.dangerColor
+                        : (passwordInput.activeFocus ? cardHost.primary : cardHost.glassBorder)
+
+                    RowLayout {
+                        anchors.fill: parent
+                        anchors.leftMargin: 18
+                        anchors.rightMargin: 8
+                        spacing: 8
+
+                        Item {
+                            Layout.fillWidth: true
+                            Layout.fillHeight: true
+
+                            Text {
+                                anchors.verticalCenter: parent.verticalCenter
+                                visible: passwordInput.text.length === 0
+                                text: cardHost.placeholderText
+                                color: cardHost.inBackoff ? cardHost.dangerColor : cardHost.mutedText
+                                font.pixelSize: 13
+                            }
+
+                            TextInput {
+                                id: passwordInput
+                                anchors.fill: parent
+                                verticalAlignment: TextInput.AlignVCenter
+                                color: cardHost.surfaceText
+                                selectionColor: Qt.rgba(cardHost.primary.r, cardHost.primary.g, cardHost.primary.b, 0.35)
+                                selectedTextColor: cardHost.surfaceText
+                                echoMode: cardHost.showPassword ? TextInput.Normal : TextInput.Password
+                                passwordCharacter: "•"
+                                font.pixelSize: 14
+                                enabled: !cardHost.authenticating && !cardHost.inBackoff && !cardHost.unlockedSuccess
+                                focus: true
+                                clip: true
+                                text: cardHost.passwordValue
+
+                                onTextEdited: cardHost.passwordEdited(passwordInput.text)
+                                onAccepted: cardHost.submitRequested()
+
+                                Keys.onPressed: function (event) {
+                                    cardHost.activityDetected()
+                                    if (event.key === Qt.Key_Escape) {
+                                        cardHost.escapePressed()
+                                        event.accepted = true
+                                        return
+                                    }
+                                    if (event.key === Qt.Key_CapsLock || event.key === Qt.Key_NumLock) {
+                                        cardHost.lockModifierKeyPressed()
+                                    }
+                                }
+                            }
+                        }
+
+                        Rectangle {
+                            implicitWidth: 30
+                            implicitHeight: 30
+                            radius: 15
+                            color: eyeMa.containsMouse
+                                ? Qt.rgba(cardHost.primary.r, cardHost.primary.g, cardHost.primary.b, 0.18)
+                                : "transparent"
+
+                            Text {
+                                anchors.centerIn: parent
+                                text: cardHost.showPassword ? "\uf070" : "\uf06e"
+                                color: cardHost.mutedText
+                                font.pixelSize: 12
+                            }
+
+                            MouseArea {
+                                id: eyeMa
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: {
+                                    cardHost.toggleShowPasswordRequested()
+                                    passwordInput.forceActiveFocus()
+                                }
+                            }
+                        }
+
+                        Rectangle {
+                            implicitWidth: 34
+                            implicitHeight: 34
+                            radius: 17
+                            color: cardHost.inBackoff
+                                ? Qt.rgba(cardHost.dangerColor.r, cardHost.dangerColor.g, cardHost.dangerColor.b, 0.24)
+                                : Qt.rgba(cardHost.primary.r, cardHost.primary.g, cardHost.primary.b, submitMa.containsMouse ? 0.42 : 0.28)
+                            border.width: 1
+                            border.color: cardHost.inBackoff ? cardHost.dangerColor : cardHost.primary
+
+                            Text {
+                                anchors.centerIn: parent
+                                text: cardHost.authenticating ? "\uf110" : "\uf061"
+                                color: cardHost.surfaceText
+                                font.pixelSize: 12
+                            }
+
+                            MouseArea {
+                                id: submitMa
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: cardHost.submitRequested()
+                            }
+                        }
+                    }
+                }
             }
 
             Rectangle {
-                Layout.fillWidth: true
-                implicitHeight: 46
-                radius: 23
-                color: cardHost.inputFill
-                border.width: 1.5
-                border.color: cardHost.inBackoff || cardHost.errorText.length > 0
-                    ? cardHost.dangerColor
-                    : (passwordInput.activeFocus ? cardHost.primary : cardHost.glassBorder)
+                visible: cardHost.capsLockOn
+                Layout.alignment: Qt.AlignHCenter
+                implicitWidth: capsRow.implicitWidth + 18
+                implicitHeight: 24
+                radius: 12
+                color: Qt.rgba(cardHost.warningColor.r, cardHost.warningColor.g, cardHost.warningColor.b, 0.16)
+                border.width: 1
+                border.color: Qt.rgba(cardHost.warningColor.r, cardHost.warningColor.g, cardHost.warningColor.b, 0.46)
 
                 RowLayout {
-                    anchors.fill: parent
-                    anchors.leftMargin: 16
-                    anchors.rightMargin: 8
-                    spacing: 8
+                    id: capsRow
+                    anchors.centerIn: parent
+                    spacing: 6
 
-                    Item {
-                        Layout.fillWidth: true
-                        Layout.fillHeight: true
-
-                        Text {
-                            anchors.verticalCenter: parent.verticalCenter
-                            visible: passwordInput.text.length === 0
-                            text: cardHost.placeholderText
-                            color: cardHost.inBackoff ? cardHost.dangerColor : cardHost.mutedText
-                            font.pixelSize: 13
-                        }
-
-                        TextInput {
-                            id: passwordInput
-                            anchors.fill: parent
-                            verticalAlignment: TextInput.AlignVCenter
-                            color: cardHost.surfaceText
-                            selectionColor: Qt.rgba(cardHost.primary.r, cardHost.primary.g, cardHost.primary.b, 0.35)
-                            selectedTextColor: cardHost.surfaceText
-                            echoMode: cardHost.showPassword ? TextInput.Normal : TextInput.Password
-                            passwordCharacter: "•"
-                            font.pixelSize: 14
-                            enabled: !cardHost.authenticating && !cardHost.inBackoff && !cardHost.unlockedSuccess
-                            focus: true
-                            clip: true
-                            text: cardHost.passwordValue
-
-                            onTextEdited: cardHost.passwordEdited(passwordInput.text)
-                            onAccepted: cardHost.submitRequested()
-
-                            Keys.onPressed: function (event) {
-                                cardHost.activityDetected()
-                                if (event.key === Qt.Key_Escape) {
-                                    cardHost.escapePressed()
-                                    event.accepted = true
-                                    return
-                                }
-                                if (event.key === Qt.Key_CapsLock || event.key === Qt.Key_NumLock) {
-                                    cardHost.lockModifierKeyPressed()
-                                }
-                            }
-                        }
+                    Text {
+                        text: "\uf071"
+                        color: cardHost.warningColor
+                        font.pixelSize: 10
                     }
 
-                    Rectangle {
-                        implicitWidth: 30
-                        implicitHeight: 30
-                        radius: 15
-                        color: eyeMa.containsMouse
-                            ? Qt.rgba(cardHost.primary.r, cardHost.primary.g, cardHost.primary.b, 0.16)
-                            : "transparent"
-
-                        Text {
-                            anchors.centerIn: parent
-                            text: cardHost.showPassword ? "\uf070" : "\uf06e"
-                            color: cardHost.mutedText
-                            font.pixelSize: 12
-                        }
-
-                        MouseArea {
-                            id: eyeMa
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: {
-                                cardHost.toggleShowPasswordRequested()
-                                passwordInput.forceActiveFocus()
-                            }
-                        }
-                    }
-
-                    Rectangle {
-                        implicitWidth: 32
-                        implicitHeight: 32
-                        radius: 16
-                        color: cardHost.inBackoff
-                            ? Qt.rgba(cardHost.dangerColor.r, cardHost.dangerColor.g, cardHost.dangerColor.b, 0.22)
-                            : Qt.rgba(cardHost.primary.r, cardHost.primary.g, cardHost.primary.b, submitMa.containsMouse ? 0.36 : 0.24)
-                        border.width: 1
-                        border.color: cardHost.inBackoff ? cardHost.dangerColor : cardHost.primary
-
-                        Text {
-                            anchors.centerIn: parent
-                            text: cardHost.authenticating ? "\uf110" : "\uf061"
-                            color: cardHost.surfaceText
-                            font.pixelSize: 12
-                        }
-
-                        MouseArea {
-                            id: submitMa
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: cardHost.submitRequested()
-                        }
+                    Text {
+                        text: cardHost.capsLockText
+                        color: cardHost.warningColor
+                        font.pixelSize: 11
+                        font.weight: Font.DemiBold
                     }
                 }
             }

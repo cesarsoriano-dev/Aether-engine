@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Effects
 import QtQuick.Layouts
+import QtQuick.Shapes
 import QtQuick.Window
 import Quickshell
 import Quickshell.Services.Pam
@@ -196,6 +197,8 @@ ShellRoot {
                 anchors.fill: parent
                 opacity: lockRoot.unlockedSuccess ? 0.0 : 1.0
 
+                readonly property bool denseLayout: surfaceRoot.height < 860
+
                 Behavior on opacity {
                     enabled: lockState.effectiveMotionMs > 0
                     NumberAnimation {
@@ -236,22 +239,31 @@ ShellRoot {
                     color: lockState.surfaceBase
                 }
 
-                Image {
+                Item {
                     anchors.fill: parent
-                    source: lockSurface.wallpaperUrl
-                    visible: lockSurface.wallpaperUrl.length > 0 && status === Image.Ready
-                    fillMode: Image.PreserveAspectCrop
-                    asynchronous: true
-                    cache: false
-                    smooth: !lockState.isPixelArtTheme
-                    mipmap: !lockState.isPixelArtTheme
-                    sourceSize.width: Math.max(1, Math.ceil(surfaceRoot.width * lockSurface.dpr))
-                    sourceSize.height: Math.max(1, Math.ceil(surfaceRoot.height * lockSurface.dpr))
-                    layer.enabled: visible && !lockState.isPixelArtTheme
-                    layer.effect: MultiEffect {
-                        blurEnabled: true
-                        blurMax: 32
-                        blur: 0.52
+                    clip: true
+
+                    Image {
+                        anchors.fill: parent
+                        anchors.margins: lockState.isPixelArtTheme ? 0 : -18
+                        source: lockSurface.wallpaperUrl
+                        visible: lockSurface.wallpaperUrl.length > 0 && status === Image.Ready
+                        fillMode: Image.PreserveAspectCrop
+                        asynchronous: true
+                        cache: false
+                        smooth: !lockState.isPixelArtTheme
+                        mipmap: !lockState.isPixelArtTheme
+                        sourceSize.width: Math.max(1, Math.ceil(surfaceRoot.width * lockSurface.dpr))
+                        sourceSize.height: Math.max(1, Math.ceil(surfaceRoot.height * lockSurface.dpr))
+                        layer.enabled: visible && !lockState.isPixelArtTheme
+                        layer.effect: MultiEffect {
+                            blurEnabled: true
+                            blurMax: 64
+                            blur: 0.78
+                            saturation: 0.12
+                            brightness: lockState.isLight ? 0.03 : -0.06
+                            autoPaddingEnabled: false
+                        }
                     }
                 }
 
@@ -259,18 +271,70 @@ ShellRoot {
                     anchors.fill: parent
                     gradient: Gradient {
                         GradientStop { position: 0.0; color: lockState.scrimOuter }
-                        GradientStop { position: 0.45; color: lockState.scrimCenter }
+                        GradientStop { position: 0.42; color: lockState.scrimCenter }
+                        GradientStop { position: 0.72; color: lockState.scrimCenter }
                         GradientStop { position: 1.0; color: lockState.scrimOuter }
+                    }
+                }
+
+                Shape {
+                    anchors.fill: parent
+                    visible: surfaceRoot.width > 0 && surfaceRoot.height > 0
+
+                    ShapePath {
+                        strokeColor: "transparent"
+                        fillGradient: RadialGradient {
+                            centerX: surfaceRoot.width * 0.5
+                            centerY: surfaceRoot.height * 0.44
+                            focalX: surfaceRoot.width * 0.5
+                            focalY: surfaceRoot.height * 0.36
+                            centerRadius: Math.max(surfaceRoot.width, surfaceRoot.height) * 0.62
+                            GradientStop {
+                                position: 0.0
+                                color: Qt.rgba(
+                                    lockState.primary.r,
+                                    lockState.primary.g,
+                                    lockState.primary.b,
+                                    lockState.isLight ? 0.12 : 0.16
+                                )
+                            }
+                            GradientStop {
+                                position: 0.48
+                                color: Qt.rgba(
+                                    lockState.secondary.r,
+                                    lockState.secondary.g,
+                                    lockState.secondary.b,
+                                    lockState.isLight ? 0.04 : 0.06
+                                )
+                            }
+                            GradientStop {
+                                position: 1.0
+                                color: lockState.isLight
+                                    ? Qt.rgba(0.08, 0.12, 0.18, 0.18)
+                                    : Qt.rgba(0.0, 0.01, 0.03, 0.48)
+                            }
+                        }
+                        startX: 0
+                        startY: 0
+                        PathLine { x: surfaceRoot.width; y: 0 }
+                        PathLine { x: surfaceRoot.width; y: surfaceRoot.height }
+                        PathLine { x: 0; y: surfaceRoot.height }
+                        PathLine { x: 0; y: 0 }
                     }
                 }
 
                 Rectangle {
                     anchors.fill: parent
-                    anchors.margins: 10
-                    radius: Math.max(10, lockState.geometryRounding)
+                    anchors.margins: 12
+                    radius: Math.max(12, lockState.geometryRounding)
                     color: "transparent"
                     border.width: 1
-                    border.color: Qt.rgba(lockState.primary.r, lockState.primary.g, lockState.primary.b, 0.22)
+                    border.color: Qt.rgba(
+                        lockState.primary.r,
+                        lockState.primary.g,
+                        lockState.primary.b,
+                        lockState.isLight ? 0.24 : 0.18
+                    )
                 }
 
                 LockClockHero {
@@ -285,8 +349,7 @@ ShellRoot {
                     mutedText: lockState.mutedText
                     primary: lockState.primary
                     secondary: lockState.secondary
-                    pillBg: lockState.pillBg
-                    glassBorder: lockState.glassBorder
+                    isLight: lockState.isLight
                     compact: true
                 }
 
@@ -297,8 +360,8 @@ ShellRoot {
                     LockAtmospherePlugin {
                         anchors.top: parent.top
                         anchors.left: parent.left
-                        anchors.topMargin: 28
-                        anchors.leftMargin: 36
+                        anchors.topMargin: 26
+                        anchors.leftMargin: 32
                         weather: lockState.weather
                         pillBg: lockState.pillBg
                         glassBorder: lockState.glassBorder
@@ -313,8 +376,8 @@ ShellRoot {
                     RowLayout {
                         anchors.top: parent.top
                         anchors.right: parent.right
-                        anchors.topMargin: 28
-                        anchors.rightMargin: 36
+                        anchors.topMargin: 26
+                        anchors.rightMargin: 32
                         spacing: 10
 
                         LockPrivacyPlugin {
@@ -355,8 +418,8 @@ ShellRoot {
 
                     ColumnLayout {
                         anchors.centerIn: parent
-                        anchors.verticalCenterOffset: lockRoot.touchKeyboardOpen ? -48 : -16
-                        spacing: 24
+                        anchors.verticalCenterOffset: lockRoot.touchKeyboardOpen ? -24 : -8
+                        spacing: surfaceRoot.denseLayout ? 16 : 22
 
                         LockClockHero {
                             Layout.alignment: Qt.AlignHCenter
@@ -371,8 +434,8 @@ ShellRoot {
                             mutedText: lockState.mutedText
                             primary: lockState.primary
                             secondary: lockState.secondary
-                            pillBg: lockState.pillBg
-                            glassBorder: lockState.glassBorder
+                            isLight: lockState.isLight
+                            denseLayout: surfaceRoot.denseLayout
                         }
 
                         LockAccessCard {
@@ -387,6 +450,8 @@ ShellRoot {
                             errorText: lockState.inBackoff
                                 ? lockState.backoffMessage(Math.ceil(lockState.backoffRemainingMs / 1000))
                                 : lockRoot.errorMessage
+                            capsLockOn: lockState.capsLockOn
+                            capsLockText: lockState.capsLockWarningLabel()
                             showPassword: lockRoot.showPassword
                             authenticating: lockRoot.authenticating
                             unlockedSuccess: lockRoot.unlockedSuccess
@@ -396,6 +461,7 @@ ShellRoot {
                             typingPulseRev: lockRoot.typingPulseRev
                             effectiveMotionMs: lockState.effectiveMotionMs
                             cardRadius: lockState.geometryRounding
+                            isLight: lockState.isLight
                             glassTop: lockState.glassTop
                             glassBottom: lockState.glassBottom
                             glassBorder: lockState.glassBorder
@@ -404,6 +470,7 @@ ShellRoot {
                             mutedText: lockState.mutedText
                             primary: lockState.primary
                             secondary: lockState.secondary
+                            warningColor: lockState.warningColor
                             dangerColor: lockState.dangerColor
                             inputFill: lockState.inputFill
                             onPasswordEdited: function (nextText) {
@@ -423,6 +490,29 @@ ShellRoot {
                                 lockRoot.showPassword = !lockRoot.showPassword
                             }
                             onActivityDetected: lockRoot.markActivity()
+                        }
+
+                        LockMediaPlugin {
+                            Layout.alignment: Qt.AlignHCenter
+                            suppressForKeyboard: lockRoot.touchKeyboardOpen && surfaceRoot.denseLayout
+                            glassTop: lockState.glassTop
+                            glassBottom: lockState.glassBottom
+                            glassBorder: lockState.glassBorder
+                            specularTop: lockState.specularTop
+                            surfaceText: lockState.surfaceText
+                            mutedText: lockState.mutedText
+                            primary: lockState.primary
+                            secondary: lockState.secondary
+                            isLight: lockState.isLight
+                            playingLabel: lockState.mediaStatusLabel(true)
+                            pausedLabel: lockState.mediaStatusLabel(false)
+                            cardRadius: lockState.geometryRounding
+                            effectiveMotionMs: lockState.effectiveMotionMs
+                            idleFrozen: lockRoot.idleFrozen
+                            onInteracted: {
+                                lockRoot.markActivity()
+                                accessCard.focusPassword()
+                            }
                         }
 
                         Loader {
@@ -462,8 +552,8 @@ ShellRoot {
                     LockPowerPill {
                         anchors.bottom: parent.bottom
                         anchors.left: parent.left
-                        anchors.bottomMargin: 28
-                        anchors.leftMargin: 36
+                        anchors.bottomMargin: 24
+                        anchors.leftMargin: 32
                         suspendLabel: lockState.powerLabel("suspend")
                         rebootLabel: lockState.powerLabel("reboot")
                         poweroffLabel: lockState.powerLabel("poweroff")
@@ -475,28 +565,11 @@ ShellRoot {
                         dangerColor: lockState.dangerColor
                     }
 
-                    LockMediaPlugin {
-                        anchors.bottom: parent.bottom
-                        anchors.horizontalCenter: parent.horizontalCenter
-                        anchors.bottomMargin: 24
-                        glassTop: lockState.glassTop
-                        glassBottom: lockState.glassBottom
-                        glassBorder: lockState.glassBorder
-                        specularTop: lockState.specularTop
-                        surfaceText: lockState.surfaceText
-                        mutedText: lockState.mutedText
-                        primary: lockState.primary
-                        secondary: lockState.secondary
-                        cardRadius: lockState.geometryRounding
-                        effectiveMotionMs: lockState.effectiveMotionMs
-                        idleFrozen: lockRoot.idleFrozen
-                    }
-
                     LockPetCompanion {
                         anchors.bottom: parent.bottom
                         anchors.right: parent.right
                         anchors.bottomMargin: 18
-                        anchors.rightMargin: 32
+                        anchors.rightMargin: 28
                         assetUrl: lockState.toFileUrl(lockState.resolvedPetAsset)
                         primary: lockState.primary
                         effectiveMotionMs: lockState.effectiveMotionMs
