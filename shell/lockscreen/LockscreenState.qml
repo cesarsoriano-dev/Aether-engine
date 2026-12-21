@@ -3,7 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell
 import Quickshell.Io
-import "../bridge/i18n/locales.js" as Locales
+import "../bridge/i18n/I18nRuntime.js" as I18nRuntime
 
 Item {
     id: lockState
@@ -27,6 +27,10 @@ Item {
     property string keyboardLayout: "latam"
     property var availableLayouts: ["latam", "es", "us", "de", "br", "fr"]
     property string uiLanguage: "es-419"
+    readonly property string i18nBaseUrl: String(Qt.resolvedUrl("../bridge/i18n/"))
+    property var localeDict: ({})
+    property var localeDate: null
+    property int localeRevision: 0
     property int effectiveMotionMs: 350
     property string username: Quickshell.env("USER") || "linux"
     property int failedAttempts: 0
@@ -111,12 +115,38 @@ Item {
         return lockState.toFileUrl(lockState.fallbackWallpaper)
     }
 
+    function applyLocaleJson(rawText) {
+        if (!rawText || rawText.length === 0) {
+            return false
+        }
+        try {
+            const parsed = JSON.parse(rawText)
+            if (!parsed || typeof parsed !== "object" || !parsed.strings || !parsed.date) {
+                return false
+            }
+            lockState.localeDict = parsed.strings
+            lockState.localeDate = parsed.date
+            lockState.localeRevision = lockState.localeRevision + 1
+            return true
+        } catch (_err) {
+            return false
+        }
+    }
+
     function t(key) {
-        return Locales.translate(lockState.uiLanguage, key)
+        const rev = lockState.localeRevision
+        if (rev < 0) {
+            return String(key)
+        }
+        return I18nRuntime.translateFromDict(lockState.localeDict, null, key)
     }
 
     function formatDateLong(dateObj) {
-        return Locales.formatDateLong(lockState.uiLanguage, dateObj)
+        const rev = lockState.localeRevision
+        if (rev < 0) {
+            return ""
+        }
+        return I18nRuntime.formatDateLong(lockState.localeDate, dateObj)
     }
 
     function greetingForHour(hour) {
@@ -343,6 +373,15 @@ Item {
     }
 
     FileView {
+        id: localeFileView
+        path: I18nRuntime.localeFilePath(lockState.i18nBaseUrl, lockState.uiLanguage)
+        blockLoading: true
+        onLoaded: {
+            lockState.applyLocaleJson(localeFileView.text())
+        }
+    }
+
+    FileView {
         id: stateFileView
         path: lockState.stateFilePath
         blockLoading: true
@@ -408,6 +447,9 @@ Item {
     }
 
     Component.onCompleted: {
+        if (lockState.localeRevision === 0) {
+            lockState.applyLocaleJson(localeFileView.text())
+        }
         lockState.refreshLockIndicators()
     }
 }

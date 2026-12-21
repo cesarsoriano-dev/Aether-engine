@@ -11,7 +11,7 @@
 
 **Prioridades:** `[P0]` Pre-Release v1.0 · `[P1]` Alto Impacto v2.0 · `[P2]` Supernova v3.0
 
-**Resumen de las 100 mejoras (`#1`–`#100`):** `8` `[x]` completadas · `5` `[~]` parciales · `87` `[ ]` pendientes *(actualizado: 2026-12-20)*.
+**Resumen de las 100 mejoras (`#1`–`#100`):** `9` `[x]` completadas · `5` `[~]` parciales · `86` `[ ]` pendientes *(actualizado: 2026-12-20)*.
 
 ---
 
@@ -74,7 +74,7 @@ Orden ejecutable inmediato para desbloquear v1.0 sin perder disciplina Zero-Idle
 - [x] **#2 `[P0]`** *(Pilar 1)* Refactorización Vertical Slice de Monolitos Rust (`state.rs`, `settings.rs`, `server.rs`, `aetherctl/main.rs` a 200–400 LOC) + borrar huérfano `shell/components/TopBar.qml` *(verificado: `TopBar.qml` eliminado; 4 monolitos `7,483 LOC` divididos en 27 archivos cohesivos bajo `settings/`, `state/`, `server/` y `aetherctl/src/commands_*.rs`; `274/274` tests PASS, `0` warnings `clippy`, `release` PASS)*.
 - [x] **#8 `[P0]`** *(Pilar 2)* Unificación y Aislamiento Real bajo `LockscreenSupervisor` *(verificado: eliminado `shell/AetherLockScreen.qml` y su `Loader` en `shell/shell.qml`; `crates/aetherd/src/lockscreen/` modularizado con payload público mínimo `lockscreen_state.json` `0600` sin datos privados, watchdog `< 500 ms` con `ChildKillGuard` hacia `FailSafeLockscreen.qml` probado en `nextest` y UI editorial unificada en `shell/lockscreen/Lockscreen.qml`)*.
 - [x] **#14 `[P0]`** *(Pilar 2)* Telemetría de Intentos Fallidos y Endurecimiento PAM (`zeroize`) *(verificado: auditoría `PamSecretBuffer` con `Zeroizing<Vec<u8>>` + `Debug` redactado, PAM nativo aislado sin tránsito de contraseñas por IPC/logs, `AuthBackoffGuard` Tokio `[0, 0, 2, 5, 10, 30]s` y `AuthFailureTelemetry` atómica persistente con aviso descartable en `NotificationOverlay.qml`)*.
-- [ ] **#16 `[P0]`** *(Pilar 3)* Modularización de `shell/bridge/i18n/locales.js` en `lang/<code>.json` bajo demanda + Validador de Claves en CI (`cargo nextest`).
+- [x] **#16 `[P0]`** *(Pilar 3)* Modularización de `shell/bridge/i18n/locales.js` en `lang/<code>.json` bajo demanda + Validador de Claves en CI (`cargo nextest`) *(verificado: `locales.js` de `1,447 LOC` eliminado y extraído a 8 JSON UTF-8 de `277` claves en `shell/bridge/i18n/lang/`; `AetherI18n.qml` y `LockscreenState.qml` cargan solo el idioma activo bajo demanda vía `FileView` + `I18nRuntime.js`; test dinámico `crates/aether-core/tests/i18n_parity.rs` ejecutado por `cargo nextest run` en CI)*.
 - [ ] **#45 `[P0]`** *(Pilar 8)* `AetherWelcome` — Asistente Efímero de Primer Arranque (idioma, vitrina, barra/dock y respaldo `.aether.bak`).
 - [ ] **#47 `[P0]`** *(Pilar 8)* CI Auditor Automático de PRs de Temas Comunitarios (`.github/workflows/theme-audit.yml`: JSON v2, cuotas `<= 50 MiB`, APCA, cero symlinks, QSB).
 - [ ] **#49 `[P0]`** *(Pilar 8)* Suite de Benchmarks Reproducibles (`bench --report`) + CI Gate (latencia IPC p99, ruta caliente `< 15 ms`, RSS real, failover `< 500 ms`).

@@ -1,0 +1,74 @@
+.pragma library
+
+var DEFAULT_LANG = "es-419"
+
+function normalizeLangCode(rawCode) {
+    var raw = String(rawCode || "").trim()
+    if (raw.length === 0) {
+        return DEFAULT_LANG
+    }
+    var lower = raw.toLowerCase()
+    if (lower === "es" || lower === "es-419" || lower === "es_latam" || lower === "es-latam") {
+        return "es-419"
+    }
+    if (lower === "es-es" || lower === "es_es" || lower === "es_spain") {
+        return "es-ES"
+    }
+    return raw
+}
+
+function urlToPath(rawUrl) {
+    var text = String(rawUrl || "")
+    if (text.indexOf("file://") === 0) {
+        return decodeURIComponent(text.slice(7))
+    }
+    return text
+}
+
+function localeFilePath(baseUrl, langCode) {
+    var base = urlToPath(baseUrl)
+    if (base.length === 0) {
+        return ""
+    }
+    if (base.charAt(base.length - 1) !== "/") {
+        base += "/"
+    }
+    return base + "lang/" + normalizeLangCode(langCode) + ".json"
+}
+
+function pad2(n) {
+    return n < 10 ? ("0" + n) : String(n)
+}
+
+function formatDateLong(dateTable, dateObj) {
+    if (!dateObj || !dateTable || !dateTable.daysFull || !dateTable.monthsFull) {
+        return ""
+    }
+    var dayName = dateTable.daysFull[dateObj.getDay()] || ""
+    var dayNum = dateObj.getDate()
+    var monthName = dateTable.monthsFull[dateObj.getMonth()] || ""
+    var prep = dateTable.prep !== undefined ? String(dateTable.prep) : " "
+    return dayName + ", " + dayNum + prep + monthName
+}
+
+function formatBarDateTime(dateTable, dateObj) {
+    if (!dateObj || !dateTable || !dateTable.daysShort || !dateTable.monthsShort) {
+        return ""
+    }
+    var dayShort = dateTable.daysShort[dateObj.getDay()] || ""
+    var dayNum = pad2(dateObj.getDate())
+    var monthShort = dateTable.monthsShort[dateObj.getMonth()] || ""
+    var hh = pad2(dateObj.getHours())
+    var mm = pad2(dateObj.getMinutes())
+    return dayShort + " " + dayNum + " " + monthShort + "  " + hh + ":" + mm
+}
+
+function translateFromDict(activeDict, fallbackDict, key) {
+    if (activeDict && activeDict[key] !== undefined) {
+        return String(activeDict[key])
+    }
+    if (fallbackDict && fallbackDict[key] !== undefined) {
+        return String(fallbackDict[key])
+    }
+    return String(key)
+}
