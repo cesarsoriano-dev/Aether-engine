@@ -1,0 +1,643 @@
+import QtQuick
+import "StateDiff.js" as StateDiff
+
+QtObject {
+    id: store
+
+    property var sendCommandFn: null
+    property var isConnectedFn: null
+
+    property bool ecoMode: false
+    property var serialPorts: []
+    property int failedAuthAttempts: 0
+    property double lastFailedAuthUnix: 0
+
+    property var monitorList: []
+    property string monitorVrrMode: "off"
+    property bool monitorConfirmPending: false
+    property string monitorConfirmName: ""
+    property int monitorConfirmRemainingSecs: 0
+
+    property var notificationHistory: []
+    property int unreadNotifications: 0
+    property var activeToasts: []
+    property var favoriteApps: []
+    property var pinnedDockApps: ["firefox", "com.mitchellh.ghostty", "org.gnome.Nautilus", "code"]
+    property string dockMode: "intelli_hide"
+    property string motionPreference: "full"
+    property int effectiveMotionMs: 180
+    property bool soundEffectsEnabled: true
+    property bool gameModeActive: false
+    property var appIntegrations: []
+    property string barStyle: "floating_islands"
+    property string barPosition: "top"
+
+    property var topProcesses: []
+    property var networkDetails: null
+    property string keyboardLayout: "us"
+    property bool nightLightEnabled: false
+    property int nightLightKelvin: 3400
+    property string performanceProfile: "balanced"
+    property string pointerAccel: "adaptive"
+    property bool doNotDisturb: false
+    property bool caffeineActive: false
+    property string uiLanguage: "es-419"
+    property int activeWorkspace: 1
+    property var occupiedWorkspaces: [1]
+    property string activeWindowClass: ""
+    property string lastErrorMessage: ""
+
+    property int cpuPercent: 0
+    property int ramUsedMib: 0
+    property int ramTotalMib: 0
+    property int ramPercent: 0
+    property int cpuTempC: -1
+    property int gpuTempC: -1
+    property string gpuState: "suspended_rtd3"
+    property int diskPercent: -1
+    property int netRxKibS: 0
+    property int netTxKibS: 0
+    property string netState: "disconnected"
+    property var netRxHistory: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+    property var netTxHistory: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+    property var activeBuild: null
+
+    function emitCommand(cmd) {
+        if (store.sendCommandFn) {
+            store.sendCommandFn(cmd)
+        }
+    }
+
+    function isConnected() {
+        return Boolean(store.isConnectedFn && store.isConnectedFn())
+    }
+
+    function clearError() {
+        StateDiff.setScalar(store, "lastErrorMessage", "")
+    }
+
+    function isWorkspaceOccupied(wsId) {
+        return Array.isArray(store.occupiedWorkspaces) && store.occupiedWorkspaces.indexOf(wsId) !== -1
+    }
+
+    function isFavoriteApp(appId) {
+        return Array.isArray(store.favoriteApps) && store.favoriteApps.indexOf(String(appId)) !== -1
+    }
+
+    function isPinnedDockApp(appId) {
+        return Array.isArray(store.pinnedDockApps) && store.pinnedDockApps.indexOf(String(appId)) !== -1
+    }
+
+    function requestSetEcoMode(enabled) {
+        store.emitCommand({ type: "set_eco_mode", enabled: Boolean(enabled) })
+    }
+
+    function requestDismissFailedAuthTelemetry() {
+        StateDiff.setScalar(store, "failedAuthAttempts", 0)
+        StateDiff.setScalar(store, "lastFailedAuthUnix", 0)
+        if (store.isConnected()) {
+            store.emitCommand({ type: "dismiss_auth_failure_telemetry" })
+        }
+    }
+
+    function requestSetKeyboardLayout(layout) {
+        const cleaned = String(layout || "").trim().toLowerCase()
+        if (cleaned.length === 0) {
+            return
+        }
+        store.clearError()
+        store.emitCommand({ type: "set_keyboard_layout", layout: cleaned })
+    }
+
+    function requestSetNightLight(enabled, kelvin) {
+        store.clearError()
+        const clamped = Math.max(2500, Math.min(6500, Math.round(Number(kelvin || 3400))))
+        const statePayload = enabled
+            ? { state: "enabled", temperature: clamped }
+            : { state: "disabled" }
+        store.emitCommand({ type: "set_night_light", state: statePayload })
+    }
+
+    function requestSetPerformanceProfile(profile) {
+        store.clearError()
+        store.emitCommand({ type: "set_performance_profile", profile: String(profile) })
+    }
+
+    function requestSetPointerAccel(profile) {
+        store.clearError()
+        store.emitCommand({ type: "set_pointer_accel", profile: String(profile) })
+    }
+
+    function requestSetNotificationMode(dndEnabled) {
+        store.clearError()
+        store.emitCommand({
+            type: "set_notification_mode",
+            mode: dndEnabled ? "do_not_disturb" : "normal"
+        })
+    }
+
+    function requestSetCaffeineMode(active) {
+        store.clearError()
+        store.emitCommand({
+            type: "set_caffeine_mode",
+            mode: active ? "active" : "inactive"
+        })
+    }
+
+    function requestSwitchWorkspace(workspaceId) {
+        const target = Math.max(1, Math.round(Number(workspaceId || 1)))
+        store.emitCommand({ type: "switch_workspace", id: target })
+    }
+
+    function requestMoveWindowToWorkspace(workspaceId) {
+        const target = Math.max(1, Math.round(Number(workspaceId || 1)))
+        store.emitCommand({ type: "move_window_to_workspace", id: target })
+    }
+
+    function requestSetUiLanguage(langCode) {
+        const raw = String(langCode || "es-419").trim()
+        const normalized = raw.toLowerCase() === "es-es" ? "es-ES" : (raw.toLowerCase() === "es" ? "es-419" : raw)
+        StateDiff.setScalar(store, "uiLanguage", normalized)
+        store.emitCommand({ type: "set_ui_language", language: normalized })
+    }
+
+    function requestSetBarStyle(style) {
+        const clean = String(style || "floating_islands")
+        StateDiff.setScalar(store, "barStyle", clean)
+        store.emitCommand({ type: "set_bar_style", style: clean })
+    }
+
+    function requestSetBarPosition(position) {
+        const clean = String(position || "top")
+        if (clean !== "top" && clean !== "left" && clean !== "right") {
+            return
+        }
+        StateDiff.setScalar(store, "barPosition", clean)
+        store.emitCommand({ type: "set_bar_position", position: clean })
+    }
+
+    function requestSystemDetails() {
+        store.emitCommand({ type: "get_system_details" })
+    }
+
+    function pushActiveToast(notificationItem) {
+        if (!notificationItem) {
+            return
+        }
+        const next = [notificationItem].concat(store.activeToasts).slice(0, 4)
+        store.activeToasts = next
+    }
+
+    function dismissActiveToast(id) {
+        const numId = Number(id)
+        const next = store.activeToasts.filter(function (item) {
+            return Number(item.id) !== numId
+        })
+        StateDiff.setDeep(store, "activeToasts", next)
+    }
+
+    function requestRecordNotification(appName, summary, body, urgency) {
+        const cleanApp = String(appName || "System").trim()
+        const cleanSummary = String(summary || "").trim()
+        const cleanBody = String(body || "").trim()
+        const cleanUrgency = String(urgency || "normal").toLowerCase()
+        const safeUrgency = (cleanUrgency === "low" || cleanUrgency === "critical") ? cleanUrgency : "normal"
+        if (!store.isConnected()) {
+            const localItem = {
+                id: Date.now(),
+                app_name: cleanApp.length > 0 ? cleanApp : "System",
+                summary: cleanSummary,
+                body: cleanBody,
+                urgency: safeUrgency,
+                timestamp_unix: Math.floor(Date.now() / 1000),
+                read: "unread"
+            }
+            const nextHist = [localItem].concat(store.notificationHistory).slice(0, 30)
+            store.notificationHistory = nextHist
+            StateDiff.setScalar(store, "unreadNotifications", nextHist.filter(function (n) { return n.read !== "read" }).length)
+            if (!store.doNotDisturb) {
+                store.pushActiveToast(localItem)
+            }
+            return
+        }
+        store.emitCommand({
+            type: "record_notification",
+            app_name: cleanApp,
+            summary: cleanSummary,
+            body: cleanBody,
+            urgency: safeUrgency
+        })
+    }
+
+    function requestDismissNotificationHistoryItem(id) {
+        const numId = Number(id)
+        if (!store.isConnected()) {
+            const filtered = store.notificationHistory.filter(function (item) { return Number(item.id) !== numId })
+            StateDiff.setDeep(store, "notificationHistory", filtered)
+            StateDiff.setScalar(store, "unreadNotifications", filtered.filter(function (n) { return n.read !== "read" }).length)
+            return
+        }
+        store.emitCommand({ type: "dismiss_notification_history_item", id: numId })
+    }
+
+    function requestClearNotificationHistory() {
+        if (!store.isConnected()) {
+            StateDiff.setDeep(store, "notificationHistory", [])
+            StateDiff.setScalar(store, "unreadNotifications", 0)
+            return
+        }
+        store.emitCommand({ type: "clear_notification_history" })
+    }
+
+    function requestMarkNotificationsRead() {
+        if (!store.isConnected()) {
+            const updated = store.notificationHistory.map(function (item) {
+                return Object.assign({}, item, { read: "read" })
+            })
+            StateDiff.setDeep(store, "notificationHistory", updated)
+            StateDiff.setScalar(store, "unreadNotifications", 0)
+            return
+        }
+        store.emitCommand({ type: "mark_notifications_read" })
+    }
+
+    function requestToggleFavoriteApp(appId) {
+        const clean = String(appId || "").trim()
+        if (clean.length === 0) {
+            return
+        }
+        if (!store.isConnected()) {
+            const copy = store.favoriteApps.slice()
+            const idx = copy.indexOf(clean)
+            if (idx >= 0) {
+                copy.splice(idx, 1)
+            } else {
+                copy.push(clean)
+            }
+            store.favoriteApps = copy
+            return
+        }
+        store.emitCommand({ type: "toggle_favorite_app", app_id: clean })
+    }
+
+    function requestSetPinnedDockApps(appsList) {
+        if (!Array.isArray(appsList)) {
+            return
+        }
+        const cleaned = []
+        for (let i = 0; i < appsList.length; i++) {
+            const id = String(appsList[i] || "").trim()
+            if (id.length > 0 && cleaned.indexOf(id) === -1) {
+                cleaned.push(id)
+            }
+        }
+        StateDiff.setDeep(store, "pinnedDockApps", cleaned)
+        store.emitCommand({ type: "set_pinned_dock_apps", apps: cleaned })
+    }
+
+    function requestTogglePinDockApp(appId) {
+        const clean = String(appId || "").trim()
+        if (clean.length === 0) {
+            return
+        }
+        const copy = Array.isArray(store.pinnedDockApps) ? store.pinnedDockApps.slice() : []
+        const idx = copy.indexOf(clean)
+        if (idx >= 0) {
+            copy.splice(idx, 1)
+        } else {
+            copy.push(clean)
+        }
+        store.requestSetPinnedDockApps(copy)
+    }
+
+    function requestSetDockMode(mode) {
+        const normalized = String(mode || "intelli_hide")
+        StateDiff.setScalar(store, "dockMode", normalized)
+        store.emitCommand({ type: "set_dock_mode", mode: normalized })
+    }
+
+    function requestSetMotionPreference(preference) {
+        const normalized = String(preference || "full")
+        StateDiff.setScalar(store, "motionPreference", normalized)
+        store.emitCommand({ type: "set_motion_preference", preference: normalized })
+    }
+
+    function requestSetSoundEffectsMode(enabled) {
+        StateDiff.setBool(store, "soundEffectsEnabled", enabled)
+        store.emitCommand({
+            type: "set_sound_effects_mode",
+            mode: enabled ? "enabled" : "muted"
+        })
+    }
+
+    function requestPlaySound(eventName) {
+        if (!store.soundEffectsEnabled || store.doNotDisturb || store.gameModeActive) {
+            return
+        }
+        store.emitCommand({
+            type: "play_system_sound",
+            event: String(eventName || "volume_tick")
+        })
+    }
+
+    function requestSyncAppIntegrations() {
+        store.emitCommand({ type: "sync_app_integrations" })
+    }
+
+    function requestRefreshAppIntegrations() {
+        store.emitCommand({ type: "get_app_integration_status" })
+    }
+
+    function requestRefreshMonitors() {
+        store.clearError()
+        store.emitCommand({ type: "refresh_monitors" })
+    }
+
+    function requestApplyMonitorConfig(monitorName, width, height, refreshHz, scaleFactor, vrrMode) {
+        store.clearError()
+        store.emitCommand({
+            type: "apply_monitor_config",
+            monitor: String(monitorName),
+            width: Math.round(Number(width)),
+            height: Math.round(Number(height)),
+            refresh_hz: Number(refreshHz),
+            scale: Number(scaleFactor),
+            vrr: String(vrrMode || "off")
+        })
+    }
+
+    function requestConfirmMonitorConfig() {
+        store.clearError()
+        store.emitCommand({ type: "confirm_monitor_config" })
+    }
+
+    function requestRevertMonitorConfig() {
+        store.clearError()
+        store.emitCommand({ type: "revert_monitor_config" })
+    }
+
+    function applyMetrics(metrics) {
+        let changed = 0
+        changed += StateDiff.setInt(store, "cpuPercent", metrics.cpu_percent, 0)
+        changed += StateDiff.setInt(store, "ramUsedMib", metrics.ram_used_mib, 0)
+        changed += StateDiff.setInt(store, "ramTotalMib", metrics.ram_total_mib, 0)
+        changed += StateDiff.setInt(store, "ramPercent", metrics.ram_percent, 0)
+        const nextCpuTemp = metrics.cpu_temp_c !== undefined && metrics.cpu_temp_c !== null ? Number(metrics.cpu_temp_c) : -1
+        const nextGpuTemp = metrics.gpu_temp_c !== undefined && metrics.gpu_temp_c !== null ? Number(metrics.gpu_temp_c) : -1
+        const nextDisk = metrics.disk_percent !== undefined && metrics.disk_percent !== null ? Number(metrics.disk_percent) : -1
+        changed += StateDiff.setScalar(store, "cpuTempC", Math.round(nextCpuTemp))
+        changed += StateDiff.setScalar(store, "gpuTempC", Math.round(nextGpuTemp))
+        changed += StateDiff.setString(store, "gpuState", metrics.gpu_state, "suspended_rtd3")
+        changed += StateDiff.setScalar(store, "diskPercent", Math.round(nextDisk))
+        const rx = Math.round(Number(metrics.net_rx_kib_s || 0))
+        const tx = Math.round(Number(metrics.net_tx_kib_s || 0))
+        changed += StateDiff.setScalar(store, "netRxKibS", rx)
+        changed += StateDiff.setScalar(store, "netTxKibS", tx)
+        changed += StateDiff.setString(store, "netState", metrics.net_state, "disconnected")
+        const nextRx = store.netRxHistory.slice(1)
+        nextRx.push(rx)
+        changed += StateDiff.setDeep(store, "netRxHistory", nextRx)
+        const nextTx = store.netTxHistory.slice(1)
+        nextTx.push(tx)
+        changed += StateDiff.setDeep(store, "netTxHistory", nextTx)
+        return changed
+    }
+
+    function applyNightLightState(nlState) {
+        let changed = 0
+        if (nlState && nlState.state === "enabled") {
+            changed += StateDiff.setScalar(store, "nightLightEnabled", true)
+            if (nlState.temperature !== undefined && nlState.temperature !== null) {
+                changed += StateDiff.setInt(store, "nightLightKelvin", nlState.temperature, 3400)
+            }
+        } else {
+            changed += StateDiff.setScalar(store, "nightLightEnabled", false)
+        }
+        return changed
+    }
+
+    function hydrate(state) {
+        let changed = 0
+        changed += StateDiff.setBool(store, "ecoMode", state.eco_mode)
+        if (Array.isArray(state.serial_ports)) {
+            changed += StateDiff.setDeep(store, "serialPorts", state.serial_ports)
+        }
+        if (state.keyboard_layout) {
+            changed += StateDiff.setString(store, "keyboardLayout", state.keyboard_layout, store.keyboardLayout)
+        }
+        if (state.night_light) {
+            changed += store.applyNightLightState(state.night_light)
+        }
+        if (state.performance_profile) {
+            changed += StateDiff.setString(store, "performanceProfile", state.performance_profile, store.performanceProfile)
+        }
+        if (state.pointer_accel) {
+            changed += StateDiff.setString(store, "pointerAccel", state.pointer_accel, store.pointerAccel)
+        }
+        if (state.notification_mode) {
+            changed += StateDiff.setBool(store, "doNotDisturb", state.notification_mode === "do_not_disturb")
+        }
+        if (state.caffeine_mode) {
+            changed += StateDiff.setBool(store, "caffeineActive", state.caffeine_mode === "active")
+        }
+        if (state.active_workspace !== undefined) {
+            changed += StateDiff.setInt(store, "activeWorkspace", state.active_workspace, 1, 1)
+        }
+        if (Array.isArray(state.occupied_workspaces)) {
+            changed += StateDiff.setDeep(store, "occupiedWorkspaces", state.occupied_workspaces)
+        }
+        changed += StateDiff.setString(store, "activeWindowClass", state.active_window_class, "")
+        if (state.ui_language) {
+            changed += StateDiff.setString(store, "uiLanguage", state.ui_language, store.uiLanguage)
+        }
+        if (Array.isArray(state.notifications)) {
+            changed += StateDiff.setDeep(store, "notificationHistory", state.notifications)
+        }
+        if (state.unread_notifications !== undefined) {
+            changed += StateDiff.setInt(store, "unreadNotifications", state.unread_notifications, 0, 0)
+        }
+        if (state.auth_failures && typeof state.auth_failures === "object") {
+            changed += StateDiff.setInt(store, "failedAuthAttempts", state.auth_failures.count, 0, 0)
+            changed += StateDiff.setScalar(store, "lastFailedAuthUnix", Number(state.auth_failures.last_failed_unix || 0))
+        }
+        if (Array.isArray(state.favorite_apps)) {
+            changed += StateDiff.setDeep(store, "favoriteApps", state.favorite_apps)
+        }
+        if (Array.isArray(state.pinned_dock_apps)) {
+            changed += StateDiff.setDeep(store, "pinnedDockApps", state.pinned_dock_apps)
+        }
+        if (state.dock_mode) {
+            changed += StateDiff.setString(store, "dockMode", state.dock_mode, store.dockMode)
+        }
+        if (state.motion_preference) {
+            changed += StateDiff.setString(store, "motionPreference", state.motion_preference, store.motionPreference)
+        }
+        if (state.effective_motion_ms !== undefined) {
+            changed += StateDiff.setInt(store, "effectiveMotionMs", state.effective_motion_ms, 180, 0)
+        }
+        if (state.sound_effects_mode) {
+            changed += StateDiff.setBool(store, "soundEffectsEnabled", state.sound_effects_mode === "enabled")
+        }
+        if (state.game_mode) {
+            changed += StateDiff.setBool(store, "gameModeActive", state.game_mode === "active")
+        }
+        if (Array.isArray(state.app_integrations)) {
+            changed += StateDiff.setDeep(store, "appIntegrations", state.app_integrations)
+        }
+        if (state.bar_style) {
+            changed += StateDiff.setString(store, "barStyle", state.bar_style, store.barStyle)
+        }
+        if (state.bar_position) {
+            changed += StateDiff.setString(store, "barPosition", state.bar_position, store.barPosition)
+        }
+        return changed
+    }
+
+    function handleEvent(payload) {
+        if (payload.type === "eco_mode_changed") {
+            return { handled: true, mutations: StateDiff.setBool(store, "ecoMode", payload.enabled) }
+        }
+        if (payload.type === "system_metrics_updated") {
+            return { handled: true, mutations: store.applyMetrics(payload) }
+        }
+        if (payload.type === "build_updated") {
+            return { handled: true, mutations: StateDiff.setDeep(store, "activeBuild", payload) }
+        }
+        if (payload.type === "keyboard_layout_changed" && payload.layout) {
+            return { handled: true, mutations: StateDiff.setString(store, "keyboardLayout", payload.layout, store.keyboardLayout) }
+        }
+        if (payload.type === "night_light_changed" && payload.state) {
+            return { handled: true, mutations: store.applyNightLightState(payload.state) }
+        }
+        if (payload.type === "performance_profile_changed" && payload.profile) {
+            let changed = StateDiff.setString(store, "performanceProfile", payload.profile, store.performanceProfile)
+            changed += StateDiff.setBool(store, "ecoMode", store.performanceProfile === "power_saver")
+            return { handled: true, mutations: changed }
+        }
+        if (payload.type === "pointer_accel_changed" && payload.profile) {
+            return { handled: true, mutations: StateDiff.setString(store, "pointerAccel", payload.profile, store.pointerAccel) }
+        }
+        if (payload.type === "notification_mode_changed" && payload.mode) {
+            return { handled: true, mutations: StateDiff.setBool(store, "doNotDisturb", payload.mode === "do_not_disturb") }
+        }
+        if (payload.type === "caffeine_mode_changed" && payload.mode) {
+            return { handled: true, mutations: StateDiff.setBool(store, "caffeineActive", payload.mode === "active") }
+        }
+        if (payload.type === "workspace_state_changed") {
+            let changed = StateDiff.setInt(store, "activeWorkspace", payload.active_workspace, 1, 1)
+            if (Array.isArray(payload.occupied_workspaces)) {
+                changed += StateDiff.setDeep(store, "occupiedWorkspaces", payload.occupied_workspaces)
+            }
+            changed += StateDiff.setString(store, "activeWindowClass", payload.active_window_class, "")
+            return { handled: true, mutations: changed }
+        }
+        if (payload.type === "ui_language_changed" && payload.language) {
+            return { handled: true, mutations: StateDiff.setString(store, "uiLanguage", payload.language, store.uiLanguage) }
+        }
+        if (payload.type === "session_unlocked" || payload.type === "lock_auth_status") {
+            let changed = 0
+            if (payload.auth_failures && typeof payload.auth_failures === "object") {
+                changed += StateDiff.setInt(store, "failedAuthAttempts", payload.auth_failures.count, 0, 0)
+                changed += StateDiff.setScalar(store, "lastFailedAuthUnix", Number(payload.auth_failures.last_failed_unix || 0))
+            }
+            return { handled: true, mutations: changed }
+        }
+        if (payload.type === "auth_failure_telemetry_dismissed") {
+            let changed = StateDiff.setScalar(store, "failedAuthAttempts", 0)
+            changed += StateDiff.setScalar(store, "lastFailedAuthUnix", 0)
+            return { handled: true, mutations: changed }
+        }
+        if (payload.type === "monitors_refreshed") {
+            let changed = 0
+            if (Array.isArray(payload.monitors)) {
+                changed += StateDiff.setDeep(store, "monitorList", payload.monitors)
+            }
+            if (payload.vrr) {
+                changed += StateDiff.setString(store, "monitorVrrMode", payload.vrr, store.monitorVrrMode)
+            }
+            return { handled: true, mutations: changed }
+        }
+        if (payload.type === "monitor_config_pending_confirmation") {
+            let changed = StateDiff.setString(store, "monitorConfirmName", payload.monitor, "")
+            changed += StateDiff.setInt(store, "monitorConfirmRemainingSecs", payload.remaining_secs, 0, 0)
+            changed += StateDiff.setBool(store, "monitorConfirmPending", store.monitorConfirmRemainingSecs > 0)
+            return { handled: true, mutations: changed }
+        }
+        if (payload.type === "monitor_config_resolved") {
+            let changed = StateDiff.setScalar(store, "monitorConfirmPending", false)
+            changed += StateDiff.setScalar(store, "monitorConfirmRemainingSecs", 0)
+            changed += StateDiff.setScalar(store, "monitorConfirmName", "")
+            if (payload.outcome === "confirmed") {
+                store.requestRefreshMonitors()
+            }
+            return { handled: true, mutations: changed }
+        }
+        if (payload.type === "notification_received" && payload.notification) {
+            if (payload.disposition === "display_and_store" && !store.doNotDisturb) {
+                store.pushActiveToast(payload.notification)
+                return { handled: true, mutations: 1 }
+            }
+            return { handled: true, mutations: 0 }
+        }
+        if (payload.type === "notification_history_updated") {
+            let changed = 0
+            if (Array.isArray(payload.notifications)) {
+                changed += StateDiff.setDeep(store, "notificationHistory", payload.notifications)
+            }
+            if (payload.unread_count !== undefined) {
+                changed += StateDiff.setInt(store, "unreadNotifications", payload.unread_count, 0, 0)
+            }
+            return { handled: true, mutations: changed }
+        }
+        if (payload.type === "favorite_apps_changed" && Array.isArray(payload.apps)) {
+            return { handled: true, mutations: StateDiff.setDeep(store, "favoriteApps", payload.apps) }
+        }
+        if (payload.type === "pinned_dock_apps_changed" && Array.isArray(payload.apps)) {
+            return { handled: true, mutations: StateDiff.setDeep(store, "pinnedDockApps", payload.apps) }
+        }
+        if (payload.type === "dock_mode_changed" && payload.mode) {
+            return { handled: true, mutations: StateDiff.setString(store, "dockMode", payload.mode, store.dockMode) }
+        }
+        if (payload.type === "motion_preference_changed") {
+            let changed = 0
+            if (payload.preference) {
+                changed += StateDiff.setString(store, "motionPreference", payload.preference, store.motionPreference)
+            }
+            if (payload.effective_motion_ms !== undefined) {
+                changed += StateDiff.setInt(store, "effectiveMotionMs", payload.effective_motion_ms, 180, 0)
+            }
+            if (payload.game_mode) {
+                changed += StateDiff.setBool(store, "gameModeActive", payload.game_mode === "active")
+            }
+            return { handled: true, mutations: changed }
+        }
+        if (payload.type === "sound_effects_mode_changed" && payload.mode) {
+            return { handled: true, mutations: StateDiff.setBool(store, "soundEffectsEnabled", payload.mode === "enabled") }
+        }
+        if (payload.type === "app_integrations_updated" && Array.isArray(payload.entries)) {
+            return { handled: true, mutations: StateDiff.setDeep(store, "appIntegrations", payload.entries) }
+        }
+        if (payload.type === "bar_layout_changed") {
+            let changed = 0
+            if (payload.style) {
+                changed += StateDiff.setString(store, "barStyle", payload.style, store.barStyle)
+            }
+            if (payload.position) {
+                changed += StateDiff.setString(store, "barPosition", payload.position, store.barPosition)
+            }
+            return { handled: true, mutations: changed }
+        }
+        if (payload.type === "system_details") {
+            let changed = StateDiff.setDeep(store, "topProcesses", Array.isArray(payload.top_processes) ? payload.top_processes : [])
+            changed += StateDiff.setDeep(store, "networkDetails", payload.network || null)
+            return { handled: true, mutations: changed }
+        }
+        if (payload.type === "error") {
+            return {
+                handled: true,
+                mutations: StateDiff.setString(store, "lastErrorMessage", payload.message || payload.code, "Error IPC")
+            }
+        }
+        return { handled: false, mutations: 0 }
+    }
+}

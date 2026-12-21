@@ -1,3 +1,8 @@
 module bridge
 singleton AetherBridge 1.0 AetherBridge.qml
 singleton AetherI18n 1.0 AetherI18n.qml
+IpcTransport 1.0 IpcTransport.qml
+ThemeStore 1.0 ThemeStore.qml
+WidgetsStore 1.0 WidgetsStore.qml
+SystemStore 1.0 SystemStore.qml
+OverlayStore 1.0 OverlayStore.qml
