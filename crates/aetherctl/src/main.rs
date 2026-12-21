@@ -1,3 +1,4 @@
+mod bench_report;
 mod cli;
 mod client;
 mod commands_osd;
@@ -22,10 +23,12 @@ use crate::commands_osd::execute_osd_command;
 use crate::commands_session::{
     execute_apps_command, execute_bar_command, execute_clipboard_command, execute_dock_command,
     execute_launcher_command, execute_screenshot_command, execute_session_command,
+    execute_welcome_command,
 };
 use crate::commands_system::{
-    execute_bench_command, execute_dnd_command, execute_keyboard_command, execute_language_command,
-    execute_night_light_command, execute_profile_command, execute_settings_command,
+    BenchCommandArgs, execute_bench_command, execute_dnd_command, execute_keyboard_command,
+    execute_language_command, execute_night_light_command, execute_profile_command,
+    execute_settings_command,
 };
 use crate::commands_theme::{
     execute_sound_command, execute_theme_command, execute_wallpaper_command,
@@ -60,8 +63,25 @@ async fn execute(cli: Cli) -> Result<ExitCode, CliError> {
                 send_ipc_request(&socket_path, &IpcRequest::new(IpcCommand::GetState)).await?;
             print_json(&reply)?;
         }
-        Command::Bench { iterations, image } => {
-            execute_bench_command(&socket_path, iterations, image.as_deref()).await?;
+        Command::Bench {
+            iterations,
+            image,
+            report,
+            out,
+            check_budgets,
+            shell_dir,
+            offline,
+        } => {
+            let args = BenchCommandArgs {
+                iterations,
+                image: image.as_deref(),
+                report,
+                out: out.as_deref(),
+                check_budgets,
+                shell_dir: shell_dir.as_deref(),
+                offline,
+            };
+            return execute_bench_command(&socket_path, &args).await;
         }
         Command::Fetch {
             asset,
@@ -133,6 +153,7 @@ async fn execute_runtime_command(
         Command::Cursor { action } => execute_cursor_command(socket_path, action).await,
         Command::Session { action } => execute_session_command(socket_path, action).await,
         Command::Screenshot { action } => execute_screenshot_command(socket_path, action).await,
+        Command::Welcome { action } => execute_welcome_command(socket_path, action).await,
         _ => Ok(()),
     }
 }
@@ -270,5 +291,40 @@ mod tests {
                 ..
             })
         ));
+    }
+
+    #[test]
+    fn parses_bench_report_and_welcome_subcommands() {
+        let bench = Cli::try_parse_from([
+            "aetherctl",
+            "bench",
+            "--report",
+            "markdown",
+            "--check-budgets",
+            "--offline",
+        ]);
+        assert!(matches!(
+            bench,
+            Ok(Cli {
+                command: Command::Bench {
+                    report: Some(crate::cli::BenchReportArg::Markdown),
+                    check_budgets: true,
+                    offline: true,
+                    ..
+                },
+                ..
+            })
+        ));
+
+        for sub in ["open", "close", "complete", "status"] {
+            let parsed = Cli::try_parse_from(["aetherctl", "welcome", sub]);
+            assert!(matches!(
+                parsed,
+                Ok(Cli {
+                    command: Command::Welcome { .. },
+                    ..
+                })
+            ));
+        }
     }
 }

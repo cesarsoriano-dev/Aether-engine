@@ -25,6 +25,10 @@ jobs:
         run: cargo deny check
       - name: Validate official theme manifests
         run: cargo run -p aetherctl -- validate themes/evergreen/manifest.json
+      - name: Reproducible benchmark schema & Zero-Idle static gate
+        run: |
+          cargo run -p aetherctl -- bench --offline --report json --shell-dir shell --out /tmp/aether-bench-report.json --check-budgets
+          python3 -c 'import json; d=json.load(open("/tmp/aether-bench-report.json")); assert d["schema_version"]==1; assert d["zero_idle_audit"]["frame_animation_count"]==0; assert d["zero_idle_audit"]["unconditional_running_timer_count"]==0; assert d["lockscreen_failover"]["within_budget"]; assert d["media_pipeline"]["hot_within_budget"]; print("BENCH CI GATE OK")'
 
   shaders-and-qml:
     runs-on: ubuntu-latest

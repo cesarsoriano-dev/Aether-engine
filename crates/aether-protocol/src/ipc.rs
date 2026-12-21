@@ -258,6 +258,10 @@ pub struct ActiveState {
     pub unread_notifications: usize,
     #[serde(default)]
     pub auth_failures: AuthFailureTelemetry,
+    #[serde(default)]
+    pub welcome_overlay: OverlayVisibility,
+    #[serde(default)]
+    pub onboarding_completed: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -723,6 +727,10 @@ pub enum IpcCommand {
     RecordLockAuthFailure,
     RecordLockAuthSuccess,
     DismissAuthFailureTelemetry,
+    SetWelcomeOverlay {
+        state: OverlayVisibility,
+    },
+    CompleteOnboarding,
     Ping,
 }
 
@@ -938,6 +946,10 @@ pub enum IpcEventPayload {
         auth_failures: AuthFailureTelemetry,
     },
     AuthFailureTelemetryDismissed,
+    WelcomeOverlayChanged {
+        state: OverlayVisibility,
+        onboarding_completed: bool,
+    },
     Pong,
     Error {
         code: String,

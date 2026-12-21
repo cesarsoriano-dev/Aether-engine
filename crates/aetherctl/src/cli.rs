@@ -28,15 +28,35 @@ pub enum Command {
     },
     /// Query current daemon state snapshot.
     Status,
-    /// Benchmark hot-path IPC latency and cold-path media + OKLCH/APCA latency.
+    /// Benchmark hot-path IPC latency, cold/hot media + OKLCH/APCA, RSS, failover, and Zero-Idle audit.
     Bench {
         /// Number of IPC round-trip iterations for hot-path measurement.
-        #[arg(long, default_value_t = 10)]
+        #[arg(long, default_value_t = 25)]
         iterations: u32,
 
         /// Optional image file path for cold-path decode/resize/OKLCH benchmark.
         #[arg(long)]
         image: Option<PathBuf>,
+
+        /// Structured reproducible report format (`json` or `markdown`).
+        #[arg(long, value_enum)]
+        report: Option<BenchReportArg>,
+
+        /// Optional output path written atomically instead of stdout.
+        #[arg(long)]
+        out: Option<PathBuf>,
+
+        /// Exit with non-zero status if any hard performance budget fails.
+        #[arg(long)]
+        check_budgets: bool,
+
+        /// Optional path to `shell/` directory for the Zero-Idle QML static audit.
+        #[arg(long)]
+        shell_dir: Option<PathBuf>,
+
+        /// Deterministic offline mode for CI (skips live daemon IPC and RSS sampling).
+        #[arg(long)]
+        offline: bool,
     },
     /// Render animated WebP/GIF or static assets in Kitty/Ghostty (integrates with Fastfetch in Kitty).
     Fetch {
@@ -92,6 +112,11 @@ pub enum Command {
     Osd {
         #[command(subcommand)]
         action: OsdCommand,
+    },
+    /// Control the ephemeral `AetherWelcome` first-boot onboarding wizard.
+    Welcome {
+        #[command(subcommand)]
+        action: WelcomeCommand,
     },
     /// Control the unified Aether Settings Hub overlay (`Super + Enter`).
     Settings {
@@ -516,4 +541,22 @@ pub enum OsdCommand {
     Volume { value: String },
     /// Adjust display backlight brightness (`+5%`, `-5%`, or `50%`).
     Brightness { value: String },
+}
+
+#[derive(Debug, Clone, Copy, ValueEnum)]
+pub enum BenchReportArg {
+    Json,
+    Markdown,
+}
+
+#[derive(Debug, Subcommand)]
+pub enum WelcomeCommand {
+    /// Open `AetherWelcome` on demand.
+    Open,
+    /// Close `AetherWelcome` without changing preferences.
+    Close,
+    /// Mark onboarding completed atomically and close `AetherWelcome`.
+    Complete,
+    /// Print current `welcome_overlay` and `onboarding_completed` status.
+    Status,
 }

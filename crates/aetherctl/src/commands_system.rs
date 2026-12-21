@@ -1,10 +1,18 @@
+use std::path::Path;
+use std::process::ExitCode;
+
 use aether_protocol::{
     ColorTemperature, IpcCommand, IpcRequest, KeyboardLayout, NightLightState, NotificationMode,
     PerformanceProfile, ProtocolError, UiLanguage,
 };
 
+use crate::bench_report::{
+    BenchOptions, BenchReportFormat, render_json_report, render_markdown_report,
+    run_reproducible_benchmark, write_report_output,
+};
 use crate::cli::{
-    DndArg, KeyboardCommand, LanguageArg, LanguageCommand, ProfileArg, SettingsCommand,
+    BenchReportArg, DndArg, KeyboardCommand, LanguageArg, LanguageCommand, ProfileArg,
+    SettingsCommand,
 };
 use crate::client::{CliError, run_benchmark, send_ipc_request};
 use crate::print_json;
@@ -30,12 +38,45 @@ pub(crate) async fn execute_language_command(
     print_json(&reply)
 }
 
+pub(crate) struct BenchCommandArgs<'a> {
+    pub iterations: u32,
+    pub image: Option<&'a Path>,
+    pub report: Option<BenchReportArg>,
+    pub out: Option<&'a Path>,
+    pub check_budgets: bool,
+    pub shell_dir: Option<&'a Path>,
+    pub offline: bool,
+}
+
 pub(crate) async fn execute_bench_command(
-    socket_path: &std::path::Path,
-    iterations: u32,
-    image: Option<&std::path::Path>,
-) -> Result<(), CliError> {
-    let report = run_benchmark(socket_path, iterations, image).await?;
+    socket_path: &Path,
+    args: &BenchCommandArgs<'_>,
+) -> Result<ExitCode, CliError> {
+    if args.report.is_some() || args.out.is_some() || args.check_budgets || args.offline {
+        let options = BenchOptions {
+            socket_path,
+            iterations: args.iterations,
+            image_path: args.image,
+            shell_dir: args.shell_dir,
+            offline: args.offline,
+        };
+        let report = run_reproducible_benchmark(&options).await?;
+        let format = match args.report {
+            Some(BenchReportArg::Json) | None => BenchReportFormat::Json,
+            Some(BenchReportArg::Markdown) => BenchReportFormat::Markdown,
+        };
+        let rendered = match format {
+            BenchReportFormat::Json => render_json_report(&report)?,
+            BenchReportFormat::Markdown => render_markdown_report(&report),
+        };
+        write_report_output(&rendered, args.out)?;
+        if args.check_budgets && !report.all_budgets_passed {
+            return Ok(ExitCode::FAILURE);
+        }
+        return Ok(ExitCode::SUCCESS);
+    }
+
+    let report = run_benchmark(socket_path, args.iterations, args.image).await?;
     println!(
         "cold_path_media_oklch_ms={:.2}",
         report.cold_media_and_color_ms
@@ -51,7 +92,7 @@ pub(crate) async fn execute_bench_command(
             println!("hot_path_ipc_avg_ms=daemon_offline");
         }
     }
-    Ok(())
+    Ok(ExitCode::SUCCESS)
 }
 
 pub(crate) async fn execute_settings_command(

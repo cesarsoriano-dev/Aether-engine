@@ -1,8 +1,12 @@
-use aether_protocol::{BarPosition, BarStyle, DockVisibilityMode, IpcCommand, IpcRequest};
+use aether_protocol::{
+    BarPosition, BarStyle, DockVisibilityMode, IpcCommand, IpcEventPayload, IpcRequest,
+    OverlayVisibility,
+};
 
 use crate::cli::{
     AppsCommand, BarCommand, BarPositionArg, BarStyleArg, ClipboardCommand, DockCommand,
     DockModeArg, LauncherCommand, ScreenshotCommand, SessionCommand, SessionTargetArg,
+    WelcomeCommand,
 };
 use crate::client::{CliError, send_ipc_request};
 use crate::print_json;
@@ -34,6 +38,58 @@ pub(crate) async fn execute_session_command(
             Ok(())
         }
         SessionCommand::Switch { target } => switch_session_shell(target).await,
+    }
+}
+
+pub(crate) async fn execute_welcome_command(
+    socket_path: &std::path::Path,
+    action: WelcomeCommand,
+) -> Result<(), CliError> {
+    match action {
+        WelcomeCommand::Open => {
+            let reply = send_ipc_request(
+                socket_path,
+                &IpcRequest::new(IpcCommand::SetWelcomeOverlay {
+                    state: OverlayVisibility::Visible,
+                }),
+            )
+            .await?;
+            print_json(&reply)
+        }
+        WelcomeCommand::Close => {
+            let reply = send_ipc_request(
+                socket_path,
+                &IpcRequest::new(IpcCommand::SetWelcomeOverlay {
+                    state: OverlayVisibility::Hidden,
+                }),
+            )
+            .await?;
+            print_json(&reply)
+        }
+        WelcomeCommand::Complete => {
+            let reply = send_ipc_request(
+                socket_path,
+                &IpcRequest::new(IpcCommand::CompleteOnboarding),
+            )
+            .await?;
+            print_json(&reply)
+        }
+        WelcomeCommand::Status => {
+            let reply =
+                send_ipc_request(socket_path, &IpcRequest::new(IpcCommand::GetState)).await?;
+            if let IpcEventPayload::FullStateSnapshot { state } = reply.payload {
+                let summary = serde_json::json!({
+                    "welcome_overlay": state.welcome_overlay,
+                    "onboarding_completed": state.onboarding_completed,
+                });
+                let rendered = serde_json::to_string_pretty(&summary)
+                    .map_err(aether_protocol::ProtocolError::from)?;
+                println!("{rendered}");
+            } else {
+                print_json(&reply)?;
+            }
+            Ok(())
+        }
     }
 }
 

@@ -198,6 +198,8 @@ Singleton {
     property alias screenshotMode: overlayStore.screenshotMode
     property alias widgetGalleryVisible: overlayStore.widgetGalleryVisible
     property alias widgetEditModeActive: overlayStore.widgetEditModeActive
+    property alias welcomeOverlayVisible: overlayStore.welcomeOverlayVisible
+    property alias onboardingCompleted: overlayStore.onboardingCompleted
     property alias activeWidgetPopoverKind: overlayStore.activeWidgetPopoverKind
     property alias activeWidgetPopoverData: overlayStore.activeWidgetPopoverData
     property alias osdVisible: overlayStore.osdVisible
@@ -305,6 +307,9 @@ Singleton {
     function switchScreenshotToRegionEditor() { overlayStore.switchScreenshotToRegionEditor() }
     function requestCommitScreenshot(sessionId, crop, annotations, action) { overlayStore.requestCommitScreenshot(sessionId, crop, annotations, action) }
     function requestCancelScreenshot(sessionId) { overlayStore.requestCancelScreenshot(sessionId) }
+    function requestOpenWelcome() { overlayStore.requestOpenWelcome() }
+    function requestCloseWelcome() { overlayStore.requestCloseWelcome() }
+    function requestCompleteOnboarding() { overlayStore.requestCompleteOnboarding() }
 
     function hydrateSnapshot(state) {
         let total = 0

@@ -1,16 +1,37 @@
+use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
+use aether_core::{XdgPaths, write_atomic};
 use aether_protocol::{
     IpcEvent, IpcEventPayload, NotificationUrgency, OverlayVisibility, ScreenshotCaptureMode,
     ScreenshotSessionInfo, SettingsHubState, StoredNotification,
 };
 
+use crate::error::DaemonError;
 use crate::notifications::HistoryMutation;
 use crate::screenshot_runtime::cleanup_temp_capture;
 
 use super::DaemonState;
 use super::theme_assets::refresh_theme_metadata;
+
+pub(super) fn onboarding_marker_path(xdg: &XdgPaths) -> PathBuf {
+    xdg.state_generated_dir()
+        .parent()
+        .unwrap_or_else(|| xdg.state_generated_dir())
+        .join("onboarding.json")
+}
+
+pub(super) fn read_onboarding_completed(xdg: &XdgPaths) -> bool {
+    let path = onboarding_marker_path(xdg);
+    let Ok(raw) = fs::read_to_string(&path) else {
+        return false;
+    };
+    serde_json::from_str::<serde_json::Value>(&raw)
+        .ok()
+        .and_then(|val| val.get("completed").and_then(serde_json::Value::as_bool))
+        .unwrap_or(false)
+}
 
 impl DaemonState {
     pub fn toggle_settings_hub(&mut self) -> IpcEvent {
@@ -201,6 +222,7 @@ impl DaemonState {
             self.hide_clipboard_if_visible();
             self.hide_wallpaper_picker_if_visible();
             self.hide_widget_gallery_if_visible();
+            self.hide_welcome_overlay_if_visible();
             self.exit_widget_edit_mode_if_active();
         }
         self.active.state_revision = self.active.state_revision.saturating_add(1);
@@ -210,6 +232,68 @@ impl DaemonState {
         );
         self.broadcast(&event);
         event
+    }
+
+    pub(super) fn hide_welcome_overlay_if_visible(&mut self) {
+        if self.active.welcome_overlay == OverlayVisibility::Visible {
+            self.active.welcome_overlay = OverlayVisibility::Hidden;
+            let event = IpcEvent::new(
+                self.active.state_revision,
+                IpcEventPayload::WelcomeOverlayChanged {
+                    state: OverlayVisibility::Hidden,
+                    onboarding_completed: self.active.onboarding_completed,
+                },
+            );
+            self.broadcast(&event);
+        }
+    }
+
+    pub fn set_welcome_overlay(&mut self, state: OverlayVisibility) -> IpcEvent {
+        self.active.welcome_overlay = state;
+        if state == OverlayVisibility::Visible {
+            self.hide_settings_hub_if_visible();
+            self.hide_launcher_if_visible();
+            self.hide_clipboard_if_visible();
+            self.hide_wallpaper_picker_if_visible();
+            self.hide_widget_gallery_if_visible();
+            self.hide_session_overlay_if_visible();
+            self.exit_widget_edit_mode_if_active();
+        }
+        self.active.state_revision = self.active.state_revision.saturating_add(1);
+        let event = IpcEvent::new(
+            self.active.state_revision,
+            IpcEventPayload::WelcomeOverlayChanged {
+                state,
+                onboarding_completed: self.active.onboarding_completed,
+            },
+        );
+        self.broadcast(&event);
+        event
+    }
+
+    pub fn complete_onboarding(&mut self) -> Result<IpcEvent, DaemonError> {
+        self.active.onboarding_completed = true;
+        self.active.welcome_overlay = OverlayVisibility::Hidden;
+        let completed_at_unix = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map_or(0, |d| d.as_secs());
+        let marker = serde_json::json!({
+            "completed": true,
+            "completed_at_unix": completed_at_unix,
+        });
+        let encoded =
+            serde_json::to_vec_pretty(&marker).map_err(aether_protocol::ProtocolError::from)?;
+        write_atomic(&onboarding_marker_path(&self.xdg), &encoded)?;
+        self.bump_and_persist()?;
+        let event = IpcEvent::new(
+            self.active.state_revision,
+            IpcEventPayload::WelcomeOverlayChanged {
+                state: OverlayVisibility::Hidden,
+                onboarding_completed: true,
+            },
+        );
+        self.broadcast(&event);
+        Ok(event)
     }
 
     pub fn allocate_screenshot_session_id(&mut self) -> u64 {
@@ -372,5 +456,62 @@ impl DaemonState {
                 unread_count: self.active.unread_notifications,
             },
         )
+    }
+}
+
+#[cfg(test)]
+mod onboarding_tests {
+    use tempfile::tempdir;
+
+    use super::*;
+
+    #[test]
+    fn brand_new_install_opens_welcome_and_completes_atomically()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let dir = tempdir()?;
+        let xdg = XdgPaths::from_roots(dir.path().join("state"), dir.path().join("cache"));
+        let themes = dir.path().join("themes");
+        let cfg = dir.path().join("config");
+
+        let mut fresh = DaemonState::load_or_default(xdg.clone(), themes.clone(), cfg.clone())?;
+        assert!(!fresh.active.onboarding_completed);
+        assert_eq!(fresh.active.welcome_overlay, OverlayVisibility::Visible);
+
+        fresh.complete_onboarding()?;
+        assert!(fresh.active.onboarding_completed);
+        assert_eq!(fresh.active.welcome_overlay, OverlayVisibility::Hidden);
+        assert!(onboarding_marker_path(&xdg).is_file());
+
+        let reloaded = DaemonState::load_or_default(xdg, themes, cfg)?;
+        assert!(reloaded.active.onboarding_completed);
+        assert_eq!(reloaded.active.welcome_overlay, OverlayVisibility::Hidden);
+        Ok(())
+    }
+
+    #[test]
+    fn existing_persisted_session_never_auto_opens_welcome_without_marker()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let dir = tempdir()?;
+        let xdg = XdgPaths::from_roots(dir.path().join("state"), dir.path().join("cache"));
+        let themes = dir.path().join("themes");
+        let cfg = dir.path().join("config");
+
+        let existing_state = super::super::theme_assets::default_active_state()?;
+        let encoded = serde_json::to_vec_pretty(&existing_state)?;
+        write_atomic(&xdg.active_state_path(), &encoded)?;
+
+        let mut loaded = DaemonState::load_or_default(xdg, themes, cfg)?;
+        assert!(loaded.active.onboarding_completed);
+        assert_eq!(loaded.active.welcome_overlay, OverlayVisibility::Hidden);
+
+        let opened = loaded.set_welcome_overlay(OverlayVisibility::Visible);
+        assert!(matches!(
+            opened.payload,
+            IpcEventPayload::WelcomeOverlayChanged {
+                state: OverlayVisibility::Visible,
+                onboarding_completed: true
+            }
+        ));
+        Ok(())
     }
 }

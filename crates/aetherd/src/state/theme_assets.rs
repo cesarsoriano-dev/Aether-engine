@@ -367,6 +367,8 @@ pub(super) fn default_active_state() -> Result<ActiveState, DaemonError> {
         notifications: Vec::new(),
         unread_notifications: 0,
         auth_failures: AuthFailureTelemetry::default(),
+        welcome_overlay: OverlayVisibility::Hidden,
+        onboarding_completed: false,
     })
 }
 

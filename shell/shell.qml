@@ -137,6 +137,21 @@ ShellRoot {
         sourceComponent: OsdOverlay {}
     }
 
+    Loader {
+        id: welcomeLoader
+        active: AetherBridge.welcomeOverlayVisible
+        asynchronous: true
+        onActiveChanged: {
+            if (!active) {
+                gc()
+            }
+        }
+        sourceComponent: AetherWelcome {
+            onCloseRequested: AetherBridge.requestCloseWelcome()
+            onCompleteRequested: AetherBridge.requestCompleteOnboarding()
+        }
+    }
+
     LazyToolHost {
         id: lazyToolHost
     }

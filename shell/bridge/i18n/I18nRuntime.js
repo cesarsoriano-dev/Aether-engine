@@ -1,6 +1,41 @@
 .pragma library
 
 var DEFAULT_LANG = "es-419"
+var FALLBACK_LANG_CODES = ["es-419", "es-ES", "qu", "en", "de", "pt", "fr", "it"]
+
+var LANGUAGE_LABELS = {
+    "es-419": "Español (LATAM)",
+    "es-ES": "Español (España)",
+    "qu": "Runasimi (Quechua)",
+    "en": "English",
+    "de": "Deutsch",
+    "pt": "Português",
+    "fr": "Français",
+    "it": "Italiano",
+    "ja": "日本語",
+    "zh-CN": "简体中文",
+    "ko": "한국어",
+    "ru": "Русский",
+    "pl": "Polski",
+    "tr": "Türkçe",
+    "ar": "العربية"
+}
+
+function languageDisplayName(code) {
+    var normalized = normalizeLangCode(code)
+    return LANGUAGE_LABELS[normalized] || normalized
+}
+
+function langDirectoryPath(baseUrl) {
+    var base = urlToPath(baseUrl)
+    if (base.length === 0) {
+        return ""
+    }
+    if (base.charAt(base.length - 1) !== "/") {
+        base += "/"
+    }
+    return base + "lang"
+}
 
 function normalizeLangCode(rawCode) {
     var raw = String(rawCode || "").trim()

@@ -278,6 +278,17 @@ async fn dispatch_studio_and_widget_layout_command(
             let _ = ctx.state.lock().await.cancel_screenshot_session(session_id);
             None
         }
+        IpcCommand::SetWelcomeOverlay { state } => {
+            Some(ctx.state.lock().await.set_welcome_overlay(state))
+        }
+        IpcCommand::CompleteOnboarding => {
+            let mut guard = ctx.state.lock().await;
+            map_mutation_error(
+                guard.complete_onboarding(),
+                guard.state_revision(),
+                "complete_onboarding_failed",
+            )
+        }
         cmd @ (IpcCommand::RefreshMonitors
         | IpcCommand::ApplyMonitorConfig { .. }
         | IpcCommand::ConfirmMonitorConfig

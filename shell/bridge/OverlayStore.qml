@@ -17,6 +17,8 @@ QtObject {
     property bool sessionOverlayVisible: false
     property bool widgetGalleryVisible: false
     property bool widgetEditModeActive: false
+    property bool welcomeOverlayVisible: false
+    property bool onboardingCompleted: true
 
     property bool screenshotSessionActive: false
     property int screenshotSessionId: 0
@@ -80,7 +82,32 @@ QtObject {
         changed += StateDiff.setScalar(store, "sessionOverlayVisible", false)
         changed += StateDiff.setScalar(store, "widgetGalleryVisible", false)
         changed += StateDiff.setScalar(store, "widgetEditModeActive", false)
+        changed += StateDiff.setScalar(store, "welcomeOverlayVisible", false)
         return changed
+    }
+
+    function requestOpenWelcome() {
+        if (!store.isConnected()) {
+            store.welcomeOverlayVisible = true
+            return
+        }
+        store.emitCommand({ type: "set_welcome_overlay", state: "visible" })
+    }
+
+    function requestCloseWelcome() {
+        if (!store.isConnected()) {
+            store.welcomeOverlayVisible = false
+            return
+        }
+        store.emitCommand({ type: "set_welcome_overlay", state: "hidden" })
+    }
+
+    function requestCompleteOnboarding() {
+        StateDiff.setScalar(store, "onboardingCompleted", true)
+        StateDiff.setScalar(store, "welcomeOverlayVisible", false)
+        if (store.isConnected()) {
+            store.emitCommand({ type: "complete_onboarding" })
+        }
     }
 
     function requestLockSession() {
@@ -316,6 +343,12 @@ QtObject {
         if (state.widget_edit_mode) {
             changed += StateDiff.setBool(store, "widgetEditModeActive", state.widget_edit_mode === "active")
         }
+        if (state.welcome_overlay) {
+            changed += StateDiff.setBool(store, "welcomeOverlayVisible", state.welcome_overlay === "visible")
+        }
+        if (state.onboarding_completed !== undefined) {
+            changed += StateDiff.setBool(store, "onboardingCompleted", Boolean(state.onboarding_completed))
+        }
         return changed
     }
 
@@ -362,6 +395,13 @@ QtObject {
         }
         if (payload.type === "widget_edit_mode_changed") {
             return { handled: true, mutations: StateDiff.setBool(store, "widgetEditModeActive", payload.state === "active") }
+        }
+        if (payload.type === "welcome_overlay_changed") {
+            let changed = StateDiff.setBool(store, "welcomeOverlayVisible", payload.state === "visible")
+            if (payload.onboarding_completed !== undefined) {
+                changed += StateDiff.setBool(store, "onboardingCompleted", Boolean(payload.onboarding_completed))
+            }
+            return { handled: true, mutations: changed }
         }
         if (payload.type === "osd_triggered") {
             const changed = StateDiff.setBool(store, "osdMuted", payload.muted)

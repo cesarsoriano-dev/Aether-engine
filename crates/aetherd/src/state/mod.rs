@@ -117,7 +117,10 @@ impl DaemonState {
         themes_root: PathBuf,
         config_home: PathBuf,
     ) -> Result<Self, DaemonError> {
-        let mut active = load_persisted_state(&xdg).unwrap_or(default_active_state()?);
+        let persisted = load_persisted_state(&xdg);
+        let has_existing_state = persisted.is_some();
+        let onboarding_done = overlays::read_onboarding_completed(&xdg) || has_existing_state;
+        let mut active = persisted.unwrap_or(default_active_state()?);
         active.settings_hub = SettingsHubState::Hidden;
         active.launcher = OverlayVisibility::Hidden;
         active.clipboard = OverlayVisibility::Hidden;
@@ -127,6 +130,12 @@ impl DaemonState {
         active.widget_gallery = OverlayVisibility::Hidden;
         active.widget_edit_mode = EditModeState::Inactive;
         active.game_mode = GameModeState::Inactive;
+        active.onboarding_completed = onboarding_done;
+        active.welcome_overlay = if onboarding_done {
+            OverlayVisibility::Hidden
+        } else {
+            OverlayVisibility::Visible
+        };
         ensure_all_widget_placements(&mut active.desktop_widgets);
         let notification_history = NotificationHistory::from_stored(active.notifications.clone());
         active.notifications = notification_history.items();
