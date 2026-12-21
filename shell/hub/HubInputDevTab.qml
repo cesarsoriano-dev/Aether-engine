@@ -5,7 +5,6 @@ import QtQuick.Layouts
 import "../bridge"
 import "../components"
 
-// Section 6: Keyboard, i18n Languages & Developer Tools (lazy-loaded).
 ColumnLayout {
     id: inputDevTab
 
@@ -34,7 +33,6 @@ ColumnLayout {
         font.bold: true
     }
 
-    // Scalable 8-Language Fluid Grid Selector (LatAm, Spain, Quechua, EN, DE, PT, FR, IT).
     AetherGlassCard {
         Layout.fillWidth: true
         implicitHeight: langGridCol.implicitHeight + 28
@@ -80,7 +78,6 @@ ColumnLayout {
         }
     }
 
-    // Keyboard XKB Layout Selector.
     AetherGlassCard {
         Layout.fillWidth: true
         implicitHeight: 150
@@ -149,7 +146,6 @@ ColumnLayout {
         }
     }
 
-    // Serial Ports + SSH Guard + Dev Inspector.
     AetherGlassCard {
         Layout.fillWidth: true
         implicitHeight: 136

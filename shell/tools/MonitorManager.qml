@@ -6,7 +6,6 @@ import QtQuick.Window
 import "../bridge"
 import "../components"
 
-// Lazy-loaded Glassmorphism Monitor Manager with XWayland Zero-Scaling and 15 s auto-rollback.
 Window {
     id: monitorWindow
 

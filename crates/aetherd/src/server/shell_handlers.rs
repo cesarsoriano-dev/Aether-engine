@@ -1,5 +1,3 @@
-//! IPC handlers for bar, notes, calendar, weather, OSD, apps sync, system settings, workspaces, and dock.
-
 use std::sync::Arc;
 
 use aether_protocol::{

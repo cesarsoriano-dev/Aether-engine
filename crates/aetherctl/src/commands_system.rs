@@ -1,5 +1,3 @@
-//! Language, benchmark, settings hub, keyboard, night light, DND, and performance profile CLI commands.
-
 use aether_protocol::{
     ColorTemperature, IpcCommand, IpcRequest, KeyboardLayout, NightLightState, NotificationMode,
     PerformanceProfile, ProtocolError, UiLanguage,

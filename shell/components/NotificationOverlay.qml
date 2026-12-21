@@ -7,9 +7,6 @@ import Quickshell.Services.Notifications
 import Quickshell.Wayland
 import "../bridge"
 
-// Reactive Freedesktop notification bridge & toast overlay (0 FPS and invisible when empty).
-// Forwards every incoming Desktop Notification into aetherd's bounded NotificationHistory
-// (even under Do Not Disturb) and renders transient glass toasts only in Normal mode.
 PanelWindow {
     id: notificationWindow
 
@@ -40,7 +37,6 @@ PanelWindow {
         right: true
     }
 
-    // Native Desktop Notifications Specification listener forwarding into aetherd history.
     NotificationServer {
         id: notifServer
         bodySupported: true
@@ -57,7 +53,6 @@ PanelWindow {
         }
     }
 
-    // Auto-dismiss oldest transient toast after 5s; runs ONLY while toasts are visible (0 FPS idle).
     Timer {
         interval: 5000
         repeat: true

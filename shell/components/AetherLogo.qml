@@ -4,8 +4,6 @@ import QtQuick
 import QtQuick.Shapes
 import "../bridge"
 
-// Geometric vector Aether "A" emblem tinted dynamically with AetherBridge.primary.
-// Static Shape paths guarantee crisp HiDPI rendering at 0 FPS idle.
 Item {
     id: logo
 
@@ -24,7 +22,6 @@ Item {
         border.width: 1
         border.color: AetherBridge.outline
 
-        // Subtle inner top specular line.
         Rectangle {
             anchors.left: parent.left
             anchors.right: parent.right
@@ -45,7 +42,6 @@ Item {
         antialiasing: true
         preferredRendererType: Shape.CurveRenderer
 
-        // Outer geometric apex of the Aether "A".
         ShapePath {
             strokeWidth: Math.max(1.8, logo.size * 0.085)
             strokeColor: logo.tintColor
@@ -59,7 +55,6 @@ Item {
             PathLine { x: vectorMark.width * 0.86; y: vectorMark.height * 0.88 }
         }
 
-        // Floating geometric crossbar / orbital chevron.
         ShapePath {
             strokeWidth: Math.max(1.6, logo.size * 0.075)
             strokeColor: AetherBridge.onSurface

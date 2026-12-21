@@ -1,6 +1,3 @@
-//! Visual Monitor Manager domain model, atomic `monitors.conf` renderer,
-//! and reversible transaction snapshot for the 15-second confirmation guard.
-
 use std::fmt::Write as _;
 use std::fs;
 use std::path::PathBuf;
@@ -12,10 +9,8 @@ use serde::{Deserialize, Serialize};
 use crate::error::CoreError;
 use crate::storage::{XdgPaths, write_atomic};
 
-/// Mandatory automatic rollback window when a new monitor profile is not confirmed.
 pub const MONITOR_CONFIRM_TIMEOUT: Duration = Duration::from_secs(15);
 
-/// Variable Refresh Rate policy per Wayland output.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum VrrMode {
@@ -35,7 +30,6 @@ impl VrrMode {
     }
 }
 
-/// XWayland fractional scaling behavior preventing blurry upscaled games.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum XWaylandScaling {
@@ -43,7 +37,6 @@ pub enum XWaylandScaling {
     ForceZeroScaling,
 }
 
-/// Validated layout, mode, refresh rate, scale, and VRR configuration for one output.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct MonitorLayoutEntry {
     pub name: MonitorName,
@@ -57,7 +50,6 @@ pub struct MonitorLayoutEntry {
 }
 
 impl MonitorLayoutEntry {
-    /// Validates basic geometric and refresh-rate bounds.
     pub fn validate(&self) -> Result<(), CoreError> {
         let valid_dims = self.width > 0 && self.height > 0;
         let valid_hz = self.refresh_hz.is_finite() && self.refresh_hz >= 24.0;
@@ -73,7 +65,6 @@ impl MonitorLayoutEntry {
     }
 }
 
-/// Complete multi-monitor display profile managed by the Visual Monitor Manager.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct MonitorProfile {
     pub outputs: Vec<MonitorLayoutEntry>,
@@ -81,7 +72,6 @@ pub struct MonitorProfile {
 }
 
 impl MonitorProfile {
-    /// Validates every output entry in the profile before touching disk.
     pub fn validate(&self) -> Result<(), CoreError> {
         if self.outputs.is_empty() {
             return Err(CoreError::InvalidDimensions {
@@ -96,7 +86,6 @@ impl MonitorProfile {
     }
 }
 
-/// Reversible atomic snapshot of `monitors.conf` enabling automatic 15-second rollback.
 #[derive(Debug, Clone)]
 pub struct MonitorTransactionSnapshot {
     target_path: PathBuf,
@@ -104,7 +93,6 @@ pub struct MonitorTransactionSnapshot {
 }
 
 impl MonitorTransactionSnapshot {
-    /// Reverts `monitors.conf` atomically to its previous state (or removes it if newly created).
     pub fn revert(&self) -> Result<(), CoreError> {
         match &self.previous_content {
             Some(previous) => write_atomic(&self.target_path, previous),
@@ -120,14 +108,12 @@ impl MonitorTransactionSnapshot {
         }
     }
 
-    /// Returns the managed `monitors.conf` path.
     #[must_use]
     pub fn target_path(&self) -> &PathBuf {
         &self.target_path
     }
 }
 
-/// Renders a Hyprland-compatible `monitors.conf` including `force_zero_scaling`.
 #[must_use]
 pub fn render_hyprland_monitors_conf(profile: &MonitorProfile) -> String {
     let mut out = String::from("# Generated atomically by Aether Engine v2.1 Monitor Manager\n");
@@ -157,7 +143,6 @@ pub fn render_hyprland_monitors_conf(profile: &MonitorProfile) -> String {
     out
 }
 
-/// Renders an equivalent Niri KDL output configuration block.
 #[must_use]
 pub fn render_niri_outputs_kdl(profile: &MonitorProfile) -> String {
     let mut out = String::from("// Generated atomically by Aether Engine v2.1 Monitor Manager\n");
@@ -178,7 +163,6 @@ pub fn render_niri_outputs_kdl(profile: &MonitorProfile) -> String {
     out
 }
 
-/// Validates and atomically writes `monitors.conf`, returning a reversible snapshot.
 pub fn apply_monitor_profile_atomic(
     xdg: &XdgPaths,
     profile: &MonitorProfile,

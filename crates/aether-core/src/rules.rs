@@ -1,34 +1,26 @@
-//! Pure event-driven contextual rules: Surgical Game Mode detection, SSH/root Visual Guard,
-//! and Ghostty OSC 133 shell integration marker parser (zero polling).
-
 use aether_protocol::HexColor;
 
 use crate::error::CoreError;
 
-/// Amber warning border for staging SSH sessions or `sudo` shells.
 pub const GUARD_AMBER_HEX: &str = "#f59e0b";
 
-/// Crimson critical border for production SSH sessions or `root` shells.
 pub const GUARD_RED_HEX: &str = "#ef4444";
 
 const GAME_CLASS_PREFIXES: &[&str] = &["steam_app_", "gamescope", "wine", "lutris", "heroic"];
 const STEAM_ENVIRON_PREFIX: &[u8] = b"SteamAppId=";
 
-/// External GameMode D-Bus state reported by `com.feralinteractive.GameMode`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum GameModeSignal {
     Active,
     Inactive,
 }
 
-/// Multi-signal classification result evaluated strictly on window creation.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum WindowGameClass {
     StandardApp,
     SurgicalGame,
 }
 
-/// Visual guard severity detected from Ghostty title or Zsh/Bash/Fish shell hooks.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum VisualGuardSeverity {
     Normal,
@@ -36,7 +28,6 @@ pub enum VisualGuardSeverity {
     ProductionOrRoot,
 }
 
-/// Parsed Ghostty OSC 133 shell integration marker (`\x1b]133;...\x07`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Osc133Marker {
     PromptStart,
@@ -44,8 +35,6 @@ pub enum Osc133Marker {
     CommandFinished { exit_code: i32 },
 }
 
-/// Evaluates whether a newly created window qualifies for Surgical Game Mode
-/// using window class, optional `/proc/<pid>/environ` bytes, and D-Bus GameMode state.
 #[must_use]
 pub fn classify_window_game(
     window_class: &str,
@@ -65,7 +54,6 @@ pub fn classify_window_game(
     }
 }
 
-/// Inspects raw NUL-delimited `/proc/<pid>/environ` bytes for a non-empty `SteamAppId=` entry.
 #[must_use]
 pub fn has_steam_app_id(environ_bytes: &[u8]) -> bool {
     environ_bytes.split(|&byte| byte == 0).any(|entry| {
@@ -75,7 +63,6 @@ pub fn has_steam_app_id(environ_bytes: &[u8]) -> bool {
     })
 }
 
-/// Evaluates a terminal window title or shell hook label for SSH production or root/sudo elevation.
 #[must_use]
 pub fn evaluate_visual_guard(window_title: &str) -> VisualGuardSeverity {
     let lower = window_title.to_ascii_lowercase();
@@ -88,7 +75,6 @@ pub fn evaluate_visual_guard(window_title: &str) -> VisualGuardSeverity {
     VisualGuardSeverity::Normal
 }
 
-/// Maps `VisualGuardSeverity` to the surgical window border color (`None` when normal).
 pub fn visual_guard_border_color(
     severity: VisualGuardSeverity,
 ) -> Result<Option<HexColor>, CoreError> {
@@ -99,7 +85,6 @@ pub fn visual_guard_border_color(
     }
 }
 
-/// Parses a Ghostty OSC 133 payload (e.g., `"133;A"`, `"133;C"`, `"133;D;0"`).
 #[must_use]
 pub fn parse_osc133_marker(payload: &str) -> Option<Osc133Marker> {
     let body = payload.strip_prefix("133;")?;

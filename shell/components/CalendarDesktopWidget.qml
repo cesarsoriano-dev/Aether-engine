@@ -4,8 +4,6 @@ import QtQuick
 import QtQuick.Layouts
 import "../bridge"
 
-// Native Zero-Idle Monthly Calendar widget localized across all 8 languages.
-// Highlights today with active theme `primary` accent and uses 0 timers / 0 FPS at rest.
 AetherGlassCard {
     id: calCard
 
@@ -66,7 +64,6 @@ AetherGlassCard {
         const daysInMonth = new Date(calCard.activeYear, calCard.activeMonth + 1, 0).getDate()
         const isCurrentMonth = calCard.activeYear === currentDate.getFullYear()
             && calCard.activeMonth === currentDate.getMonth()
-        // Monday-first offset: JS getDay() returns 0=Sun..6=Sat -> 0=Mon..6=Sun.
         const mondayOffset = (firstDay.getDay() + 6) % 7
         const cells = []
         for (let pad = 0; pad < mondayOffset; pad++) {

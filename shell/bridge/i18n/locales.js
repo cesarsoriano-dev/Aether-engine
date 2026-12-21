@@ -1,9 +1,5 @@
 .pragma library
 
-// Scalable 8-locale catalog for Aether Engine v2.1:
-// es-419 (Español LatAm), es-ES (Español España), qu (Runasimi / Quechua),
-// en (English), de (Deutsch), pt (Português), fr (Français), it (Italiano).
-
 var esLatam = {
     hub_title: "Aether Settings Hub",
     search_placeholder: "Buscar ajustes (barra, idioma, widgets, gaming...)",

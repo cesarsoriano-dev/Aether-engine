@@ -8,7 +8,6 @@ import Quickshell.Widgets
 import "../bridge"
 import "../components"
 
-// Lazy-loaded Luminous Glassmorphism Theme Picker Popover (0 MB RSS / 0 FPS when closed).
 PopupWindow {
     id: themePopup
 

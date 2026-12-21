@@ -1,5 +1,3 @@
-//! Theme widget profiles and per-widget configuration structs (clock, hardware, pet).
-
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 

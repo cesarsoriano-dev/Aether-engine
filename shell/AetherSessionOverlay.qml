@@ -10,9 +10,6 @@ import Quickshell.Wayland
 import "bridge"
 import "components"
 
-// Full-screen Glassmorphism Session & Suspend Overlay (`Super + S`, WlrLayer.Overlay).
-// Mounted strictly under Loader { active: AetherBridge.sessionOverlayVisible } in shell.qml
-// -> 0 MB RAM and 0 FPS when closed; invokes real Hyprland layer blur (`aether:session`).
 PanelWindow {
     id: sessionWindow
 
@@ -104,7 +101,6 @@ PanelWindow {
         command: ["true"]
     }
 
-    // Brief 250ms confirmation delay after LockSession so aesthetic lockscreen presents before suspend.
     Timer {
         id: suspendDelayTimer
         interval: 250
@@ -141,7 +137,6 @@ PanelWindow {
             }
         }
 
-        // Translucent frosted backdrop coupled to active theme surface (blurred by Hyprland `aether:session`).
         Rectangle {
             anchors.fill: parent
             color: Qt.rgba(
@@ -175,9 +170,6 @@ PanelWindow {
                 NumberAnimation { duration: AetherBridge.effectiveMotionMs; easing.type: Easing.OutCubic }
             }
 
-            // =================================================================
-            // TOP: Large Typographic Clock + Localized Date + Battery/Weather Pill
-            // =================================================================
             ColumnLayout {
                 Layout.alignment: Qt.AlignHCenter
                 spacing: 6
@@ -201,7 +193,6 @@ PanelWindow {
                     font.weight: Font.DemiBold
                 }
 
-                // Discreet battery / weather status pill when available.
                 Rectangle {
                     visible: sessionWindow.hasBattery || (AetherBridge.weatherStatus === "ready" && AetherBridge.weatherData !== null)
                     Layout.alignment: Qt.AlignHCenter
@@ -257,9 +248,6 @@ PanelWindow {
                 }
             }
 
-            // =================================================================
-            // CENTER: 4 Glassmorphism Action Cards (Suspend, Lock, Reboot, Poweroff)
-            // =================================================================
             RowLayout {
                 Layout.alignment: Qt.AlignHCenter
                 spacing: 18
@@ -379,9 +367,6 @@ PanelWindow {
                 }
             }
 
-            // =================================================================
-            // BOTTOM: Subtle Cancel Pill & Keyboard Hint
-            // =================================================================
             ColumnLayout {
                 Layout.alignment: Qt.AlignHCenter
                 spacing: 8

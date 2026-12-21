@@ -1,13 +1,9 @@
-//! Native Screenshot Studio CLI dispatch (`aetherctl screenshot full | region`).
-//! Zero external `slurp` or `satty` dependencies — triggers `aetherd`'s frozen capture + QML studio.
-
 use std::path::Path;
 
 use aether_protocol::{IpcCommand, IpcRequest, ScreenshotCaptureMode};
 
 use crate::client::{CliError, send_ipc_request};
 
-/// Explicit screenshot capture target (zero bare `bool` flags).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ScreenshotMode {
     Full,
@@ -15,7 +11,6 @@ pub enum ScreenshotMode {
 }
 
 impl ScreenshotMode {
-    /// Converts CLI target into the protocol [`ScreenshotCaptureMode`].
     #[must_use]
     pub const fn into_capture_mode(self) -> ScreenshotCaptureMode {
         match self {
@@ -25,7 +20,6 @@ impl ScreenshotMode {
     }
 }
 
-/// Sends `StartScreenshotSession` to `aetherd` and prints the NDJSON event response.
 pub async fn run_screenshot(socket_path: &Path, mode: ScreenshotMode) -> Result<(), CliError> {
     let request = IpcRequest::new(IpcCommand::StartScreenshotSession {
         mode: mode.into_capture_mode(),

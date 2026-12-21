@@ -8,8 +8,6 @@ import Quickshell.Wayland
 import Quickshell.Widgets
 import "bridge"
 
-// Smart Floating Bottom Mini Dock (Adaptive Glassmorphism + Event-Driven Intellihide).
-// Mounted under Loader in shell.qml (0 MB when disabled, 0 FPS at rest, zero polling timers).
 PanelWindow {
     id: dockWindow
 
@@ -70,8 +68,6 @@ PanelWindow {
             }
             const entry = dockWindow.resolveDesktopEntry(pinId)
             const tl = dockWindow.findMatchingToplevel(pinId, entry, runningById)
-            // Skip uninstalled default pinned apps that are neither installed nor running
-            // so the Dock never displays dead generic placeholder tiles.
             if (!entry && !tl) {
                 continue
             }
@@ -185,7 +181,6 @@ PanelWindow {
         return ""
     }
 
-    // Pure deterministic 4-tier DesktopEntry lookup over DesktopEntries.applications.
     function resolveDesktopEntry(appId, windowTitle) {
         const raw = String(appId || "").trim()
         if (raw.length === 0) {
@@ -198,7 +193,6 @@ PanelWindow {
         const targetSeg = dockWindow.lastReverseDnsSegment(bare)
         const titleLower = String(windowTitle || "").trim().toLowerCase()
 
-        // Tier 1: Exact id match (with and without .desktop suffix).
         const byExact = DesktopEntries.byId(raw) || DesktopEntries.byId(bare)
         if (byExact) {
             return byExact
@@ -227,14 +221,12 @@ PanelWindow {
                 continue
             }
 
-            // Tier 2: Case-insensitive reverse-DNS tail segment match.
             const entrySeg = dockWindow.lastReverseDnsSegment(entryBare)
             if (!reverseDnsMatch && targetSeg.length > 0 && (entrySeg === targetSeg || entryLower === targetSeg || entryNorm === targetSeg)) {
                 reverseDnsMatch = entry
                 continue
             }
 
-            // Tier 3: startupClass or base binary in execString.
             if (!classOrExecMatch) {
                 const wmClass = dockWindow.normalizeAppToken(entry.startupClass || "")
                 const wmSeg = dockWindow.lastReverseDnsSegment(wmClass)
@@ -310,7 +302,6 @@ PanelWindow {
         return ""
     }
 
-    // Freedesktop category-based theme icon fallback when a .desktop omits Icon=.
     function resolveCategoryFallbackIcon(entry, appId) {
         const cats = entry && Array.isArray(entry.categories)
             ? entry.categories.map(function (c) { return String(c).toLowerCase() })
@@ -359,7 +350,6 @@ PanelWindow {
         return ""
     }
 
-    // Tier 4+5 icon cascade: verified entry.icon -> tail -> appId -> reverse-DNS tail -> Freedesktop category fallback.
     function resolveDockIcon(entry, appId) {
         const candidates = []
         if (entry && entry.icon && String(entry.icon).length > 0) {
@@ -404,7 +394,6 @@ PanelWindow {
         }
     }
 
-    // Invisible 8px bottom-edge hover sensor for instant event-driven Intellihide reveal.
     MouseArea {
         id: edgeHover
         anchors.left: parent.left
@@ -415,7 +404,6 @@ PanelWindow {
         acceptedButtons: Qt.NoButton
     }
 
-    // Floating Glass Tooltip above hovered dock item.
     Rectangle {
         visible: dockWindow.dockRevealed && dockWindow.hoveredTooltip.length > 0
         anchors.horizontalCenter: parent.horizontalCenter
@@ -438,7 +426,6 @@ PanelWindow {
         }
     }
 
-    // Main Floating Glassmorphism Capsule.
     Rectangle {
         id: dockCapsule
         anchors.horizontalCenter: parent.horizontalCenter
@@ -458,7 +445,6 @@ PanelWindow {
             NumberAnimation { duration: AetherBridge.effectiveMotionMs }
         }
 
-        // Specular 1px top highlight.
         Rectangle {
             anchors.left: parent.left
             anchors.right: parent.right
@@ -483,7 +469,6 @@ PanelWindow {
             anchors.centerIn: parent
             spacing: 8
 
-            // 1. App Launcher Grid Button.
             Rectangle {
                 id: launcherBtn
                 implicitWidth: 38
@@ -522,14 +507,12 @@ PanelWindow {
                 }
             }
 
-            // Vertical 1px Glass Separator.
             Rectangle {
                 implicitWidth: 1
                 implicitHeight: 26
                 color: AetherBridge.outline
             }
 
-            // 2. Pinned + Running Applications.
             Repeater {
                 model: dockWindow.dockItems
 
@@ -575,7 +558,6 @@ PanelWindow {
                         }
                     }
 
-                    // Luminous primary indicator dot under running apps.
                     Rectangle {
                         visible: Boolean(appSlot.modelData.running)
                         anchors.horizontalCenter: parent.horizontalCenter
@@ -605,14 +587,12 @@ PanelWindow {
                 }
             }
 
-            // Vertical 1px Glass Separator.
             Rectangle {
                 implicitWidth: 1
                 implicitHeight: 26
                 color: AetherBridge.outline
             }
 
-            // 3. Settings Hub Gear Button.
             Rectangle {
                 id: settingsBtn
                 implicitWidth: 38

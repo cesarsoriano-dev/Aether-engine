@@ -4,8 +4,6 @@ import QtQuick
 import Quickshell
 import "i18n/locales.js" as Locales
 
-// Scalable 8-language reactive localization singleton (es-419 / es-ES / qu / en / de / pt / fr / it).
-// Switches the entire shell instantaneously when AetherBridge.uiLanguage changes (zero restart).
 Singleton {
     id: i18n
 

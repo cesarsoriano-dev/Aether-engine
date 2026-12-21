@@ -1,5 +1,3 @@
-//! Quick notes, calendar events, weather snapshots, and clock quote value objects.
-
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 

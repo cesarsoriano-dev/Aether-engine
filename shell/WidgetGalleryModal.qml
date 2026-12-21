@@ -9,9 +9,6 @@ import Quickshell.Widgets
 import "bridge"
 import "components"
 
-// Native Desktop Widget Gallery modal (WlrLayer.Overlay).
-// Mounted strictly under Loader { active: AetherBridge.widgetGalleryVisible } in shell.qml
-// -> 0 MB RAM and 0 FPS when closed.
 PanelWindow {
     id: galleryWindow
 
@@ -47,7 +44,6 @@ PanelWindow {
         right: true
     }
 
-    // Translucent backdrop dismissing the gallery on outside click.
     Rectangle {
         anchors.fill: parent
         color: Qt.rgba(0, 0, 0, 0.46)
@@ -71,12 +67,10 @@ PanelWindow {
 
         Keys.onEscapePressed: galleryWindow.closeGallery()
 
-        // Absorb clicks inside modal so backdrop does not dismiss.
         MouseArea {
             anchors.fill: parent
         }
 
-        // Frosted glass backdrop gradient coupled to active theme.
         Rectangle {
             anchors.fill: parent
             gradient: Gradient {
@@ -85,7 +79,6 @@ PanelWindow {
             }
         }
 
-        // 1px specular glass top edge.
         Rectangle {
             anchors.left: parent.left
             anchors.right: parent.right
@@ -102,9 +95,6 @@ PanelWindow {
             anchors.margins: 20
             spacing: 14
 
-            // =================================================================
-            // HEADER: Title + Subtitle + "Edit positions on screen" + Close
-            // =================================================================
             RowLayout {
                 Layout.fillWidth: true
                 spacing: 12
@@ -147,9 +137,6 @@ PanelWindow {
                 }
             }
 
-            // =================================================================
-            // ONE-CLICK PRESETS + WIDGET STYLE SELECTOR BAR
-            // =================================================================
             AetherGlassCard {
                 Layout.fillWidth: true
                 implicitHeight: toolbarCol.implicitHeight + 22
@@ -231,9 +218,6 @@ PanelWindow {
                 }
             }
 
-            // =================================================================
-            // 10 NATIVE WIDGETS CATALOG GRID WITH LIVE AESTHETIC MINI-PREVIEWS
-            // =================================================================
             Item {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
@@ -285,7 +269,6 @@ PanelWindow {
                                     anchors.fill: parent
                                     spacing: 12
 
-                                    // Aesthetic theme-coupled miniature preview box (0 FPS static).
                                     Rectangle {
                                         Layout.preferredWidth: 112
                                         Layout.fillHeight: true
@@ -301,7 +284,6 @@ PanelWindow {
                                             ? Qt.rgba(AetherBridge.primary.r, AetherBridge.primary.g, AetherBridge.primary.b, 0.55)
                                             : AetherBridge.outline
 
-                                        // Clock preview
                                         Column {
                                             visible: widgetTile.wKind === "clock"
                                             anchors.centerIn: parent
@@ -322,7 +304,6 @@ PanelWindow {
                                             }
                                         }
 
-                                        // System hardware preview
                                         Row {
                                             visible: widgetTile.wKind === "system_hardware"
                                             anchors.centerIn: parent
@@ -348,7 +329,6 @@ PanelWindow {
                                             }
                                         }
 
-                                        // Media player preview
                                         Column {
                                             visible: widgetTile.wKind === "media_player"
                                             anchors.centerIn: parent
@@ -374,7 +354,6 @@ PanelWindow {
                                             }
                                         }
 
-                                        // Network monitor preview
                                         Column {
                                             visible: widgetTile.wKind === "network_monitor"
                                             anchors.centerIn: parent
@@ -404,7 +383,6 @@ PanelWindow {
                                             }
                                         }
 
-                                        // Audio visualizer preview
                                         Row {
                                             visible: widgetTile.wKind === "audio_visualizer"
                                             anchors.centerIn: parent
@@ -422,7 +400,6 @@ PanelWindow {
                                             }
                                         }
 
-                                        // Weather preview
                                         Column {
                                             visible: widgetTile.wKind === "weather"
                                             anchors.centerIn: parent
@@ -442,7 +419,6 @@ PanelWindow {
                                             }
                                         }
 
-                                        // Quick notes preview
                                         Column {
                                             visible: widgetTile.wKind === "quick_notes"
                                             anchors.centerIn: parent
@@ -460,7 +436,6 @@ PanelWindow {
                                             }
                                         }
 
-                                        // Calendar preview
                                         Grid {
                                             visible: widgetTile.wKind === "calendar"
                                             anchors.centerIn: parent
@@ -476,7 +451,6 @@ PanelWindow {
                                             }
                                         }
 
-                                        // Focus Pomodoro timer preview
                                         Column {
                                             visible: widgetTile.wKind === "focus_timer"
                                             anchors.centerIn: parent
@@ -496,7 +470,6 @@ PanelWindow {
                                             }
                                         }
 
-                                        // Theme pet preview
                                         Column {
                                             visible: widgetTile.wKind === "theme_pet"
                                             anchors.centerIn: parent
@@ -516,7 +489,6 @@ PanelWindow {
                                         }
                                     }
 
-                                    // Info + On-Desktop Badge + Add/Remove Action
                                     ColumnLayout {
                                         Layout.fillWidth: true
                                         Layout.fillHeight: true
@@ -591,7 +563,6 @@ PanelWindow {
                     }
                 }
 
-                // Soft scroll fades top & bottom (0 FPS static).
                 Rectangle {
                     visible: galleryFlick.contentY > 2
                     anchors.left: parent.left

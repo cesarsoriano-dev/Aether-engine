@@ -1,5 +1,3 @@
-//! Pure IPC command router dispatching `IpcCommand` variants to domain handler modules.
-
 use std::sync::Arc;
 
 use aether_protocol::{IpcCommand, IpcEvent, IpcEventPayload, SystemSoundEvent};

@@ -5,8 +5,6 @@ import QtQuick.Layouts
 import Quickshell
 import Quickshell.Wayland
 
-// Minimal emergency fail-safe lockscreen launched in < 500 ms by aetherd
-// when primary Lockscreen.qml fails. Zero shaders, zero blur, zero external assets.
 ShellRoot {
     id: failsafeRoot
 

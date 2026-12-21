@@ -4,8 +4,6 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 
-// Zero-Idle IPC bridge to aetherd over $XDG_RUNTIME_DIR/aether/aether.sock.
-// Exposes adaptive OKLCH/Material 3 tokens, real-time workspaces, RTD3 metrics, and i18n state.
 Singleton {
     id: root
 
@@ -32,7 +30,6 @@ Singleton {
     property int geometryGapsOut: 12
     property int stateRevision: 0
 
-    // Adaptive Material 3 / OKLCH Glassmorphism tokens (mono + hybrid + multihybrid N-accents).
     readonly property color primary: accentColor
     readonly property color secondary: secondaryColor
     readonly property color tertiary: tertiaryColor
@@ -261,7 +258,6 @@ Singleton {
     property var netRxHistory: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
     property var netTxHistory: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
 
-    // Ephemeral OSD trigger state (drives lazy Loader in shell.qml).
     property bool osdVisible: false
     property string osdKind: "volume"
     property int osdValue: 0
@@ -272,7 +268,6 @@ Singleton {
     property var activeBuild: null
     property int backoffMs: minBackoffMs
 
-    // Active wallpaper cached .webp thumbnail path for Hero Banner and Sidebar vignette.
     readonly property string activeWallpaperThumb: {
         const monitors = Object.keys(root.wallpapersByMonitor)
         let activePath = ""

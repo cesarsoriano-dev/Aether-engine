@@ -1,5 +1,3 @@
-//! Hardened Unix Domain Socket IPC server (`0700`/`0600`, `SO_PEERCRED`, 64 KiB NDJSON framing).
-
 mod dispatch;
 mod media_widget_handlers;
 mod shell_handlers;
@@ -40,14 +38,12 @@ const SOCKET_FILE_MODE: u32 = 0o600;
 const DEFAULT_SOCKET_SUBDIR: &str = "aether";
 const DEFAULT_SOCKET_FILENAME: &str = "aether.sock";
 
-/// Controls whether `aetherd` auto-detects the running Wayland compositor or runs headless.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CompositorDiscovery {
     AutoDetect,
     Headless,
 }
 
-/// Runtime configuration injected into `run_server`.
 #[derive(Debug, Clone)]
 pub struct DaemonConfig {
     pub socket_path: PathBuf,
@@ -58,7 +54,6 @@ pub struct DaemonConfig {
 }
 
 impl DaemonConfig {
-    /// Resolves default XDG runtime, state, cache, config, and themes paths from environment variables.
     pub fn from_env() -> Result<Self, DaemonError> {
         Ok(Self {
             socket_path: resolve_default_socket_path()?,
@@ -117,7 +112,6 @@ fn resolve_default_themes_root() -> PathBuf {
     PathBuf::from("themes")
 }
 
-/// Resolves `$XDG_RUNTIME_DIR/aether/aether.sock`.
 pub fn resolve_default_socket_path() -> Result<PathBuf, DaemonError> {
     let runtime_dir = env::var("XDG_RUNTIME_DIR")
         .ok()
@@ -128,7 +122,6 @@ pub fn resolve_default_socket_path() -> Result<PathBuf, DaemonError> {
         .join(DEFAULT_SOCKET_FILENAME))
 }
 
-/// Runs the event-driven Unix socket server until `shutdown` transitions to `true`.
 pub async fn run_server(
     config: DaemonConfig,
     mut shutdown: watch::Receiver<bool>,

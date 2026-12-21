@@ -13,8 +13,6 @@ import Quickshell.Widgets
 import "bridge"
 import "components"
 
-// Native Wayland Lockscreen over ext-session-lock-v1 + PAM (zero hyprlock dependency).
-// Lazy-mounted under Loader in shell.qml -> 0 MB RSS/VRAM and 0 FPS when unlocked.
 Item {
     id: lockRoot
 
@@ -131,14 +129,12 @@ Item {
         }
     }
 
-    // Zero-Idle minute clock (0 FPS between minute boundaries).
     SystemClock {
         id: lockClock
         precision: SystemClock.Minutes
         enabled: true
     }
 
-    // Native Linux PAM authentication context (service: /etc/pam.d/login).
     PamContext {
         id: pam
         config: "login"
@@ -166,7 +162,6 @@ Item {
         }
     }
 
-    // ext-session-lock-v1 lock covering every connected Wayland monitor.
     WlSessionLock {
         id: lock
         locked: true
@@ -212,13 +207,11 @@ Item {
                 id: surfaceRoot
                 anchors.fill: parent
 
-                // Solid theme surface fallback while wallpaper decodes asynchronously.
                 Rectangle {
                     anchors.fill: parent
                     color: AetherBridge.surfaceColor
                 }
 
-                // Active wallpaper with static MultiEffect Gaussian blur (0 FPS at rest).
                 Image {
                     id: bgWallpaper
                     anchors.fill: parent
@@ -238,7 +231,6 @@ Item {
                     }
                 }
 
-                // Dark translucent Glassmorphism veil ensuring APCA legibility over any wallpaper.
                 Rectangle {
                     anchors.fill: parent
                     gradient: Gradient {
@@ -263,7 +255,6 @@ Item {
                     }
                 }
 
-                // Clicking anywhere on the locked surface restores focus to the password field.
                 MouseArea {
                     anchors.fill: parent
                     onClicked: passwordInput.forceActiveFocus()
@@ -283,9 +274,6 @@ Item {
                         NumberAnimation { duration: AetherBridge.effectiveMotionMs; easing.type: Easing.OutCubic }
                     }
 
-                    // =================================================================
-                    // TOP: Theme Pet / Emblem + Large Typographic Clock + Localized Date
-                    // =================================================================
                     ColumnLayout {
                         Layout.alignment: Qt.AlignHCenter
                         spacing: 6
@@ -354,7 +342,6 @@ Item {
                             styleColor: Qt.rgba(0, 0, 0, 0.34)
                         }
 
-                        // Discreet Battery / MPRIS status pill.
                         Rectangle {
                             visible: lockRoot.hasBattery || lockRoot.activePlayer !== null
                             Layout.alignment: Qt.AlignHCenter
@@ -431,9 +418,6 @@ Item {
                         }
                     }
 
-                    // =================================================================
-                    // CENTER: Glassmorphism Auth Card with Shake Feedback
-                    // =================================================================
                     Item {
                         Layout.alignment: Qt.AlignHCenter
                         implicitWidth: 344
@@ -496,7 +480,6 @@ Item {
                                     }
                                 }
 
-                                // Password input box bordered with AetherBridge.primary.
                                 Rectangle {
                                     Layout.fillWidth: true
                                     implicitHeight: 42

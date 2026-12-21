@@ -1,6 +1,3 @@
-//! Theme Studio domain logic: two-speed 30 Hz compositor throttling, live APCA preview,
-//! and verified `.aether.tar.zst` + SHA-256 package exporter.
-
 use std::fmt::Write as _;
 use std::io::Cursor;
 use std::path::Path;
@@ -13,20 +10,16 @@ use crate::color::{ApcaContrast, OklchColor, RgbColor, derive_palette_from_seed}
 use crate::error::CoreError;
 use crate::storage::write_atomic;
 
-/// Minimum interval between geometry IPC dispatches to the compositor (~30 Hz)
-/// while the local Quickshell preview renders at native refresh rate (144 Hz).
 pub const COMPOSITOR_GEOMETRY_MIN_INTERVAL: Duration = Duration::from_millis(33);
 
 const ZSTD_COMPRESSION_LEVEL: i32 = 3;
 
-/// Decision returned by `GeometryThrottleGate` for live Theme Studio edits.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ThrottleDecision {
     Dispatch,
     Coalesce,
 }
 
-/// Pure deterministic 30 Hz rate-limiter preventing live slider edits from saturating IPC.
 #[derive(Debug, Clone)]
 pub struct GeometryThrottleGate {
     min_interval: Duration,
@@ -40,7 +33,6 @@ impl Default for GeometryThrottleGate {
 }
 
 impl GeometryThrottleGate {
-    /// Creates a throttle gate enforcing `min_interval` between compositor dispatches.
     #[must_use]
     pub const fn new(min_interval: Duration) -> Self {
         Self {
@@ -49,7 +41,6 @@ impl GeometryThrottleGate {
         }
     }
 
-    /// Evaluates whether an edit at `now` should dispatch immediately or coalesce.
     pub fn evaluate(&mut self, now: Instant) -> ThrottleDecision {
         match self.last_dispatched {
             Some(previous) if now.duration_since(previous) < self.min_interval => {
@@ -63,7 +54,6 @@ impl GeometryThrottleGate {
     }
 }
 
-/// Live APCA legibility diagnostics displayed in Theme Studio during palette editing.
 #[derive(Debug, Clone, PartialEq)]
 pub struct StudioApcaReport {
     pub base_text_lc: f64,
@@ -71,7 +61,6 @@ pub struct StudioApcaReport {
     pub passes_all_thresholds: bool,
 }
 
-/// Evaluates live APCA contrast for a candidate Theme Studio OKLCH seed.
 pub fn evaluate_studio_apca(
     seed: OklchColor,
     mode: ThemeMode,
@@ -107,21 +96,18 @@ pub fn evaluate_studio_apca(
     })
 }
 
-/// Named asset entry bundled inside an `.aether.tar.zst` archive.
 #[derive(Debug, Clone)]
 pub struct ThemeBundleEntry {
     pub relative_path: String,
     pub bytes: Vec<u8>,
 }
 
-/// Output of exporting a verified `.aether.tar.zst` theme bundle.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ExportedThemeBundle {
     pub archive_bytes: Vec<u8>,
     pub sha256_hex: String,
 }
 
-/// Computes a lowercase hexadecimal SHA-256 digest for any byte slice.
 #[must_use]
 pub fn sha256_hex(bytes: &[u8]) -> String {
     let digest = Sha256::digest(bytes);
@@ -132,8 +118,6 @@ pub fn sha256_hex(bytes: &[u8]) -> String {
     hex
 }
 
-/// Packages a validated `ThemeManifest` and its assets into a deterministic `.aether.tar.zst`
-/// archive along with its SHA-256 checksum.
 pub fn build_verified_theme_bundle(
     manifest: &ThemeManifest,
     extra_entries: &[ThemeBundleEntry],
@@ -164,7 +148,6 @@ pub fn build_verified_theme_bundle(
     })
 }
 
-/// Atomically writes both `<output>.aether.tar.zst` and its sidecar `<output>.aether.tar.zst.sha256`.
 pub fn write_verified_theme_bundle(
     archive_path: &Path,
     bundle: &ExportedThemeBundle,

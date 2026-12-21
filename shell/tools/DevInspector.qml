@@ -6,7 +6,6 @@ import QtQuick.Window
 import "../bridge"
 import "../components"
 
-// Lazy-loaded Glassmorphism Dev Inspector (0 MB / 0% CPU when closed).
 Window {
     id: inspectorWindow
 

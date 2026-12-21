@@ -1,6 +1,3 @@
-//! D-Bus portal coordination (`zbus`), native `SIGUSR2` reload for Ghostty,
-//! and atomic `Aether-Dynamic-A/B` icon theme slot rotation.
-
 use std::fs;
 use std::os::unix::fs::MetadataExt;
 use std::path::Path;
@@ -24,7 +21,6 @@ const PORTAL_PATH: &str = "/org/freedesktop/portal/desktop";
 const PORTAL_SETTINGS_IFACE: &str = "org.freedesktop.portal.Settings";
 const APPEARANCE_NAMESPACE: &str = "org.freedesktop.appearance";
 
-/// Alternating icon theme slots preventing GTK/Qt icon cache staleness on theme switch.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum IconThemeSlot {
     SlotA,
@@ -32,7 +28,6 @@ pub enum IconThemeSlot {
 }
 
 impl IconThemeSlot {
-    /// Returns the Freedesktop icon theme directory name for this slot.
     #[must_use]
     pub const fn theme_name(self) -> &'static str {
         match self {
@@ -41,7 +36,6 @@ impl IconThemeSlot {
         }
     }
 
-    /// Returns the alternate slot for atomic A/B rotation.
     #[must_use]
     pub const fn next(self) -> Self {
         match self {
@@ -51,7 +45,6 @@ impl IconThemeSlot {
     }
 }
 
-/// Freedesktop `org.freedesktop.appearance` `color-scheme` portal value.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(u32)]
 pub enum PortalColorScheme {
@@ -68,8 +61,6 @@ impl From<ThemeMode> for PortalColorScheme {
     }
 }
 
-/// Writes parameterized SVG icons and `index.theme` atomically into the alternate
-/// `Aether-Dynamic-A/B` slot and returns the newly activated slot.
 pub fn rotate_dynamic_icon_slot(
     icons_root: &Path,
     current_slot: IconThemeSlot,
@@ -88,15 +79,11 @@ pub fn rotate_dynamic_icon_slot(
     Ok(next_slot)
 }
 
-/// Sends `SIGUSR2` directly via Linux syscall to all `ghostty` processes owned by `owner_uid`.
-/// Avoids spawning `killall`/`pkill` subprocesses and uses zero `unsafe` code.
 #[must_use]
 pub fn reload_ghostty_instances(owner_uid: u32) -> usize {
     signal_owned_processes(GHOSTTY_COMM_NAME, Signal::USR2, owner_uid)
 }
 
-/// Sends native POSIX live-reload signals (`SIGUSR2` to Ghostty/btop, `SIGUSR1` to Neovim/Helix)
-/// strictly to processes owned by `owner_uid` without spawning any shell subprocesses.
 #[must_use]
 pub fn reload_live_theme_apps(owner_uid: u32) -> usize {
     let targets = [
@@ -146,8 +133,6 @@ fn signal_owned_processes(comm_name: &str, signal: Signal, owner_uid: u32) -> us
     signaled
 }
 
-/// Converts a validated `#RRGGBB` `HexColor` into normalized `(r, g, b)` `0.0..=1.0`
-/// coordinates required by `org.freedesktop.appearance` `accent-color`.
 pub fn rgb_accent_tuple(color: &HexColor) -> Result<(f64, f64, f64), DaemonError> {
     let digits = color.as_str().trim_start_matches('#');
     let red = parse_hex_byte(&digits[0..2])?;
@@ -160,8 +145,6 @@ pub fn rgb_accent_tuple(color: &HexColor) -> Result<(f64, f64, f64), DaemonError
     ))
 }
 
-/// Queries `org.freedesktop.portal.Settings` over the session D-Bus to verify portal availability
-/// and logs the synchronized `color-scheme` and `accent-color` targets.
 pub async fn sync_xdg_appearance_portal(mode: ThemeMode, accent: &HexColor) -> bool {
     let Ok(connection) = Connection::session().await else {
         debug!("session D-Bus unavailable; skipping xdg-desktop-portal sync");

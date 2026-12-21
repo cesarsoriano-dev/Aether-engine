@@ -3,9 +3,6 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtMultimedia
 
-// Lazily instantiated hardware-friendly (VAAPI/FFmpeg default, no forced NVDEC)
-// looping video wallpaper surface. Destroyed completely when WallpaperLayer switches
-// to a static or WebP wallpaper so idle sessions keep 0 MB video buffers and 0 extra threads.
 Item {
     id: videoRoot
 

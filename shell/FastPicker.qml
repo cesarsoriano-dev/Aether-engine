@@ -10,9 +10,6 @@ import Quickshell.Widgets
 import "bridge"
 import "components"
 
-// Cinematic Full-Screen Wallpaper & Theme Fast Picker (`Super + Shift + W`, WlrLayer.Overlay).
-// Mounted strictly under Loader { active: AetherBridge.wallpaperPickerVisible } in shell.qml
-// -> 0 MB RAM and 0 FPS when closed; ultra-deep 40px blur + ambient particles + Parallax Carousel.
 PanelWindow {
     id: pickerWindow
 
@@ -206,7 +203,6 @@ PanelWindow {
             }
         }
 
-        // Ultra-deep 40px blurred wallpaper backdrop with #060408 @ 65% dark obsidian tint.
         Image {
             id: backdropSourceImage
             anchors.fill: parent
@@ -234,7 +230,6 @@ PanelWindow {
             color: Qt.rgba(6 / 255.0, 4 / 255.0, 8 / 255.0, 0.65)
         }
 
-        // Subtle atmospheric color wash keyed to active theme primary & secondary accents.
         Rectangle {
             anchors.fill: parent
             opacity: 0.24
@@ -246,7 +241,6 @@ PanelWindow {
             }
         }
 
-        // Ambient floating micro-particles in the blurred background (embers, spores, snow, or astral dust).
         Item {
             id: ambientParticleLayer
             anchors.fill: parent
@@ -324,7 +318,6 @@ PanelWindow {
             }
         }
 
-        // Click anywhere on backdrop to dismiss cleanly; Wheel & Shift+Wheel scroll carousel smoothly.
         MouseArea {
             anchors.fill: parent
             onClicked: pickerWindow.closeRequested()
@@ -347,16 +340,12 @@ PanelWindow {
             anchors.rightMargin: 36
             spacing: 22
 
-            // =================================================================
-            // 1. TOP QUICK THEME SELECTOR DRAWER / BAR
-            // =================================================================
             Item {
                 id: topThemeBarWrap
                 Layout.alignment: Qt.AlignHCenter
                 implicitWidth: Math.min(pickerRoot.width - 72, Math.max(360, themeRow.implicitWidth + 32))
                 implicitHeight: 64
 
-                // 1px diagonal outer rim (primary -> secondary/mono -> transparent).
                 Rectangle {
                     anchors.fill: parent
                     radius: 20
@@ -376,7 +365,6 @@ PanelWindow {
                     color: Qt.rgba(10 / 255.0, 8 / 255.0, 15 / 255.0, 0.78)
                     contentUnderBorder: true
 
-                    // 1px top crystal specular highlight.
                     Rectangle {
                         anchors.left: parent.left
                         anchors.right: parent.right
@@ -452,7 +440,6 @@ PanelWindow {
                                             anchors.centerIn: parent
                                             spacing: 10
 
-                                            // Theme palette circles (primary + secondary + tertiary for hybrid; primary + shade for mono).
                                             Row {
                                                 spacing: -3
 
@@ -507,9 +494,6 @@ PanelWindow {
                 }
             }
 
-            // =================================================================
-            // 2. CENTER CINEMATIC HORIZONTAL WALLPAPER CAROUSEL
-            // =================================================================
             Item {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
@@ -590,7 +574,6 @@ PanelWindow {
                                 NumberAnimation { duration: 200; easing.type: Easing.OutCubic }
                             }
 
-                            // Elevated theme-tinted neon glow shadow on focused / active card.
                             RectangularShadow {
                                 visible: cardSlot.isLifted || cardSlot.isActiveDesktop
                                 anchors.fill: cardBorder
@@ -603,7 +586,6 @@ PanelWindow {
                                     : Qt.rgba(AetherBridge.gradientMidAccent.r, AetherBridge.gradientMidAccent.g, AetherBridge.gradientMidAccent.b, 0.45)
                             }
 
-                            // Diagonal neon gradient border (primary -> secondary/mono).
                             Rectangle {
                                 id: cardBorder
                                 anchors.fill: parent
@@ -630,7 +612,6 @@ PanelWindow {
                                 color: "#0b0912"
                                 contentUnderBorder: true
 
-                                // Parallax thumbnail image (subtle horizontal shift when lifted).
                                 Image {
                                     id: cardThumb
                                     width: parent.width + 26
@@ -649,14 +630,12 @@ PanelWindow {
                                     }
                                 }
 
-                                // Soft inactive dark scrim so focused card pops cleanly.
                                 Rectangle {
                                     anchors.fill: parent
                                     color: Qt.rgba(6 / 255.0, 4 / 255.0, 10 / 255.0, cardSlot.isLifted ? 0.0 : 0.36)
                                     Behavior on color { ColorAnimation { duration: 200 } }
                                 }
 
-                                // Top 1px specular glass rim reflection.
                                 Rectangle {
                                     anchors.left: parent.left
                                     anchors.right: parent.right
@@ -667,7 +646,6 @@ PanelWindow {
                                     color: Qt.rgba(1.0, 1.0, 1.0, cardSlot.isFocused ? 0.24 : 0.14)
                                 }
 
-                                // Top-Left Badge: "Activo" when matching active desktop wallpaper.
                                 Rectangle {
                                     visible: cardSlot.isActiveDesktop
                                     anchors.left: parent.left
@@ -700,7 +678,6 @@ PanelWindow {
                                     }
                                 }
 
-                                // Top-Right Badge: "▶ Animado" for animated WebP/GIF wallpapers.
                                 Rectangle {
                                     visible: cardSlot.isAnimated
                                     anchors.right: parent.right
@@ -734,7 +711,6 @@ PanelWindow {
                                     }
                                 }
 
-                                // Bottom Cinematic Scrim + Monospace Filename + Gradient Accent Line.
                                 Rectangle {
                                     anchors.left: parent.left
                                     anchors.right: parent.right
@@ -820,9 +796,6 @@ PanelWindow {
                 }
             }
 
-            // =================================================================
-            // 3. BOTTOM COMPACT CONTROLS / KEYBIND HINTS PILL
-            // =================================================================
             Rectangle {
                 Layout.alignment: Qt.AlignHCenter
                 implicitWidth: hintsRow.implicitWidth + 28

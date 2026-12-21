@@ -1,5 +1,3 @@
-//! IPC handlers for themes, cursors, desktop widgets, audio visualizer, motion/sound, and screenshots.
-
 use std::path::Path;
 use std::sync::Arc;
 
@@ -283,7 +281,6 @@ pub(super) async fn handle_commit_screenshot(
 
     let export_result = export_annotated_screenshot(temp_path, crop, annotations, action).await;
 
-    // Always close session and clean up temp PNG immediately.
     {
         let mut guard = ctx.state.lock().await;
         let _ = guard.cancel_screenshot_session(session_id);

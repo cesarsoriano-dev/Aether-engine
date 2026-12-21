@@ -10,9 +10,6 @@ import Quickshell.Wayland
 import "../bridge"
 import "../popovers"
 
-// Adaptive Glassmorphism Bar supporting 3 visual styles (floating_islands, full_glass, minimal_pill)
-// x 3 edge positions (top, left, right — bottom reserved for AetherDock).
-// Zero-Idle: 0 FPS at rest, real-time compositor workspaces, and edge-aware lazy popovers.
 PanelWindow {
     id: barWindow
 
@@ -97,7 +94,6 @@ PanelWindow {
         )
     }
 
-    // Compact theme-coupled 2-button screenshot capsule (Full Screen + Region).
     component ScreenshotPill: Rectangle {
         id: shotPill
         property bool vertical: false
@@ -196,9 +192,6 @@ PanelWindow {
         id: barRootItem
         anchors.fill: parent
 
-        // =========================================================================
-        // HORIZONTAL MODE (Top): FloatingIslands | FullGlass | MinimalPill
-        // =========================================================================
         Rectangle {
             id: horizontalFullBg
             visible: !barWindow.isVertical && barWindow.isFullGlass
@@ -219,7 +212,6 @@ PanelWindow {
             }
         }
 
-        // MinimalPill centered horizontal capsule with zero-RAM diagonal multicolor gradient border.
         Rectangle {
             id: minimalHorizontalPill
             visible: !barWindow.isVertical && barWindow.isMinimalPill
@@ -418,7 +410,6 @@ PanelWindow {
             }
         }
 
-        // Standard Horizontal Row (FloatingIslands & FullGlass).
         RowLayout {
             id: barRow
             visible: !barWindow.isVertical && !barWindow.isMinimalPill
@@ -429,7 +420,6 @@ PanelWindow {
             anchors.bottomMargin: barWindow.isFullGlass ? 4 : Math.round(barWindow.barGap / 2)
             spacing: 10
 
-            // ISLAND 1 (Left)
             Rectangle {
                 id: leftIsland
                 Layout.fillHeight: true
@@ -667,7 +657,6 @@ PanelWindow {
 
             Item { Layout.fillWidth: true }
 
-            // ISLAND 2 (Center): Clock + MPRIS
             Rectangle {
                 id: centerIsland
                 Layout.fillHeight: true
@@ -757,7 +746,6 @@ PanelWindow {
                             id: mprisHover
                         }
 
-                        // Zero-Idle: ticks ONLY while hovered and actively playing.
                         Timer {
                             interval: 1000
                             repeat: true
@@ -776,7 +764,6 @@ PanelWindow {
                             anchors.centerIn: parent
                             spacing: mprisHover.hovered ? 8 : 7
 
-                            // Rounded album art thumbnail (only visible when expanded)
                             Rectangle {
                                 visible: mprisHover.hovered
                                 implicitWidth: 22
@@ -876,7 +863,6 @@ PanelWindow {
                             }
                         }
 
-                        // Hybrid primary -> secondary progress bar along the bottom edge
                         Rectangle {
                             visible: mprisHover.hovered
                                 && barWindow.activePlayer !== null
@@ -906,7 +892,6 @@ PanelWindow {
 
             Item { Layout.fillWidth: true }
 
-            // ISLAND 3 (Right): Telemetry + Battery + Serial + Settings + Control + Power
             Rectangle {
                 id: rightIsland
                 Layout.fillHeight: true
@@ -1101,7 +1086,6 @@ PanelWindow {
                         }
                     }
 
-                    // Discrete unread notification bell badge (hidden when 0 unread).
                     Rectangle {
                         visible: AetherBridge.unreadNotifications > 0
                         implicitWidth: notifBellLabel.implicitWidth + 16
@@ -1188,9 +1172,6 @@ PanelWindow {
             }
         }
 
-        // =========================================================================
-        // VERTICAL MODE (Left / Right Rail): FullGlass | FloatingIslands | MinimalPill
-        // =========================================================================
         Rectangle {
             id: verticalRailBg
             visible: barWindow.isVertical && barWindow.isFullGlass
@@ -1344,7 +1325,6 @@ PanelWindow {
             anchors.rightMargin: barWindow.isFullGlass ? 4 : Math.round(barWindow.barGap / 2)
             spacing: 10
 
-            // Top vertical island: Logo + Theme + Wallpaper + Workspaces
             Rectangle {
                 Layout.fillWidth: true
                 implicitHeight: vTopCol.implicitHeight + 16
@@ -1464,7 +1444,6 @@ PanelWindow {
 
             Item { Layout.fillHeight: true }
 
-            // Center vertical island: Stacked Clock + Media indicator
             Rectangle {
                 Layout.fillWidth: true
                 implicitHeight: vMidCol.implicitHeight + 16
@@ -1505,7 +1484,6 @@ PanelWindow {
 
             Item { Layout.fillHeight: true }
 
-            // Bottom vertical island: Compact Telemetry + Settings + Control + Power
             Rectangle {
                 Layout.fillWidth: true
                 implicitHeight: vBotCol.implicitHeight + 16
@@ -1645,7 +1623,6 @@ PanelWindow {
         }
     }
 
-    // Lazy Edge-Aware Popovers (0 MB when closed).
     Loader {
         id: themePickerLoader
         active: barWindow.activePopover === "theme"

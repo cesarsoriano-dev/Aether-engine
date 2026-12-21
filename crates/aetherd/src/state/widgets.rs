@@ -1,5 +1,3 @@
-//! Desktop widgets layout, edit mode, follow-theme styling, animated pet, and audio visualizer state.
-
 use aether_core::{
     apply_widget_layout_preset, evaluate_audio_visualizer_state, evaluate_widgets_runtime_state,
     resolve_effective_pet_asset, resolve_effective_widget_appearance, set_widget_visibility,
@@ -31,7 +29,6 @@ impl DaemonState {
         }
     }
 
-    /// Toggles the native Widget Gallery modal overlay with mutual exclusion.
     pub fn toggle_widget_gallery(&mut self) -> IpcEvent {
         let next_state = self.active.widget_gallery.toggled();
         self.active.widget_gallery = next_state;
@@ -52,7 +49,6 @@ impl DaemonState {
         event
     }
 
-    /// Activates or deactivates desktop widget drag-and-drop edit mode with mutual exclusion.
     pub fn set_widget_edit_mode(&mut self, state: EditModeState) -> IpcEvent {
         self.active.widget_edit_mode = state;
         if state.is_active() {
@@ -72,7 +68,6 @@ impl DaemonState {
         event
     }
 
-    /// Updates a single desktop widget's normalized coordinates/scale/visibility and persists atomically.
     pub fn set_widget_placement(
         &mut self,
         placement: WidgetPlacement,
@@ -81,7 +76,6 @@ impl DaemonState {
         self.broadcast_mutated_desktop_widgets()
     }
 
-    /// Makes a native desktop widget visible on the desktop canvas and persists atomically.
     pub fn add_desktop_widget(&mut self, kind: WidgetKind) -> Result<IpcEvent, DaemonError> {
         self.active.desktop_widgets.enabled = WidgetToggle::Enabled;
         set_widget_visibility(
@@ -92,7 +86,6 @@ impl DaemonState {
         self.broadcast_mutated_desktop_widgets()
     }
 
-    /// Hides a native desktop widget from the desktop canvas while keeping its coordinates.
     pub fn remove_desktop_widget(&mut self, kind: WidgetKind) -> Result<IpcEvent, DaemonError> {
         set_widget_visibility(
             &mut self.active.desktop_widgets,
@@ -102,7 +95,6 @@ impl DaemonState {
         self.broadcast_mutated_desktop_widgets()
     }
 
-    /// Applies one of the 4 curated desktop widget layout presets and persists atomically.
     pub fn apply_widget_layout_preset(
         &mut self,
         preset: WidgetLayoutPreset,
@@ -135,7 +127,6 @@ impl DaemonState {
         Ok(event)
     }
 
-    /// Updates persisted wallpaper desktop widget settings and recomputes suspension state.
     pub fn update_desktop_widgets_config(
         &mut self,
         config: DesktopWidgetsConfig,
@@ -165,7 +156,6 @@ impl DaemonState {
         Ok(event)
     }
 
-    /// Updates the desktop pet asset source (`ThemeDefault` or `CustomOverride`).
     pub fn set_desktop_pet_asset(
         &mut self,
         source: PetAssetSource,
@@ -175,7 +165,6 @@ impl DaemonState {
         self.update_desktop_widgets_config(config)
     }
 
-    /// Returns the currently resolved desktop pet asset path (if any).
     #[must_use]
     pub fn resolved_pet_asset(&self) -> Option<&str> {
         self.active.resolved_pet_asset.as_deref()
@@ -210,13 +199,11 @@ impl DaemonState {
         self.active.resolved_visualizer_style = appearance.visualizer_style;
     }
 
-    /// Updates MPRIS playback state reported by the shell and returns the desired Zero-Idle visualizer state.
     pub fn set_audio_playback_state(&mut self, state: AudioPlaybackState) -> AudioSpectrumState {
         self.audio_playback = state;
         self.desired_audio_visualizer_state()
     }
 
-    /// Evaluates whether the Zero-Idle audio visualizer subprocess should be active right now.
     #[must_use]
     pub const fn desired_audio_visualizer_state(&self) -> AudioSpectrumState {
         evaluate_audio_visualizer_state(
@@ -226,7 +213,6 @@ impl DaemonState {
         )
     }
 
-    /// Returns the current computed runtime state for wallpaper desktop widgets.
     #[must_use]
     pub const fn desktop_widgets_state(&self) -> DesktopWidgetsSuspendReason {
         self.active.desktop_widgets_state

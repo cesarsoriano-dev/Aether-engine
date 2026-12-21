@@ -1,16 +1,3 @@
-//! Universal & auto-detected application theme synchronization for Aether Engine v2.1.
-//!
-//! Architecture:
-//! - **Layer 1 (`IntegrationTier::SystemStandard`)**: Universal desktop standards (`XDG Portal`,
-//!   `Universal Palette` exports `palette.json`/`colors.sh`/`base16.yaml`, `GTK3`, `GTK4`, and
-//!   `Qt5ct`/`Qt6ct` when installed).
-//! - **Layer 2 (`IntegrationTier::DetectedApp`)**: Auto-detected terminals, editors, and system
-//!   monitors (`Ghostty`, `Kitty`, `Alacritty`, `Foot`, `WezTerm`, `Neovim`, `Zed`, `Helix`,
-//!   `VS Code`, `btop`) via the polymorphic `AppAdapter` trait.
-//!
-//! Never creates junk directories or symlinks for applications not installed on the user's machine.
-//! Pre-existing regular user files are safely backed up to `<file>.aether.bak`.
-
 use std::env;
 use std::fs;
 use std::os::unix::fs::symlink;
@@ -26,20 +13,15 @@ use crate::storage::XdgPaths;
 
 static SYMLINK_SEQ: AtomicU64 = AtomicU64::new(0);
 
-/// Polymorphic adapter contract for universal system standards and auto-detected applications.
 pub trait AppAdapter: Send + Sync {
-    /// Target identifier reported over IPC.
     fn target(&self) -> AppIntegrationTarget;
 
-    /// Classification layer (`SystemStandard` or `DetectedApp`).
     fn tier(&self) -> IntegrationTier {
         self.target().tier()
     }
 
-    /// Inspects installation and link presence without modifying disk.
     fn inspect(&self, config_home: &Path, xdg: &XdgPaths, path_env: &str) -> AppIntegrationEntry;
 
-    /// Synchronizes links/artifacts ONLY when applicable and installed.
     fn sync(
         &self,
         config_home: &Path,
@@ -48,7 +30,6 @@ pub trait AppAdapter: Send + Sync {
     ) -> Result<AppIntegrationEntry, CoreError>;
 }
 
-/// Virtual adapter for `org.freedesktop.portal.Settings` managed natively by `aetherd`.
 struct XdgPortalAdapter;
 
 impl AppAdapter for XdgPortalAdapter {
@@ -80,7 +61,6 @@ impl AppAdapter for XdgPortalAdapter {
     }
 }
 
-/// Adapter verifying universal palette exports (`palette.json`, `colors.sh`, `base16.yaml`).
 struct UniversalPaletteAdapter;
 
 impl AppAdapter for UniversalPaletteAdapter {
@@ -117,7 +97,6 @@ impl AppAdapter for UniversalPaletteAdapter {
     }
 }
 
-/// Strategy describing whether a symlink adapter is always active or requires host detection.
 #[derive(Debug, Clone, Copy)]
 enum DetectionPolicy {
     AlwaysActive,
@@ -127,7 +106,6 @@ enum DetectionPolicy {
     },
 }
 
-/// Symlink-backed adapter used for GTK3/4, Qt5ct/Qt6ct, and all auto-detected user apps.
 struct SymlinkAppAdapter {
     target: AppIntegrationTarget,
     config_rel: &'static str,
@@ -351,7 +329,6 @@ fn detected_app_adapters() -> Vec<Box<dyn AppAdapter>> {
     ]
 }
 
-/// Resolves `$XDG_CONFIG_HOME` or falls back to `$HOME/.config`.
 pub fn resolve_config_home() -> Result<PathBuf, CoreError> {
     if let Ok(value) = env::var("XDG_CONFIG_HOME")
         && !value.is_empty()
@@ -366,7 +343,6 @@ pub fn resolve_config_home() -> Result<PathBuf, CoreError> {
     Ok(PathBuf::from(home).join(".config"))
 }
 
-/// Inspects universal standards and detected applications using an explicit `PATH` string.
 #[must_use]
 pub fn inspect_app_integrations_in(
     config_home: &Path,
@@ -379,7 +355,6 @@ pub fn inspect_app_integrations_in(
         .collect()
 }
 
-/// Synchronizes universal standards and ONLY installed applications using an explicit `PATH`.
 pub fn sync_app_integrations_in(
     config_home: &Path,
     xdg: &XdgPaths,
@@ -393,15 +368,12 @@ pub fn sync_app_integrations_in(
     Ok(entries)
 }
 
-/// Inspects current symlink status for all universal standards and auto-detected applications.
 #[must_use]
 pub fn inspect_app_integrations(config_home: &Path, xdg: &XdgPaths) -> Vec<AppIntegrationEntry> {
     let path_env = env::var("PATH").unwrap_or_default();
     inspect_app_integrations_in(config_home, xdg, &path_env)
 }
 
-/// Atomically links universal standards and ONLY detected applications into `$XDG_STATE_HOME/aether/generated/`.
-/// Any pre-existing regular file at a config destination is backed up to `<file>.aether.bak`.
 pub fn sync_app_integrations(
     config_home: &Path,
     xdg: &XdgPaths,

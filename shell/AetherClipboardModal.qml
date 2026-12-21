@@ -12,8 +12,6 @@ import Quickshell.Widgets
 import "bridge"
 import "components"
 
-// Zero-Idle Glassmorphism Clipboard History Modal (Super + V) backed by cliphist + wl-copy.
-// Lazy-mounted via Loader in shell.qml -> 0 FPS and 0 MB RSS/VRAM when closed.
 PanelWindow {
     id: clipboardWindow
 
@@ -169,7 +167,6 @@ PanelWindow {
         clipListView.positionViewAtIndex(next, ListView.Contain)
     }
 
-    // One-shot cliphist list executed ONLY when modal opens (0% CPU when closed).
     Process {
         id: listClipProc
         running: false
@@ -204,7 +201,6 @@ PanelWindow {
         command: ["cliphist", "wipe"]
     }
 
-    // Translucent backdrop dismissing modal on outside click.
     Rectangle {
         anchors.fill: parent
         color: Qt.rgba(0, 0, 0, 0.44)
@@ -218,7 +214,6 @@ PanelWindow {
             onClicked: clipboardWindow.closeModal()
         }
 
-        // Static SDF luminous modal halo (0 FPS idle).
         RectangularShadow {
             anchors.fill: modalCard
             radius: AetherBridge.geometryRounding
@@ -281,7 +276,6 @@ PanelWindow {
                 anchors.margins: 18
                 spacing: 12
 
-                // Header
                 RowLayout {
                     Layout.fillWidth: true
                     spacing: 10
@@ -335,7 +329,6 @@ PanelWindow {
                     }
                 }
 
-                // Auto-focused search input
                 AetherSearchField {
                     id: searchField
                     Layout.fillWidth: true
@@ -352,7 +345,6 @@ PanelWindow {
                     }
                 }
 
-                // Graceful degradation or empty state
                 AetherGlassCard {
                     visible: clipboardWindow.toolUnavailable || clipboardWindow.filteredEntries.length === 0
                     Layout.fillWidth: true
@@ -381,7 +373,6 @@ PanelWindow {
                     }
                 }
 
-                // Entries list
                 ListView {
                     id: clipListView
                     visible: !clipboardWindow.toolUnavailable && clipboardWindow.filteredEntries.length > 0
@@ -475,7 +466,6 @@ PanelWindow {
                     }
                 }
 
-                // Compact keyboard hint footer
                 Text {
                     Layout.alignment: Qt.AlignHCenter
                     text: AetherI18n.t("clipboard_hint")

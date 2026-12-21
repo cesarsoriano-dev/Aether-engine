@@ -5,7 +5,6 @@ import QtQuick.Layouts
 import "../bridge"
 import "../components"
 
-// Section 3: Desktop Widgets Suite, Follow-Theme Controls & Animated Pet (lazy-loaded).
 ColumnLayout {
     id: widgetsTab
 
@@ -72,7 +71,6 @@ ColumnLayout {
         }
     }
 
-    // Featured entry point to Native Widget Gallery & Screen Drag-and-Drop Edit Mode.
     AetherGlassCard {
         Layout.fillWidth: true
         implicitHeight: wgtGalleryBar.implicitHeight + 24
@@ -103,7 +101,6 @@ ColumnLayout {
         }
     }
 
-    // Master Power & Gaming Auto-Suspend Card.
     AetherGlassCard {
         Layout.fillWidth: true
         implicitHeight: wgtMasterCol.implicitHeight + 28
@@ -158,7 +155,6 @@ ColumnLayout {
         }
     }
 
-    // Theme-Coupled Widget Visual Style Card (ThemeDefault vs CustomOverride).
     AetherGlassCard {
         Layout.fillWidth: true
         implicitHeight: wgtStyleCol.implicitHeight + 28
@@ -369,7 +365,6 @@ ColumnLayout {
         }
     }
 
-    // Modular Desktop Widgets Toggles (System, Media, Network, Clock, Weather, Notes, Pet).
     AetherGlassCard {
         Layout.fillWidth: true
         implicitHeight: wgtModulesCol.implicitHeight + 28
@@ -461,7 +456,6 @@ ColumnLayout {
         }
     }
 
-    // Clock Widget Card.
     AetherGlassCard {
         Layout.fillWidth: true
         implicitHeight: clockCfgCol.implicitHeight + 28
@@ -623,7 +617,6 @@ ColumnLayout {
         }
     }
 
-    // Hardware Telemetry Widget Card.
     AetherGlassCard {
         Layout.fillWidth: true
         implicitHeight: hwCfgCol.implicitHeight + 28
@@ -705,7 +698,6 @@ ColumnLayout {
         }
     }
 
-    // Weather City & Quick Notes Manager Card.
     AetherGlassCard {
         Layout.fillWidth: true
         implicitHeight: weatherNotesCol.implicitHeight + 28
@@ -899,7 +891,6 @@ ColumnLayout {
         }
     }
 
-    // Animated Desktop Pet Companion Card.
     AetherGlassCard {
         Layout.fillWidth: true
         implicitHeight: petCfgCol.implicitHeight + 28
@@ -1055,7 +1046,6 @@ ColumnLayout {
                 }
             }
 
-            // Custom GIF / WebP path input + Apply / Reset to built-in Mascot.
             RowLayout {
                 Layout.fillWidth: true
                 spacing: 8

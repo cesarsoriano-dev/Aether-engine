@@ -1,5 +1,3 @@
-//! Stateless theme resolution, metadata hydration, palette synchronization, and template rendering.
-
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -160,8 +158,6 @@ pub(super) fn refresh_cursor_metadata(themes_root: &Path, active: &mut ActiveSta
     active.available_cursor_themes = installed;
 }
 
-/// Resolves the canonical filesystem directory of `theme_id` deterministically across
-/// `configured_themes_dir`, `$XDG_CONFIG_HOME/aether/themes`, and `$XDG_DATA_HOME/aether/themes`.
 #[must_use]
 pub fn resolve_theme_root(theme_id: &ThemeId, configured_themes_dir: &Path) -> Option<PathBuf> {
     let mut candidates = vec![configured_themes_dir.join(theme_id.as_str())];

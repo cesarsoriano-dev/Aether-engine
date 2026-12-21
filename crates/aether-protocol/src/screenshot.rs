@@ -1,12 +1,9 @@
-//! Strictly validated domain contracts for the native Screenshot & Annotation Studio.
-
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::error::ProtocolError;
 use crate::types::HexColor;
 
-/// Validated non-empty crop rectangle in physical image pixels (`width > 0 && height > 0`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(try_from = "RawCropRect", into = "RawCropRect")]
 pub struct CropRect {
@@ -26,7 +23,6 @@ struct RawCropRect {
 }
 
 impl CropRect {
-    /// Validates and constructs a non-empty [`CropRect`].
     pub const fn new(x: u32, y: u32, width: u32, height: u32) -> Result<Self, ProtocolError> {
         if width == 0 || height == 0 {
             return Err(ProtocolError::InvalidCropRect { width, height });
@@ -39,7 +35,6 @@ impl CropRect {
         })
     }
 
-    /// Validates that the crop rectangle fits completely inside `image_width x image_height`.
     pub const fn validate_within(
         self,
         image_width: u32,
@@ -86,7 +81,6 @@ impl From<CropRect> for RawCropRect {
     }
 }
 
-/// Validated annotation stroke width in pixels (`2..=12`).
 #[derive(
     Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, JsonSchema,
 )]
@@ -94,14 +88,10 @@ impl From<CropRect> for RawCropRect {
 pub struct AnnotationStrokeWidth(u8);
 
 impl AnnotationStrokeWidth {
-    /// Minimum allowed stroke width in physical pixels.
     pub const MIN_PX: u8 = 2;
-    /// Maximum allowed stroke width in physical pixels.
     pub const MAX_PX: u8 = 12;
-    /// Standard default stroke width in pixels.
     pub const DEFAULT_PX: u8 = 4;
 
-    /// Validates and constructs an [`AnnotationStrokeWidth`] within `2..=12`.
     pub const fn new(px: u8) -> Result<Self, ProtocolError> {
         if px < Self::MIN_PX || px > Self::MAX_PX {
             return Err(ProtocolError::InvalidAnnotationStrokeWidth(px));
@@ -109,7 +99,6 @@ impl AnnotationStrokeWidth {
         Ok(Self(px))
     }
 
-    /// Returns the validated pixel thickness.
     #[must_use]
     pub const fn value(self) -> u8 {
         self.0
@@ -136,33 +125,26 @@ impl From<AnnotationStrokeWidth> for u8 {
     }
 }
 
-/// Curated annotation color palette anchored on the active theme's `primary` accent.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(transparent)]
 pub struct AnnotationColor(HexColor);
 
 impl AnnotationColor {
-    /// Alert red annotation color (`#f87171`).
     pub const ALERT_RED_HEX: &'static str = "#f87171";
-    /// Warm amber annotation color (`#fbbf24`).
     pub const AMBER_HEX: &'static str = "#fbbf24";
-    /// Pure white annotation color (`#ffffff`).
     pub const PURE_WHITE_HEX: &'static str = "#ffffff";
 
-    /// Creates an annotation color from a validated [`HexColor`].
     #[must_use]
     pub const fn new(color: HexColor) -> Self {
         Self(color)
     }
 
-    /// Returns the inner [`HexColor`].
     #[must_use]
     pub const fn as_hex(&self) -> &HexColor {
         &self.0
     }
 }
 
-/// Physical pixel point inside the captured image coordinate space.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct ImagePoint {
@@ -170,7 +152,6 @@ pub struct ImagePoint {
     pub y: u32,
 }
 
-/// Typed vector/raster annotation operation applied in physical pixels before export.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum AnnotationOp {
@@ -212,7 +193,6 @@ const fn default_pixelate_block() -> u8 {
     14
 }
 
-/// Final export destination chosen by the user in the native Screenshot Studio.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum ScreenshotExportAction {
@@ -222,7 +202,6 @@ pub enum ScreenshotExportAction {
     SaveAndCopy,
 }
 
-/// Initial presentation mode of the native Screenshot Studio overlay.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum ScreenshotCaptureMode {
@@ -231,7 +210,6 @@ pub enum ScreenshotCaptureMode {
     FullScreenPreview,
 }
 
-/// Active ephemeral screenshot capture session hydrated into `ActiveState`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct ScreenshotSessionInfo {

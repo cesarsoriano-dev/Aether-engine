@@ -4,8 +4,6 @@ import QtQuick
 import QtQuick.Layouts
 import "../bridge"
 
-// Native Zero-Idle 25/5 Pomodoro Focus Timer widget coupled to active theme tokens.
-// Timer runs ONLY while actively counting down (`0 FPS` when paused/idle or in Gaming/Eco).
 AetherGlassCard {
     id: focusCard
 
@@ -57,7 +55,6 @@ AetherGlassCard {
     surfaceVariant: AetherBridge.resolvedWidgetStyle
     glowIntensity: focusCard.timerRunning ? AetherBridge.resolvedGlowLevel : "none"
 
-    // Strict Zero-Idle Timer: 0 ticks when stopped or when desktop widgets are suspended.
     Timer {
         id: countdownTimer
         interval: 1000
@@ -122,7 +119,6 @@ AetherGlassCard {
                 elide: Text.ElideRight
             }
 
-            // Preset chips (25m / 5m / 15m)
             Rectangle {
                 implicitWidth: focusChipTxt.implicitWidth + 8
                 implicitHeight: 18
@@ -220,7 +216,6 @@ AetherGlassCard {
             }
         }
 
-        // Progress bar (harmonic slots 8 -> 9)
         Rectangle {
             Layout.fillWidth: true
             implicitHeight: 4

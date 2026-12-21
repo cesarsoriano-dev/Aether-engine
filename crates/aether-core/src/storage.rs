@@ -1,5 +1,3 @@
-//! POSIX atomic file persistence (`tmp + fsync + rename`) and strict XDG path layout.
-
 use std::env;
 use std::fs::{self, File, OpenOptions};
 use std::io::Write;
@@ -11,7 +9,6 @@ use crate::media::{ContentHash, Dimensions};
 
 static TEMP_FILE_COUNTER: AtomicU64 = AtomicU64::new(0);
 
-/// Strict XDG Base Directory paths owned by Aether Engine.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct XdgPaths {
     state_generated_dir: PathBuf,
@@ -19,14 +16,12 @@ pub struct XdgPaths {
 }
 
 impl XdgPaths {
-    /// Resolves XDG paths from environment variables (`XDG_STATE_HOME`, `XDG_CACHE_HOME`, `HOME`).
     pub fn from_env() -> Result<Self, CoreError> {
         let state_root = resolve_xdg_root("XDG_STATE_HOME", ".local/state")?;
         let cache_root = resolve_xdg_root("XDG_CACHE_HOME", ".cache")?;
         Ok(Self::from_roots(state_root, cache_root))
     }
 
-    /// Constructs XDG paths from explicit root directories (for dependency injection and tests).
     #[must_use]
     pub fn from_roots(state_root: PathBuf, cache_root: PathBuf) -> Self {
         Self {
@@ -45,26 +40,22 @@ impl XdgPaths {
         &self.cache_dir
     }
 
-    /// Path to `$XDG_STATE_HOME/aether/generated/active_state.json`.
     #[must_use]
     pub fn active_state_path(&self) -> PathBuf {
         self.state_generated_dir.join("active_state.json")
     }
 
-    /// Path to `$XDG_STATE_HOME/aether/generated/compositor_tokens.conf`.
     #[must_use]
     pub fn compositor_tokens_path(&self) -> PathBuf {
         self.state_generated_dir.join("compositor_tokens.conf")
     }
 
-    /// Path to `$XDG_CACHE_HOME/aether/wallpapers/<blake3>_<WxH>.png`.
     #[must_use]
     pub fn cached_wallpaper_path(&self, hash: &ContentHash, dims: Dimensions) -> PathBuf {
         let filename = format!("{}_{}x{}.png", hash.as_str(), dims.width(), dims.height());
         self.cache_dir.join("wallpapers").join(filename)
     }
 
-    /// Path to `$XDG_CACHE_HOME/aether/thumbs/<blake3>.webp`.
     #[must_use]
     pub fn cached_thumb_path(&self, hash: &ContentHash) -> PathBuf {
         self.cache_dir
@@ -72,7 +63,6 @@ impl XdgPaths {
             .join(format!("{}.webp", hash.as_str()))
     }
 
-    /// Path to `$XDG_CACHE_HOME/aether/palettes/<blake3>.json`.
     #[must_use]
     pub fn cached_palette_path(&self, hash: &ContentHash) -> PathBuf {
         self.cache_dir
@@ -80,15 +70,12 @@ impl XdgPaths {
             .join(format!("{}.json", hash.as_str()))
     }
 
-    /// Path to `$XDG_CACHE_HOME/aether/sounds/<event>.wav`.
     #[must_use]
     pub fn cached_sound_path(&self, filename: &str) -> PathBuf {
         self.cache_dir.join("sounds").join(filename)
     }
 }
 
-/// Atomically writes `bytes` to `target` via sibling temp file, `fsync`, POSIX `rename`,
-/// and parent directory `fsync`. Never truncates or leaves partial writes at `target`.
 pub fn write_atomic(target: &Path, bytes: &[u8]) -> Result<(), CoreError> {
     let parent = target.parent().unwrap_or_else(|| Path::new("."));
     fs::create_dir_all(parent).map_err(|source| CoreError::Io {

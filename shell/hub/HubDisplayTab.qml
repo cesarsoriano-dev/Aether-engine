@@ -6,7 +6,6 @@ import Quickshell.Io
 import "../bridge"
 import "../components"
 
-// Section 4: Display, Monitors, Brightness & Night Light (lazy-loaded).
 ColumnLayout {
     id: displayTab
 
@@ -251,7 +250,6 @@ ColumnLayout {
         }
     }
 
-    // Banner de confirmación de modo con cuenta regresiva de 10 s
     AetherGlassCard {
         visible: AetherBridge.monitorConfirmPending
         Layout.fillWidth: true
@@ -292,7 +290,6 @@ ColumnLayout {
         }
     }
 
-    // Gestor Nativo de Monitores
     AetherGlassCard {
         Layout.fillWidth: true
         implicitHeight: monitorManagerCol.implicitHeight + 28
@@ -339,7 +336,6 @@ ColumnLayout {
                 }
             }
 
-            // Selector de monitor (visible si hay >1 salida conectada)
             Flow {
                 visible: (AetherBridge.monitorList || []).length > 1
                 Layout.fillWidth: true
@@ -366,7 +362,6 @@ ColumnLayout {
                 }
             }
 
-            // Selector de Resolución
             Text {
                 text: "Resolución"
                 color: AetherBridge.primary
@@ -402,7 +397,6 @@ ColumnLayout {
                 }
             }
 
-            // Chips dinámicos de Tasa de Refresco (Hz)
             Text {
                 text: "Tasa de Refresco"
                 color: AetherBridge.primary
@@ -427,7 +421,6 @@ ColumnLayout {
                 }
             }
 
-            // Selector de Escala
             Text {
                 text: "Escala"
                 color: AetherBridge.primary
@@ -452,7 +445,6 @@ ColumnLayout {
                 }
             }
 
-            // Selector de VRR + Botón Aplicar
             RowLayout {
                 Layout.fillWidth: true
                 spacing: 8

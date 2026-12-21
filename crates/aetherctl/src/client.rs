@@ -1,5 +1,3 @@
-//! NDJSON IPC client and latency benchmark runner for `aetherctl`.
-
 use std::env;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -20,14 +18,11 @@ const BENCH_SYNTHETIC_HEIGHT: u32 = 512;
 const BENCH_TARGET_WIDTH: u32 = 1920;
 const BENCH_TARGET_HEIGHT: u32 = 1080;
 
-/// Errors produced by `aetherctl`.
 #[derive(Debug, Error)]
 pub enum CliError {
-    /// `$XDG_RUNTIME_DIR` is missing when no `--socket` override is provided.
     #[error("missing XDG_RUNTIME_DIR environment variable (pass --socket to override)")]
     MissingRuntimeDir,
 
-    /// I/O error communicating with `aetherd` or reading an input file.
     #[error("I/O error at '{}': {source}", path.display())]
     Io {
         path: PathBuf,
@@ -35,16 +30,13 @@ pub enum CliError {
         source: std::io::Error,
     },
 
-    /// Protocol validation or framing error.
     #[error(transparent)]
     Protocol(#[from] aether_protocol::ProtocolError),
 
-    /// Core media/color pipeline error during `bench`.
     #[error(transparent)]
     Core(#[from] aether_core::CoreError),
 }
 
-/// Summary of `aetherctl bench` latency measurements.
 #[derive(Debug, Clone)]
 pub struct BenchReport {
     pub cold_media_and_color_ms: f64,
@@ -52,7 +44,6 @@ pub struct BenchReport {
     pub iterations: u32,
 }
 
-/// Resolves the target Unix socket path from CLI override or `$XDG_RUNTIME_DIR`.
 pub fn resolve_socket_path(override_path: Option<PathBuf>) -> Result<PathBuf, CliError> {
     if let Some(explicit) = override_path {
         return Ok(explicit);
@@ -67,7 +58,6 @@ pub fn resolve_socket_path(override_path: Option<PathBuf>) -> Result<PathBuf, Cl
         .join(DEFAULT_SOCKET_FILENAME))
 }
 
-/// Sends a single versioned NDJSON request to `aetherd` and returns its reply event.
 pub async fn send_ipc_request(
     socket_path: &Path,
     request: &IpcRequest,
@@ -101,7 +91,6 @@ pub async fn send_ipc_request(
     Ok(decode_ndjson(&reply)?)
 }
 
-/// Benchmarks cold-path media+OKLCH/APCA processing and hot-path IPC round-trips.
 pub async fn run_benchmark(
     socket_path: &Path,
     iterations: u32,

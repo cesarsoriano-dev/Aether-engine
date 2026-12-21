@@ -1,5 +1,3 @@
-//! Validated system settings Value Objects and domain enums for Aether Engine v2.1.
-
 mod audio_cursor;
 mod productivity;
 mod shell_apps;

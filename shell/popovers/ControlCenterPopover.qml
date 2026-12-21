@@ -8,8 +8,6 @@ import Quickshell.Wayland
 import "../bridge"
 import "../components"
 
-// Lazy-loaded Luminous Glassmorphism Control Center (Wi-Fi, Bluetooth, Audio, Brightness, Eco).
-// One-shot Process calls run ONLY while open — 0% CPU and 0 MB RAM when closed.
 PopupWindow {
     id: controlPopup
 
@@ -150,7 +148,6 @@ PopupWindow {
     Process { id: audioProc; running: false; command: ["true"] }
     Process { id: brightnessProc; running: false; command: ["true"] }
 
-    // One-shot live state readers run ONLY on open (Zero-Idle when closed).
     Process {
         id: audioReadProc
         running: false
@@ -246,7 +243,6 @@ PopupWindow {
                 }
             }
 
-            // Eco Mode toggle.
             RowLayout {
                 Layout.fillWidth: true
 
@@ -268,7 +264,6 @@ PopupWindow {
                 }
             }
 
-            // Audio & Brightness Glass Sliders with dedicated Nerd Font spacing + VolumeTick audio cue.
             GridLayout {
                 Layout.fillWidth: true
                 columns: 2
@@ -325,7 +320,6 @@ PopupWindow {
                 }
             }
 
-            // Wi-Fi section with scanning/empty states and Refresh button.
             RowLayout {
                 Layout.fillWidth: true
 
@@ -435,7 +429,6 @@ PopupWindow {
                 }
             }
 
-            // Bluetooth section.
             RowLayout {
                 Layout.fillWidth: true
 
@@ -497,7 +490,6 @@ PopupWindow {
                 }
             }
 
-            // Persistent Notification History Tray (DND-aware, max 30 entries in aetherd RAM).
             Rectangle {
                 Layout.fillWidth: true
                 implicitHeight: 1

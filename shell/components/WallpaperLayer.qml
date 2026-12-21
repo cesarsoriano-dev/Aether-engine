@@ -7,9 +7,6 @@ import Quickshell
 import Quickshell.Wayland
 import "../bridge"
 
-// Per-monitor Zero-Idle wallpaper layer with double-buffered organic cross-dissolve
-// (580ms InOutSine fade + subtle 1.012->1.0 OutCubic settle), optional RadialMist / .qsb shader mode,
-// 1-frame VRAM upload settle delay, and reliable Qt6 AnimatedImage WebP/GIF playback (0 FPS in Game/Eco).
 PanelWindow {
     id: wallpaperWindow
 
@@ -81,7 +78,6 @@ PanelWindow {
             wallpaperWindow.commitImmediateTransition()
             return
         }
-        // Wait 1 clean frame cycle (16ms) so Qt's texture upload to VRAM completes before animating.
         frameSettleTimer.restart()
     }
 
@@ -150,7 +146,6 @@ PanelWindow {
     onActiveKindChanged: wallpaperWindow.syncWallpaperBuffers()
     Component.onCompleted: wallpaperWindow.syncWallpaperBuffers()
 
-    // Single-shot 1-frame VRAM upload settle timer (0 timers active at rest).
     Timer {
         id: frameSettleTimer
         interval: 16
@@ -238,7 +233,6 @@ PanelWindow {
             }
         }
 
-        // Community fallback image shown while VideoWallpaperSurface buffers or when QtMultimedia is absent.
         Image {
             id: videoFallbackImg
             anchors.fill: parent
@@ -253,7 +247,6 @@ PanelWindow {
             sourceSize.height: bufferRoot.decodeHeight
         }
 
-        // Zero-Idle lazy video loader: stays unloaded (0 MB / 0 threads) for static & WebP wallpapers.
         Loader {
             id: videoLoader
             anchors.fill: parent
@@ -272,7 +265,6 @@ PanelWindow {
         }
     }
 
-    // Back buffer stays frozen at opacity 1.0 while front buffer decodes asynchronously.
     WallpaperBuffer {
         id: backLayer
         anchors.fill: parent
@@ -280,7 +272,6 @@ PanelWindow {
         animatePlayback: false
     }
 
-    // Front buffer fades in organically (InOutSine) with subtle 1.012->1.0 OutCubic settle.
     WallpaperBuffer {
         id: frontLayer
         anchors.fill: parent
@@ -288,7 +279,6 @@ PanelWindow {
         animatePlayback: wallpaperWindow.shouldAnimate
     }
 
-    // Optional soft RadialMist veil during transition (hidden and 0 FPS once finished).
     Shape {
         id: radialMistVeil
         anchors.fill: parent

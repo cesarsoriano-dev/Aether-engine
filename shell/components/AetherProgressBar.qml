@@ -3,7 +3,6 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import "../bridge"
 
-// Hardware telemetry progress bar with semantic color thresholds and finite 200 ms width animation.
 Rectangle {
     id: bar
 
@@ -64,7 +63,6 @@ Rectangle {
             GradientStop { position: 1.0; color: bar.endFillColor }
         }
 
-        // Subtle specular top gleam along loaded bar segment.
         Rectangle {
             anchors.left: parent.left
             anchors.right: parent.right

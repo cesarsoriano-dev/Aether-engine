@@ -1,5 +1,3 @@
-//! Mutual-exclusion shell overlays, screenshot session lifecycle, and notification history.
-
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -15,8 +13,6 @@ use super::DaemonState;
 use super::theme_assets::refresh_theme_metadata;
 
 impl DaemonState {
-    /// Toggles `AetherSettingsHub.qml` visibility in-memory and enforces mutual exclusion
-    /// against `AetherLauncher` and `AetherClipboardModal`.
     pub fn toggle_settings_hub(&mut self) -> IpcEvent {
         let next_state = self.active.settings_hub.toggled();
         self.active.settings_hub = next_state;
@@ -37,8 +33,6 @@ impl DaemonState {
         event
     }
 
-    /// Toggles `AetherLauncher.qml` visibility in-memory and enforces mutual exclusion
-    /// against `AetherSettingsHub` and `AetherClipboardModal`.
     pub fn toggle_launcher(&mut self) -> IpcEvent {
         let next_state = self.active.launcher.toggled();
         self.active.launcher = next_state;
@@ -59,8 +53,6 @@ impl DaemonState {
         event
     }
 
-    /// Toggles `AetherClipboardModal.qml` visibility in-memory and enforces mutual exclusion
-    /// against `AetherLauncher` and `AetherSettingsHub`.
     pub fn toggle_clipboard(&mut self) -> IpcEvent {
         let next_state = self.active.clipboard.toggled();
         self.active.clipboard = next_state;
@@ -81,19 +73,16 @@ impl DaemonState {
         event
     }
 
-    /// Returns the current visibility state of `AetherSettingsHub`.
     #[must_use]
     pub const fn settings_hub_state(&self) -> SettingsHubState {
         self.active.settings_hub
     }
 
-    /// Returns the current visibility state of `AetherLauncher`.
     #[must_use]
     pub const fn launcher_state(&self) -> OverlayVisibility {
         self.active.launcher
     }
 
-    /// Returns the current visibility state of `AetherClipboardModal`.
     #[must_use]
     pub const fn clipboard_state(&self) -> OverlayVisibility {
         self.active.clipboard
@@ -151,8 +140,6 @@ impl DaemonState {
         }
     }
 
-    /// Toggles the cinematic full-screen Wallpaper & Theme Fast Picker (`Super + Shift + W`)
-    /// with mutual exclusion across all other overlays.
     pub fn toggle_wallpaper_picker(&mut self) -> IpcEvent {
         let next_state = self.active.wallpaper_picker.toggled();
         self.active.wallpaper_picker = next_state;
@@ -174,7 +161,6 @@ impl DaemonState {
         event
     }
 
-    /// Returns the current visibility state of `FastPicker.qml`.
     #[must_use]
     pub const fn wallpaper_picker_state(&self) -> OverlayVisibility {
         self.active.wallpaper_picker
@@ -206,7 +192,6 @@ impl DaemonState {
         }
     }
 
-    /// Toggles the full-screen Glassmorphism Session/Suspend overlay (`Super + S`) with mutual exclusion.
     pub fn toggle_session_overlay(&mut self) -> IpcEvent {
         let next_state = self.active.session_overlay.toggled();
         self.active.session_overlay = next_state;
@@ -227,14 +212,12 @@ impl DaemonState {
         event
     }
 
-    /// Allocates a monotonically increasing ephemeral screenshot session ID.
     pub fn allocate_screenshot_session_id(&mut self) -> u64 {
         let id = self.next_screenshot_session_id;
         self.next_screenshot_session_id = self.next_screenshot_session_id.saturating_add(1);
         id
     }
 
-    /// Opens a native Screenshot Studio session with mutual exclusion across all overlays.
     pub fn open_screenshot_session(
         &mut self,
         session_id: u64,
@@ -275,7 +258,6 @@ impl DaemonState {
         event
     }
 
-    /// Looks up the active temporary capture PNG path for `session_id`.
     #[must_use]
     pub fn screenshot_session_temp_path(&self, session_id: u64) -> Option<PathBuf> {
         let current = self.active.screenshot_session.as_ref()?;
@@ -285,7 +267,6 @@ impl DaemonState {
         None
     }
 
-    /// Cancels or finishes a screenshot session, deletes its temporary PNG, and broadcasts close.
     pub fn cancel_screenshot_session(&mut self, session_id: u64) -> IpcEvent {
         let closed_id = if let Some(active_session) = self.active.screenshot_session.take() {
             cleanup_temp_capture(Path::new(&active_session.image_path));
@@ -304,8 +285,6 @@ impl DaemonState {
         event
     }
 
-    /// Records an incoming desktop notification into the bounded RAM ring buffer
-    /// (both in `Normal` and `DoNotDisturb` modes) and broadcasts the live & history events.
     pub fn record_notification(
         &mut self,
         app_name: &str,
@@ -340,7 +319,6 @@ impl DaemonState {
         history_event
     }
 
-    /// Removes a single notification from RAM history by ID and broadcasts if changed.
     pub fn dismiss_notification_history_item(&mut self, id: u64) -> IpcEvent {
         if self.notification_history.dismiss(id) == HistoryMutation::Changed {
             self.sync_notification_snapshot();
@@ -351,7 +329,6 @@ impl DaemonState {
         event
     }
 
-    /// Clears all notifications from RAM history and broadcasts the empty state.
     pub fn clear_notification_history(&mut self) -> IpcEvent {
         if self.notification_history.clear() == HistoryMutation::Changed {
             self.sync_notification_snapshot();
@@ -362,7 +339,6 @@ impl DaemonState {
         event
     }
 
-    /// Marks every stored notification as `ReadStatus::Read` and broadcasts the updated count.
     pub fn mark_notifications_read(&mut self) -> IpcEvent {
         if self.notification_history.mark_all_read() == HistoryMutation::Changed {
             self.sync_notification_snapshot();
@@ -373,13 +349,11 @@ impl DaemonState {
         event
     }
 
-    /// Returns the stored notification history slice for diagnostics/tests.
     #[must_use]
     pub fn notifications(&self) -> &[StoredNotification] {
         &self.active.notifications
     }
 
-    /// Returns the unread notification count.
     #[must_use]
     pub const fn unread_notifications(&self) -> usize {
         self.active.unread_notifications

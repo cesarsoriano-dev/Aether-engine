@@ -9,9 +9,6 @@ import Quickshell.Wayland
 import "bridge"
 import "components"
 
-// Interactive Wayland Overlay Popover for Desktop Widget Mini-Apps.
-// Mounted strictly under Loader { active: AetherBridge.activeWidgetPopoverKind.length > 0 }
-// -> 0 MB RAM and 0 FPS when closed; receives exclusive keyboard focus while open.
 PanelWindow {
     id: popoverWindow
 
@@ -20,20 +17,16 @@ PanelWindow {
     readonly property string kind: AetherBridge.activeWidgetPopoverKind
     readonly property var payload: AetherBridge.activeWidgetPopoverData || ({})
 
-    // Quick Notes editor state
     property int editNoteId: 0
     property string editNoteKind: "note"
     property bool editNotePinned: false
 
-    // Calendar agenda state
     property string selectedDateIso: ""
     property string selectedEventAccent: "primary"
 
-    // Focus timer config state
     property int draftFocusMins: AetherBridge.focusDurationMinutes
     property int draftBreakMins: AetherBridge.focusBreakMinutes
 
-    // Clipboard copy feedback
     property bool ipCopied: false
 
     WlrLayershell.layer: WlrLayer.Overlay
@@ -198,7 +191,6 @@ PanelWindow {
             popoverWindow.closeRequested()
         }
 
-        // Outside-click backdrop scrim
         Rectangle {
             anchors.fill: parent
             color: Qt.rgba(0, 0, 0, 0.36)
@@ -219,7 +211,6 @@ PanelWindow {
             cardRadius: 18
             padding: 18
 
-            // Eat clicks inside the card so they don't dismiss the backdrop
             MouseArea {
                 anchors.fill: parent
                 z: -1
@@ -233,7 +224,6 @@ PanelWindow {
                 width: parent.width
                 spacing: 12
 
-                // Header bar
                 RowLayout {
                     Layout.fillWidth: true
                     spacing: 10
@@ -297,9 +287,6 @@ PanelWindow {
                     }
                 }
 
-                // -----------------------------------------------------------------
-                // 1. QUICK NOTES & PLANNER MINI-APP
-                // -----------------------------------------------------------------
                 ColumnLayout {
                     visible: popoverWindow.kind === "quick_notes"
                     Layout.fillWidth: true
@@ -474,15 +461,11 @@ PanelWindow {
                     }
                 }
 
-                // -----------------------------------------------------------------
-                // 2. CALENDAR DAY AGENDA MINI-APP
-                // -----------------------------------------------------------------
                 ColumnLayout {
                     visible: popoverWindow.kind === "calendar"
                     Layout.fillWidth: true
                     spacing: 10
 
-                    // Agenda items list
                     ColumnLayout {
                         Layout.fillWidth: true
                         spacing: 6
@@ -601,7 +584,6 @@ PanelWindow {
                         }
                     }
 
-                    // Quick-add row
                     RowLayout {
                         Layout.fillWidth: true
                         spacing: 6
@@ -642,7 +624,6 @@ PanelWindow {
                             onAccepted: popoverWindow.addCalendarEvent()
                         }
 
-                        // Accent color tag dots
                         Row {
                             spacing: 4
                             Repeater {
@@ -675,9 +656,6 @@ PanelWindow {
                     }
                 }
 
-                // -----------------------------------------------------------------
-                // 3. FOCUS TIMER MINI-APP
-                // -----------------------------------------------------------------
                 ColumnLayout {
                     visible: popoverWindow.kind === "focus_timer"
                     Layout.fillWidth: true
@@ -808,9 +786,6 @@ PanelWindow {
                     }
                 }
 
-                // -----------------------------------------------------------------
-                // 4. WEATHER EXTENDED MINI-APP
-                // -----------------------------------------------------------------
                 ColumnLayout {
                     visible: popoverWindow.kind === "weather"
                     Layout.fillWidth: true
@@ -935,9 +910,6 @@ PanelWindow {
                     }
                 }
 
-                // -----------------------------------------------------------------
-                // 5. SYSTEM HARDWARE TOP 5 PROCESSES MINI-APP
-                // -----------------------------------------------------------------
                 ColumnLayout {
                     visible: popoverWindow.kind === "system_hardware"
                     Layout.fillWidth: true
@@ -1023,9 +995,6 @@ PanelWindow {
                     }
                 }
 
-                // -----------------------------------------------------------------
-                // 6. NETWORK DETAILS MINI-APP
-                // -----------------------------------------------------------------
                 ColumnLayout {
                     visible: popoverWindow.kind === "network_monitor"
                     Layout.fillWidth: true

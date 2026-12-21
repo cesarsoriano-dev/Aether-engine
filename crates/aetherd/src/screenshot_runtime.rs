@@ -1,6 +1,3 @@
-//! Native Wayland screenshot capture (`grim`), pure-Rust crop/annotation export,
-//! clipboard copy (`wl-copy`), and guaranteed `/tmp/aether-capture-<id>.png` cleanup.
-
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
@@ -14,8 +11,6 @@ use tokio::process::Command;
 
 use crate::error::DaemonError;
 
-/// Captures the currently focused Wayland output via `grim` into `/tmp/aether-capture-<id>.png`
-/// and returns `(temp_path, physical_width, physical_height)`.
 pub async fn capture_active_screen_to_temp(
     session_id: u64,
 ) -> Result<(PathBuf, u32, u32), DaemonError> {
@@ -39,7 +34,6 @@ pub async fn capture_active_screen_to_temp(
         })?;
 
     if !status.success() {
-        // Retry full virtual screen capture if `-o <output>` failed on non-Hyprland compositors.
         let fallback_status = Command::new("grim")
             .arg(&temp_path)
             .stdin(Stdio::null())
@@ -64,8 +58,6 @@ pub async fn capture_active_screen_to_temp(
     Ok((temp_path, width, height))
 }
 
-/// Renders the cropped and annotated PNG in pure Rust (`spawn_blocking`), exports to clipboard
-/// and/or `$(xdg-user-dir PICTURES)/Screenshots/aether_YYYYMMDD_HHMMSS.png`, and returns the saved path.
 pub async fn export_annotated_screenshot(
     temp_path: PathBuf,
     crop: CropRect,
@@ -109,7 +101,6 @@ pub async fn export_annotated_screenshot(
     Ok(saved_path)
 }
 
-/// Removes a temporary capture file cleanly without failing if already absent.
 pub fn cleanup_temp_capture(path: &Path) {
     if path.exists() {
         let _ = fs::remove_file(path);

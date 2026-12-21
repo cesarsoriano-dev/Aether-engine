@@ -1,5 +1,3 @@
-//! Theme activation, wallpaper rotation, cursor runtime settings, and app integration sync.
-
 use std::path::Path;
 
 use aether_core::{
@@ -21,8 +19,6 @@ use super::theme_assets::{
 use super::{DaemonState, FALLBACK_MONITOR_NAME};
 
 impl DaemonState {
-    /// Refreshes gallery metadata after background thumbnail precomputation finishes and
-    /// broadcasts `WallpapersGalleryUpdated` when `theme_id` is still active.
     pub fn notify_thumbnails_warmed(&mut self, theme_id: &ThemeId) {
         if self.active.active_theme != *theme_id {
             return;
@@ -40,8 +36,6 @@ impl DaemonState {
         }
     }
 
-    /// Applies a theme change, refreshes its wallpaper gallery, generates app templates,
-    /// persists atomically, and broadcasts the update.
     pub fn apply_theme(&mut self, theme_id: ThemeId) -> Result<IpcEvent, DaemonError> {
         self.active.active_theme = theme_id.clone();
         refresh_theme_metadata(&self.themes_root, &self.xdg, &mut self.active);
@@ -72,7 +66,6 @@ impl DaemonState {
         Ok(event)
     }
 
-    /// Updates a monitor's wallpaper state, bumps `state_revision`, persists atomically, and fans out.
     pub fn set_wallpaper(
         &mut self,
         monitor: MonitorName,
@@ -109,9 +102,6 @@ impl DaemonState {
         Ok(event)
     }
 
-    /// Rotates circularly to the next wallpaper variant of the active theme in `< 15 ms`.
-    /// When `monitor` is `None`, rotates all registered monitors in lockstep so every active screen
-    /// updates immediately on `Super + W`.
     pub fn next_wallpaper(
         &mut self,
         monitor: Option<MonitorName>,
@@ -165,7 +155,6 @@ impl DaemonState {
         self.set_wallpaper(last_monitor, next_variant.path, None)
     }
 
-    /// Inspects all managed application symlinks without modifying disk.
     pub fn app_integration_status_event(&mut self) -> IpcEvent {
         let entries = inspect_app_integrations(&self.config_home, &self.xdg);
         self.active.app_integrations = entries.clone();
@@ -175,8 +164,6 @@ impl DaemonState {
         )
     }
 
-    /// Generates current templates, creates/updates atomic symlinks with `.aether.bak` backups,
-    /// and broadcasts the updated integration status list.
     pub fn sync_apps(&mut self) -> Result<IpcEvent, DaemonError> {
         render_and_write_theme_templates(&self.themes_root, &self.xdg, &self.active)?;
         let entries = sync_app_integrations(&self.config_home, &self.xdg)?;
@@ -190,7 +177,6 @@ impl DaemonState {
         Ok(event)
     }
 
-    /// Updates persisted cursor pixel size (`16..=64`), persists atomically, and broadcasts `CursorConfigChanged`.
     pub fn set_cursor_size(&mut self, size: CursorSize) -> Result<IpcEvent, DaemonError> {
         self.active.cursor_size = size;
         refresh_cursor_metadata(&self.themes_root, &mut self.active);
@@ -208,7 +194,6 @@ impl DaemonState {
         Ok(event)
     }
 
-    /// Updates persisted cursor theme source (`ThemeDefault` or `CustomTheme`), persists, and broadcasts.
     pub fn set_cursor_theme(&mut self, source: CursorThemeSource) -> Result<IpcEvent, DaemonError> {
         self.active.cursor_theme_source = source;
         refresh_cursor_metadata(&self.themes_root, &mut self.active);
@@ -226,7 +211,6 @@ impl DaemonState {
         Ok(event)
     }
 
-    /// Returns the resolved cursor theme name and validated pixel size for live Hyprland/GTK sync.
     #[must_use]
     pub fn effective_cursor_target(&self) -> (String, CursorSize) {
         (

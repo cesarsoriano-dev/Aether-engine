@@ -1,5 +1,3 @@
-//! Theme, wallpaper, and system sound effects CLI commands.
-
 use aether_protocol::{
     IpcCommand, IpcRequest, MonitorName, SafeRelativePath, SoundEffectsMode, SystemSoundEvent,
     ThemeId,

@@ -1,6 +1,3 @@
-//! Lightweight Linux `/proc` and `/sys/class/hwmon` hardware telemetry reader
-//! (CPU %, RAM MiB/%, CPU °C, and RTD3-safe GPU °C).
-
 use std::fs;
 use std::path::Path;
 use std::process::Command;
@@ -15,14 +12,12 @@ const KIB_PER_MIB: u64 = 1024;
 const MILLIDEGREES_PER_C: i32 = 1000;
 const DISK_REFRESH_INTERVAL_TICKS: u8 = 20;
 
-/// Cumulative CPU jiffies parsed from `/proc/stat`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct CpuCounters {
     pub total: u64,
     pub idle: u64,
 }
 
-/// Instantaneous RAM usage parsed from `/proc/meminfo`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct MemoryUsage {
     pub used_mib: u32,
@@ -30,7 +25,6 @@ pub struct MemoryUsage {
     pub percent: u8,
 }
 
-/// Aggregate non-loopback network byte counters parsed from `/proc/net/dev`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct NetCounters {
     pub rx_bytes: u64,
@@ -38,7 +32,6 @@ pub struct NetCounters {
     pub state: NetworkConnectionState,
 }
 
-/// Stateful collector computing CPU delta %, RAM, thermals, disk %, and `/proc/net/dev` KiB/s.
 #[derive(Debug, Default)]
 pub struct SystemMetricsCollector {
     previous_cpu: Option<CpuCounters>,
@@ -48,7 +41,6 @@ pub struct SystemMetricsCollector {
 }
 
 impl SystemMetricsCollector {
-    /// Creates a new telemetry collector.
     #[must_use]
     pub const fn new() -> Self {
         Self {
@@ -59,7 +51,6 @@ impl SystemMetricsCollector {
         }
     }
 
-    /// Reads current CPU %, RAM, CPU temperature, RTD3-safe GPU state/temperature, and cached disk %.
     pub fn collect(&mut self) -> SystemMetrics {
         let cpu_percent = self.sample_cpu_percent();
         let mem = fs::read_to_string("/proc/meminfo")
@@ -144,7 +135,6 @@ impl SystemMetricsCollector {
     }
 }
 
-/// Parses the aggregate `cpu ` line from `/proc/stat`.
 #[must_use]
 pub fn parse_proc_stat_cpu(content: &str) -> Option<CpuCounters> {
     let first_line = content.lines().find(|line| line.starts_with("cpu "))?;
@@ -177,7 +167,6 @@ pub fn parse_proc_stat_cpu(content: &str) -> Option<CpuCounters> {
     })
 }
 
-/// Computes integer CPU utilization percentage (`0..=100`) between two `/proc/stat` samples.
 #[must_use]
 pub fn compute_cpu_percent(previous: CpuCounters, current: CpuCounters) -> u8 {
     let delta_total = current.total.saturating_sub(previous.total);
@@ -191,7 +180,6 @@ pub fn compute_cpu_percent(previous: CpuCounters, current: CpuCounters) -> u8 {
     u8::try_from(pct.min(100)).unwrap_or(100)
 }
 
-/// Parses `MemTotal` and `MemAvailable` from `/proc/meminfo` into MiB and percentage.
 #[must_use]
 pub fn parse_proc_meminfo(content: &str) -> Option<MemoryUsage> {
     let mut total_kib: Option<u64> = None;
@@ -220,7 +208,6 @@ pub fn parse_proc_meminfo(content: &str) -> Option<MemoryUsage> {
     })
 }
 
-/// Reads temperature in degrees Celsius from the first matching driver in `hwmon_root`.
 #[must_use]
 pub fn read_hwmon_temperature_c(hwmon_root: &Path, preferred_drivers: &[&str]) -> Option<i16> {
     let entries = fs::read_dir(hwmon_root).ok()?;
@@ -242,8 +229,6 @@ pub fn read_hwmon_temperature_c(hwmon_root: &Path, preferred_drivers: &[&str]) -
     None
 }
 
-/// Checks whether an NVIDIA PCI GPU is currently awake (`runtime_status == "active"`).
-/// Prevents polling `nvidia-smi` from waking a sleeping RTD3 D3cold laptop dGPU.
 #[must_use]
 pub fn is_nvidia_gpu_awake(pci_devices_root: &Path) -> bool {
     let Ok(entries) = fs::read_dir(pci_devices_root) else {
@@ -306,7 +291,6 @@ fn read_millidegrees_as_celsius(path: &Path) -> Option<i16> {
     i16::try_from((milli + MILLIDEGREES_PER_C / 2) / MILLIDEGREES_PER_C).ok()
 }
 
-/// Computes root filesystem utilization percentage (`0..=100`) from `statvfs` block counts.
 #[must_use]
 pub fn compute_disk_percent(total_blocks: u64, available_blocks: u64) -> Option<u8> {
     if total_blocks == 0 {
@@ -322,7 +306,6 @@ fn read_root_disk_percent() -> Option<u8> {
     compute_disk_percent(stats.f_blocks, stats.f_bavail)
 }
 
-/// Parses aggregate non-loopback RX/TX byte counters from `/proc/net/dev`.
 #[must_use]
 pub fn parse_proc_net_dev(content: &str) -> Option<NetCounters> {
     let mut rx_total = 0_u64;
@@ -343,7 +326,6 @@ pub fn parse_proc_net_dev(content: &str) -> Option<NetCounters> {
         let Some(rx_bytes) = fields.next() else {
             continue;
         };
-        // Skip rx packets..multicast (7 columns) to reach tx_bytes (column 8).
         let Some(tx_bytes) = fields.nth(7) else {
             continue;
         };
@@ -366,7 +348,6 @@ pub fn parse_proc_net_dev(content: &str) -> Option<NetCounters> {
     })
 }
 
-/// Computes `(rx_kib_s, tx_kib_s)` from two `/proc/net/dev` snapshots separated by `elapsed_ms`.
 #[must_use]
 pub fn compute_net_kib_per_sec(
     previous: NetCounters,

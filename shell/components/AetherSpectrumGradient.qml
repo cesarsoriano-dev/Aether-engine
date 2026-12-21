@@ -3,9 +3,6 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import "../bridge"
 
-// Zero-RAM 12-stop reactive Gradient driven by AetherBridge's harmonic N-accent slots.
-// Renders uniformly for 1-accent mono themes, smoothly for 2-3 hybrid themes,
-// and as a full 12-stop GPU spectrum for multihybrid themes at ~0 MB extra RAM.
 Gradient {
     id: spectrumGrad
     property real alphaScale: 1.0

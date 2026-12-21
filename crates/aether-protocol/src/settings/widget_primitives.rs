@@ -1,5 +1,3 @@
-//! Core widget value objects, anchor/scale/motion primitives, and surface styling enums.
-
 use std::fmt;
 use std::str::FromStr;
 

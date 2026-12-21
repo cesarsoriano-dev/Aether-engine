@@ -1,5 +1,3 @@
-//! Atomic state backup snapshots and safe rollback (`aetherctl restore`).
-
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -8,8 +6,6 @@ use crate::storage::{XdgPaths, write_atomic};
 
 const SNAPSHOTS_SUBDIR: &str = "snapshots";
 
-/// Copies all generated files from `$XDG_STATE_HOME/aether/generated/` atomically
-/// into a named rollback snapshot directory.
 pub fn create_state_snapshot(xdg: &XdgPaths, snapshot_name: &str) -> Result<PathBuf, CoreError> {
     let snapshot_root = snapshot_root_dir(xdg).join(snapshot_name);
     let generated = xdg.state_generated_dir();
@@ -24,7 +20,6 @@ pub fn create_state_snapshot(xdg: &XdgPaths, snapshot_name: &str) -> Result<Path
     Ok(snapshot_root)
 }
 
-/// Restores all files from `snapshot_dir` atomically back into `$XDG_STATE_HOME/aether/generated/`.
 pub fn restore_state_snapshot(xdg: &XdgPaths, snapshot_dir: &Path) -> Result<usize, CoreError> {
     if !snapshot_dir.exists() {
         return Err(CoreError::Io {
@@ -38,7 +33,6 @@ pub fn restore_state_snapshot(xdg: &XdgPaths, snapshot_dir: &Path) -> Result<usi
     copy_tree_atomic(snapshot_dir, xdg.state_generated_dir())
 }
 
-/// Returns the lexicographically latest snapshot directory under `$XDG_STATE_HOME/aether/snapshots/`.
 pub fn find_latest_snapshot(xdg: &XdgPaths) -> Result<Option<PathBuf>, CoreError> {
     let root = snapshot_root_dir(xdg);
     if !root.exists() {

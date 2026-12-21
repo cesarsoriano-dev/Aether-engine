@@ -1,7 +1,6 @@
 import QtQuick
 import QtQuick.Window
 
-// Lazy loader host guaranteeing 0 MB RSS and explicit GPU texture release when tools are closed.
 Item {
     id: host
 

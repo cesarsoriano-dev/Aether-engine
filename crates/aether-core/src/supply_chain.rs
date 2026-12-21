@@ -1,6 +1,3 @@
-//! Hardened community theme supply-chain verification (`aether://`, SHA-256,
-//! Zip-Slip protection, anti Zip-Bomb 50 MiB / 50 files quota, and symlink rejection).
-
 use std::io::{Cursor, Read};
 use std::path::Path;
 
@@ -10,29 +7,24 @@ use crate::error::CoreError;
 use crate::storage::write_atomic;
 use crate::studio::sha256_hex;
 
-/// Strict maximum total decompressed bytes allowed per community theme archive (50 MiB).
 pub const MAX_ARCHIVE_UNCOMPRESSED_BYTES: u64 = 50 * 1024 * 1024;
 
-/// Strict maximum number of files allowed per community theme archive.
 pub const MAX_ARCHIVE_FILE_COUNT: usize = 50;
 
 const AETHER_INSTALL_SCHEME: &str = "aether://install/";
 
-/// Validated file extracted in memory after passing all supply-chain security checks.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct VerifiedArchiveFile {
     pub relative_path: SafeRelativePath,
     pub bytes: Vec<u8>,
 }
 
-/// Verified theme archive ready to be atomically written to disk.
 #[derive(Debug, Clone)]
 pub struct VerifiedThemePackage {
     pub manifest: ThemeManifest,
     pub files: Vec<VerifiedArchiveFile>,
 }
 
-/// Parses and strictly validates an `aether://install/<theme_id>` URI.
 pub fn parse_aether_install_uri(uri: &str) -> Result<ThemeId, CoreError> {
     let Some(raw_id) = uri.strip_prefix(AETHER_INSTALL_SCHEME) else {
         return Err(CoreError::InvalidAetherUri(uri.to_owned()));
@@ -43,7 +35,6 @@ pub fn parse_aether_install_uri(uri: &str) -> Result<ThemeId, CoreError> {
     Ok(ThemeId::new(raw_id)?)
 }
 
-/// Verifies `archive_bytes` against `expected_sha256_hex` before any decompression occurs.
 pub fn verify_sha256_digest(
     archive_bytes: &[u8],
     expected_sha256_hex: &str,
@@ -59,10 +50,6 @@ pub fn verify_sha256_digest(
     Ok(())
 }
 
-/// Inspects, verifies SHA-256, and decompresses a `.aether.tar.zst` archive strictly in memory
-/// enforcing: (1) SHA-256 match, (2) Zip-Slip rejection via `SafeRelativePath`,
-/// (3) symlink/device rejection, (4) anti Zip-Bomb quota (<= 50 files, <= 50 MiB total),
-/// and (5) strict `ThemeManifest` v2 validation — all BEFORE touching disk.
 pub fn verify_and_unpack_theme_archive(
     archive_bytes: &[u8],
     expected_sha256_hex: &str,
@@ -75,7 +62,6 @@ pub fn verify_and_unpack_theme_archive(
     )
 }
 
-/// Same hardened verifier with injectable quotas for fast deterministic security testing.
 pub fn verify_and_unpack_with_limits(
     archive_bytes: &[u8],
     expected_sha256_hex: &str,
@@ -103,7 +89,6 @@ pub fn verify_and_unpack_with_limits(
     extract_verified_tar_entries(&decompressed, max_uncompressed_bytes, max_file_count)
 }
 
-/// Atomically installs a pre-verified theme package into `<themes_root>/<theme_id>/`.
 pub fn install_verified_theme_package(
     themes_root: &Path,
     package: &VerifiedThemePackage,

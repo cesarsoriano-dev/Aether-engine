@@ -1,5 +1,3 @@
-//! `aether-compositor` — Polymorphic Wayland compositor adapters (Hyprland & Niri).
-
 pub mod backend;
 pub mod error;
 pub mod hyprland;

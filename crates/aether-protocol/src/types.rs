@@ -1,5 +1,3 @@
-//! Validated domain newtypes for Aether Engine v2.1.
-
 use std::fmt;
 use std::str::FromStr;
 

@@ -1,6 +1,3 @@
-//! Native Rust WebP/GIF animated renderer for Kitty/Ghostty, with automatic
-//! Fastfetch + `kitten icat --place --loop -1` overlay for animated WebP assets in Kitty.
-
 use std::env;
 use std::fs::{self, OpenOptions};
 use std::io::{self, Cursor, IsTerminal, Read, Write};
@@ -17,10 +14,8 @@ use image::codecs::webp::WebPDecoder;
 
 use crate::client::{CliError, send_ipc_request};
 
-/// Chunk size specified by the Kitty Graphics Protocol specification.
 pub const KITTY_CHUNK_SIZE: usize = 4096;
 
-/// Escape sequence that clears all Kitty graphics placements cleanly on `SIGINT`.
 pub const KITTY_CLEANUP_SEQUENCE: &str = "\x1b_Ga=d,d=A,q=2\x1b\\";
 
 const DEFAULT_FRAME_DELAY_MS: u64 = 80;
@@ -28,7 +23,6 @@ const FETCH_IMAGE_ID: u32 = 1;
 const FASTFETCH_LEFT_PADDING: usize = 30;
 const KITTY_PLACE_LEFT_COL: u32 = 2;
 
-/// Single decoded RGBA frame ready for terminal transmission.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct FetchFrame {
     pub width: u32,
@@ -37,7 +31,6 @@ pub struct FetchFrame {
     pub delay_ms: u64,
 }
 
-/// Parameters controlling `aetherctl fetch` playback and terminal sizing.
 #[derive(Debug, Clone)]
 pub struct FetchConfig {
     pub asset_path: PathBuf,
@@ -46,7 +39,6 @@ pub struct FetchConfig {
     pub rows: u32,
 }
 
-/// Decodes animated WebP/GIF frames or falls back to a single static RGB frame.
 pub fn decode_fetch_frames(bytes: &[u8]) -> Result<Vec<FetchFrame>, CliError> {
     if bytes.len() >= 12 && &bytes[0..4] == b"RIFF" && &bytes[8..12] == b"WEBP" {
         return decode_webp_frames(bytes);
@@ -69,8 +61,6 @@ pub fn decode_fetch_frames(bytes: &[u8]) -> Result<Vec<FetchFrame>, CliError> {
     }])
 }
 
-/// Encodes the initial placement frame (`a=T`) into chunked Kitty Graphics Protocol escape
-/// sequences (`f=32` RGBA), reserving `columns x rows` once.
 #[must_use]
 pub fn encode_kitty_frame_chunks(
     frame: &FetchFrame,
@@ -85,8 +75,6 @@ pub fn encode_kitty_frame_chunks(
     encode_chunked_kitty_payload(&frame.rgba, &header)
 }
 
-/// Encodes a subsequent animation frame (`a=f`) for an existing Kitty `image_id` in-place
-/// with frame delay `z=<delay_ms>` and zero cursor movement.
 #[must_use]
 pub fn encode_kitty_animation_frame_chunks(frame: &FetchFrame, image_id: u32) -> Vec<String> {
     let delay = frame.delay_ms.max(16);
@@ -97,14 +85,11 @@ pub fn encode_kitty_animation_frame_chunks(frame: &FetchFrame, image_id: u32) ->
     encode_chunked_kitty_payload(&frame.rgba, &header)
 }
 
-/// Encodes the Kitty Graphics Protocol command (`a=a,s=3,v=1`) that starts native infinite
-/// in-place animation playback in Ghostty/Kitty without CPU loops or cursor advancement.
 #[must_use]
 pub fn encode_kitty_animation_start(image_id: u32) -> String {
     format!("\x1b_Ga=a,i={image_id},s=3,v=1,q=2\x1b\\")
 }
 
-/// Builds the complete in-place Kitty Graphics Protocol sequence list for static or animated assets.
 #[must_use]
 pub fn build_kitty_in_place_sequences(
     frames: &[FetchFrame],
@@ -144,8 +129,6 @@ fn encode_chunked_kitty_payload(rgba: &[u8], first_chunk_params: &str) -> Vec<St
     sequences
 }
 
-/// Resolves the active theme's canonical `fetch.asset` path from `aetherd`,
-/// persisted `active_state.json`, or `$AETHER_FETCH_ASSET`.
 pub async fn resolve_active_fetch_asset(socket_path: &Path) -> Result<PathBuf, CliError> {
     if let Ok(reply) = send_ipc_request(socket_path, &IpcRequest::new(IpcCommand::GetState)).await
         && let IpcEventPayload::FullStateSnapshot { state } = reply.payload
@@ -177,7 +160,6 @@ pub async fn resolve_active_fetch_asset(socket_path: &Path) -> Result<PathBuf, C
     })
 }
 
-/// Returns `true` when `bytes` is a RIFF/WEBP container containing an `ANIM` chunk.
 #[must_use]
 pub fn is_animated_webp(bytes: &[u8]) -> bool {
     if bytes.len() < 16 || &bytes[0..4] != b"RIFF" || &bytes[8..12] != b"WEBP" {
@@ -187,10 +169,6 @@ pub fn is_animated_webp(bytes: &[u8]) -> bool {
     bytes[..header_len].windows(4).any(|chunk| chunk == b"ANIM")
 }
 
-/// Renders an animated WebP/GIF or static image in-place to Kitty/Ghostty.
-/// In Kitty (or when `kitten` + `fastfetch` are available on a TTY) and the asset is an
-/// animated `.webp`, reserves the left margin in Fastfetch and overlays the infinite-loop
-/// animation cleanly via `kitten icat --place "<cols>x<rows>@2x<row>" --loop -1`.
 pub async fn run_fetch(config: &FetchConfig) -> Result<(), CliError> {
     let bytes = fs::read(&config.asset_path).map_err(|source| CliError::Io {
         path: config.asset_path.clone(),
@@ -291,8 +269,6 @@ fn run_kitty_animated_fastfetch(config: &FetchConfig) -> Result<(), CliError> {
     Ok(())
 }
 
-/// Computes the 0-based terminal row for `kitten icat --place` so the animation stays
-/// aligned beside Fastfetch without overlapping or scrolling.
 #[must_use]
 pub fn compute_kitty_place_row(
     end_row_1based: Option<u32>,
@@ -388,7 +364,6 @@ fn run_stty(args: &[&str]) -> Option<String> {
     String::from_utf8(output.stdout).ok()
 }
 
-/// Parses an ANSI Device Status Report (`ESC [ <row> ; <col> R`) into its 1-based row.
 #[must_use]
 pub fn parse_csi_cursor_row(response: &[u8]) -> Option<u32> {
     let text = std::str::from_utf8(response).ok()?;

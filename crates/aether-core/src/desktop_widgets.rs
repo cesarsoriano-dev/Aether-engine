@@ -1,8 +1,3 @@
-//! Deterministic Rust engine for Wallpaper Desktop Widgets and the Animated Pet companion.
-//!
-//! Pure, wall-clock-free patrol kinematics (`PetPatrolEngine`) and Surgical Game Mode / Eco Mode
-//! suspension evaluator guaranteeing `0 FPS` and `0%` GPU overhead when gaming or occluded.
-
 use std::fs;
 use std::path::Path;
 
@@ -16,10 +11,8 @@ use aether_protocol::{
 
 use crate::error::CoreError;
 
-/// Maximum allowed file size for a user-provided `.gif` or `.webp` desktop pet asset (16 MiB).
 pub const MAX_PET_ASSET_BYTES: u64 = 16 * 1024 * 1024;
 
-/// Normalized horizontal position (`0.0..=1.0`) and facing orientation of the animated desktop pet.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct PetPatrolState {
     pub normalized_x: f64,
@@ -35,14 +28,12 @@ impl Default for PetPatrolState {
     }
 }
 
-/// Deterministic wall-clock-free state machine advancing and bouncing the patrolling pet.
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub struct PetPatrolEngine {
     state: PetPatrolState,
 }
 
 impl PetPatrolEngine {
-    /// Creates a new patrol engine clamped safely to `0.0..=1.0`.
     #[must_use]
     pub fn new(initial_x: f64, direction: FacingDirection) -> Self {
         Self {
@@ -53,14 +44,11 @@ impl PetPatrolEngine {
         }
     }
 
-    /// Returns the current normalized position and facing orientation.
     #[must_use]
     pub const fn state(&self) -> PetPatrolState {
         self.state
     }
 
-    /// Advances the pet by `delta_seconds` across a monitor span (`span_px`), bouncing cleanly
-    /// and flipping `FacingDirection` when reaching either edge (`0.0` or `1.0`).
     pub fn step(&mut self, delta_seconds: f64, speed: PetSpeed, span_px: f64) -> PetPatrolState {
         if !delta_seconds.is_finite()
             || !span_px.is_finite()
@@ -74,7 +62,6 @@ impl PetPatrolEngine {
         let mut x = self.state.normalized_x;
         let mut dir = self.state.direction;
 
-        // Bound reflections to prevent pathological loops on huge synthetic deltas.
         let max_bounces = 8_u8;
         for _ in 0..max_bounces {
             if remaining <= f64::EPSILON {
@@ -114,7 +101,6 @@ impl PetPatrolEngine {
     }
 }
 
-/// Geometry inputs for computing a collision-free horizontal patrol corridor for the desktop pet.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct PatrolLaneBounds {
     pub screen_width: f64,
@@ -127,7 +113,6 @@ pub struct PatrolLaneBounds {
     pub dock_visible: WidgetToggle,
 }
 
-/// Computed collision-free horizontal patrol corridor (`min_x..=max_x`) and vertical baseline `y`.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct PetPatrolLane {
     pub min_x: f64,
@@ -135,9 +120,6 @@ pub struct PetPatrolLane {
     pub y: f64,
 }
 
-/// Computes a non-overlapping patrol corridor for the desktop pet so it never walks behind `AetherDock`.
-/// When `dock_visible == Enabled` and sufficient free space exists to the right of the centered dock,
-/// patrols cleanly in that dedicated right corridor; otherwise patrols cleanly above `safe_bottom`.
 #[must_use]
 pub fn compute_safe_pet_patrol_lane(bounds: PatrolLaneBounds) -> PetPatrolLane {
     let pet = bounds.pet_size.max(32.0);
@@ -162,7 +144,6 @@ pub fn compute_safe_pet_patrol_lane(bounds: PatrolLaneBounds) -> PetPatrolLane {
     }
 }
 
-/// Evaluates whether the desktop widgets layer should render or immediately suspend (`0 FPS`).
 #[must_use]
 pub const fn evaluate_widgets_runtime_state(
     config: &DesktopWidgetsConfig,
@@ -185,7 +166,6 @@ pub const fn evaluate_widgets_runtime_state(
     DesktopWidgetsSuspendReason::Active
 }
 
-/// Evaluates whether the Zero-Idle audio spectrum reader should run or remain completely stopped.
 #[must_use]
 pub const fn evaluate_audio_visualizer_state(
     config: &DesktopWidgetsConfig,
@@ -204,8 +184,6 @@ pub const fn evaluate_audio_visualizer_state(
     AudioSpectrumState::Active
 }
 
-/// Validates that a local `.gif`/`.webp` pet asset exists, is a regular file, and stays within
-/// `MAX_PET_ASSET_BYTES`.
 pub fn validate_pet_asset_file(path: &Path) -> Result<u64, CoreError> {
     let meta = fs::metadata(path).map_err(|source| CoreError::Io {
         path: path.to_path_buf(),
@@ -227,10 +205,6 @@ pub fn validate_pet_asset_file(path: &Path) -> Result<u64, CoreError> {
     Ok(len)
 }
 
-/// Resolves the effective desktop pet asset path without `bool` flags:
-/// - `PetAssetSource::CustomOverride(path)` always returns the user's custom path.
-/// - `PetAssetSource::ThemeDefault` resolves `themes/<active_theme>/<default_pet>` if present
-///   on disk, returning `None` (built-in adaptive sprite fallback) when absent.
 #[must_use]
 pub fn resolve_effective_pet_asset(
     source: &PetAssetSource,
@@ -256,8 +230,6 @@ pub fn resolve_effective_pet_asset(
     }
 }
 
-/// Resolves effective widget surface style, gauge style, clock quote, and glow level
-/// combining the active theme's `ThemeWidgetsProfile` with any explicit user `CustomOverride`.
 #[must_use]
 pub fn resolve_effective_widget_appearance(
     config: &DesktopWidgetsConfig,
@@ -307,7 +279,6 @@ pub fn resolve_effective_widget_appearance(
     }
 }
 
-/// Builds the curated 10-widget normalized placements list for a [`WidgetLayoutPreset`].
 #[must_use]
 pub fn build_widget_layout_preset(preset: WidgetLayoutPreset) -> Vec<WidgetPlacement> {
     let mut base = default_widget_placements();
@@ -384,7 +355,6 @@ pub fn build_widget_layout_preset(preset: WidgetLayoutPreset) -> Vec<WidgetPlace
     }
 }
 
-/// Ensures `config.placements` contains all 10 native `WidgetKind`s without duplicates.
 pub fn ensure_all_widget_placements(config: &mut DesktopWidgetsConfig) {
     let defaults = default_widget_placements();
     for fallback in defaults {
@@ -394,7 +364,6 @@ pub fn ensure_all_widget_placements(config: &mut DesktopWidgetsConfig) {
     }
 }
 
-/// Synchronizes legacy per-widget `WidgetToggle` fields from `config.placements`.
 pub fn sync_toggles_from_placements(config: &mut DesktopWidgetsConfig) {
     for placement in &config.placements {
         let toggle = placement.visibility.as_toggle();
@@ -413,7 +382,6 @@ pub fn sync_toggles_from_placements(config: &mut DesktopWidgetsConfig) {
     }
 }
 
-/// Synchronizes `config.placements` visibility from individual `WidgetToggle` fields.
 pub fn sync_placements_from_toggles(config: &mut DesktopWidgetsConfig) {
     ensure_all_widget_placements(config);
     for placement in &mut config.placements {
@@ -437,14 +405,12 @@ pub fn sync_placements_from_toggles(config: &mut DesktopWidgetsConfig) {
     }
 }
 
-/// Applies one of the 4 curated [`WidgetLayoutPreset`] layouts atomically.
 pub fn apply_widget_layout_preset(config: &mut DesktopWidgetsConfig, preset: WidgetLayoutPreset) {
     config.active_preset = preset;
     config.placements = build_widget_layout_preset(preset);
     sync_toggles_from_placements(config);
 }
 
-/// Inserts or updates a single widget's normalized placement and synchronizes its toggle.
 pub fn upsert_widget_placement(config: &mut DesktopWidgetsConfig, placement: WidgetPlacement) {
     ensure_all_widget_placements(config);
     if let Some(existing) = config
@@ -459,7 +425,6 @@ pub fn upsert_widget_placement(config: &mut DesktopWidgetsConfig, placement: Wid
     sync_toggles_from_placements(config);
 }
 
-/// Shows or hides a single native widget by [`WidgetKind`] while preserving its coordinates.
 pub fn set_widget_visibility(
     config: &mut DesktopWidgetsConfig,
     kind: WidgetKind,

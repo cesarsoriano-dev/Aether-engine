@@ -1,5 +1,3 @@
-//! Audio spectrum visualizer state and Hyprcursor / XCursor configuration contracts.
-
 use std::fmt;
 
 use schemars::JsonSchema;

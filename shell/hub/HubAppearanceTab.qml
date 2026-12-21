@@ -7,7 +7,6 @@ import Quickshell.Widgets
 import "../bridge"
 import "../components"
 
-// Section 2: Appearance, Themes, Cursor & App Integrations (lazy-loaded).
 ColumnLayout {
     id: appearanceTab
 
@@ -252,7 +251,6 @@ ColumnLayout {
             }
         }
 
-    // Bar Visual Style & Screen Edge Position Selector (Top / Left / Right).
     AetherGlassCard {
         Layout.fillWidth: true
         implicitHeight: barCfgCol.implicitHeight + 28
@@ -332,7 +330,6 @@ ColumnLayout {
         }
     }
 
-    // Clean theme-coupled Mouse Cursor card (badge + live 16-64px size slider).
     AetherGlassCard {
         Layout.fillWidth: true
         implicitHeight: cursorCfgCol.implicitHeight + 28
@@ -402,7 +399,6 @@ ColumnLayout {
                 }
             }
 
-            // Wallpaper Transition Style toggle (Organic Dissolve vs Radial Mist).
             RowLayout {
                 Layout.fillWidth: true
                 Layout.topMargin: 4
@@ -432,7 +428,6 @@ ColumnLayout {
         }
     }
 
-    // Floating Mini Dock visibility mode selector.
     AetherGlassCard {
         Layout.fillWidth: true
         implicitHeight: 96
@@ -483,7 +478,6 @@ ColumnLayout {
         }
     }
 
-    // Universal & Auto-Detected Application Theme Integrations.
     AetherGlassCard {
         Layout.fillWidth: true
         implicitHeight: appsIntegrationCol.implicitHeight + 28
@@ -520,7 +514,6 @@ ColumnLayout {
                 }
             }
 
-            // Layer 1: Universal System Standards (XDG Portal, Palette, GTK3/4, Qt5/6).
             Text {
                 text: AetherI18n.t("apps_tier_standards")
                 color: AetherBridge.onSurfaceMuted
@@ -582,7 +575,6 @@ ColumnLayout {
                 }
             }
 
-            // Layer 2: Auto-Detected Apps installed on this host.
             Text {
                 text: AetherI18n.t("apps_tier_detected")
                     + " (" + appearanceTab.detectedAppIntegrations.length + ")"
@@ -653,7 +645,6 @@ ColumnLayout {
                 }
             }
 
-            // Discrete toggle for uninstalled apps.
             RowLayout {
                 visible: appearanceTab.uninstalledIntegrations.length > 0
                 Layout.fillWidth: true

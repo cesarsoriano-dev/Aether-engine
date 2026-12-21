@@ -1,5 +1,3 @@
-//! Automatic 15-second monitor profile confirmation and rollback supervisor.
-
 use std::time::Duration;
 
 use aether_core::{
@@ -10,14 +8,12 @@ use tracing::{info, warn};
 
 use crate::error::DaemonError;
 
-/// Explicit user decision on a newly applied display layout.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MonitorDecision {
     Confirm,
     Revert,
 }
 
-/// Final outcome after applying a display profile under the 15-second rollback guard.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MonitorApplyOutcome {
     Confirmed,
@@ -25,8 +21,6 @@ pub enum MonitorApplyOutcome {
     RevertedByUser,
 }
 
-/// Applies `profile` atomically and automatically reverts `monitors.conf` if no confirmation
-/// arrives on `decision_rx` before `MONITOR_CONFIRM_TIMEOUT` (15 s).
 pub async fn apply_monitor_profile_with_guard(
     xdg: &XdgPaths,
     profile: &MonitorProfile,
@@ -35,7 +29,6 @@ pub async fn apply_monitor_profile_with_guard(
     apply_monitor_profile_with_timeout(xdg, profile, decision_rx, MONITOR_CONFIRM_TIMEOUT).await
 }
 
-/// Applies `profile` atomically with an injectable confirmation deadline (for fast deterministic tests).
 pub async fn apply_monitor_profile_with_timeout(
     xdg: &XdgPaths,
     profile: &MonitorProfile,

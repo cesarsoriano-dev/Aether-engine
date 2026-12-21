@@ -1,5 +1,3 @@
-//! Compositor workspace events, surgical game mode transitions, smart-pause, and eco mode.
-
 use aether_compositor::{CompositorEvent, WorkspaceSnapshot};
 use aether_core::{GameModeSignal, WindowGameClass, classify_window_game};
 use aether_protocol::{GameModeState, IpcEvent, IpcEventPayload, PerformanceProfile};
@@ -10,7 +8,6 @@ use crate::pause_engine::PowerProfile;
 use super::DaemonState;
 
 impl DaemonState {
-    /// Hydrates initial workspace state from the compositor on startup without bumping revision.
     pub fn apply_workspace_snapshot(&mut self, snapshot: WorkspaceSnapshot) {
         self.active.active_workspace = snapshot.active_workspace.max(1);
         self.active.occupied_workspaces = snapshot.occupied_workspaces;
@@ -18,7 +15,6 @@ impl DaemonState {
         self.active.active_window_class = snapshot.active_window_class;
     }
 
-    /// Applies an incoming reactive compositor event (zero polling) and broadcasts only on change.
     pub fn apply_compositor_event(&mut self, event: CompositorEvent) {
         let mut changed = false;
         match event {
@@ -78,14 +74,12 @@ impl DaemonState {
         }
     }
 
-    /// Updates local workspace tracking immediately after an explicit `SwitchWorkspace` command.
     pub fn record_workspace_switch(&mut self, id: u32) -> IpcEvent {
         self.active.active_workspace = id;
         self.ensure_active_workspace_occupied();
         self.broadcast_workspace_state()
     }
 
-    /// Updates occupied workspaces immediately after a `MoveWindowToWorkspace` command.
     pub fn record_workspace_move(&mut self, id: u32) -> IpcEvent {
         if !self.active.occupied_workspaces.contains(&id) {
             self.active.occupied_workspaces.push(id);
@@ -145,7 +139,6 @@ impl DaemonState {
         event
     }
 
-    /// Toggles Eco power profile, synchronizing `SmartPauseEngine` and broadcasting changes.
     pub fn set_eco_mode(&mut self, enabled: bool) -> Result<IpcEvent, DaemonError> {
         self.active.eco_mode = enabled;
         self.active.performance_profile = if enabled {

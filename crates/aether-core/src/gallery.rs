@@ -1,7 +1,3 @@
-//! Theme discovery, wallpaper gallery enumeration, synchronous BLAKE3 thumbnail
-//! precomputation (ready for `spawn_blocking`), circular rotation (`NextWallpaper`),
-//! and on-demand serial/Arduino device scanning (`/dev/ttyACM*`, `/dev/ttyUSB*`).
-
 use std::fs;
 use std::io::Read;
 use std::path::Path;
@@ -25,7 +21,6 @@ const WALLPAPER_SUBDIRS: &[&str] = &["wallpapers", "animated"];
 const SERIAL_DEVICE_PREFIXES: &[&str] = &["ttyACM", "ttyUSB"];
 const DEFAULT_THUMB_BACKDROP: RgbColor = RgbColor::new(18, 22, 20);
 
-/// Lists all valid installed themes under `themes_root` sorted deterministically by `ThemeId`.
 pub fn discover_installed_themes(
     themes_root: &Path,
     xdg: &XdgPaths,
@@ -54,9 +49,6 @@ pub fn discover_installed_themes(
     Ok(themes)
 }
 
-/// Lists all valid wallpaper variants inside `<themes_root>/<theme_id>/wallpapers/`
-/// and `<themes_root>/<theme_id>/animated/` sorted deterministically (`wallpapers/` first,
-/// then `animated/`) and paired with their cached BLAKE3 `.webp` thumbnail paths.
 pub fn discover_theme_wallpapers(
     themes_root: &Path,
     theme_id: &ThemeId,
@@ -95,9 +87,6 @@ pub fn discover_theme_wallpapers(
     Ok(variants)
 }
 
-/// Generates any missing `$XDG_CACHE_HOME/aether/thumbs/<blake3>.webp` thumbnails for
-/// `theme_id` synchronously (designed to run inside `tokio::task::spawn_blocking`).
-/// Corrupt or unreadable images are safely skipped without aborting the batch.
 pub fn precompute_missing_thumbnails(
     themes_root: &Path,
     theme_id: &ThemeId,
@@ -131,7 +120,6 @@ pub fn precompute_missing_thumbnails(
     Ok(generated)
 }
 
-/// Selects the next wallpaper variant in circular order for `< 15 ms` instant rotation.
 #[must_use]
 pub fn select_next_wallpaper_variant<'a>(
     variants: &'a [WallpaperVariant],
@@ -152,7 +140,6 @@ pub fn select_next_wallpaper_variant<'a>(
     variants.get(next_index)
 }
 
-/// Classifies a wallpaper relative path by file extension.
 #[must_use]
 pub fn classify_wallpaper_extension(path: &str) -> WallpaperKind {
     let lower = path.to_ascii_lowercase();
@@ -167,9 +154,6 @@ pub fn classify_wallpaper_extension(path: &str) -> WallpaperKind {
     }
 }
 
-/// Inspects the actual file header (WebM EBML, MP4 `ftyp`, RIFF/WEBP `ANIM`, or GIF header)
-/// to classify video, animated, and static wallpapers accurately, falling back to
-/// `classify_wallpaper_extension`.
 #[must_use]
 pub fn classify_wallpaper_file(path: &Path) -> WallpaperKind {
     let ext_guess = classify_wallpaper_extension(path.to_str().unwrap_or_default());
@@ -199,8 +183,6 @@ pub fn classify_wallpaper_file(path: &Path) -> WallpaperKind {
     ext_guess
 }
 
-/// Scans `/dev` (or an injected directory in tests) for connected Arduino/serial devices
-/// (`ttyACM*`, `ttyUSB*`) on demand — never called from an idle polling loop.
 #[must_use]
 pub fn detect_serial_ports_in(dev_dir: &Path) -> Vec<String> {
     let Ok(entries) = fs::read_dir(dev_dir) else {
@@ -313,8 +295,6 @@ fn precompute_single_thumbnail(entry: &fs::DirEntry, xdg: &XdgPaths) -> bool {
     write_atomic(&thumb_path, &webp_bytes).is_ok()
 }
 
-/// Extracts the first frame of a video wallpaper as PNG bytes using `ffmpeg` (run inside
-/// `spawn_blocking`). Degrades safely to `None` when `ffmpeg` is missing or decoding fails.
 fn extract_video_first_frame_png(video_path: &Path) -> Option<Vec<u8>> {
     let output = Command::new("ffmpeg")
         .args([

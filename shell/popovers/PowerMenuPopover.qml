@@ -8,7 +8,6 @@ import Quickshell.Wayland
 import "../bridge"
 import "../components"
 
-// Lazy-loaded Glassmorphism Power Menu Popover (Lock, Suspend, Reboot, Poweroff).
 PopupWindow {
     id: powerPopup
 

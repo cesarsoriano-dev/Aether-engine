@@ -1,7 +1,3 @@
-//! Creator workflow and safe community install commands:
-//! `theme new`, `theme build` (GLSL -> QSB + `.aether.tar.zst`), `theme install`,
-//! `showcase`, and `restore`.
-
 use std::fs;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
@@ -19,7 +15,6 @@ use aether_protocol::{
 
 use crate::client::{CliError, send_ipc_request};
 
-/// Scaffolds a clean declarative v2 theme directory ready for customization.
 pub fn run_theme_new(theme_id: &str, output_root: &Path) -> Result<(), CliError> {
     let id = ThemeId::new(theme_id)?;
     let theme_dir = output_root.join(id.as_str());
@@ -69,8 +64,6 @@ pub fn run_theme_new(theme_id: &str, output_root: &Path) -> Result<(), CliError>
     Ok(())
 }
 
-/// Validates `manifest.json`, compiles auditable `.frag` shaders via Qt `qsb`,
-/// and exports a verified `.aether.tar.zst` + `.sha256` bundle.
 pub fn run_theme_build(theme_dir: &Path, output_path: Option<&Path>) -> Result<(), CliError> {
     let manifest_path = theme_dir.join("manifest.json");
     let raw_manifest = fs::read_to_string(&manifest_path).map_err(|source| CliError::Io {
@@ -96,15 +89,12 @@ pub fn run_theme_build(theme_dir: &Path, output_path: Option<&Path>) -> Result<(
     Ok(())
 }
 
-/// Explicit confirmation mode mitigating CSRF on `aether://` installs.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum InstallConfirmation {
     PromptUser,
     Preconfirmed,
 }
 
-/// Installs a verified `.aether.tar.zst` bundle after explicit user confirmation
-/// and full supply-chain verification (SHA-256, Zip-Slip, Zip-Bomb, symlinks).
 pub fn run_theme_install(
     source: &str,
     expected_sha256: &str,
@@ -142,7 +132,6 @@ pub fn run_theme_install(
     Ok(())
 }
 
-/// Prints a clean community showcase summary of the active theme and environment.
 pub async fn run_showcase(socket_path: &Path) -> Result<(), CliError> {
     let reply = send_ipc_request(socket_path, &IpcRequest::new(IpcCommand::GetState))
         .await
@@ -161,7 +150,6 @@ pub async fn run_showcase(socket_path: &Path) -> Result<(), CliError> {
     Ok(())
 }
 
-/// Restores `$XDG_STATE_HOME/aether/generated/` atomically from a rollback snapshot.
 pub fn run_restore(snapshot_override: Option<&Path>) -> Result<(), CliError> {
     let xdg = XdgPaths::from_env()?;
     let target_snapshot = match snapshot_override {

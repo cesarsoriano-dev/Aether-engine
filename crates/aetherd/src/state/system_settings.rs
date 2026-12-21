@@ -1,5 +1,3 @@
-//! Dock, favorites, motion/sound preferences, keyboard, night light, profiles, bar, and language.
-
 use aether_protocol::{
     BarPosition, BarStyle, CaffeineMode, DesktopAppId, DockVisibilityMode, GameModeState, IpcEvent,
     IpcEventPayload, KeyboardLayout, MotionPreference, NightLightState, NotificationMode,
@@ -12,7 +10,6 @@ use crate::pause_engine::PowerProfile;
 use super::DaemonState;
 
 impl DaemonState {
-    /// Toggles a `DesktopAppId` in `favorite_apps`, persists atomically, and broadcasts changes.
     pub fn toggle_favorite_app(&mut self, app_id: DesktopAppId) -> Result<IpcEvent, DaemonError> {
         if let Some(pos) = self
             .active
@@ -35,7 +32,6 @@ impl DaemonState {
         Ok(event)
     }
 
-    /// Replaces the ordered pinned dock apps list (deduplicated), persists atomically, and broadcasts.
     pub fn set_pinned_dock_apps(
         &mut self,
         apps: Vec<DesktopAppId>,
@@ -58,7 +54,6 @@ impl DaemonState {
         Ok(event)
     }
 
-    /// Updates `DockVisibilityMode`, persists atomically, and broadcasts changes.
     pub fn set_dock_mode(&mut self, mode: DockVisibilityMode) -> Result<IpcEvent, DaemonError> {
         self.active.dock_mode = mode;
         self.bump_and_persist()?;
@@ -70,7 +65,6 @@ impl DaemonState {
         Ok(event)
     }
 
-    /// Updates UI motion preference, recomputes `effective_motion_ms`, persists, and broadcasts.
     pub fn set_motion_preference(
         &mut self,
         preference: MotionPreference,
@@ -90,7 +84,6 @@ impl DaemonState {
         Ok(event)
     }
 
-    /// Updates system sound effects mode, persists atomically, and broadcasts changes.
     pub fn set_sound_effects_mode(
         &mut self,
         mode: SoundEffectsMode,
@@ -105,7 +98,6 @@ impl DaemonState {
         Ok(event)
     }
 
-    /// Returns the tuple of gating states required by `SoundRuntime::play_if_allowed`.
     #[must_use]
     pub const fn sound_gating_state(&self) -> (SoundEffectsMode, NotificationMode, GameModeState) {
         (
@@ -115,7 +107,6 @@ impl DaemonState {
         )
     }
 
-    /// Persists the active XKB keyboard layout atomically and broadcasts the change.
     pub fn set_keyboard_layout(&mut self, layout: KeyboardLayout) -> Result<IpcEvent, DaemonError> {
         self.active.keyboard_layout = layout.clone();
         self.bump_and_persist()?;
@@ -127,7 +118,6 @@ impl DaemonState {
         Ok(event)
     }
 
-    /// Persists the active night-light state atomically and broadcasts the change.
     pub fn set_night_light(&mut self, state: NightLightState) -> Result<IpcEvent, DaemonError> {
         self.active.night_light = state;
         self.bump_and_persist()?;
@@ -139,7 +129,6 @@ impl DaemonState {
         Ok(event)
     }
 
-    /// Persists `PerformanceProfile`, syncs `SmartPauseEngine` Eco mode, and broadcasts changes.
     pub fn set_performance_profile(
         &mut self,
         profile: PerformanceProfile,
@@ -185,7 +174,6 @@ impl DaemonState {
         Ok(event)
     }
 
-    /// Persists pointer acceleration profile atomically and broadcasts the change.
     pub fn set_pointer_accel(
         &mut self,
         profile: PointerAccelProfile,
@@ -200,7 +188,6 @@ impl DaemonState {
         Ok(event)
     }
 
-    /// Persists notification mode (`Normal` / `DoNotDisturb`) atomically and broadcasts the change.
     pub fn set_notification_mode(
         &mut self,
         mode: NotificationMode,
@@ -215,7 +202,6 @@ impl DaemonState {
         Ok(event)
     }
 
-    /// Persists manual Caffeine mode atomically and broadcasts the change.
     pub fn set_caffeine_mode(&mut self, mode: CaffeineMode) -> Result<IpcEvent, DaemonError> {
         self.active.caffeine_mode = mode;
         self.bump_and_persist()?;
@@ -227,7 +213,6 @@ impl DaemonState {
         Ok(event)
     }
 
-    /// Updates `BarStyle` (`FloatingIslands`, `FullGlass`, `MinimalPill`), persists, and broadcasts.
     pub fn set_bar_style(&mut self, style: BarStyle) -> Result<IpcEvent, DaemonError> {
         self.active.bar_style = style;
         self.bump_and_persist()?;
@@ -242,7 +227,6 @@ impl DaemonState {
         Ok(event)
     }
 
-    /// Updates `BarPosition` (`Top`, `Left`, `Right`), persists, and broadcasts.
     pub fn set_bar_position(&mut self, position: BarPosition) -> Result<IpcEvent, DaemonError> {
         self.active.bar_position = position;
         self.bump_and_persist()?;
@@ -257,7 +241,6 @@ impl DaemonState {
         Ok(event)
     }
 
-    /// Persists the active UI localization language atomically and broadcasts the change.
     pub fn set_ui_language(&mut self, language: UiLanguage) -> Result<IpcEvent, DaemonError> {
         self.active.ui_language = language;
         self.bump_and_persist()?;

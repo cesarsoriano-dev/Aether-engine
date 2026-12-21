@@ -4,7 +4,6 @@ import QtQuick
 import QtQuick.Shapes
 import "../bridge"
 
-// Lightweight GPU-friendly circular vector gauge using QtQuick.Shapes (0 FPS at rest).
 Item {
     id: gauge
 
@@ -32,7 +31,6 @@ Item {
             anchors.fill: parent
             preferredRendererType: Shape.CurveRenderer
 
-            // Subtle background track ring.
             ShapePath {
                 fillColor: "transparent"
                 strokeColor: Qt.rgba(AetherBridge.outline.r, AetherBridge.outline.g, AetherBridge.outline.b, 0.35)
@@ -49,7 +47,6 @@ Item {
                 }
             }
 
-            // Active progress arc.
             ShapePath {
                 fillColor: "transparent"
                 strokeColor: gauge.accentColor

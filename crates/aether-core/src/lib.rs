@@ -1,5 +1,3 @@
-//! `aether-core` — Pure deterministic color, media, and POSIX atomic storage engine.
-
 pub mod app_integrations;
 pub mod color;
 pub mod desktop_widgets;

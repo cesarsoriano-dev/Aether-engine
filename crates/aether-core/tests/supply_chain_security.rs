@@ -1,6 +1,3 @@
-//! Security tests verifying malicious community theme packages (Zip-Slip, symlinks,
-//! Zip-Bomb, bad SHA-256) are blocked BEFORE touching disk, plus rollback recovery.
-
 use std::fs;
 use std::io::Cursor;
 

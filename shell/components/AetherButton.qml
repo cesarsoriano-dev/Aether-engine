@@ -4,8 +4,6 @@ import QtQuick
 import QtQuick.Layouts
 import "../bridge"
 
-// Adaptive dark glassmorphism button (zero native white Qt6 controls).
-// Variants: "primary", "secondary", "ghost", "danger".
 Rectangle {
     id: btn
 

@@ -1,5 +1,3 @@
-//! Perceptual color engine: OKLCH quantization, Material 3 tokens, and APCA contrast verification.
-
 use aether_protocol::{
     ACCENT_SLOT_COUNT, AccentMode, HexColor, MAX_PALETTE_ACCENTS, PaletteHarmony, PaletteOverrides,
     ThemeMode,
@@ -9,13 +7,10 @@ use serde::{Deserialize, Serialize};
 use crate::error::CoreError;
 use crate::media::{Dimensions, RgbImage, resize_rgb_simd};
 
-/// Subsampled grid side used for fast dominant-color quantization.
 pub const COLOR_SAMPLE_SIDE: u32 = 128;
 
-/// Minimum absolute APCA lightness contrast (`|Lc|`) required for base editor/UI text.
 pub const MIN_APCA_BASE_TEXT: f64 = 75.0;
 
-/// Minimum absolute APCA lightness contrast (`|Lc|`) required for syntax highlighting tokens.
 pub const MIN_APCA_SYNTAX_TOKEN: f64 = 60.0;
 
 const DARK_SURFACE_LIGHTNESS: f64 = 0.17;
@@ -29,7 +24,6 @@ const ACCENT_CHROMA_MAX: f64 = 0.16;
 const SYNTAX_CHROMA_TARGET: f64 = 0.13;
 const BINARY_SEARCH_ITERATIONS: usize = 20;
 
-// APCA W3 0.0.98G-4g perceptual contrast constants.
 const APCA_SRGB_EXP: f64 = 2.4;
 const APCA_COEFF_R: f64 = 0.212_672_9;
 const APCA_COEFF_G: f64 = 0.715_152_2;
@@ -46,7 +40,6 @@ const APCA_SCALE_WOB: f64 = 1.14;
 const APCA_LO_CLIP: f64 = 0.1;
 const APCA_LO_OFFSET: f64 = 0.027;
 
-/// Immutable 8-bit sRGB color value object.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct RgbColor {
     pub red: u8,
@@ -55,19 +48,16 @@ pub struct RgbColor {
 }
 
 impl RgbColor {
-    /// Creates an sRGB color value object.
     #[must_use]
     pub const fn new(red: u8, green: u8, blue: u8) -> Self {
         Self { red, green, blue }
     }
 
-    /// Formats the color as a validated protocol `HexColor`.
     pub fn to_hex_color(self) -> Result<HexColor, CoreError> {
         let formatted = format!("#{:02x}{:02x}{:02x}", self.red, self.green, self.blue);
         Ok(HexColor::new(formatted)?)
     }
 
-    /// Converts this sRGB color into perceptual OKLCH coordinates.
     #[must_use]
     pub fn to_oklch(self) -> OklchColor {
         let r = srgb_channel_to_linear(self.red);
@@ -89,7 +79,6 @@ impl RgbColor {
         OklchColor::new(lightness, chroma, hue_degrees)
     }
 
-    /// Converts perceptual OKLCH coordinates into gamut-clamped sRGB.
     #[must_use]
     pub fn from_oklch(color: OklchColor) -> Self {
         let hue_rad = color.hue_degrees.to_radians();
@@ -116,7 +105,6 @@ impl RgbColor {
     }
 }
 
-/// Perceptual color in cylindrical OKLCH space (`L in [0, 1]`, `C >= 0`, `H in [0, 360)`).
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct OklchColor {
     pub lightness: f64,
@@ -125,7 +113,6 @@ pub struct OklchColor {
 }
 
 impl OklchColor {
-    /// Creates a clamped, normalized OKLCH color value object.
     #[must_use]
     pub fn new(lightness: f64, chroma: f64, hue_degrees: f64) -> Self {
         Self {
@@ -135,7 +122,6 @@ impl OklchColor {
         }
     }
 
-    /// Returns a new color rotated along the hue circle.
     #[must_use]
     pub fn with_hue_shift(self, delta_degrees: f64) -> Self {
         Self::new(
@@ -146,12 +132,10 @@ impl OklchColor {
     }
 }
 
-/// Signed APCA lightness contrast value (`Lc`, roughly `-108..=106`).
 #[derive(Debug, Clone, Copy, PartialEq, PartialOrd, Serialize, Deserialize)]
 pub struct ApcaContrast(f64);
 
 impl ApcaContrast {
-    /// Calculates APCA W3 lightness contrast between foreground text and background colors.
     #[must_use]
     pub fn calculate(text: RgbColor, background: RgbColor) -> Self {
         let y_txt = soft_clamp_luminance(apca_luminance(text));
@@ -180,32 +164,27 @@ impl ApcaContrast {
         Self(raw_contrast)
     }
 
-    /// Returns the signed APCA `Lc` value.
     #[must_use]
     pub const fn lc(self) -> f64 {
         self.0
     }
 
-    /// Returns the absolute APCA `|Lc|` contrast magnitude.
     #[must_use]
     pub fn abs_lc(self) -> f64 {
         self.0.abs()
     }
 
-    /// Checks whether contrast satisfies the base text requirement (`|Lc| >= 75`).
     #[must_use]
     pub fn meets_base_text_threshold(self) -> bool {
         self.abs_lc() >= MIN_APCA_BASE_TEXT
     }
 
-    /// Checks whether contrast satisfies the syntax token requirement (`|Lc| >= 60`).
     #[must_use]
     pub fn meets_syntax_threshold(self) -> bool {
         self.abs_lc() >= MIN_APCA_SYNTAX_TOKEN
     }
 }
 
-/// Harmonic 12-slot accent projection derived in OKLCH space with APCA-verified text slots.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct HarmonicAccentSlots {
     pub accents: Vec<HexColor>,
@@ -215,8 +194,6 @@ pub struct HarmonicAccentSlots {
     pub accent_mode: AccentMode,
 }
 
-/// Material 3 UI surface and multicolor accent tokens derived from a wallpaper seed
-/// or declarative `palette_overrides`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct MaterialTokens {
     pub primary: HexColor,
@@ -239,7 +216,6 @@ pub struct MaterialTokens {
     pub accent_mode: AccentMode,
 }
 
-/// Syntax highlighting palette guaranteed to satisfy APCA legibility thresholds.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SyntaxPalette {
     pub background: HexColor,
@@ -252,7 +228,6 @@ pub struct SyntaxPalette {
     pub type_name: HexColor,
 }
 
-/// Complete theme palette output cached per BLAKE3 wallpaper hash.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ThemePalette {
     pub seed: OklchColor,
@@ -260,8 +235,6 @@ pub struct ThemePalette {
     pub syntax: SyntaxPalette,
 }
 
-/// Subsamples any RGB image to `128x128`, quantizes its dominant OKLCH seed,
-/// and derives APCA-verified Material 3 and syntax palettes.
 pub fn extract_palette_from_rgb(
     image: &RgbImage,
     mode: ThemeMode,
@@ -272,7 +245,6 @@ pub fn extract_palette_from_rgb(
     derive_palette_from_seed(seed, mode)
 }
 
-/// Derives Material 3 UI tokens and APCA-verified syntax colors from an OKLCH seed.
 pub fn derive_palette_from_seed(
     seed: OklchColor,
     mode: ThemeMode,
@@ -280,8 +252,6 @@ pub fn derive_palette_from_seed(
     derive_palette_with_overrides(seed, mode, None)
 }
 
-/// Derives Material 3 UI tokens (including hybrid `secondary` and `tertiary` accents)
-/// and APCA-verified syntax colors from an OKLCH seed plus optional `PaletteOverrides`.
 pub fn derive_palette_with_overrides(
     seed: OklchColor,
     mode: ThemeMode,
@@ -514,7 +484,6 @@ fn ensure_accent_apca(rgb: RgbColor, surface_rgb: RgbColor, mode: ThemeMode) -> 
     ensure_apca_contrast(rgb.to_oklch(), surface_rgb, MIN_APCA_SYNTAX_TOKEN, mode)
 }
 
-/// Projects `1..=12` raw accent colors into 12 harmonic OKLCH slots with APCA-verified text colors.
 pub fn build_harmonic_accent_slots(
     raw_accents: &[RgbColor],
     surface_rgb: RgbColor,
@@ -653,8 +622,6 @@ fn parse_hex_rgb(hex: &HexColor) -> Option<RgbColor> {
     Some(RgbColor::new(r, g, b))
 }
 
-/// Quantizes a `128x128` RGB sample into a single dominant OKLCH seed color,
-/// weighting pixels by perceptual chroma so vibrant accents drive the theme.
 #[must_use]
 pub fn quantize_dominant_oklch(sample: &RgbImage) -> OklchColor {
     let mut sum_l = 0.0;
@@ -685,8 +652,6 @@ pub fn quantize_dominant_oklch(sample: &RgbImage) -> OklchColor {
     OklchColor::new(avg_l, avg_c, avg_hue)
 }
 
-/// Adjusts lightness (and gently reduces chroma if needed) so the returned color
-/// satisfies `|Lc| >= min_lc` against `background`.
 #[must_use]
 pub fn ensure_apca_contrast(
     candidate: OklchColor,
@@ -702,7 +667,6 @@ pub fn ensure_apca_contrast(
         chroma *= 0.65;
     }
 
-    // Fallback to pure achromatic extreme when chroma cannot reach target contrast.
     match mode {
         ThemeMode::Dark => RgbColor::new(255, 255, 255),
         ThemeMode::Light => RgbColor::new(0, 0, 0),

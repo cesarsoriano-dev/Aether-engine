@@ -3,7 +3,6 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import "../bridge"
 
-// Adaptive dark glassmorphism toggle switch with luminous primary fill (0 FPS at rest).
 Item {
     id: sw
 

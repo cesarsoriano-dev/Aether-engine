@@ -1,5 +1,3 @@
-//! Socket hardening, `SO_PEERCRED` peer verification, bounded 64 KiB NDJSON loop, and background publishers.
-
 use std::fs;
 use std::os::unix::fs::{MetadataExt, PermissionsExt};
 use std::path::{Path, PathBuf};

@@ -12,8 +12,6 @@ import Quickshell.Widgets
 import "bridge"
 import "components"
 
-// Prototype-grade Adaptive Glassmorphism App Launcher (`Super + Space`, hybrid + monochrome).
-// Lazy-mounted via Loader in shell.qml; consumes 0 FPS / 0 MB when closed.
 PanelWindow {
     id: launcherWindow
 
@@ -23,7 +21,6 @@ PanelWindow {
     property string activeCategory: "all"
     property int selectedIndex: 0
     property bool entered: false
-    // Focus zones for Hyprland/Niri Shift navigation: "search" | "categories" | "grid"
     property string focusZone: "search"
 
     readonly property int gridColumns: 4
@@ -408,7 +405,6 @@ PanelWindow {
         }
     }
 
-    // Translucent backdrop dismissing launcher on outside click.
     Rectangle {
         id: launcherBackdrop
         anchors.fill: parent
@@ -475,7 +471,6 @@ PanelWindow {
             onClicked: launcherWindow.closeLauncher()
         }
 
-        // Static SDF luminous modal halo (0 FPS idle).
         RectangularShadow {
             anchors.fill: modalCard
             radius: Math.max(18, AetherBridge.geometryRounding + 2)
@@ -489,7 +484,6 @@ PanelWindow {
             }
         }
 
-        // Centered Prototype-Grade Adaptive Glassmorphism Modal.
         Item {
             id: modalCard
             anchors.centerIn: parent
@@ -505,7 +499,6 @@ PanelWindow {
                 NumberAnimation { duration: AetherBridge.effectiveMotionMs; easing.type: Easing.OutCubic }
             }
 
-            // Luminous diagonal adaptive outer rim (primary -> secondary -> tertiary/transparent).
             Rectangle {
                 anchors.fill: parent
                 radius: Math.max(18, AetherBridge.geometryRounding + 2)
@@ -535,7 +528,6 @@ PanelWindow {
                 color: "transparent"
                 contentUnderBorder: true
 
-                // Deep dark translucent obsidian glass backdrop.
                 Rectangle {
                     anchors.fill: parent
                     gradient: Gradient {
@@ -560,7 +552,6 @@ PanelWindow {
                     }
                 }
 
-                // Specular 1px top crystal highlight (#ffffff at 15%).
                 Rectangle {
                     anchors.left: parent.left
                     anchors.right: parent.right
@@ -581,14 +572,10 @@ PanelWindow {
                     anchors.margins: 18
                     spacing: 14
 
-                    // =========================================================
-                    // 1. TOP HEADER: A-Glass Box + Title/Subtitle | Pill Search | Super+Space + Min + Close
-                    // =========================================================
                     RowLayout {
                         Layout.fillWidth: true
                         spacing: 14
 
-                        // Stylized 'A' glass badge with gradient rim.
                         Item {
                             implicitWidth: 42
                             implicitHeight: 42
@@ -651,7 +638,6 @@ PanelWindow {
 
                         Item { Layout.preferredWidth: 10 }
 
-                        // Center dark pill search bar.
                         AetherSearchField {
                             id: searchField
                             Layout.fillWidth: true
@@ -672,7 +658,6 @@ PanelWindow {
                             }
                         }
 
-                        // Right shortcut pill badge (`Super + Space`).
                         Rectangle {
                             implicitWidth: shortcutRow.implicitWidth + 20
                             implicitHeight: 30
@@ -701,7 +686,6 @@ PanelWindow {
                             }
                         }
 
-                        // Minimize button (−)
                         Rectangle {
                             implicitWidth: 30
                             implicitHeight: 30
@@ -726,7 +710,6 @@ PanelWindow {
                             }
                         }
 
-                        // Close button (×)
                         Rectangle {
                             implicitWidth: 30
                             implicitHeight: 30
@@ -752,15 +735,11 @@ PanelWindow {
                         }
                     }
 
-                    // =========================================================
-                    // 2. BODY: Left Sidebar (Categories + Fetch Mascot Card) + 4-Col Grid
-                    // =========================================================
                     RowLayout {
                         Layout.fillWidth: true
                         Layout.fillHeight: true
                         spacing: 14
 
-                        // Left Sidebar Column (Categories + Lower-Left Fetch Mascot Card).
                         ColumnLayout {
                             id: sidebarColumn
                             Layout.preferredWidth: 230
@@ -770,7 +749,6 @@ PanelWindow {
                             Layout.fillHeight: true
                             spacing: 10
 
-                            // Categories Glass Panel.
                             ClippingRectangle {
                                 Layout.fillWidth: true
                                 Layout.fillHeight: true
@@ -822,7 +800,6 @@ PanelWindow {
                                                 radius: 10
                                                 color: "transparent"
 
-                                                // Active horizontal glass gradient (harmonic category accent -> transparent).
                                                 Rectangle {
                                                     anchors.fill: parent
                                                     radius: 10
@@ -845,7 +822,6 @@ PanelWindow {
                                                     }
                                                 }
 
-                                                // Crisp 3px vertical left indicator bar on active category.
                                                 Rectangle {
                                                     anchors.left: parent.left
                                                     anchors.verticalCenter: parent.verticalCenter
@@ -884,7 +860,6 @@ PanelWindow {
                                                         elide: Text.ElideRight
                                                     }
 
-                                                    // Circular dark count pill on right.
                                                     Rectangle {
                                                         implicitWidth: Math.max(24, countLabel.implicitWidth + 10)
                                                         implicitHeight: 19
@@ -924,7 +899,6 @@ PanelWindow {
                                 }
                             }
 
-                            // Lower-Left dark_glass Fetch Mascot Card (below "Otros", ~88% centered resolvedFetchAsset).
                             Item {
                                 id: launcherMascotCard
                                 Layout.fillWidth: true
@@ -955,7 +929,6 @@ PanelWindow {
                                     }
                                 }
 
-                                // 1px diagonal outer rim (primary -> borderEndAccent -> transparent).
                                 Rectangle {
                                     anchors.fill: parent
                                     radius: 16
@@ -991,7 +964,6 @@ PanelWindow {
                                     )
                                     contentUnderBorder: true
 
-                                    // 1px top crystal specular highlight (#ffffff at 15%).
                                     Rectangle {
                                         anchors.left: parent.left
                                         anchors.right: parent.right
@@ -1002,7 +974,6 @@ PanelWindow {
                                         color: Qt.rgba(1.0, 1.0, 1.0, 0.15)
                                     }
 
-                                    // Centered soft radial glow mixing primary & secondary.
                                     Shape {
                                         id: launcherAura
                                         width: Math.min(parent.width, parent.height) * 1.15
@@ -1045,7 +1016,6 @@ PanelWindow {
                                         }
                                     }
 
-                                    // Centered terminal fetch avatar (~88% of card, PreserveAspectFit).
                                     AnimatedImage {
                                         id: launcherFetchImage
                                         anchors.fill: parent
@@ -1067,7 +1037,6 @@ PanelWindow {
                             }
                         }
 
-                        // 4-Column Application Grid.
                         Item {
                             id: gridContainer
                             Layout.fillWidth: true
@@ -1124,7 +1093,6 @@ PanelWindow {
                                     width: appGrid.cellWidth
                                     height: appGrid.cellHeight
 
-                                    // Soft glow behind focused app card (0 FPS static SDF).
                                     RectangularShadow {
                                         visible: tileWrapper.isSelected
                                         anchors.fill: appCardOuter
@@ -1140,7 +1108,6 @@ PanelWindow {
                                         anchors.fill: parent
                                         anchors.margins: 6
 
-                                        // Adaptive outer border: luminous 2px hybrid/mono gradient when selected, subtle 1px rim otherwise.
                                         Rectangle {
                                             anchors.fill: parent
                                             radius: 16
@@ -1167,7 +1134,6 @@ PanelWindow {
                                             color: "transparent"
                                             contentUnderBorder: true
 
-                                            // Dark translucent glass card fill with subtle active theme wash.
                                             Rectangle {
                                                 anchors.fill: parent
                                                 gradient: Gradient {
@@ -1199,7 +1165,6 @@ PanelWindow {
                                                 }
                                             }
 
-                                            // Top 1px specular glass sheen.
                                             Rectangle {
                                                 anchors.left: parent.left
                                                 anchors.right: parent.right
@@ -1210,7 +1175,6 @@ PanelWindow {
                                                 color: Qt.rgba(1.0, 1.0, 1.0, tileWrapper.isSelected ? 0.24 : 0.14)
                                             }
 
-                                            // Top-Left "Destacado ★" pill badge on selected card.
                                             Rectangle {
                                                 visible: tileWrapper.isSelected
                                                 anchors.top: parent.top
@@ -1244,7 +1208,6 @@ PanelWindow {
                                                 }
                                             }
 
-                                            // Top-Right favorite star toggle (☆ / ★).
                                             Rectangle {
                                                 anchors.top: parent.top
                                                 anchors.right: parent.right
@@ -1285,7 +1248,6 @@ PanelWindow {
                                                 anchors.bottomMargin: 10
                                                 spacing: 6
 
-                                                // Centered app icon.
                                                 Item {
                                                     Layout.alignment: Qt.AlignHCenter
                                                     Layout.topMargin: 6
@@ -1320,7 +1282,6 @@ PanelWindow {
 
                                                 Item { Layout.fillHeight: true }
 
-                                                // Bold app name.
                                                 Text {
                                                     Layout.fillWidth: true
                                                     text: tileWrapper.modelData && tileWrapper.modelData.name
@@ -1332,7 +1293,6 @@ PanelWindow {
                                                     elide: Text.ElideRight
                                                 }
 
-                                                // Description (1-line truncated) + circular chevron '>' button.
                                                 RowLayout {
                                                     Layout.fillWidth: true
                                                     spacing: 6
@@ -1397,14 +1357,10 @@ PanelWindow {
                         }
                     }
 
-                    // =========================================================
-                    // 3. BOTTOM DETAIL & EXECUTION FOOTER BAR
-                    // =========================================================
                     Item {
                         Layout.fillWidth: true
                         implicitHeight: 68
 
-                        // Outer diagonal rim gradient.
                         Rectangle {
                             anchors.fill: parent
                             radius: 16
@@ -1429,7 +1385,6 @@ PanelWindow {
                             )
                             contentUnderBorder: true
 
-                            // Top 1px crystal reflection.
                             Rectangle {
                                 anchors.left: parent.left
                                 anchors.right: parent.right
@@ -1446,7 +1401,6 @@ PanelWindow {
                                 anchors.rightMargin: 14
                                 spacing: 14
 
-                                // Selected app icon.
                                 Item {
                                     implicitWidth: 42
                                     implicitHeight: 42
@@ -1500,7 +1454,6 @@ PanelWindow {
                                             Layout.maximumWidth: 280
                                         }
 
-                                        // Category pill chip (e.g. Utilidades).
                                         Rectangle {
                                             visible: launcherWindow.selectedEntryCategoryLabel.length > 0
                                             implicitWidth: catChipText.implicitWidth + 16
@@ -1546,7 +1499,6 @@ PanelWindow {
                                     }
                                 }
 
-                                // Luminous gradient pill "▶ Ejecutar" button.
                                 Item {
                                     implicitWidth: launchBtnRow.implicitWidth + 34
                                     implicitHeight: 38
@@ -1577,7 +1529,6 @@ PanelWindow {
                                             }
                                         }
 
-                                        // Top 1px pill specular highlight.
                                         Rectangle {
                                             anchors.left: parent.left
                                             anchors.right: parent.right

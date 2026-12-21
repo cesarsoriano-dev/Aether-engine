@@ -8,7 +8,6 @@ import Quickshell.Widgets
 import "../bridge"
 import "../components"
 
-// Lazy-loaded Glassmorphism Wallpaper Gallery Popover showing cached BLAKE3 .webp thumbnails.
 PopupWindow {
     id: pickerPopup
 

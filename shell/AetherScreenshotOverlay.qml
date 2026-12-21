@@ -11,10 +11,6 @@ import Quickshell.Widgets
 import "bridge"
 import "components"
 
-// 100% Native Screenshot & Annotation Studio (Zero slurp, Zero satty, 0 MB / 0 FPS when closed).
-// Mounted strictly under Loader { active: AetherBridge.screenshotSessionActive } in shell.qml.
-// Supports both `region_editor` (frozen full-screen crop + vector/pixelate annotations) and
-// `full_screen_preview` (non-intrusive bottom-right Glassmorphism preview card).
 PanelWindow {
     id: studioWindow
 
@@ -25,7 +21,6 @@ PanelWindow {
     readonly property real scaleX: AetherBridge.screenshotImageWidth / Math.max(1, studioWindow.width)
     readonly property real scaleY: AetherBridge.screenshotImageHeight / Math.max(1, studioWindow.height)
 
-    // Logical selection rectangle in overlay coordinates.
     property bool hasSelection: false
     property real selX: 0
     property real selY: 0
@@ -40,12 +35,10 @@ PanelWindow {
         return s.length === 7 && s.charAt(0) === "#" ? s : "#7aa2f7"
     }
 
-    // Active tool: "select" | "arrow" | "rectangle" | "freehand" | "pixelate"
     property string activeTool: "select"
     property string activeColorHex: toHexRgb(AetherBridge.accentColor)
     property int strokeWidthPx: 4
 
-    // Confirmed annotations + live in-progress annotation (stored in logical coords, converted on commit).
     property var annotations: []
     property var draftAnnotation: null
 
@@ -214,7 +207,6 @@ PanelWindow {
     WlrLayershell.namespace: "aether:screenshot"
     color: "transparent"
 
-    // In FullScreenPreview, mask keeps the rest of the desktop clickable; in RegionEditor capture full screen.
     mask: studioWindow.isPreviewMode ? previewMask : null
 
     Region {
@@ -281,15 +273,11 @@ PanelWindow {
             }
         }
 
-        // =====================================================================
-        // MODE 1: FULL-SCREEN FROZEN REGION EDITOR + ANNOTATIONS
-        // =====================================================================
         Item {
             id: regionEditorLayer
             anchors.fill: parent
             visible: !studioWindow.isPreviewMode
 
-            // Frozen 1:1 captured screenshot background.
             Image {
                 anchors.fill: parent
                 source: studioWindow.imageFileUrl
@@ -298,7 +286,6 @@ PanelWindow {
                 fillMode: Image.Stretch
             }
 
-            // Dimmed veil around the selection (4 crisp strips leaving crop 100% clear).
             Rectangle {
                 visible: !studioWindow.hasSelection
                 anchors.fill: parent
@@ -328,7 +315,6 @@ PanelWindow {
                 color: Qt.rgba(0, 0, 0, 0.48)
             }
 
-            // Center drag instruction pill before first selection.
             AetherGlassCard {
                 visible: !studioWindow.hasSelection
                 anchors.centerIn: parent
@@ -352,7 +338,6 @@ PanelWindow {
                 }
             }
 
-            // Live GPU vector/mosaic preview layer for committed + in-progress annotations.
             Item {
                 id: annotationsLayer
                 anchors.fill: parent
@@ -363,7 +348,6 @@ PanelWindow {
                     required property var opData
                     anchors.fill: parent
 
-                    // Pixelate preview: subtle translucent mosaic grid.
                     Rectangle {
                         visible: annItem.opData && annItem.opData.kind === "pixelate"
                         x: annItem.opData ? Number(annItem.opData.x || 0) : 0
@@ -375,7 +359,6 @@ PanelWindow {
                         border.color: AetherBridge.primary
                     }
 
-                    // Rectangle preview.
                     Rectangle {
                         visible: annItem.opData && annItem.opData.kind === "rectangle"
                         x: annItem.opData ? Number(annItem.opData.x || 0) : 0
@@ -387,7 +370,6 @@ PanelWindow {
                         border.color: annItem.opData && annItem.opData.color ? annItem.opData.color : AetherBridge.primary
                     }
 
-                    // Arrow & Freehand preview via GPU Shape + PathSvg.
                     Shape {
                         visible: annItem.opData && (annItem.opData.kind === "arrow" || annItem.opData.kind === "freehand")
                         anchors.fill: parent
@@ -435,7 +417,6 @@ PanelWindow {
                 }
             }
 
-            // Primary canvas pointer handler: draws initial selection OR draws active annotation tool.
             MouseArea {
                 id: canvasMouse
                 anchors.fill: parent
@@ -564,7 +545,6 @@ PanelWindow {
                 }
             }
 
-            // Selection border + 4 corner + 4 edge resize handles + live `W × H px` badge.
             Item {
                 id: selectionChrome
                 visible: studioWindow.hasSelection && studioWindow.selW >= 4 && studioWindow.selH >= 4
@@ -581,7 +561,6 @@ PanelWindow {
                     border.color: AetherBridge.primary
                 }
 
-                // Live physical dimensions pill (`W × H px`).
                 Rectangle {
                     anchors.left: parent.left
                     anchors.bottom: parent.top
@@ -604,7 +583,6 @@ PanelWindow {
                     }
                 }
 
-                // Reusable resize handle component (4 corners + 4 edge midpoints).
                 component ResizeHandle: Rectangle {
                     id: handle
                     required property string edgeKey
@@ -674,7 +652,6 @@ PanelWindow {
                 ResizeHandle { edgeKey: "e"; x: parent.width - 5; y: parent.height / 2 - 5 }
             }
 
-            // Contextual floating Glassmorphism toolbar anchored below (or above) selection.
             AetherGlassCard {
                 id: floatingToolbar
                 visible: studioWindow.hasSelection && studioWindow.selW >= 16 && studioWindow.selH >= 16
@@ -745,7 +722,6 @@ PanelWindow {
                         Controls.ToolTip.text: tBtn.tipText
                     }
 
-                    // Group 1: Annotation Tools
                     ToolIconBtn {
                         iconGlyph: "\uf245"
                         tipText: AetherI18n.t("shot_tool_select")
@@ -779,7 +755,6 @@ PanelWindow {
 
                     Rectangle { implicitWidth: 1; implicitHeight: 18; color: AetherBridge.outline }
 
-                    // 4-Color Swatches (1st is always active theme primary)
                     Repeater {
                         model: studioWindow.paletteHexes
 
@@ -812,7 +787,6 @@ PanelWindow {
 
                     Rectangle { implicitWidth: 1; implicitHeight: 18; color: AetherBridge.outline }
 
-                    // Group 2: Export Actions
                     AetherButton {
                         icon: "\uf0c5"
                         text: AetherI18n.t("shot_copy")
@@ -841,9 +815,6 @@ PanelWindow {
             }
         }
 
-        // =====================================================================
-        // MODE 2: NON-INTRUSIVE BOTTOM-RIGHT FULL-SCREEN PREVIEW CARD
-        // =====================================================================
         AetherGlassCard {
             id: previewCard
             visible: studioWindow.isPreviewMode

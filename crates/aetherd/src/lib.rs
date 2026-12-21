@@ -1,5 +1,3 @@
-//! `aetherd` library surface for clean integration testing.
-
 pub mod audio_visualizer;
 pub mod cursor_runtime;
 pub mod details;

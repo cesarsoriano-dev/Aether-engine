@@ -1,6 +1,3 @@
-//! Long-TTL (`>= 30 min`) Open-Meteo weather pipeline with IP auto-geolocate fallback,
-//! explicit `WeatherFetchState` lifecycle (never hangs in "Loading..."), and zero heavy HTTP crates.
-
 use std::process::Stdio;
 use std::time::Duration;
 
@@ -8,7 +5,6 @@ use aether_protocol::{WeatherFetchState, WeatherForecastDay, WeatherLocation, We
 use serde_json::Value;
 use tokio::process::Command;
 
-/// Minimum cache refresh interval (`30 minutes`) to preserve Zero-Idle efficiency.
 pub const WEATHER_CACHE_TTL: Duration = Duration::from_secs(30 * 60);
 
 const GEO_TIMEOUT_SECS: &str = "4";
@@ -16,7 +12,6 @@ const FORECAST_TIMEOUT_SECS: &str = "5";
 const USER_AGENT: &str = "AetherEngine/2.1";
 const MAX_FORECAST_DAYS: usize = 3;
 
-/// Resolved geographic coordinates and display label for an Open-Meteo forecast query.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ResolvedCoordinates {
     pub latitude: f64,
@@ -24,9 +19,6 @@ pub struct ResolvedCoordinates {
     pub label: String,
 }
 
-/// Fetches the current weather + 3-day forecast using Open-Meteo (zero API keys).
-/// Resolves `"auto"` or missing location via IP geolocation (`ipwho.is` -> `ipapi.co`),
-/// and always terminates cleanly in `Ready` or `Unavailable` (never stalls in `Loading`).
 pub async fn fetch_weather_state(location: Option<&WeatherLocation>) -> WeatherFetchState {
     let coords = match resolve_coordinates(location).await {
         Ok(resolved) => resolved,
@@ -135,7 +127,6 @@ async fn curl_get_json(url: &str, timeout_secs: &str) -> Result<String, String> 
     String::from_utf8(output.stdout).map_err(|_| "invalid_utf8_response".to_owned())
 }
 
-/// Pure parser for `https://ipwho.is/` geolocation JSON.
 #[must_use]
 pub fn parse_ipwhois_json(body: &str) -> Option<ResolvedCoordinates> {
     let root: Value = serde_json::from_str(body).ok()?;
@@ -166,7 +157,6 @@ pub fn parse_ipwhois_json(body: &str) -> Option<ResolvedCoordinates> {
     })
 }
 
-/// Pure parser for `https://ipapi.co/json/` fallback geolocation JSON.
 #[must_use]
 pub fn parse_ipapi_json(body: &str) -> Option<ResolvedCoordinates> {
     let root: Value = serde_json::from_str(body).ok()?;
@@ -194,7 +184,6 @@ pub fn parse_ipapi_json(body: &str) -> Option<ResolvedCoordinates> {
     })
 }
 
-/// Pure parser for Open-Meteo geocoding search JSON.
 #[must_use]
 pub fn parse_open_meteo_geocode_json(
     fallback_label: &str,
@@ -226,7 +215,6 @@ pub fn parse_open_meteo_geocode_json(
     })
 }
 
-/// Pure parser transforming Open-Meteo forecast JSON into a compact `WeatherSnapshot`.
 #[must_use]
 pub fn parse_open_meteo_json(location_label: &str, body: &str) -> Option<WeatherSnapshot> {
     let root: Value = serde_json::from_str(body).ok()?;
@@ -292,7 +280,6 @@ pub fn parse_open_meteo_json(location_label: &str, body: &str) -> Option<Weather
     })
 }
 
-/// Maps WMO weather interpretation codes (`0..=99`) to concise display labels.
 #[must_use]
 pub const fn describe_wmo_code(code: u16) -> &'static str {
     match code {
@@ -313,7 +300,6 @@ fn parse_rounded_i16(value: &Value) -> Option<i16> {
     if let Some(num) = value.as_f64() {
         let rounded = num.round();
         if (f64::from(i16::MIN)..=f64::from(i16::MAX)).contains(&rounded) {
-            // Safe bounded conversion via string formatting (zero lossy `as` cast).
             return format!("{rounded:.0}").parse::<i16>().ok();
         }
         return None;

@@ -1,5 +1,3 @@
-//! Daemon state store, bounded subscriber fan-out, and atomic `active_state.json` persistence.
-
 mod compositor;
 mod overlays;
 mod productivity;
@@ -32,14 +30,12 @@ use crate::settings_runtime::{
 pub use theme_assets::resolve_theme_root;
 use theme_assets::{default_active_state, load_persisted_state, refresh_theme_metadata};
 
-/// Bounded per-client queue capacity preventing slow subscribers from stalling `aetherd`.
 pub const CLIENT_CHANNEL_CAPACITY: usize = 64;
 
 const DEFAULT_THEME_ID: &str = "evergreen";
 const DEFAULT_ACCENT_HEX: &str = "#4c9a6e";
 const FALLBACK_MONITOR_NAME: &str = "DP-1";
 
-/// Authoritative in-memory daemon state synchronized atomically to `$XDG_STATE_HOME`.
 pub struct DaemonState {
     active: ActiveState,
     xdg: XdgPaths,
@@ -56,7 +52,6 @@ pub struct DaemonState {
     subscribers: Vec<mpsc::Sender<String>>,
 }
 
-/// Last-known-good and freshly applied monitor rules awaiting explicit user confirmation.
 #[derive(Debug, Clone, PartialEq)]
 pub struct PendingMonitorConfig {
     pub previous: MonitorRule,
@@ -64,8 +59,6 @@ pub struct PendingMonitorConfig {
 }
 
 impl DaemonState {
-    /// Registers a pending monitor configuration and returns its unique confirmation token.
-    /// Re-applying the same monitor while pending preserves the original last-known-good rule.
     pub fn begin_monitor_confirmation(&mut self, mut pending: PendingMonitorConfig) -> u64 {
         if let Some((_, existing)) = self.pending_monitor.take() {
             if existing.applied.monitor == pending.applied.monitor {
@@ -78,7 +71,6 @@ impl DaemonState {
         token
     }
 
-    /// Returns the monitor whose configuration currently awaits confirmation, if any.
     #[must_use]
     pub fn pending_monitor_name(&self) -> Option<&MonitorName> {
         self.pending_monitor
@@ -86,18 +78,15 @@ impl DaemonState {
             .map(|(_, pending)| &pending.applied.monitor)
     }
 
-    /// Returns the confirmation token of the active pending configuration, if any.
     #[must_use]
     pub fn pending_monitor_token(&self) -> Option<u64> {
         self.pending_monitor.as_ref().map(|(token, _)| *token)
     }
 
-    /// Takes the pending configuration unconditionally (explicit confirm / revert).
     pub fn take_pending_monitor(&mut self) -> Option<PendingMonitorConfig> {
         self.pending_monitor.take().map(|(_, pending)| pending)
     }
 
-    /// Takes the pending configuration only if `token` still owns it (countdown expiry).
     pub fn take_pending_monitor_if_current(&mut self, token: u64) -> Option<PendingMonitorConfig> {
         match self.pending_monitor_token() {
             Some(current) if current == token => self.take_pending_monitor(),
@@ -105,13 +94,11 @@ impl DaemonState {
         }
     }
 
-    /// Broadcasts a non-persisted event tagged with the current state revision.
     pub fn broadcast_ephemeral(&mut self, payload: IpcEventPayload) {
         let event = IpcEvent::new(self.active.state_revision, payload);
         self.broadcast(&event);
     }
 
-    /// Returns the user configuration home (`$XDG_CONFIG_HOME`).
     #[must_use]
     pub fn config_home_dir(&self) -> &Path {
         &self.config_home
@@ -119,8 +106,6 @@ impl DaemonState {
 }
 
 impl DaemonState {
-    /// Hydrates state from `active_state.json` if valid, discovers active theme wallpapers,
-    /// inspects app symlink integrations, and falls back to clean defaults.
     pub fn load_or_default(
         xdg: XdgPaths,
         themes_root: PathBuf,
@@ -178,14 +163,12 @@ impl DaemonState {
         })
     }
 
-    /// Registers a new IPC client subscriber with a bounded channel and returns both ends.
     pub fn subscribe(&mut self) -> (mpsc::Sender<String>, mpsc::Receiver<String>) {
         let (tx, rx) = mpsc::channel(CLIENT_CHANNEL_CAPACITY);
         self.subscribers.push(tx.clone());
         (tx, rx)
     }
 
-    /// Builds a `FullStateSnapshot` event after refreshing on-demand serial port status.
     pub fn snapshot_event(&mut self) -> IpcEvent {
         self.active.serial_ports = detect_serial_ports_in(Path::new("/dev"));
         IpcEvent::new(
@@ -196,37 +179,31 @@ impl DaemonState {
         )
     }
 
-    /// Returns the current monotonic state revision.
     #[must_use]
     pub const fn state_revision(&self) -> u64 {
         self.active.state_revision
     }
 
-    /// Returns the currently active `ThemeId`.
     #[must_use]
     pub fn active_theme_id(&self) -> ThemeId {
         self.active.active_theme.clone()
     }
 
-    /// Returns a cloned copy of `XdgPaths` for background `spawn_blocking` warmup tasks.
     #[must_use]
     pub fn xdg_paths(&self) -> XdgPaths {
         self.xdg.clone()
     }
 
-    /// Returns the configured themes root directory.
     #[must_use]
     pub fn themes_root(&self) -> PathBuf {
         self.themes_root.clone()
     }
 
-    /// Returns true while at least one IPC client is subscribed.
     #[must_use]
     pub fn has_subscribers(&self) -> bool {
         !self.subscribers.is_empty()
     }
 
-    /// Returns the most recently sampled network RX rate in KiB/s.
     #[must_use]
     pub fn latest_metrics_rx_kib_s(&self) -> u32 {
         self.last_metrics
@@ -234,7 +211,6 @@ impl DaemonState {
             .map_or(0, |metrics| metrics.net_rx_kib_s)
     }
 
-    /// Returns the most recently sampled network TX rate in KiB/s.
     #[must_use]
     pub fn latest_metrics_tx_kib_s(&self) -> u32 {
         self.last_metrics
@@ -242,7 +218,6 @@ impl DaemonState {
             .map_or(0, |metrics| metrics.net_tx_kib_s)
     }
 
-    /// Samples current hardware metrics immediately for an explicit `GetSystemMetrics` request.
     pub fn sample_metrics_event(&mut self) -> IpcEvent {
         let metrics = self.metrics_collector.collect();
         self.last_metrics = Some(metrics);
@@ -252,8 +227,6 @@ impl DaemonState {
         )
     }
 
-    /// Samples metrics only when subscribers are attached and broadcasts ONLY on delta change
-    /// so Quickshell never repaints unchanged frames.
     pub fn broadcast_metrics_if_changed(&mut self) {
         if self.subscribers.is_empty() {
             return;
@@ -284,7 +257,6 @@ impl DaemonState {
         }
     }
 
-    /// Non-blocking fan-out to all active subscribers, pruning disconnected or saturated queues.
     pub fn broadcast(&mut self, event: &IpcEvent) {
         let Ok(encoded) = encode_ndjson(event) else {
             return;

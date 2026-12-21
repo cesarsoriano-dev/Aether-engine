@@ -1,6 +1,3 @@
-//! In-memory `minijinja` template compiler and atomic writer for Ghostty, GTK3/4,
-//! Neovim, Zed, Helix, VS Code, btop, and parameterized SVG icons.
-
 use aether_protocol::{ThemeId, ThemeMode};
 use minijinja::Environment;
 use serde::Serialize;
@@ -373,7 +370,6 @@ window#waybar {
 }
 "#;
 
-/// Serializable rendering context passed to all MiniJinja application templates.
 #[derive(Debug, Clone, Serialize)]
 pub struct TemplateContext {
     pub theme_id: String,
@@ -403,7 +399,6 @@ pub struct TemplateContext {
 }
 
 impl TemplateContext {
-    /// Builds a template rendering context from validated protocol and color types.
     #[must_use]
     pub fn from_palette(theme_id: &ThemeId, mode: ThemeMode, palette: &ThemePalette) -> Self {
         let mode_str = match mode {
@@ -478,7 +473,6 @@ impl TemplateContext {
         }
     }
 
-    /// Attaches the canonical absolute path of the active theme's `fetch.asset`.
     #[must_use]
     pub fn with_fetch_asset(mut self, asset: Option<&str>) -> Self {
         self.fetch_asset = asset.unwrap_or_default().to_owned();
@@ -486,7 +480,6 @@ impl TemplateContext {
     }
 }
 
-/// Complete set of in-memory rendered application themes, universal palettes, and SVG icons.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RenderedTemplates {
     pub ghostty_conf: String,
@@ -508,7 +501,6 @@ pub struct RenderedTemplates {
     pub waybar_aether_css: String,
 }
 
-/// Renders all application configuration templates and SVG icon templates purely in RAM.
 pub fn render_all_templates(context: &TemplateContext) -> Result<RenderedTemplates, CoreError> {
     let env = build_template_environment()?;
     Ok(RenderedTemplates {
@@ -532,7 +524,6 @@ pub fn render_all_templates(context: &TemplateContext) -> Result<RenderedTemplat
     })
 }
 
-/// Persists all rendered templates atomically into `$XDG_STATE_HOME/aether/generated/`.
 pub fn write_rendered_templates(
     xdg: &XdgPaths,
     rendered: &RenderedTemplates,

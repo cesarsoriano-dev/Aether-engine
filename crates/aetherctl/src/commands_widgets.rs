@@ -1,5 +1,3 @@
-//! Cursor, desktop widgets/pet, and external bar widget CLI commands.
-
 use aether_protocol::{
     CursorSize, CursorThemeName, CursorThemeSource, DesktopWidgetsConfig, EditModeState, HexColor,
     IpcCommand, IpcEventPayload, IpcRequest, PetAssetPath, PetAssetSource, PetMotionMode, WidgetId,

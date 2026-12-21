@@ -1,5 +1,3 @@
-//! Desktop widget catalog, free-placement layout presets, and root desktop widgets config.
-
 use std::fmt;
 use std::str::FromStr;
 
@@ -15,7 +13,6 @@ use super::widget_profiles::{
     default_disabled_widget,
 };
 
-/// Strongly typed catalog of all 10 native Rust-managed desktop widgets.
 #[derive(
     Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, JsonSchema,
 )]
@@ -34,7 +31,6 @@ pub enum WidgetKind {
 }
 
 impl WidgetKind {
-    /// Complete deterministic catalog order of all 10 native widgets.
     pub const ALL: [Self; 10] = [
         Self::Clock,
         Self::SystemHardware,
@@ -48,7 +44,6 @@ impl WidgetKind {
         Self::ThemePet,
     ];
 
-    /// Canonical snake_case identifier used across IPC and QML.
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
@@ -92,7 +87,6 @@ impl FromStr for WidgetKind {
     }
 }
 
-/// Explicit per-widget visibility on the desktop canvas (zero bare `bool` flags).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum WidgetVisibility {
@@ -102,13 +96,11 @@ pub enum WidgetVisibility {
 }
 
 impl WidgetVisibility {
-    /// Returns `true` when the widget should render on the desktop.
     #[must_use]
     pub const fn is_visible(self) -> bool {
         matches!(self, Self::Visible)
     }
 
-    /// Converts visibility into a [`WidgetToggle`].
     #[must_use]
     pub const fn as_toggle(self) -> WidgetToggle {
         match self {
@@ -118,7 +110,6 @@ impl WidgetVisibility {
     }
 }
 
-/// Explicit desktop widget interactive drag-and-drop edit mode state.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum EditModeState {
@@ -128,14 +119,12 @@ pub enum EditModeState {
 }
 
 impl EditModeState {
-    /// Returns `true` when widget drag-and-drop edit mode is active.
     #[must_use]
     pub const fn is_active(self) -> bool {
         matches!(self, Self::Active)
     }
 }
 
-/// One-click curated desktop widget layout presets.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum WidgetLayoutPreset {
@@ -147,7 +136,6 @@ pub enum WidgetLayoutPreset {
 }
 
 impl WidgetLayoutPreset {
-    /// Canonical snake_case preset identifier.
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
@@ -195,8 +183,6 @@ const fn default_placement_scale() -> u16 {
     WidgetPlacement::DEFAULT_SCALE_PERCENT
 }
 
-/// Validated resolution-independent placement for a desktop widget inside the safe area.
-/// Coordinates use permille integers (`0..=1000`) and scale percentage (`75..=175`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(try_from = "RawWidgetPlacement", into = "RawWidgetPlacement")]
 pub struct WidgetPlacement {
@@ -208,16 +194,11 @@ pub struct WidgetPlacement {
 }
 
 impl WidgetPlacement {
-    /// Maximum normalized coordinate inside the safe area (`1000` = 100%).
     pub const MAX_PERMILLE: u16 = 1000;
-    /// Minimum safe per-widget scale percentage.
     pub const MIN_SCALE_PERCENT: u16 = 75;
-    /// Maximum safe per-widget scale percentage.
     pub const MAX_SCALE_PERCENT: u16 = 175;
-    /// Standard default widget scale percentage.
     pub const DEFAULT_SCALE_PERCENT: u16 = 100;
 
-    /// Validates and constructs a [`WidgetPlacement`].
     pub const fn new(
         kind: WidgetKind,
         x_permille: u16,
@@ -270,7 +251,6 @@ impl From<WidgetPlacement> for RawWidgetPlacement {
     }
 }
 
-/// Default `AetherClassic` normalized placements for all 10 native desktop widgets.
 #[must_use]
 pub fn default_widget_placements() -> Vec<WidgetPlacement> {
     vec![
@@ -347,7 +327,6 @@ pub fn default_widget_placements() -> Vec<WidgetPlacement> {
     ]
 }
 
-/// Persisted configuration for all Rust-managed wallpaper desktop widgets.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct DesktopWidgetsConfig {

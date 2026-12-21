@@ -5,7 +5,6 @@ import QtQuick.Layouts
 import "../bridge"
 import "../components"
 
-// Section 5: Surgical Game Mode & Performance (lazy-loaded).
 ColumnLayout {
     id: gamingTab
 
@@ -165,7 +164,6 @@ ColumnLayout {
         }
     }
 
-    // Interface Motion Preference (Auto-Off 0 ms in Game Mode / PowerSaver).
     AetherGlassCard {
         Layout.fillWidth: true
         implicitHeight: 108

@@ -6,8 +6,6 @@ import Quickshell
 import Quickshell.Wayland
 import "../bridge"
 
-// Isolated ephemeral lockscreen process over ext-session-lock-v1 (0 MB when unlocked).
-// Monitored by aetherd's < 500 ms watchdog with automatic fallback to FailSafeLockscreen.qml.
 ShellRoot {
     id: lockRoot
 

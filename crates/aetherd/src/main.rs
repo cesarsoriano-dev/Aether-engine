@@ -1,5 +1,3 @@
-//! `aetherd` — Async Zero-Idle daemon binary for Aether Engine v2.1.
-
 use std::process::ExitCode;
 
 use aetherd::server::{DaemonConfig, run_server};

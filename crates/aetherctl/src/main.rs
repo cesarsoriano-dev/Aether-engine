@@ -1,5 +1,3 @@
-//! `aetherctl` — CLI binary for Aether Engine v2.1.
-
 mod cli;
 mod client;
 mod commands_osd;

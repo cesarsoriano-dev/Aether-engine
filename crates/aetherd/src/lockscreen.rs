@@ -1,6 +1,3 @@
-//! Isolated `ext-session-lock-v1` lockscreen supervisor with `< 500 ms` fail-safe watchdog
-//! and `zeroize`-protected PAM secret memory.
-
 use std::future::Future;
 use std::path::PathBuf;
 use std::pin::Pin;
@@ -12,66 +9,53 @@ use zeroize::Zeroizing;
 
 use crate::error::DaemonError;
 
-/// Strict upper bound before `aetherd` activates the minimal fail-safe lockscreen.
 pub const LOCKSCREEN_WATCHDOG_TIMEOUT: Duration = Duration::from_millis(500);
 
-/// Indicates which isolated lockscreen implementation took ownership of the session lock.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum LockscreenMode {
     PrimaryQml,
     FailSafeMinimal,
 }
 
-/// Diagnostic result returned after activating the isolated lockscreen.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct LockscreenLaunchOutcome {
     pub mode: LockscreenMode,
     pub elapsed: Duration,
 }
 
-/// Memory-safe secret container that deterministically zeroes PAM credentials on drop.
 pub struct PamSecretBuffer(Zeroizing<String>);
 
 impl PamSecretBuffer {
-    /// Wraps a raw credential string inside a `Zeroizing` guard.
     #[must_use]
     pub fn new(secret: String) -> Self {
         Self(Zeroizing::new(secret))
     }
 
-    /// Returns true when no credential bytes are present.
     #[must_use]
     pub fn is_empty(&self) -> bool {
         self.0.is_empty()
     }
 
-    /// Borrows the secret bytes for PAM verification without cloning into unzeroized memory.
     #[must_use]
     pub fn as_bytes(&self) -> &[u8] {
         self.0.as_bytes()
     }
 }
 
-/// Boxed future alias for dyn-compatible lockscreen spawners.
 pub type SpawnFuture<'a> = Pin<Box<dyn Future<Output = Result<(), DaemonError>> + Send + 'a>>;
 
-/// Polymorphic spawner interface allowing deterministic fail-safe testing without real GUI windows.
 pub trait LockscreenSpawner: Send + Sync {
-    /// Starts the primary themed Quickshell lockscreen and waits for its readiness handshake.
     fn launch_primary(&self) -> SpawnFuture<'_>;
 
-    /// Starts the minimal shader-free, blur-free fail-safe lockscreen.
     fn launch_failsafe(&self) -> SpawnFuture<'_>;
 }
 
-/// Supervises isolated lockscreen startup and guarantees fail-safe activation on crash or timeout.
 pub struct LockscreenSupervisor<S: LockscreenSpawner> {
     spawner: S,
     watchdog_timeout: Duration,
 }
 
 impl<S: LockscreenSpawner> LockscreenSupervisor<S> {
-    /// Creates a supervisor enforcing the default `500 ms` fail-safe deadline.
     #[must_use]
     pub const fn new(spawner: S) -> Self {
         Self {
@@ -80,7 +64,6 @@ impl<S: LockscreenSpawner> LockscreenSupervisor<S> {
         }
     }
 
-    /// Creates a supervisor with a custom watchdog timeout (for deterministic unit tests).
     #[must_use]
     pub const fn with_timeout(spawner: S, watchdog_timeout: Duration) -> Self {
         Self {
@@ -89,8 +72,6 @@ impl<S: LockscreenSpawner> LockscreenSupervisor<S> {
         }
     }
 
-    /// Launches the primary lockscreen under the watchdog; falls back to minimal fail-safe
-    /// if the primary crashes or fails to signal ready before `watchdog_timeout`.
     pub async fn activate(&self) -> Result<LockscreenLaunchOutcome, DaemonError> {
         let started = Instant::now();
         let primary_result =
@@ -133,7 +114,6 @@ impl<S: LockscreenSpawner> LockscreenSupervisor<S> {
     }
 }
 
-/// Production spawner launching ephemeral `quickshell -p <qml>` lockscreen processes.
 #[derive(Debug, Clone)]
 pub struct QuickshellLockscreenSpawner {
     primary_qml: PathBuf,
@@ -141,7 +121,6 @@ pub struct QuickshellLockscreenSpawner {
 }
 
 impl QuickshellLockscreenSpawner {
-    /// Configures paths to the primary and fail-safe QML lockscreen entrypoints.
     #[must_use]
     pub const fn new(primary_qml: PathBuf, failsafe_qml: PathBuf) -> Self {
         Self {
@@ -170,7 +149,6 @@ impl QuickshellLockscreenSpawner {
                 source,
             })?;
 
-        // Briefly confirm the process did not exit immediately with a QML syntax/shader error.
         tokio::time::sleep(Duration::from_millis(60)).await;
         if let Some(status) = child.try_wait().map_err(|source| DaemonError::Io {
             path: qml_path.clone(),

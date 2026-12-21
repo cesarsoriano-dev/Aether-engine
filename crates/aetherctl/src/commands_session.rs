@@ -1,5 +1,3 @@
-//! Session switching, screenshot, apps sync, launcher, clipboard, dock, and bar CLI commands.
-
 use aether_protocol::{BarPosition, BarStyle, DockVisibilityMode, IpcCommand, IpcRequest};
 
 use crate::cli::{

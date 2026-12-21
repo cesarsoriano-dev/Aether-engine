@@ -13,8 +13,6 @@ import "bridge"
 import "components"
 import "hub/HubSearchIndex.js" as HubSearchIndex
 
-// Premium Adaptive Glassmorphism Settings Hub (Super + Enter).
-// Thin container mounting ONLY the active tab via asynchronous Loader; 0 FPS and ~0 MB when closed.
 PanelWindow {
     id: hubWindow
 
@@ -161,7 +159,6 @@ PanelWindow {
         return false
     }
 
-    // Translucent backdrop dismissing the hub when clicked outside.
     Rectangle {
         id: backdrop
         anchors.fill: parent
@@ -209,7 +206,6 @@ PanelWindow {
             onClicked: hubWindow.closeHub()
         }
 
-        // Static SDF luminous modal halo (0 FPS idle).
         RectangularShadow {
             anchors.fill: modalCard
             radius: AetherBridge.geometryRounding
@@ -223,7 +219,6 @@ PanelWindow {
             }
         }
 
-        // Main Floating Adaptive Glassmorphism Shell Container with Specular Rim Light.
         Item {
             id: modalCard
             anchors.centerIn: parent
@@ -239,7 +234,6 @@ PanelWindow {
                 NumberAnimation { duration: AetherBridge.effectiveMotionMs; easing.type: Easing.OutCubic }
             }
 
-            // Subtle diagonal outer rim gradient (primary -> secondary/mono -> transparent).
             Rectangle {
                 anchors.fill: parent
                 radius: AetherBridge.geometryRounding
@@ -272,7 +266,6 @@ PanelWindow {
                 color: "transparent"
                 contentUnderBorder: true
 
-                // Dark translucent glass background gradient.
                 Rectangle {
                     anchors.fill: parent
                     gradient: Gradient {
@@ -281,7 +274,6 @@ PanelWindow {
                     }
                 }
 
-                // Specular 1px top crystal sheen (#ffffff at 15% opacity in dark mode).
                 Rectangle {
                     anchors.left: parent.left
                     anchors.right: parent.right
@@ -294,7 +286,6 @@ PanelWindow {
                         : Qt.rgba(1.0, 1.0, 1.0, 0.15)
                 }
 
-                // Prevent clicks inside modal from dismissing via backdrop.
                 MouseArea {
                     anchors.fill: parent
                     onClicked: function (mouse) {
@@ -307,7 +298,6 @@ PanelWindow {
                 anchors.margins: 18
                 spacing: 14
 
-                // Minimalist Header: Logo + Title | Search Field + Esc Chip + Close.
                 RowLayout {
                     Layout.fillWidth: true
                     spacing: 12
@@ -373,7 +363,6 @@ PanelWindow {
                     }
                 }
 
-                // Inline non-fatal IPC error banner.
                 AetherGlassCard {
                     visible: AetherBridge.lastErrorMessage.length > 0
                     Layout.fillWidth: true
@@ -404,13 +393,11 @@ PanelWindow {
                     }
                 }
 
-                // Split Body: Expressive Sidebar + Scrollable Viewport.
                 RowLayout {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                     spacing: 16
 
-                    // Left Navigation Sidebar with Bottom Ambient Wallpaper Vignette.
                     ClippingRectangle {
                         Layout.preferredWidth: 238
                         Layout.fillHeight: true
@@ -420,7 +407,6 @@ PanelWindow {
                         border.width: 1
                         border.color: AetherBridge.outline
 
-                        // Bottom ambient wallpaper vignette fading smoothly upwards (0 FPS static).
                         Item {
                             visible: AetherBridge.activeWallpaperThumb.length > 0
                             anchors.left: parent.left
@@ -466,7 +452,6 @@ PanelWindow {
                                     radius: Math.max(6, AetherBridge.geometryRounding - 6)
                                     color: "transparent"
 
-                                    // Horizontal luminous primary gradient when active.
                                     Rectangle {
                                         anchors.fill: parent
                                         radius: parent.radius
@@ -482,7 +467,6 @@ PanelWindow {
                                         }
                                     }
 
-                                    // Bright 3px left indicator bar on active section.
                                     Rectangle {
                                         anchors.left: parent.left
                                         anchors.verticalCenter: parent.verticalCenter
@@ -547,7 +531,6 @@ PanelWindow {
                                 }
                             }
 
-                            // Lower-Left Integrated Mascot Showcase Card (dark_glass + 1px diagonal rim + radial glow + ambient particles).
                             Item {
                                 id: sidebarMascotCard
                                 Layout.fillWidth: true
@@ -586,7 +569,6 @@ PanelWindow {
                                     }
                                 }
 
-                                // 1px diagonal gradient rim (primary -> secondary/mono -> transparent).
                                 Rectangle {
                                     anchors.fill: parent
                                     radius: 16
@@ -610,7 +592,6 @@ PanelWindow {
                                     }
                                 }
 
-                                // Hyper-translucent dark_glass body (radius 16).
                                 ClippingRectangle {
                                     anchors.fill: parent
                                     anchors.margins: 1
@@ -623,7 +604,6 @@ PanelWindow {
                                     )
                                     contentUnderBorder: true
 
-                                    // 1px Specular Rim Light at top internal edge (#ffffff 15%).
                                     Rectangle {
                                         anchors.left: parent.left
                                         anchors.right: parent.right
@@ -634,7 +614,6 @@ PanelWindow {
                                         color: Qt.rgba(1.0, 1.0, 1.0, 0.15)
                                     }
 
-                                    // Soft radial glow mixing primary & secondary at ~15% opacity behind mascot.
                                     Shape {
                                         id: mascotRadialAura
                                         width: Math.min(parent.width, parent.height) * 1.05
@@ -677,7 +656,6 @@ PanelWindow {
                                         }
                                     }
 
-                                    // Subtle theme-coupled rising embers / spores / astral motes (active only while Hub open).
                                     Repeater {
                                         model: [
                                             { xFrac: 0.22, size: 3, dur: 3400, delay: 0, tone: 0 },
@@ -736,7 +714,6 @@ PanelWindow {
                                         }
                                     }
 
-                                    // Centered terminal fetch mascot (~88% of card, PreserveAspectFit, idle in-place).
                                     AnimatedImage {
                                         id: sidebarPetImage
                                         anchors.fill: parent
@@ -749,7 +726,6 @@ PanelWindow {
                                         smooth: true
                                     }
 
-                                    // Fallback emblem when active theme has no mascot asset.
                                     AetherLogo {
                                         visible: !sidebarPetImage.visible || sidebarPetImage.status !== Image.Ready
                                         anchors.centerIn: parent
@@ -758,7 +734,6 @@ PanelWindow {
                                 }
                             }
 
-                            // Daemon status footer sitting cleanly at base below mascot card.
                             RowLayout {
                                 Layout.fillWidth: true
                                 Layout.leftMargin: 6
@@ -788,7 +763,6 @@ PanelWindow {
                         }
                     }
 
-                    // Right Scrollable Content Pane with soft top/bottom fade edges & subtle scrollbar.
                     Item {
                         Layout.fillWidth: true
                         Layout.fillHeight: true
@@ -823,7 +797,6 @@ PanelWindow {
                             width: parent.width - 10
                             spacing: 14
 
-                            // Instant Multilingual Search Results.
                             ColumnLayout {
                                 visible: hubWindow.searchQuery.trim().length > 0
                                 Layout.fillWidth: true
@@ -876,7 +849,6 @@ PanelWindow {
                                 }
                             }
 
-                            // Lazy-loaded active tab: mounts ONLY the selected section asynchronously.
                             Loader {
                                 id: activeTabLoader
                                 Layout.fillWidth: true
@@ -903,7 +875,6 @@ PanelWindow {
                                 }
                             }
 
-                            // Generous bottom clearance spacer so last card shadow never clips in any tab.
                             Item {
                                 Layout.fillWidth: true
                                 implicitHeight: 20
@@ -911,7 +882,6 @@ PanelWindow {
                         }
                         }
 
-                        // Soft top scroll edge fade (0 FPS static gradient, hidden at top).
                         Rectangle {
                             visible: rightFlickable.contentY > 2
                             anchors.left: parent.left
@@ -926,7 +896,6 @@ PanelWindow {
                             }
                         }
 
-                        // Soft bottom scroll edge fade (0 FPS static gradient, hidden at bottom).
                         Rectangle {
                             visible: !rightFlickable.atYEnd
                             anchors.left: parent.left

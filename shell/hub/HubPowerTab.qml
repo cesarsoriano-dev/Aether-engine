@@ -6,7 +6,6 @@ import Quickshell.Io
 import "../bridge"
 import "../components"
 
-// Section 7: Power Actions & Shortcuts (lazy-loaded).
 ColumnLayout {
     id: powerTab
 
@@ -89,7 +88,6 @@ ColumnLayout {
                 }
             }
 
-            // Inline double confirmation for destructive actions.
             AetherGlassCard {
                 visible: powerTab.pendingPowerAction.length > 0
                 Layout.fillWidth: true
@@ -129,7 +127,6 @@ ColumnLayout {
         }
     }
 
-    // Quick Keybind Reference Card.
     AetherGlassCard {
         Layout.fillWidth: true
         implicitHeight: 234

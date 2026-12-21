@@ -1,6 +1,3 @@
-//! Pure synchronous media pipeline: BLAKE3 hashing, decoupled decoders,
-//! SIMD resizing (`fast_image_resize`), and WebP thumbnail generation.
-
 use std::io::Cursor;
 
 use fast_image_resize::Resizer;
@@ -17,15 +14,12 @@ use zune_jpeg::zune_core::options::DecoderOptions;
 use crate::color::{COLOR_SAMPLE_SIDE, RgbColor};
 use crate::error::CoreError;
 
-/// Upper bound per image axis to prevent memory exhaustion from malformed headers.
 pub const MAX_IMAGE_DIMENSION: u32 = 16_384;
 
-/// Maximum width/height of generated selector thumbnails (`thumbs/<blake3>.webp`).
 pub const THUMBNAIL_MAX_SIDE: u32 = 320;
 
 const RGB_CHANNELS: usize = 3;
 
-/// Validated non-zero image or monitor dimensions.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Dimensions {
     width: u32,
@@ -33,7 +27,6 @@ pub struct Dimensions {
 }
 
 impl Dimensions {
-    /// Constructs validated non-zero dimensions within `MAX_IMAGE_DIMENSION`.
     pub fn new(width: u32, height: u32) -> Result<Self, CoreError> {
         let valid_width = (1..=MAX_IMAGE_DIMENSION).contains(&width);
         let valid_height = (1..=MAX_IMAGE_DIMENSION).contains(&height);
@@ -54,7 +47,6 @@ impl Dimensions {
         self.height
     }
 
-    /// Computes aspect-preserving thumbnail dimensions bounded by `max_side`.
     pub fn fit_within(self, max_side: u32) -> Result<Self, CoreError> {
         let longest = self.width.max(self.height);
         if longest <= max_side {
@@ -68,7 +60,6 @@ impl Dimensions {
     }
 }
 
-/// Owned tightly packed 8-bit RGB image buffer.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RgbImage {
     dimensions: Dimensions,
@@ -76,7 +67,6 @@ pub struct RgbImage {
 }
 
 impl RgbImage {
-    /// Creates a validated RGB image ensuring `pixels.len() == width * height * 3`.
     pub fn new(dimensions: Dimensions, pixels: Vec<u8>) -> Result<Self, CoreError> {
         let expected = (dimensions.width() as usize)
             .checked_mul(dimensions.height() as usize)
@@ -107,18 +97,15 @@ impl RgbImage {
     }
 }
 
-/// Lowercase hexadecimal BLAKE3 content hash value object.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct ContentHash(String);
 
 impl ContentHash {
-    /// Computes the BLAKE3 hash of raw asset bytes.
     #[must_use]
     pub fn from_bytes(bytes: &[u8]) -> Self {
         Self(blake3::hash(bytes).to_hex().to_string())
     }
 
-    /// Computes the BLAKE3 hash of a file using a fixed streaming buffer (zero full-file heap read).
     pub fn from_file(path: &std::path::Path) -> std::io::Result<Self> {
         let mut file = std::fs::File::open(path)?;
         let mut hasher = blake3::Hasher::new();
@@ -132,7 +119,6 @@ impl ContentHash {
     }
 }
 
-/// Output of the synchronous cold-path media pipeline (ready for `spawn_blocking`).
 #[derive(Debug, Clone)]
 pub struct ProcessedMedia {
     pub hash: ContentHash,
@@ -141,16 +127,12 @@ pub struct ProcessedMedia {
     pub color_sample_128: RgbImage,
 }
 
-/// Polymorphic media decoder interface for decoupled format handling.
 pub trait ImageDecoder {
-    /// Short human-readable format name for typed error reporting.
     fn format_name(&self) -> &'static str;
 
-    /// Decodes raw bytes (or the first frame for animated formats) into an opaque RGB image.
     fn decode_rgb(&self, bytes: &[u8], alpha_backdrop: RgbColor) -> Result<RgbImage, CoreError>;
 }
 
-/// Fast SIMD JPEG decoder backed by `zune-jpeg`.
 pub struct JpegImageDecoder;
 
 impl ImageDecoder for JpegImageDecoder {
@@ -175,7 +157,6 @@ impl ImageDecoder for JpegImageDecoder {
     }
 }
 
-/// PNG decoder with explicit alpha compositing over a base color.
 pub struct PngImageDecoder;
 
 impl ImageDecoder for PngImageDecoder {
@@ -220,7 +201,6 @@ impl ImageDecoder for PngImageDecoder {
     }
 }
 
-/// WebP decoder extracting the static image or first animated frame into RGB.
 pub struct WebpImageDecoder;
 
 impl ImageDecoder for WebpImageDecoder {
@@ -261,7 +241,6 @@ impl ImageDecoder for WebpImageDecoder {
     }
 }
 
-/// GIF decoder extracting the first frame with alpha compositing over a base color.
 pub struct GifFirstFrameDecoder;
 
 impl ImageDecoder for GifFirstFrameDecoder {
@@ -295,7 +274,6 @@ impl ImageDecoder for GifFirstFrameDecoder {
     }
 }
 
-/// Selects the appropriate `ImageDecoder` implementation from file magic bytes.
 pub fn select_decoder(bytes: &[u8]) -> Result<Box<dyn ImageDecoder>, CoreError> {
     if bytes.starts_with(&[0xFF, 0xD8, 0xFF]) {
         return Ok(Box::new(JpegImageDecoder));
@@ -312,8 +290,6 @@ pub fn select_decoder(bytes: &[u8]) -> Result<Box<dyn ImageDecoder>, CoreError> 
     Err(CoreError::UnsupportedMediaFormat)
 }
 
-/// Executes the complete synchronous cold-path media pipeline:
-/// BLAKE3 hash -> polymorphic decode -> SIMD monitor resize -> WebP thumbnail -> 128x128 sample.
 pub fn process_wallpaper_bytes(
     bytes: &[u8],
     monitor_resolution: Dimensions,
@@ -338,7 +314,6 @@ pub fn process_wallpaper_bytes(
     })
 }
 
-/// Resizes an `RgbImage` using SIMD-accelerated `fast_image_resize`.
 pub fn resize_rgb_simd(source: &RgbImage, target: Dimensions) -> Result<RgbImage, CoreError> {
     if source.dimensions() == target {
         return Ok(source.clone());
@@ -361,7 +336,6 @@ pub fn resize_rgb_simd(source: &RgbImage, target: Dimensions) -> Result<RgbImage
     RgbImage::new(target, dst_image.into_vec())
 }
 
-/// Encodes an `RgbImage` into a lossless WebP byte vector (`thumbs/<blake3>.webp`).
 pub fn encode_thumbnail_webp(image: &RgbImage) -> Result<Vec<u8>, CoreError> {
     let mut output = Vec::new();
     let encoder = WebPEncoder::new_lossless(&mut output);
@@ -376,7 +350,6 @@ pub fn encode_thumbnail_webp(image: &RgbImage) -> Result<Vec<u8>, CoreError> {
     Ok(output)
 }
 
-/// Encodes an `RgbImage` into a PNG byte vector (`wallpapers/<blake3>_<WxH>.png`).
 pub fn encode_png(image: &RgbImage) -> Result<Vec<u8>, CoreError> {
     let mut output = Vec::new();
     {

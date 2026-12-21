@@ -1,5 +1,3 @@
-//! CLI argument definitions for `aetherctl`.
-
 use std::path::PathBuf;
 
 use clap::{Parser, Subcommand, ValueEnum};

@@ -13,10 +13,6 @@ import Quickshell.Widgets
 import "bridge"
 import "components"
 
-// Modular Glassmorphism Wallpaper Desktop Widgets Suite (WlrLayer.Bottom).
-// Mounted strictly under Loader { active: AetherBridge.desktopWidgetsActive } in shell.qml
-// -> 0 FPS and 0 MB RAM/VRAM when suspended by Surgical Game Mode or Eco PowerSaver.
-// Selective Region mask keeps the desktop 100% click-passthrough while allowing Media/Notes clicks.
 PanelWindow {
     id: widgetsWindow
 
@@ -39,8 +35,6 @@ PanelWindow {
         && !AetherBridge.gameModeActive
         && !AetherBridge.ecoMode
 
-    // Dynamic Safe Area Insets reactive to BarPosition (top/left/right) and AetherDock visibility.
-    // Generous clearance accounts for RectangularShadow outward spread (16-22px) and Text.Outline.
     readonly property int barGap: Math.max(6, AetherBridge.geometryGapsOut)
     readonly property int safeTopInset: AetherBridge.barPosition === "top"
         ? Math.max(86, 40 + barGap + 30)
@@ -114,7 +108,6 @@ PanelWindow {
         return d
     }
 
-    // Collision-free Animated Pet corridor avoiding centered AetherDock and side widget columns.
     readonly property bool isPatrolling: widgetsWindow.shouldAnimatePet
         && !AetherBridge.widgetEditModeActive
         && widgetsWindow.petEnabledOnMonitor
@@ -251,7 +244,6 @@ PanelWindow {
 
     function weatherIconForCode(code) {
         const c = Number(code || 0)
-        // Open-Meteo WMO codes (0..=99)
         if (c === 0) return "\uf185"
         if (c >= 1 && c <= 3) return "\uf6c4"
         if (c === 45 || c === 48) return "\uf75f"
@@ -312,7 +304,6 @@ PanelWindow {
     WlrLayershell.namespace: "aether:widgets"
     color: "transparent"
 
-    // Selective click-passthrough at rest; full mouse capture (`mask: null`) during Edit Mode.
     mask: AetherBridge.widgetEditModeActive ? null : interactiveMask
 
     Region {
@@ -356,10 +347,6 @@ PanelWindow {
             && (AetherBridge.isWidgetVisible("clock") || AetherBridge.isWidgetVisible("calendar"))
     }
 
-    // =========================================================================
-    // INTERACTIVE EDIT MODE OVERLAY: Safe Area Guides + 16px Grid + Top Pill
-    // Mounted ONLY when `AetherBridge.widgetEditModeActive === true` (0 MB / 0 FPS idle).
-    // =========================================================================
     Loader {
         id: editModeBackdropLoader
         anchors.fill: parent
@@ -378,7 +365,6 @@ PanelWindow {
             color: Qt.rgba(0, 0, 0, 0.24)
         }
 
-        // Safe Area alignment grid (visual 32px lines, 16px snap-to-grid) respecting Bar & Dock.
         Item {
             id: safeAreaGuide
             x: widgetsWindow.safeLeftInset
@@ -414,7 +400,6 @@ PanelWindow {
         }
     }
 
-    // Floating top-center Edit Mode toolbar pill ("+ Add Widget", "Reset", "Save & Done").
     Loader {
         id: editModeToolbarLoader
         anchors.horizontalCenter: parent.horizontalCenter
@@ -475,7 +460,6 @@ PanelWindow {
         }
     }
 
-    // Runs ONLY while MPRIS track is actively playing (0 FPS when paused/idle).
     Timer {
         interval: 1000
         repeat: true
@@ -491,9 +475,6 @@ PanelWindow {
         }
     }
 
-    // =========================================================================
-    // 1. SYSTEM TELEMETRY WIDGET (Free normalized placement + Edit Mode drag)
-    // =========================================================================
     Loader {
         id: hwLoader
         readonly property Item slotItem: item as Item
@@ -553,7 +534,6 @@ PanelWindow {
                     }
                 }
 
-                // Gauge style 1: Radial Arc (default)
                 GridLayout {
                     visible: AetherBridge.resolvedGaugeStyle === "radial_arc"
                     Layout.fillWidth: true
@@ -600,7 +580,6 @@ PanelWindow {
                     }
                 }
 
-                // Gauge style 2: Linear Bars
                 ColumnLayout {
                     visible: AetherBridge.resolvedGaugeStyle === "linear_bar"
                     Layout.fillWidth: true
@@ -655,7 +634,6 @@ PanelWindow {
                     }
                 }
 
-                // Gauge style 3: Compact Numeric Grid (2x2)
                 GridLayout {
                     visible: AetherBridge.resolvedGaugeStyle === "compact_numeric"
                     Layout.fillWidth: true
@@ -777,9 +755,6 @@ PanelWindow {
         }
     }
 
-    // =========================================================================
-    // 2. MPRIS MEDIA PLAYER WIDGET (Interactive: cover art + seek + controls)
-    // =========================================================================
     Loader {
         id: mediaLoader
         readonly property Item slotItem: item as Item
@@ -874,7 +849,6 @@ PanelWindow {
                     }
                 }
 
-                // Theme-aware interactive MPRIS progress + seek bar (never turns red; primary accent).
                 ColumnLayout {
                     visible: widgetsWindow.activePlayer !== null && widgetsWindow.activePlayer.length > 0
                     Layout.fillWidth: true
@@ -1027,9 +1001,6 @@ PanelWindow {
         }
     }
 
-    // =========================================================================
-    // 3. NETWORK MONITOR WIDGET (/proc/net/dev deltas + ShapePath sparkline)
-    // =========================================================================
     Loader {
         id: netLoader
         readonly property Item slotItem: item as Item
@@ -1124,7 +1095,6 @@ PanelWindow {
                         anchors.fill: parent
                         preferredRendererType: Shape.CurveRenderer
 
-                        // Translucent vertical gradient area under the network sparkline (0 FPS idle).
                         ShapePath {
                             strokeWidth: 0
                             strokeColor: "transparent"
@@ -1148,7 +1118,6 @@ PanelWindow {
                             }
                         }
 
-                        // Crisp 1.8px top sparkline stroke in active tertiary accent.
                         ShapePath {
                             fillColor: "transparent"
                             strokeColor: AetherBridge.tertiary
@@ -1168,9 +1137,6 @@ PanelWindow {
         }
     }
 
-    // =========================================================================
-    // 4. ADAPTIVE ZERO-IDLE AUDIO VISUALIZER (0% CPU & 0 FPS when paused/idle)
-    // =========================================================================
     Loader {
         id: visualizerLoader
         readonly property Item slotItem: item as Item
@@ -1205,7 +1171,6 @@ PanelWindow {
                 id: visualizerHost
                 anchors.fill: parent
 
-                // LiquidWave (default for luminous_glass): smooth GPU Shape + cubic PathSvg wave.
                 Shape {
                     anchors.fill: parent
                     visible: AetherBridge.resolvedVisualizerStyle === "liquid_wave"
@@ -1251,7 +1216,6 @@ PanelWindow {
                     }
                 }
 
-                // HarmonicBars (default for technical_frame): 18 symmetric rounded bars with primary->secondary gradient.
                 Row {
                     anchors.fill: parent
                     anchors.topMargin: 4
@@ -1303,7 +1267,6 @@ PanelWindow {
             }
         }
 
-        // MinimalLine (default for frosted_minimal): ultra-lightweight line without heavy card.
         Item {
             id: minimalVisualizerHost
             visible: AetherBridge.resolvedVisualizerStyle === "minimal_line"
@@ -1335,9 +1298,6 @@ PanelWindow {
         }
     }
 
-    // =========================================================================
-    // 5. TYPOGRAPHIC CLOCK + LOCALIZED DATE + CONFIGURABLE QUOTE
-    // =========================================================================
     Loader {
         id: clockLoader
         readonly property Item slotItem: item as Item
@@ -1454,9 +1414,6 @@ PanelWindow {
         }
     }
 
-    // =========================================================================
-    // 6. CACHED WEATHER WIDGET (Long-TTL 30 min, theme-coupled)
-    // =========================================================================
     Loader {
         id: weatherLoader
         readonly property Item slotItem: item as Item
@@ -1546,7 +1503,6 @@ PanelWindow {
                         }
                     }
 
-                    // Discreet refresh / retry button (never leaves widget stuck on "Loading...").
                     Rectangle {
                         implicitWidth: AetherBridge.weatherStatus === "unavailable"
                             ? (retryText.implicitWidth + 14)
@@ -1627,9 +1583,6 @@ PanelWindow {
         }
     }
 
-    // =========================================================================
-    // 7. INTERACTIVE QUICK NOTES WIDGET
-    // =========================================================================
     Loader {
         id: notesLoader
         readonly property Item slotItem: item as Item
@@ -1777,9 +1730,6 @@ PanelWindow {
         }
     }
 
-    // =========================================================================
-    // 8. NATIVE MONTHLY CALENDAR WIDGET (Localized 8 Languages, 0 FPS Idle)
-    // =========================================================================
     Loader {
         id: calendarLoader
         readonly property Item slotItem: item as Item
@@ -1806,9 +1756,6 @@ PanelWindow {
         }
     }
 
-    // =========================================================================
-    // 9. NATIVE POMODORO FOCUS TIMER WIDGET (25/5, 0 FPS when stopped)
-    // =========================================================================
     Loader {
         id: focusTimerLoader
         readonly property Item slotItem: item as Item
@@ -1835,9 +1782,6 @@ PanelWindow {
         }
     }
 
-    // =========================================================================
-    // 10. COLLISION-FREE ANIMATED DESKTOP PET (Primary Monitor Only, Lazy Loader)
-    // =========================================================================
     Loader {
         id: petLoader
         active: widgetsWindow.petEnabledOnMonitor
@@ -1903,7 +1847,6 @@ PanelWindow {
             return widgetsWindow.computeAnchorY(AetherBridge.petAnchor, height)
         }
 
-        // Halo layer 1: Soft translucent radial aura ellipse behind/at base of wolf (0 FPS static GPU).
         Shape {
             id: petRadialAura
             width: Math.round(petContainer.width * 1.24)
@@ -1948,7 +1891,6 @@ PanelWindow {
             }
         }
 
-        // Halo layer 2: Crisp sprite + subtle MultiEffect silhouette glow coupled to active theme.
         Item {
             id: petSpriteHost
             anchors.fill: parent
@@ -1976,7 +1918,6 @@ PanelWindow {
                 mirror: petContainer.petFacingLeft
             }
 
-            // Built-in adaptive Aether Spirit vector mascot when theme/user GIF/WebP is not present.
             Item {
                 id: builtinMascot
                 anchors.fill: parent
@@ -2051,7 +1992,6 @@ PanelWindow {
             }
         }
 
-        // Luminous dashed edit frame + floating `-` / `+` / `×` controls for ThemePet in Edit Mode.
         Rectangle {
             visible: AetherBridge.widgetEditModeActive
             anchors.fill: parent

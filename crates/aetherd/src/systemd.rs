@@ -1,5 +1,3 @@
-//! Structured telemetry (`tracing-journald`) and systemd `sd-notify` lifecycle helpers.
-
 use std::time::Duration;
 
 use sd_notify::NotifyState;
@@ -8,7 +6,6 @@ use tracing::debug;
 use tracing_subscriber::EnvFilter;
 use tracing_subscriber::prelude::*;
 
-/// Initializes structured tracing with `tracing-journald`, falling back cleanly to stderr.
 pub fn init_telemetry() {
     let filter = EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info"));
     if let Ok(journald_layer) = tracing_journald::layer() {
@@ -25,13 +22,10 @@ pub fn init_telemetry() {
         .try_init();
 }
 
-/// Signals `READY=1` to `systemd --user` when supervised.
 pub fn notify_ready() {
     let _ = sd_notify::notify(false, &[NotifyState::Ready]);
 }
 
-/// Spawns a systemd `WATCHDOG=1` heartbeat task ONLY when systemd explicitly enables a watchdog.
-/// Produces zero timers and zero wakeups when running unsupervised.
 pub fn spawn_watchdog_if_enabled(mut shutdown: watch::Receiver<bool>) {
     let mut usec = 0u64;
     if !sd_notify::watchdog_enabled(false, &mut usec) || usec == 0 {

@@ -1,8 +1,3 @@
-//! Bounded in-RAM desktop notification history (`MAX_NOTIFICATION_HISTORY = 30`).
-//!
-//! Captures incoming notifications both in `NotificationMode::Normal` and under
-//! `NotificationMode::DoNotDisturb` without unbounded allocations or `bool` flags.
-
 use std::collections::VecDeque;
 
 use aether_protocol::{
@@ -14,14 +9,12 @@ const MAX_APP_NAME_CHARS: usize = 64;
 const MAX_SUMMARY_CHARS: usize = 140;
 const MAX_BODY_CHARS: usize = 512;
 
-/// Outcome of a notification history mutation without primitive `bool` flags.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum HistoryMutation {
     Changed,
     Unchanged,
 }
 
-/// Bounded circular RAM buffer holding up to `MAX_NOTIFICATION_HISTORY` recent notifications.
 #[derive(Debug, Clone)]
 pub struct NotificationHistory {
     entries: VecDeque<StoredNotification>,
@@ -35,7 +28,6 @@ impl Default for NotificationHistory {
 }
 
 impl NotificationHistory {
-    /// Creates an empty notification history buffer.
     #[must_use]
     pub fn new() -> Self {
         Self {
@@ -44,7 +36,6 @@ impl NotificationHistory {
         }
     }
 
-    /// Hydrates a bounded history buffer from existing entries (clamping to `MAX_NOTIFICATION_HISTORY`).
     #[must_use]
     pub fn from_stored(items: Vec<StoredNotification>) -> Self {
         let mut entries = VecDeque::with_capacity(MAX_NOTIFICATION_HISTORY);
@@ -59,8 +50,6 @@ impl NotificationHistory {
         }
     }
 
-    /// Records a notification (always stored in both `Normal` and `DoNotDisturb` modes),
-    /// evicting the oldest entry if the buffer exceeds `MAX_NOTIFICATION_HISTORY`.
     pub fn record(
         &mut self,
         app_name: &str,
@@ -100,7 +89,6 @@ impl NotificationHistory {
         (entry, disposition)
     }
 
-    /// Removes a single notification by `id`.
     pub fn dismiss(&mut self, id: u64) -> HistoryMutation {
         let before = self.entries.len();
         self.entries.retain(|item| item.id != id);
@@ -111,7 +99,6 @@ impl NotificationHistory {
         }
     }
 
-    /// Clears all stored notifications from the history buffer.
     pub fn clear(&mut self) -> HistoryMutation {
         if self.entries.is_empty() {
             return HistoryMutation::Unchanged;
@@ -120,7 +107,6 @@ impl NotificationHistory {
         HistoryMutation::Changed
     }
 
-    /// Marks every stored notification as `ReadStatus::Read`.
     pub fn mark_all_read(&mut self) -> HistoryMutation {
         let mut changed = false;
         for item in &mut self.entries {
@@ -136,13 +122,11 @@ impl NotificationHistory {
         }
     }
 
-    /// Returns a newest-first snapshot vector suitable for IPC serialization.
     #[must_use]
     pub fn items(&self) -> Vec<StoredNotification> {
         self.entries.iter().cloned().collect()
     }
 
-    /// Counts unread notifications currently stored in history.
     #[must_use]
     pub fn unread_count(&self) -> usize {
         self.entries
@@ -151,13 +135,11 @@ impl NotificationHistory {
             .count()
     }
 
-    /// Returns the number of stored notifications.
     #[must_use]
     pub fn len(&self) -> usize {
         self.entries.len()
     }
 
-    /// Returns true when the history buffer contains no notifications.
     #[must_use]
     pub fn is_empty(&self) -> bool {
         self.entries.is_empty()

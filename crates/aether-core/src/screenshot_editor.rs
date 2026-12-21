@@ -1,9 +1,3 @@
-//! Pure-Rust screenshot cropping and vector/pixelate annotation rasterizer (`0 unsafe`).
-//!
-//! Decodes captured PNG files via `png` + `image::RgbaImage`, crops 1:1 in physical pixels,
-//! applies `Pixelate` censorship blocks first, draws anti-aliased `Rectangle`, `Freehand`,
-//! and directional `Arrow` overlays, and encodes the final PNG in memory.
-
 use std::fs::File;
 use std::io::BufReader;
 use std::path::Path;
@@ -13,7 +7,6 @@ use image::{Rgba, RgbaImage};
 
 use crate::error::CoreError;
 
-/// Reads PNG header dimensions `(width, height)` without allocating full pixel buffers.
 pub fn read_png_dimensions(path: &Path) -> Result<(u32, u32), CoreError> {
     let file = File::open(path).map_err(|source| CoreError::Io {
         path: path.to_path_buf(),
@@ -34,8 +27,6 @@ pub fn read_png_dimensions(path: &Path) -> Result<(u32, u32), CoreError> {
     Ok((info.width, info.height))
 }
 
-/// Crops `source_png_path` to `crop` (physical pixels), applies `Pixelate` first followed by
-/// `Rectangle`, `Freehand`, and `Arrow` annotations, and returns PNG bytes in memory.
 pub fn render_annotated_crop(
     source_png_path: &Path,
     crop: CropRect,
@@ -46,7 +37,6 @@ pub fn render_annotated_crop(
 
     let mut canvas = crop_rgba_region(&source, crop);
 
-    // Phase 1: Apply mosaic censorship (`Pixelate`) before drawing highlights on top.
     for op in ops {
         if let AnnotationOp::Pixelate {
             x,
@@ -60,7 +50,6 @@ pub fn render_annotated_crop(
         }
     }
 
-    // Phase 2: Draw vector annotations (`Rectangle`, `Freehand`, `Arrow`).
     for op in ops {
         match op {
             AnnotationOp::Pixelate { .. } => {}
@@ -113,7 +102,6 @@ pub fn render_annotated_crop(
     encode_png_rgba(&canvas)
 }
 
-/// Decodes a PNG file into a tightly packed `RgbaImage`.
 pub fn decode_png_rgba(path: &Path) -> Result<RgbaImage, CoreError> {
     let file = File::open(path).map_err(|source| CoreError::Io {
         path: path.to_path_buf(),
@@ -140,7 +128,6 @@ pub fn decode_png_rgba(path: &Path) -> Result<RgbaImage, CoreError> {
     })
 }
 
-/// Encodes an `RgbaImage` to PNG bytes in memory.
 pub fn encode_png_rgba(img: &RgbaImage) -> Result<Vec<u8>, CoreError> {
     let mut out = Vec::new();
     let mut encoder = png::Encoder::new(&mut out, img.width(), img.height());
@@ -357,7 +344,6 @@ fn draw_arrow(
         color,
     );
 
-    // Perpendicular unit vector (-uy, ux) for triangular arrowhead wings.
     let wing1 = (base_x - uy * head_half_w, base_y + ux * head_half_w);
     let wing2 = (base_x + uy * head_half_w, base_y - ux * head_half_w);
     fill_triangle(canvas, (ex, ey), wing1, wing2, color);

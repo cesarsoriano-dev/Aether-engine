@@ -1,11 +1,8 @@
-//! On-demand (Zero-Idle) system process & network interface inspection for widget popovers.
-
 use std::process::Stdio;
 
 use aether_protocol::{NetworkDetailSnapshot, ProcessMetricEntry};
 use tokio::process::Command;
 
-/// Collects the top 5 CPU/memory processes on demand via `ps`.
 pub async fn collect_top_processes() -> Vec<ProcessMetricEntry> {
     let Ok(output) = Command::new("ps")
         .args(["-eo", "pid=,comm=,%cpu=,rss=", "--sort=-%cpu"])
@@ -23,7 +20,6 @@ pub async fn collect_top_processes() -> Vec<ProcessMetricEntry> {
     parse_ps_output(&text)
 }
 
-/// Pure parser for `ps -eo pid=,comm=,%cpu=,rss= --sort=-%cpu` output.
 #[must_use]
 pub fn parse_ps_output(body: &str) -> Vec<ProcessMetricEntry> {
     let mut entries = Vec::with_capacity(5);
@@ -58,7 +54,6 @@ pub fn parse_ps_output(body: &str) -> Vec<ProcessMetricEntry> {
     entries
 }
 
-/// Collects the active non-loopback interface name, IPv4 address, and Wi-Fi SSID on demand.
 pub async fn collect_network_details(rx_kib_s: u32, tx_kib_s: u32) -> NetworkDetailSnapshot {
     let (interface_name, ipv4) = read_active_ipv4().await;
     let ssid = read_active_ssid().await;
@@ -88,7 +83,6 @@ async fn read_active_ipv4() -> (String, String) {
     parse_ip_addr_line(&text)
 }
 
-/// Pure parser for `ip -4 -o addr show up scope global` output.
 #[must_use]
 pub fn parse_ip_addr_line(body: &str) -> (String, String) {
     for line in body.lines() {

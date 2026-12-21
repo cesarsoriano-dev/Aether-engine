@@ -1,5 +1,3 @@
-//! Hyprland backend adapter (`.socket.sock` `[[BATCH]]` dispatch + `.socket2.sock` event stream).
-
 use std::env;
 use std::path::PathBuf;
 
@@ -15,7 +13,6 @@ use crate::error::CompositorError;
 
 const HYPRLAND_NAME: &str = "hyprland";
 
-/// Resolved Unix socket paths for a running Hyprland instance.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct HyprlandPaths {
     pub command_socket: PathBuf,
@@ -23,7 +20,6 @@ pub struct HyprlandPaths {
 }
 
 impl HyprlandPaths {
-    /// Resolves Hyprland socket paths from `$XDG_RUNTIME_DIR` and `$HYPRLAND_INSTANCE_SIGNATURE`.
     pub fn from_env() -> Result<Self, CompositorError> {
         let runtime_dir = read_required_env("XDG_RUNTIME_DIR")?;
         let signature = read_required_env("HYPRLAND_INSTANCE_SIGNATURE")?;
@@ -34,7 +30,6 @@ impl HyprlandPaths {
         })
     }
 
-    /// Constructs explicit socket paths for dependency injection and testing.
     #[must_use]
     pub const fn new(command_socket: PathBuf, event_socket: PathBuf) -> Self {
         Self {
@@ -44,19 +39,16 @@ impl HyprlandPaths {
     }
 }
 
-/// Async Hyprland compositor adapter implementing `CompositorBackend`.
 pub struct HyprlandBackend {
     paths: HyprlandPaths,
     event_reader: Option<BufReader<UnixStream>>,
 }
 
 impl HyprlandBackend {
-    /// Creates a backend using paths resolved from the current Hyprland session environment.
     pub fn from_env() -> Result<Self, CompositorError> {
         Ok(Self::from_paths(HyprlandPaths::from_env()?))
     }
 
-    /// Creates a backend with injected socket paths.
     #[must_use]
     pub const fn from_paths(paths: HyprlandPaths) -> Self {
         Self {
@@ -218,7 +210,6 @@ impl CompositorBackend for HyprlandBackend {
                 };
 
                 if bytes_read == 0 {
-                    // Drop disconnected stream so the next call reconnects cleanly.
                     self.event_reader = None;
                     return Ok(None);
                 }
@@ -231,7 +222,6 @@ impl CompositorBackend for HyprlandBackend {
     }
 }
 
-/// Formats a `CompositorBatch` into a single Hyprland `[[BATCH]]` command string.
 #[must_use]
 pub fn format_hyprland_batch(batch: &CompositorBatch) -> String {
     let mut commands = Vec::new();
@@ -246,7 +236,6 @@ pub fn format_hyprland_batch(batch: &CompositorBatch) -> String {
     format!("[[BATCH]] {}", commands.join("; "))
 }
 
-/// Parses a single line emitted by Hyprland's `.socket2.sock` into a `CompositorEvent`.
 pub fn parse_hyprland_event_line(line: &str) -> Result<Option<CompositorEvent>, CompositorError> {
     let trimmed = line.trim();
     let Some((event_name, payload)) = trimmed.split_once(">>") else {
@@ -297,7 +286,6 @@ pub fn parse_hyprland_event_line(line: &str) -> Result<Option<CompositorEvent>, 
     }
 }
 
-/// Parses Hyprland `j/activeworkspace`, `j/workspaces`, and optional `j/activewindow` JSON payloads.
 #[must_use]
 pub fn parse_hyprland_workspace_snapshot(
     active_workspace_json: &str,

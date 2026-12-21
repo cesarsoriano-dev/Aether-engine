@@ -1,5 +1,3 @@
-//! GPU power state, desktop apps, overlays, dock, motion, sound, app integrations, and notifications.
-
 use std::fmt;
 use std::str::FromStr;
 
@@ -10,7 +8,6 @@ use crate::error::ProtocolError;
 
 use super::system::PerformanceProfile;
 
-/// Explicit RTD3 power state for discrete GPU telemetry without waking a suspended dGPU.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum GpuPowerState {
@@ -19,8 +16,6 @@ pub enum GpuPowerState {
     Active,
 }
 
-/// Validated `.desktop` application identifier (e.g. `firefox`, `com.mitchellh.ghostty`).
-/// Strictly rejects path traversal (`..`), slashes, whitespace, and control characters.
 #[derive(
     Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, JsonSchema,
 )]
@@ -28,7 +23,6 @@ pub enum GpuPowerState {
 pub struct DesktopAppId(String);
 
 impl DesktopAppId {
-    /// Creates a new validated `DesktopAppId`.
     pub fn new(value: impl Into<String>) -> Result<Self, ProtocolError> {
         let raw = value.into();
         let valid_len = (1..=128).contains(&raw.len());
@@ -44,7 +38,6 @@ impl DesktopAppId {
         }
     }
 
-    /// Returns the inner validated desktop app identifier slice.
     #[must_use]
     pub fn as_str(&self) -> &str {
         &self.0
@@ -85,7 +78,6 @@ impl fmt::Display for DesktopAppId {
     }
 }
 
-/// Visibility state for ephemeral lazy-mounted overlays such as `AetherLauncher.qml`.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum OverlayVisibility {
@@ -95,7 +87,6 @@ pub enum OverlayVisibility {
 }
 
 impl OverlayVisibility {
-    /// Returns the toggled overlay visibility state.
     #[must_use]
     pub const fn toggled(self) -> Self {
         match self {
@@ -105,7 +96,6 @@ impl OverlayVisibility {
     }
 }
 
-/// Visibility behavior for the floating bottom `AetherDock.qml`.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum DockVisibilityMode {
@@ -128,7 +118,6 @@ impl FromStr for DockVisibilityMode {
     }
 }
 
-/// UI animation motion preference (automatically forced to `0 ms` during Surgical Game Mode).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum MotionPreference {
@@ -139,13 +128,9 @@ pub enum MotionPreference {
 }
 
 impl MotionPreference {
-    /// Full motion duration (`180 ms`).
     pub const FULL_DURATION_MS: u32 = 180;
-    /// Reduced motion duration (`90 ms`).
     pub const REDUCED_DURATION_MS: u32 = 90;
 
-    /// Computes effective UI transition duration in milliseconds.
-    /// Forces `0 ms` automatically when Surgical Game Mode or `PowerSaver` is active.
     #[must_use]
     pub const fn effective_duration_ms(
         self,
@@ -178,7 +163,6 @@ impl FromStr for MotionPreference {
     }
 }
 
-/// Surgical Game Mode runtime activity state (zero `bool` flags).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum GameModeState {
@@ -187,7 +171,6 @@ pub enum GameModeState {
     Active,
 }
 
-/// System sound effects mode (`Enabled` or `Muted`).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum SoundEffectsMode {
@@ -196,7 +179,6 @@ pub enum SoundEffectsMode {
     Muted,
 }
 
-/// Supported synthesized one-shot UI and session sound events.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum SystemSoundEvent {
@@ -209,7 +191,6 @@ pub enum SystemSoundEvent {
 }
 
 impl SystemSoundEvent {
-    /// Returns the deterministic cached `.wav` filename inside `$XDG_CACHE_HOME/aether/sounds/`.
     #[must_use]
     pub const fn cache_filename(self) -> &'static str {
         match self {
@@ -239,7 +220,6 @@ impl FromStr for SystemSoundEvent {
     }
 }
 
-/// Classification layer for universal system standards vs auto-detected user applications.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum IntegrationTier {
@@ -247,7 +227,6 @@ pub enum IntegrationTier {
     DetectedApp,
 }
 
-/// Supported universal system standards and external applications synchronized by Aether Engine.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum AppIntegrationTarget {
@@ -270,7 +249,6 @@ pub enum AppIntegrationTarget {
 }
 
 impl AppIntegrationTarget {
-    /// Human-readable display label for CLI and Settings Hub.
     #[must_use]
     pub const fn display_name(self) -> &'static str {
         match self {
@@ -293,7 +271,6 @@ impl AppIntegrationTarget {
         }
     }
 
-    /// Returns whether this target belongs to universal system standards or auto-detected apps.
     #[must_use]
     pub const fn tier(self) -> IntegrationTier {
         match self {
@@ -317,7 +294,6 @@ impl AppIntegrationTarget {
     }
 }
 
-/// Environment detection and symlink status reported for each managed integration target.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum IntegrationPresence {
@@ -326,7 +302,6 @@ pub enum IntegrationPresence {
     NotInstalled,
 }
 
-/// Per-application live theme integration status entry.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct AppIntegrationEntry {
@@ -337,10 +312,8 @@ pub struct AppIntegrationEntry {
     pub generated_path: String,
 }
 
-/// Maximum number of recent desktop notifications retained in `aetherd` RAM history.
 pub const MAX_NOTIFICATION_HISTORY: usize = 30;
 
-/// Freedesktop notification urgency level without raw numeric codes or `bool` flags.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum NotificationUrgency {
@@ -350,7 +323,6 @@ pub enum NotificationUrgency {
     Critical,
 }
 
-/// Read/unread tracking status for persisted notification history items.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum ReadStatus {
@@ -359,7 +331,6 @@ pub enum ReadStatus {
     Read,
 }
 
-/// Delivery disposition computed by `aetherd` based on active `NotificationMode`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum NotificationDisposition {
@@ -367,7 +338,6 @@ pub enum NotificationDisposition {
     StoreSilently,
 }
 
-/// Bounded in-RAM desktop notification entry displayed in `ControlCenterPopover`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct StoredNotification {

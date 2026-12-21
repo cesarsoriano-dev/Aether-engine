@@ -5,9 +5,6 @@ import QtQuick.Layouts
 import QtQuick.Shapes
 import "../bridge"
 
-// Resolution-independent draggable desktop widget wrapper (`x_permille` / `y_permille` 0..=1000,
-// `scale_percent` 75..=175) with 16px snap-to-grid, safe-area clamping, luminous dashed edit frame,
-// and floating `-` / `+` / `×` controls visible ONLY during Widget Edit Mode (0 FPS at rest).
 Item {
     id: slot
 
@@ -93,7 +90,6 @@ Item {
         )
     }
 
-    // Scaled content host keeping top-left alignment exact for safe-area bounds.
     Item {
         id: contentHost
         width: slot.baseWidth
@@ -102,7 +98,6 @@ Item {
         scale: slot.scaleFactor
     }
 
-    // Full-surface drag handler active ONLY in Edit Mode (0 overhead when inactive).
     MouseArea {
         id: dragArea
         anchors.fill: parent
@@ -130,7 +125,6 @@ Item {
             const globalPt = dragArea.mapToItem(slot.parent, mouse.x, mouse.y)
             const rawX = slot.dragStartX + (globalPt.x - slot.dragStartMouseX)
             const rawY = slot.dragStartY + (globalPt.y - slot.dragStartMouseY)
-            // Snap cleanly to 16px alignment grid relative to Safe Area origin.
             const snappedX = slot.safeLeft + Math.round((rawX - slot.safeLeft) / 16.0) * 16
             const snappedY = slot.safeTop + Math.round((rawY - slot.safeTop) / 16.0) * 16
             slot.dragX = Math.max(slot.safeLeft, Math.min(slot.safeLeft + slot.availX, snappedX))
@@ -152,7 +146,6 @@ Item {
         }
     }
 
-    // Luminous dashed primary border frame in Edit Mode (0 FPS static GPU Shape).
     Shape {
         id: editDashFrame
         visible: slot.editMode
@@ -183,7 +176,6 @@ Item {
         }
     }
 
-    // Floating top mini-toolbar (`-` / `+` scale & `×` remove) visible ONLY in Edit Mode.
     Rectangle {
         id: editControlsPill
         visible: slot.editMode

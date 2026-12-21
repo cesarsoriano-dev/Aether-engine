@@ -4,8 +4,6 @@ import QtQuick
 import QtQuick.Layouts
 import "../bridge"
 
-// Dedicated Nerd Font icon + text layout preventing wide-glyph overlap against numbers/labels.
-// Uses tabular numeric features by default for jitter-free telemetry updates (0 FPS at rest).
 RowLayout {
     id: iconLabel
 

@@ -1,5 +1,3 @@
-//! Theme-coupled Hyprcursor / XCursor installer, resolver, and non-blocking live applier.
-
 use std::collections::BTreeSet;
 use std::fs;
 use std::io::Cursor as IoCursor;
@@ -11,7 +9,6 @@ use aether_protocol::{CursorSize, CursorThemeName, CursorThemeSource, ThemeId};
 use tokio::process::Command;
 use tracing::{debug, info};
 
-/// Preferred silent system fallback cursor themes when a theme does not ship `cursor/` or `default_cursor`.
 const PREFERRED_FALLBACK_CURSORS: &[&str] = &[
     "Bibata-Modern-Ice",
     "Bibata-Modern-Classic",
@@ -79,8 +76,6 @@ struct XCursorFrame {
     rgba: Vec<u8>,
 }
 
-/// Scans `~/.local/share/icons`, `~/.icons`, and `/usr/share/icons` for cursor themes supporting
-/// `hyprcursors` or `cursors`, returning a sorted deduplicated list.
 #[must_use]
 pub fn discover_installed_cursor_themes() -> Vec<String> {
     let mut dirs = Vec::new();
@@ -95,7 +90,6 @@ pub fn discover_installed_cursor_themes() -> Vec<String> {
     discover_cursor_themes_in_roots(&dirs)
 }
 
-/// Pure helper scanning explicit root directories for cursor themes.
 #[must_use]
 pub fn discover_cursor_themes_in_roots(roots: &[PathBuf]) -> Vec<String> {
     let mut found = BTreeSet::new();
@@ -123,8 +117,6 @@ pub fn discover_cursor_themes_in_roots(roots: &[PathBuf]) -> Vec<String> {
     found.into_iter().collect()
 }
 
-/// Resolves the effective cursor theme name combining user preference, bundled theme cursor,
-/// active theme manifest `default_cursor`, and silent system fallbacks.
 #[must_use]
 pub fn resolve_effective_cursor_theme(
     source: &CursorThemeSource,
@@ -154,7 +146,6 @@ pub fn resolve_effective_cursor_theme(
     }
 }
 
-/// Parses the validated `name = <theme_name>` field from a Hyprcursor `manifest.hl` file.
 #[must_use]
 pub fn parse_manifest_cursor_name(manifest_path: &Path) -> Option<String> {
     let raw = fs::read_to_string(manifest_path).ok()?;
@@ -173,10 +164,6 @@ pub fn parse_manifest_cursor_name(manifest_path: &Path) -> Option<String> {
     None
 }
 
-/// Installs a theme's bundled `themes/<id>/cursor/` directory into `<icons_root>/<manifest_name>/`
-/// respecting `name =` in `manifest.hl` (falling back to `<theme_id>`). Generates runtime XCursor
-/// fallbacks (`index.theme` + `cursors/` + alias symlinks) strictly inside `<icons_root>` without
-/// ever writing symlinks into theme bundles.
 #[must_use]
 pub fn install_theme_cursor_into(
     theme_root: Option<&Path>,
@@ -571,7 +558,6 @@ fn create_xcursor_alias_symlinks(cursors_dir: &Path) {
     }
 }
 
-/// Convenience wrapper installing a theme's bundled cursor into `$HOME/.local/share/icons/`.
 #[must_use]
 pub fn sync_theme_bundled_cursor(
     theme_root: Option<&Path>,
@@ -583,9 +569,6 @@ pub fn sync_theme_bundled_cursor(
     install_theme_cursor_into(theme_root, theme_id, accent_hex, &icons_root)
 }
 
-/// Applies cursor theme and pixel size live across Hyprland (`hyprctl setcursor`) and GTK
-/// (`gsettings`). Runs non-blocking, avoids deprecated `hyprctl keyword env` requests, and
-/// never modifies user dotfiles silently.
 pub async fn apply_cursor_live(theme_name: &str, size: CursorSize) {
     let size_str = size.value().to_string();
 

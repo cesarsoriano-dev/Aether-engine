@@ -1,5 +1,3 @@
-//! Hardened NDJSON IPC protocol contracts for `aetherd`, `aetherctl`, and Quickshell.
-
 use std::collections::BTreeMap;
 
 use schemars::JsonSchema;
@@ -24,13 +22,10 @@ use crate::settings::{
 };
 use crate::types::{HexColor, MonitorName, SafeRelativePath, ThemeId, WidgetId, WindowId};
 
-/// Current IPC wire protocol version.
 pub const IPC_PROTOCOL_VERSION: u32 = 1;
 
-/// Maximum allowed size of a single NDJSON frame (64 KiB).
 pub const MAX_IPC_FRAME_BYTES: usize = 64 * 1024;
 
-/// Format classification for per-monitor wallpapers.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum WallpaperKind {
@@ -40,7 +35,6 @@ pub enum WallpaperKind {
     Video,
 }
 
-/// Active wallpaper state tracked independently per monitor.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct WallpaperState {
@@ -53,8 +47,6 @@ pub struct WallpaperState {
     pub paused: bool,
 }
 
-/// Wallpaper variant discovered under `themes/<active_theme>/wallpapers/` with optional
-/// pre-generated BLAKE3 `.webp` thumbnail path in `$XDG_CACHE_HOME/aether/thumbs/`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct WallpaperVariant {
@@ -66,7 +58,6 @@ pub struct WallpaperVariant {
     pub resolved_path: Option<String>,
 }
 
-/// Hardware telemetry snapshot displayed in the floating bar without spawning idle shell scripts.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct SystemMetrics {
@@ -90,7 +81,6 @@ pub struct SystemMetrics {
     pub net_state: NetworkConnectionState,
 }
 
-/// Single top-process metric entry returned on-demand by `GetSystemDetails`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct ProcessMetricEntry {
@@ -100,7 +90,6 @@ pub struct ProcessMetricEntry {
     pub mem_mib: u32,
 }
 
-/// Active network interface details returned on-demand by `GetSystemDetails`.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct NetworkDetailSnapshot {
@@ -112,7 +101,6 @@ pub struct NetworkDetailSnapshot {
     pub tx_kib_s: u32,
 }
 
-/// Ephemeral OSD overlay category (`volume` | `brightness`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum OsdKind {
@@ -120,7 +108,6 @@ pub enum OsdKind {
     Brightness,
 }
 
-/// Summary metadata for an installed theme under `themes/<id>/` displayed in `ThemePickerPopover`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct ThemeSummary {
@@ -140,7 +127,6 @@ pub struct ThemeSummary {
     pub harmony: PaletteHarmony,
 }
 
-/// Full atomic snapshot of daemon state (`active_state.json` and `FullStateSnapshot`).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct ActiveState {
@@ -276,7 +262,6 @@ const fn default_effective_motion_ms() -> u32 {
     MotionPreference::FULL_DURATION_MS
 }
 
-/// Sensible default pinned applications for the bottom floating dock.
 #[must_use]
 pub fn default_pinned_dock_apps() -> Vec<DesktopAppId> {
     [
@@ -307,7 +292,6 @@ const fn default_active_geometry() -> GeometryConfig {
     }
 }
 
-/// Language-agnostic external widget payload rendered natively by Quickshell.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct WidgetUpdate {
@@ -319,7 +303,6 @@ pub struct WidgetUpdate {
     pub accent: Option<HexColor>,
 }
 
-/// Build Watcher status reported by `aetherctl watch` or Ghostty OSC 133 hooks.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(tag = "state", rename_all = "snake_case", deny_unknown_fields)]
 pub enum BuildStatus {
@@ -327,7 +310,6 @@ pub enum BuildStatus {
     Finished { command: String, exit_code: i32 },
 }
 
-/// Validation errors raised by the native Monitor Manager Value Objects.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 pub enum MonitorConfigError {
     #[error("invalid refresh rate {0} mHz: must be within 1000..=1000000")]
@@ -336,7 +318,6 @@ pub enum MonitorConfigError {
     InvalidScale(u32),
 }
 
-/// Validated monitor refresh rate stored in millihertz (serialized as Hz, e.g. `144.0`).
 #[derive(
     Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, JsonSchema,
 )]
@@ -347,7 +328,6 @@ impl RefreshRate {
     pub const MIN_MILLIHERTZ: u32 = 1_000;
     pub const MAX_MILLIHERTZ: u32 = 1_000_000;
 
-    /// Validates a refresh rate expressed in millihertz.
     pub const fn from_millihertz(millihertz: u32) -> Result<Self, MonitorConfigError> {
         if millihertz < Self::MIN_MILLIHERTZ || millihertz > Self::MAX_MILLIHERTZ {
             return Err(MonitorConfigError::InvalidRefreshRate(millihertz));
@@ -355,7 +335,6 @@ impl RefreshRate {
         Ok(Self(millihertz))
     }
 
-    /// Validates a refresh rate expressed in (possibly fractional) Hz.
     pub fn from_hz(hz: f64) -> Result<Self, MonitorConfigError> {
         let millihertz = (hz * 1000.0).round();
         let within = (f64::from(Self::MIN_MILLIHERTZ)..=f64::from(Self::MAX_MILLIHERTZ))
@@ -369,13 +348,11 @@ impl RefreshRate {
         Self::from_millihertz(parsed)
     }
 
-    /// Returns the inner millihertz value.
     #[must_use]
     pub const fn millihertz(self) -> u32 {
         self.0
     }
 
-    /// Renders the compositor mode token with two decimals (e.g. `144.00`).
     #[must_use]
     pub fn as_mode_token(self) -> String {
         let centi = self.0.saturating_add(5) / 10;
@@ -397,7 +374,6 @@ impl From<RefreshRate> for f64 {
     }
 }
 
-/// Validated output scale factor stored in hundredths (`50..=300`, serialized as `1.25`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, JsonSchema)]
 #[serde(try_from = "f64", into = "f64")]
 pub struct MonitorScale(u16);
@@ -406,7 +382,6 @@ impl MonitorScale {
     pub const MIN_HUNDREDTHS: u16 = 50;
     pub const MAX_HUNDREDTHS: u16 = 300;
 
-    /// Validates a scale expressed in hundredths (`125` == `1.25`).
     pub const fn from_hundredths(hundredths: u16) -> Result<Self, MonitorConfigError> {
         if hundredths < Self::MIN_HUNDREDTHS || hundredths > Self::MAX_HUNDREDTHS {
             return Err(MonitorConfigError::InvalidScale(hundredths as u32));
@@ -414,7 +389,6 @@ impl MonitorScale {
         Ok(Self(hundredths))
     }
 
-    /// Validates a fractional scale factor, rounding to the nearest hundredth.
     pub fn from_factor(factor: f64) -> Result<Self, MonitorConfigError> {
         let hundredths = (factor * 100.0).round();
         let within = (f64::from(Self::MIN_HUNDREDTHS)..=f64::from(Self::MAX_HUNDREDTHS))
@@ -428,13 +402,11 @@ impl MonitorScale {
         Self::from_hundredths(parsed)
     }
 
-    /// Returns the inner hundredths value.
     #[must_use]
     pub const fn hundredths(self) -> u16 {
         self.0
     }
 
-    /// Renders the compositor scale token with two decimals (e.g. `1.25`).
     #[must_use]
     pub fn as_scale_token(self) -> String {
         format!("{}.{:02}", self.0 / 100, self.0 % 100)
@@ -455,7 +427,6 @@ impl From<MonitorScale> for f64 {
     }
 }
 
-/// Variable Refresh Rate policy (`misc:vrr` = 0 | 1 | 2).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum MonitorVrrMode {
@@ -466,7 +437,6 @@ pub enum MonitorVrrMode {
 }
 
 impl MonitorVrrMode {
-    /// Returns the integer understood by the compositor.
     #[must_use]
     pub const fn as_compositor_value(self) -> u8 {
         match self {
@@ -476,7 +446,6 @@ impl MonitorVrrMode {
         }
     }
 
-    /// Maps the compositor integer back into a policy (unknown values degrade to `Off`).
     #[must_use]
     pub const fn from_compositor_value(value: i64) -> Self {
         match value {
@@ -487,7 +456,6 @@ impl MonitorVrrMode {
     }
 }
 
-/// One unique resolution with its compatible refresh rates sorted from highest to lowest.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct MonitorModeGroup {
     pub width: u32,
@@ -495,7 +463,6 @@ pub struct MonitorModeGroup {
     pub refresh_rates: Vec<RefreshRate>,
 }
 
-/// Live snapshot of a connected output as reported by the compositor.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct MonitorInfo {
     pub name: MonitorName,
@@ -509,7 +476,6 @@ pub struct MonitorInfo {
     pub modes: Vec<MonitorModeGroup>,
 }
 
-/// Final outcome of a pending monitor configuration.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum MonitorConfigOutcome {
@@ -517,7 +483,6 @@ pub enum MonitorConfigOutcome {
     Reverted,
 }
 
-/// Client-to-daemon IPC command payload.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)]
 pub enum IpcCommand {
@@ -716,7 +681,6 @@ pub enum IpcCommand {
     Ping,
 }
 
-/// Client-to-daemon versioned NDJSON request envelope.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct IpcRequest {
@@ -725,7 +689,6 @@ pub struct IpcRequest {
 }
 
 impl IpcRequest {
-    /// Creates a new request using the current `IPC_PROTOCOL_VERSION`.
     #[must_use]
     pub const fn new(command: IpcCommand) -> Self {
         Self {
@@ -734,7 +697,6 @@ impl IpcRequest {
         }
     }
 
-    /// Validates protocol version compatibility.
     pub const fn validate(&self) -> Result<(), ProtocolError> {
         if self.protocol_version != IPC_PROTOCOL_VERSION {
             return Err(ProtocolError::UnsupportedProtocolVersion {
@@ -746,7 +708,6 @@ impl IpcRequest {
     }
 }
 
-/// Daemon-to-client IPC event payload.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)]
 pub enum IpcEventPayload {
@@ -928,7 +889,6 @@ pub enum IpcEventPayload {
     },
 }
 
-/// Daemon-to-client versioned NDJSON event envelope with monotonic `state_revision`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct IpcEvent {
@@ -938,7 +898,6 @@ pub struct IpcEvent {
 }
 
 impl IpcEvent {
-    /// Creates a new event using the current `IPC_PROTOCOL_VERSION`.
     #[must_use]
     pub const fn new(state_revision: u64, payload: IpcEventPayload) -> Self {
         Self {
@@ -948,7 +907,6 @@ impl IpcEvent {
         }
     }
 
-    /// Validates protocol version compatibility.
     pub const fn validate(&self) -> Result<(), ProtocolError> {
         if self.protocol_version != IPC_PROTOCOL_VERSION {
             return Err(ProtocolError::UnsupportedProtocolVersion {
@@ -960,7 +918,6 @@ impl IpcEvent {
     }
 }
 
-/// Encodes any serializable IPC message as a single NDJSON line bounded to `MAX_IPC_FRAME_BYTES`.
 pub fn encode_ndjson<T: Serialize>(message: &T) -> Result<String, ProtocolError> {
     let mut line = serde_json::to_string(message)?;
     line.push('\n');
@@ -975,7 +932,6 @@ pub fn encode_ndjson<T: Serialize>(message: &T) -> Result<String, ProtocolError>
     Ok(line)
 }
 
-/// Decodes a single NDJSON line bounded to `MAX_IPC_FRAME_BYTES` without embedded newlines.
 pub fn decode_ndjson<T: DeserializeOwned>(frame: &str) -> Result<T, ProtocolError> {
     if frame.len() > MAX_IPC_FRAME_BYTES {
         return Err(ProtocolError::FrameTooLarge {

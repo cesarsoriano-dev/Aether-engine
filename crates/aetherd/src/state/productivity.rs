@@ -1,5 +1,3 @@
-//! Quick notes, calendar events, and weather snapshot state mutations.
-
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use aether_core::set_widget_visibility;
@@ -15,7 +13,6 @@ use crate::error::DaemonError;
 use super::DaemonState;
 
 impl DaemonState {
-    /// Appends a validated quick note (bounded to `MAX_QUICK_NOTES`), persists, and broadcasts.
     pub fn add_quick_note(&mut self, text: QuickNoteText) -> Result<IpcEvent, DaemonError> {
         if self.active.quick_notes.len() >= MAX_QUICK_NOTES {
             return Err(ProtocolError::QuickNoteLimitExceeded(MAX_QUICK_NOTES).into());
@@ -49,7 +46,6 @@ impl DaemonState {
         Ok(event)
     }
 
-    /// Creates or updates a rich quick note / daily planner task, persists, and broadcasts.
     pub fn save_quick_note(
         &mut self,
         id: Option<u64>,
@@ -107,7 +103,6 @@ impl DaemonState {
         Ok(event)
     }
 
-    /// Toggles pinned status of a quick note by ID, persists, and broadcasts.
     pub fn toggle_pin_quick_note(&mut self, id: u64) -> Result<IpcEvent, DaemonError> {
         if let Some(note) = self.active.quick_notes.iter_mut().find(|n| n.id == id) {
             note.pinned = !note.pinned;
@@ -127,7 +122,6 @@ impl DaemonState {
         Ok(event)
     }
 
-    /// Toggles completion state of a quick note by ID, persists, and broadcasts.
     pub fn toggle_quick_note(&mut self, id: u64) -> Result<IpcEvent, DaemonError> {
         if let Some(note) = self.active.quick_notes.iter_mut().find(|n| n.id == id) {
             note.state = note.state.toggled();
@@ -144,7 +138,6 @@ impl DaemonState {
         Ok(event)
     }
 
-    /// Removes a quick note by ID, persists, and broadcasts.
     pub fn remove_quick_note(&mut self, id: u64) -> Result<IpcEvent, DaemonError> {
         self.active.quick_notes.retain(|n| n.id != id);
         self.bump_and_persist()?;
@@ -158,7 +151,6 @@ impl DaemonState {
         Ok(event)
     }
 
-    /// Creates or updates a calendar event, persists atomically, and broadcasts.
     pub fn save_calendar_event(
         &mut self,
         id: Option<u64>,
@@ -220,7 +212,6 @@ impl DaemonState {
         Ok(event)
     }
 
-    /// Toggles completion state of a calendar event by ID, persists, and broadcasts.
     pub fn toggle_calendar_event(&mut self, id: u64) -> Result<IpcEvent, DaemonError> {
         if let Some(ev) = self.active.calendar_events.iter_mut().find(|e| e.id == id) {
             ev.done = !ev.done;
@@ -236,7 +227,6 @@ impl DaemonState {
         Ok(event)
     }
 
-    /// Removes a calendar event by ID, persists, and broadcasts.
     pub fn remove_calendar_event(&mut self, id: u64) -> Result<IpcEvent, DaemonError> {
         self.active.calendar_events.retain(|e| e.id != id);
         self.bump_and_persist()?;
@@ -250,7 +240,6 @@ impl DaemonState {
         Ok(event)
     }
 
-    /// Updates optional weather city location (`None` = IP auto-detect), enables weather, and broadcasts.
     pub fn set_weather_location(
         &mut self,
         location: Option<WeatherLocation>,
@@ -285,8 +274,6 @@ impl DaemonState {
         Ok(cfg_event)
     }
 
-    /// Returns `Some(optional_city)` when weather should be fetched (enabled and not suspended by Gaming/Eco).
-    /// `Some(None)` triggers IP auto-geolocation; `None` skips network activity completely.
     #[must_use]
     pub fn active_weather_request(&self) -> Option<Option<WeatherLocation>> {
         if self.active.desktop_widgets_state != DesktopWidgetsSuspendReason::Active
@@ -297,7 +284,6 @@ impl DaemonState {
         Some(self.active.desktop_widgets.weather_location.clone())
     }
 
-    /// Marks weather as `Loading` and broadcasts immediately so the UI shows refresh feedback.
     pub fn mark_weather_loading(&mut self) {
         self.active.weather_state = WeatherFetchState::Loading;
         let rev = self.active.state_revision.saturating_add(1);
@@ -311,7 +297,6 @@ impl DaemonState {
         ));
     }
 
-    /// Applies a completed `WeatherFetchState` (`Ready` or `Unavailable`) and broadcasts delta.
     pub fn apply_weather_state(&mut self, state: WeatherFetchState) {
         if self.active.weather_state == state {
             return;

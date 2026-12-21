@@ -1,10 +1,3 @@
-//! Strictly Zero-Idle audio spectrum controller for the desktop audio visualizer widget.
-//!
-//! Spawns `cava` in raw ASCII stdout mode (or degrades to `pw-cat` monitor PCM energy bands)
-//! ONLY when MPRIS is actively playing, the visualizer widget is enabled, and desktop widgets
-//! are in `Active` runtime state. Stops the subprocess immediately on pause, Eco Mode,
-//! Surgical Game Mode, or fullscreen occlusion (`0%` CPU, `0` background processes).
-
 use std::fs;
 use std::path::PathBuf;
 use std::process::Stdio;
@@ -19,7 +12,6 @@ use tracing::{debug, info};
 
 use crate::state::DaemonState;
 
-/// Manages the lifecycle of the optional audio spectrum reader subprocess.
 #[derive(Default)]
 pub struct AudioVisualizerController {
     active_task: Option<JoinHandle<()>>,
@@ -27,7 +19,6 @@ pub struct AudioVisualizerController {
 }
 
 impl AudioVisualizerController {
-    /// Creates an idle audio visualizer controller with zero spawned processes.
     #[must_use]
     pub const fn new() -> Self {
         Self {
@@ -36,8 +27,6 @@ impl AudioVisualizerController {
         }
     }
 
-    /// Synchronizes the running subprocess with the requested `AudioSpectrumState`.
-    /// When `desired` is `Idle`, kills the reader task immediately and emits a single zeroed frame.
     pub async fn sync_state(
         &mut self,
         desired: AudioSpectrumState,
@@ -80,7 +69,6 @@ impl AudioVisualizerController {
         self.active_task = Some(handle);
     }
 
-    /// Returns the current controller state.
     #[must_use]
     pub const fn state(&self) -> AudioSpectrumState {
         self.state
@@ -95,7 +83,6 @@ impl Drop for AudioVisualizerController {
     }
 }
 
-/// Parses one semicolon-separated `cava` ASCII raw frame into `AUDIO_SPECTRUM_BANDS` clamped `0..=100`.
 #[must_use]
 pub fn parse_cava_ascii_frame(line: &str) -> Vec<u8> {
     let mut bands = Vec::with_capacity(AUDIO_SPECTRUM_BANDS);
@@ -196,7 +183,6 @@ async fn run_pw_cat_fallback(daemon: &Arc<Mutex<DaemonState>>) {
     };
 
     info!("started Zero-Idle pw-cat audio spectrum fallback");
-    // 540 samples (~33 ms at 16 kHz) = 1080 bytes -> 18 bands of 30 samples each.
     let mut buf = [0u8; 1080];
     while stdout.read_exact(&mut buf).await.is_ok() {
         let mut bands = Vec::with_capacity(AUDIO_SPECTRUM_BANDS);

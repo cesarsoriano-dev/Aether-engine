@@ -3,7 +3,6 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import "../bridge"
 
-// Adaptive dark glassmorphism slider with primary active fill and glowing drag handle.
 Item {
     id: slider
 
@@ -38,7 +37,6 @@ Item {
         }
     }
 
-    // Dark recessed track.
     Rectangle {
         id: groove
         anchors.verticalCenter: parent.verticalCenter
@@ -52,7 +50,6 @@ Item {
         border.width: 1
         border.color: AetherBridge.outline
 
-        // Active filled bar in primary accent.
         Rectangle {
             anchors.left: parent.left
             anchors.top: parent.top
@@ -67,7 +64,6 @@ Item {
         }
     }
 
-    // Soft halo ring visible while hovering or dragging.
     Rectangle {
         width: 24
         height: 24
@@ -82,7 +78,6 @@ Item {
         }
     }
 
-    // Circular handle knob.
     Rectangle {
         width: 14
         height: 14

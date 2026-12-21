@@ -1,5 +1,3 @@
-//! Declarative theme manifest v2 contract and JSON Schema generation.
-
 use schemars::{JsonSchema, schema::RootSchema, schema_for};
 use serde::{Deserialize, Serialize};
 

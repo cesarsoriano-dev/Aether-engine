@@ -1,8 +1,3 @@
-//! `aether-protocol` — Pure data contracts for Aether Engine v2.1.
-//!
-//! Contains strictly validated domain newtypes, the `manifest.json` v2 schema,
-//! versioned NDJSON IPC messages with monotonic `state_revision`, and typed errors.
-
 pub mod error;
 pub mod ipc;
 pub mod manifest;

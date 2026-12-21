@@ -1,5 +1,3 @@
-//! Volume/brightness OSD command execution and `wpctl`/`brightnessctl` output parsers.
-
 use aether_protocol::{IpcCommand, IpcRequest, OsdKind};
 
 use crate::cli::OsdCommand;

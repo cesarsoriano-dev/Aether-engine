@@ -1,7 +1,3 @@
-//! System settings runtime controllers: Night Light (`hyprsunset`/`wlsunset`),
-//! `net.hadess.PowerProfiles` via `zbus`, Caffeine D-Bus inhibitor, and atomic
-//! `compositor_tokens.conf` generation, and the native Monitor Manager.
-
 use std::cmp::Reverse;
 use std::collections::{BTreeMap, BTreeSet};
 use std::env;
@@ -38,28 +34,23 @@ const POWER_PROFILES_IFACE: &str = "net.hadess.PowerProfiles";
 const DBUS_PROPERTIES_IFACE: &str = "org.freedesktop.DBus.Properties";
 const CAFFEINE_INHIBIT_REASON: &str = "Aether Settings Hub Caffeine Mode";
 
-/// Available Wayland gamma/night-light backend discovered in `$PATH`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum NightLightBackend {
     Hyprsunset(PathBuf),
     Wlsunset(PathBuf),
 }
 
-/// Manages an owned `hyprsunset` or `wlsunset` child process without polling or leaks.
 #[derive(Default)]
 pub struct NightLightController {
     active_child: Option<Child>,
 }
 
 impl NightLightController {
-    /// Creates an idle controller with no active child process.
     #[must_use]
     pub const fn new() -> Self {
         Self { active_child: None }
     }
 
-    /// Applies `state`, preferring `hyprsunset` and falling back to `wlsunset`.
-    /// Returns `DaemonError::NightLightUnavailable` if neither binary exists in `$PATH`.
     pub fn apply(&mut self, state: NightLightState) -> Result<(), DaemonError> {
         self.stop();
 
@@ -77,7 +68,6 @@ impl NightLightController {
         Ok(())
     }
 
-    /// Stops any active night-light child process owned by this controller.
     pub fn stop(&mut self) {
         if let Some(mut child) = self.active_child.take() {
             let _ = child.kill();
@@ -92,20 +82,17 @@ impl Drop for NightLightController {
     }
 }
 
-/// Manages the manual Caffeine idle/screensaver inhibitor reusing `org.freedesktop.ScreenSaver`.
 #[derive(Default)]
 pub struct CaffeineController {
     cookie: Option<InhibitorCookie>,
 }
 
 impl CaffeineController {
-    /// Creates an inactive Caffeine controller.
     #[must_use]
     pub const fn new() -> Self {
         Self { cookie: None }
     }
 
-    /// Synchronizes the D-Bus screensaver inhibitor with `mode` (degrades gracefully headless).
     pub async fn apply(&mut self, mode: CaffeineMode) {
         match mode {
             CaffeineMode::Active => {
@@ -122,7 +109,6 @@ impl CaffeineController {
     }
 }
 
-/// Combined runtime controllers stored outside `DaemonState` so async calls never block IPC reads.
 #[derive(Default)]
 pub struct RuntimeControllers {
     pub night_light: NightLightController,
@@ -132,7 +118,6 @@ pub struct RuntimeControllers {
 }
 
 impl RuntimeControllers {
-    /// Creates fresh runtime controllers.
     #[must_use]
     pub const fn new() -> Self {
         Self {
@@ -144,8 +129,6 @@ impl RuntimeControllers {
     }
 }
 
-/// Synchronizes `PerformanceProfile` with `net.hadess.PowerProfiles` over the system D-Bus.
-/// Degrades cleanly when `power-profiles-daemon` or the system bus is unavailable.
 pub async fn sync_power_profile(profile: PerformanceProfile) {
     let Ok(connection) = Connection::system().await else {
         debug!("system D-Bus unavailable; skipping power profile sync");
@@ -173,7 +156,6 @@ pub async fn sync_power_profile(profile: PerformanceProfile) {
     }
 }
 
-/// Detects `hyprsunset` (preferred) or `wlsunset` (fallback) inside a colon-separated `PATH`.
 #[must_use]
 pub fn detect_night_light_backend(path_env: Option<&str>) -> Option<NightLightBackend> {
     let path_str = path_env?;
@@ -186,8 +168,6 @@ pub fn detect_night_light_backend(path_env: Option<&str>) -> Option<NightLightBa
     None
 }
 
-/// Resolves the secondary border hex (6 chars, no `#`) for Hyprland's active border gradient.
-/// Uses `secondary_color` for hybrid themes, or a darkened variant of `accent_color` for monochrome.
 #[must_use]
 fn resolve_border_secondary_hex(state: &ActiveState) -> String {
     let primary_hex = state.accent_color.as_str().trim_start_matches('#');
@@ -213,7 +193,6 @@ fn darken_hex_rgb(hex: &str, factor: f32) -> String {
     format!("{dr:02x}{dg:02x}{db:02x}")
 }
 
-/// Resolves up to 10 `rgba(<hex>ee)` stops for Hyprland's rotating `col.active_border`.
 #[must_use]
 fn resolve_border_gradient_stops(state: &ActiveState) -> Vec<String> {
     if state.accents.len() >= 2 {
@@ -232,7 +211,6 @@ fn resolve_border_gradient_stops(state: &ActiveState) -> Vec<String> {
     ]
 }
 
-/// Renders atomic `compositor_tokens.conf` content for Hyprland/compositor sourcing.
 #[must_use]
 pub fn render_compositor_tokens(state: &ActiveState) -> String {
     let layout = state.keyboard_layout.as_str();
@@ -273,7 +251,6 @@ pub fn render_compositor_tokens(state: &ActiveState) -> String {
     )
 }
 
-/// Renders atomic `compositor_tokens.lua` for Hyprland 0.57+ Lua (`hyprland.lua`) configurations.
 #[must_use]
 pub fn render_compositor_tokens_lua(state: &ActiveState) -> String {
     let lua_stops = resolve_border_gradient_stops(state)
@@ -305,7 +282,6 @@ pub fn render_compositor_tokens_lua(state: &ActiveState) -> String {
     )
 }
 
-/// Renders isolated `aether.conf` for Hyprland `.conf` sourcing (tokens, layer rules, and keybinds).
 #[must_use]
 pub fn render_aether_hypr_conf(state: &ActiveState) -> String {
     let base = render_compositor_tokens(state);
@@ -318,7 +294,6 @@ pub fn render_aether_hypr_conf(state: &ActiveState) -> String {
     )
 }
 
-/// Renders isolated `aether.lua` for Hyprland 0.57+ Lua (`hyprland.lua`) sourcing.
 #[must_use]
 pub fn render_aether_hypr_lua(state: &ActiveState) -> String {
     let base = render_compositor_tokens_lua(state);
@@ -337,7 +312,6 @@ pub fn render_aether_hypr_lua(state: &ActiveState) -> String {
     )
 }
 
-/// Renders atomic `hyprlock.conf` with active wallpaper blur, gradient input field, and themed clock.
 #[must_use]
 pub fn render_hyprlock_conf(state: &ActiveState) -> String {
     let accent_rgb = state.accent_color.as_str().trim_start_matches('#');
@@ -461,15 +435,10 @@ fn spawn_night_light_backend(
         })
 }
 
-// ---------------------------------------------------------------------------
-// Native Monitor Manager (`hyprctl monitors -j` + 10 s safe-revert confirmation)
-// ---------------------------------------------------------------------------
-
 const HYPRCTL_BINARY: &str = "hyprctl";
 const MONITOR_CONFIRM_WINDOW_SECS: u8 = 10;
 const MONITOR_FILE_HEADER: &str = "Generated by Aether Monitor Manager (confirmed modes only)";
 
-/// Placement of an output inside the compositor layout.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MonitorPosition {
     Auto,
@@ -485,7 +454,6 @@ impl MonitorPosition {
     }
 }
 
-/// Fully resolved output rule: mode, placement, scale and VRR policy.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MonitorRule {
     pub monitor: MonitorName,
@@ -518,21 +486,14 @@ impl MonitorRule {
     }
 }
 
-/// Polymorphic compositor configuration dialect used to apply and persist monitor rules.
 pub trait MonitorRuleDialect: Send + Sync {
-    /// `hyprctl` argument vectors applying `rule` live.
     fn apply_invocations(&self, rule: &MonitorRule) -> Vec<Vec<String>>;
-    /// Persistent configuration lines describing `rule`.
     fn persisted_lines(&self, rule: &MonitorRule) -> Vec<String>;
-    /// Returns `true` when an existing persisted `line` is superseded by a rule for `monitor`.
     fn supersedes(&self, line: &str, monitor: &MonitorName) -> bool;
-    /// File name created inside `$XDG_CONFIG_HOME/hypr/`.
     fn persisted_file_name(&self) -> &'static str;
-    /// Line comment prefix of the dialect.
     fn comment_prefix(&self) -> &'static str;
 }
 
-/// Classic `hyprland.conf` dialect: `hyprctl keyword monitor …` + `hyprctl keyword misc:vrr …`.
 pub struct HyprlangKeywordDialect;
 
 impl MonitorRuleDialect for HyprlangKeywordDialect {
@@ -573,7 +534,6 @@ impl MonitorRuleDialect for HyprlangKeywordDialect {
     }
 }
 
-/// Lua-configured Hyprland (0.57+ `hyprland.lua`): `hyprctl eval 'hl.monitor({…})'`.
 pub struct HyprLuaEvalDialect;
 
 impl HyprLuaEvalDialect {
@@ -622,7 +582,6 @@ impl MonitorRuleDialect for HyprLuaEvalDialect {
     }
 }
 
-/// Selects the dialect matching the user's compositor config (`hyprland.lua` wins, as in Hyprland).
 #[must_use]
 pub fn detect_monitor_dialect(config_home: &Path) -> Box<dyn MonitorRuleDialect> {
     if config_home.join("hypr").join("hyprland.lua").is_file() {
@@ -632,7 +591,6 @@ pub fn detect_monitor_dialect(config_home: &Path) -> Box<dyn MonitorRuleDialect>
     }
 }
 
-/// Failures surfaced to clients as `IpcEventPayload::Error`.
 #[derive(Debug, thiserror::Error)]
 pub enum MonitorManagerError {
     #[error("hyprctl unavailable: {0}")]
@@ -668,7 +626,6 @@ impl MonitorManagerError {
     }
 }
 
-/// Parses one `availableModes` token such as `"1920x1080@144.00Hz"`.
 #[must_use]
 pub fn parse_mode_token(token: &str) -> Option<(u32, u32, RefreshRate)> {
     let (resolution, hz) = token.trim().split_once('@')?;
@@ -681,7 +638,6 @@ pub fn parse_mode_token(token: &str) -> Option<(u32, u32, RefreshRate)> {
     ))
 }
 
-/// Groups mode tokens into unique resolutions (largest first) with refresh rates sorted descending.
 #[must_use]
 pub fn group_available_modes(tokens: &[String]) -> Vec<MonitorModeGroup> {
     let mut buckets: BTreeMap<(u32, u32), BTreeSet<RefreshRate>> = BTreeMap::new();
@@ -753,14 +709,12 @@ fn convert_raw_monitor(raw: &JsonValue) -> Option<MonitorInfo> {
     })
 }
 
-/// Parses the full `hyprctl monitors -j` payload into validated [`MonitorInfo`] snapshots.
 pub fn parse_monitors_json(json: &str) -> Result<Vec<MonitorInfo>, MonitorManagerError> {
     let raw: Vec<JsonValue> = serde_json::from_str(json)
         .map_err(|err| MonitorManagerError::InvalidMonitorsJson(err.to_string()))?;
     Ok(raw.iter().filter_map(convert_raw_monitor).collect())
 }
 
-/// Merges `rule` into an existing persisted monitor file, replacing superseded lines.
 #[must_use]
 pub fn merge_persisted_rules(
     dialect: &dyn MonitorRuleDialect,
@@ -908,7 +862,6 @@ async fn apply_monitor_config(
     Ok(())
 }
 
-/// Single-shot 10 s countdown; exits immediately once confirmed, reverted or superseded.
 async fn run_confirmation_countdown(state: Arc<Mutex<DaemonState>>, token: u64) {
     let mut remaining = MONITOR_CONFIRM_WINDOW_SECS;
     while remaining > 0 {
@@ -997,7 +950,6 @@ async fn revert_monitor_config(state: &Arc<Mutex<DaemonState>>) -> Result<(), Mo
     rollback_monitor_config(state, pending).await
 }
 
-/// Routes Monitor Manager IPC commands; failures are returned as `IpcEventPayload::Error`.
 pub async fn dispatch_monitor_command(
     command: IpcCommand,
     state: Arc<Mutex<DaemonState>>,

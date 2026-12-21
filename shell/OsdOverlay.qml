@@ -8,8 +8,6 @@ import Quickshell.Wayland
 import "bridge"
 import "components"
 
-// Ephemeral bottom Glassmorphism OSD pill for volume & brightness changes.
-// Lives 1.5 s inside a lazy Loader in shell.qml, then releases GPU resources (0 FPS / 0 MB idle).
 PanelWindow {
     id: osdWindow
 
@@ -120,7 +118,6 @@ PanelWindow {
                     }
                 }
 
-                // Hybrid gradient bar (primary -> secondary)
                 Rectangle {
                     Layout.fillWidth: true
                     implicitHeight: 6

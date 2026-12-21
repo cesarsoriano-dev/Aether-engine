@@ -1,5 +1,3 @@
-//! Dev-First CLI commands: `doctor`, `validate`, `watch`, and on-demand `inspect`.
-
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
@@ -11,7 +9,6 @@ use tokio::process::Command;
 
 use crate::client::{CliError, send_ipc_request};
 
-/// Runs diagnostic checks against `aetherd`, XDG paths, Qt6/Quickshell tools, and `journalctl`.
 pub async fn run_doctor(socket_path: &Path) -> Result<(), CliError> {
     let daemon_online = send_ipc_request(socket_path, &IpcRequest::new(IpcCommand::Ping))
         .await
@@ -34,7 +31,6 @@ pub async fn run_doctor(socket_path: &Path) -> Result<(), CliError> {
     Ok(())
 }
 
-/// Validates a theme `manifest.json` strictly against the v2 schema (`deny_unknown_fields`).
 pub fn run_validate(manifest_path: &Path) -> Result<(), CliError> {
     let raw = fs::read_to_string(manifest_path).map_err(|source| CliError::Io {
         path: manifest_path.to_path_buf(),
@@ -48,7 +44,6 @@ pub fn run_validate(manifest_path: &Path) -> Result<(), CliError> {
     Ok(())
 }
 
-/// Runs a build/developer command while reporting start and exit code to `aetherd`.
 pub async fn run_watch(socket_path: &Path, command_args: &[String]) -> Result<i32, CliError> {
     let Some((program, rest)) = command_args.split_first() else {
         return Err(CliError::Io {
@@ -88,7 +83,6 @@ pub async fn run_watch(socket_path: &Path, command_args: &[String]) -> Result<i3
     Ok(exit_code)
 }
 
-/// Collects an on-demand Dev HUD snapshot (local TCP ports, container sockets, and daemon state).
 pub async fn run_inspect(socket_path: &Path) -> Result<(), CliError> {
     let hud = collect_dev_hud_snapshot();
     let daemon_state = send_ipc_request(socket_path, &IpcRequest::new(IpcCommand::GetState))

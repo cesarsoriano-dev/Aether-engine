@@ -1,5 +1,3 @@
-//! One-shot Zero-Idle sound playback runtime (`pw-play` / `paplay`) with 60 ms volume debounce.
-
 use std::env;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -11,24 +9,20 @@ use aether_core::{
 use aether_protocol::{GameModeState, NotificationMode, SoundEffectsMode, SystemSoundEvent};
 use tracing::debug;
 
-/// Minimum interval between consecutive `VolumeTick` audio cues while dragging a slider.
 pub const VOLUME_TICK_DEBOUNCE: Duration = Duration::from_millis(60);
 
-/// Detected one-shot CLI audio player available in `$PATH`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum SoundPlayerBackend {
     PwPlay(PathBuf),
     Paplay(PathBuf),
 }
 
-/// Stateful rate-limited sound dispatcher keeping zero open audio streams in idle.
 #[derive(Debug, Default)]
 pub struct SoundRuntime {
     last_volume_tick: Option<Instant>,
 }
 
 impl SoundRuntime {
-    /// Creates a fresh idle `SoundRuntime`.
     #[must_use]
     pub const fn new() -> Self {
         Self {
@@ -36,7 +30,6 @@ impl SoundRuntime {
         }
     }
 
-    /// Plays `event` non-blockingly when permitted by mute/DND/Game-Mode policy and debounce rules.
     pub fn play_if_allowed(
         &mut self,
         xdg: &XdgPaths,
@@ -81,7 +74,6 @@ impl SoundRuntime {
     }
 }
 
-/// Detects `pw-play` (preferred PipeWire player) or `paplay` fallback in `PATH`.
 #[must_use]
 pub fn detect_sound_player(path_env: Option<&str>) -> Option<SoundPlayerBackend> {
     let path_str = path_env?;

@@ -4,7 +4,6 @@ import QtQuick
 import QtQuick.Layouts
 import "../bridge"
 
-// Dark pill search input with Nerd Font magnifying-glass icon, primary focus ring, and clear button.
 Rectangle {
     id: searchBox
 

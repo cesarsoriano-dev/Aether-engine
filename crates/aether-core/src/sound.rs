@@ -1,9 +1,3 @@
-//! Pure-Rust Zero-Idle PCM `.wav` synthesizer and sound playback gating policy.
-//!
-//! Generates soft glass/marimba harmonic tones (`35–220 ms`, 44.1 kHz 16-bit mono PCM)
-//! cached once under `$XDG_CACHE_HOME/aether/sounds/`. Uses zero `unsafe` code and zero
-//! audio framework dependencies.
-
 use std::f64::consts::TAU;
 use std::path::PathBuf;
 
@@ -17,14 +11,12 @@ const CHANNELS: u16 = 1;
 const BITS_PER_SAMPLE: u16 = 16;
 const WAV_HEADER_BYTES: usize = 44;
 
-/// Policy decision returned by `evaluate_sound_playback`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SoundPlaybackDecision {
     Play,
     Suppressed,
 }
 
-/// Evaluates whether a system sound should play given mute, Do-Not-Disturb, and Game Mode state.
 #[must_use]
 pub const fn evaluate_sound_playback(
     sound_mode: SoundEffectsMode,
@@ -40,7 +32,6 @@ pub const fn evaluate_sound_playback(
     SoundPlaybackDecision::Play
 }
 
-/// Ensures the synthesized `.wav` asset for `event` exists atomically in `$XDG_CACHE_HOME/aether/sounds/`.
 pub fn ensure_cached_sound_file(
     xdg: &XdgPaths,
     event: SystemSoundEvent,
@@ -54,7 +45,6 @@ pub fn ensure_cached_sound_file(
     Ok(target)
 }
 
-/// Synthesizes a deterministic, soft harmonic 16-bit PCM `.wav` buffer for `event`.
 #[must_use]
 pub fn synthesize_wav_bytes(event: SystemSoundEvent) -> Vec<u8> {
     let spec = sound_spec_for(event);
@@ -137,7 +127,6 @@ const fn sound_spec_for(event: SystemSoundEvent) -> ToneSpec {
 }
 
 fn render_sample(spec: &ToneSpec, time_s: f64, progress: f64) -> i16 {
-    // Smooth 4 ms attack + exponential glass decay avoids clicks/pops.
     let attack = (time_s / 0.004).min(1.0);
     let decay = (-spec.decay_rate * progress).exp();
     let tail_fade = ((1.0 - progress) * 18.0).min(1.0);
@@ -163,7 +152,7 @@ fn write_wav_header(buf: &mut Vec<u8>, data_bytes: u32) {
     buf.extend_from_slice(b"WAVE");
     buf.extend_from_slice(b"fmt ");
     buf.extend_from_slice(&16u32.to_le_bytes());
-    buf.extend_from_slice(&1u16.to_le_bytes()); // PCM
+    buf.extend_from_slice(&1u16.to_le_bytes());
     buf.extend_from_slice(&CHANNELS.to_le_bytes());
     buf.extend_from_slice(&SAMPLE_RATE_HZ.to_le_bytes());
     buf.extend_from_slice(&byte_rate.to_le_bytes());

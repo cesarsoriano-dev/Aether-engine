@@ -1,5 +1,3 @@
-//! Snapshot tests (`insta`) guaranteeing rendered template syntax in dark and light modes.
-
 use aether_core::{
     CoreError, OklchColor, RenderedTemplates, TemplateContext, XdgPaths, derive_palette_from_seed,
     render_all_templates, write_rendered_templates,

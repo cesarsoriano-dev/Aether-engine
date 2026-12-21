@@ -5,9 +5,6 @@ import Quickshell
 import "bridge"
 import "components"
 
-// Root Quickshell entrypoint instantiating per-monitor WallpaperLayer + Adaptive Glassmorphism Bar,
-// smart floating AetherDock, reactive NotificationOverlay, lazy AetherLauncher (Super + Space),
-// lazy AetherSettingsHub (Super + Enter), lazy OsdOverlay, lazy AetherLockScreen, and LazyToolHost.
 ShellRoot {
     id: shellRoot
 
@@ -20,8 +17,6 @@ ShellRoot {
         }
     }
 
-    // Rust-managed Wallpaper Desktop Widgets (Clock, CPU/GPU, Animated Pet).
-    // Lazy-loaded per monitor -> 0 FPS & 0 MB when suspended in Gaming/Eco mode or disabled.
     Variants {
         model: Quickshell.screens
 
@@ -45,7 +40,6 @@ ShellRoot {
         }
     }
 
-    // Floating Bottom Mini Dock (unloads to 0 MB / 0 FPS when disabled).
     Loader {
         id: dockLoader
         active: AetherBridge.dockMode !== "disabled"
@@ -57,7 +51,6 @@ ShellRoot {
         id: notifications
     }
 
-    // Lazy Native App Launcher (Super + Space): 0 MB RSS & 0 FPS when closed.
     Loader {
         id: launcherLoader
         active: AetherBridge.launcherVisible
@@ -67,7 +60,6 @@ ShellRoot {
         }
     }
 
-    // Lazy Clipboard History Modal via cliphist (Super + V): 0 MB RSS & 0 FPS when closed.
     Loader {
         id: clipboardLoader
         active: AetherBridge.clipboardVisible
@@ -77,7 +69,6 @@ ShellRoot {
         }
     }
 
-    // Lazy Cinematic Fast Wallpaper & Theme Picker (Super + Shift + W): 0 MB RSS & 0 FPS when closed.
     Loader {
         id: fastPickerLoader
         active: AetherBridge.wallpaperPickerVisible
@@ -87,7 +78,6 @@ ShellRoot {
         }
     }
 
-    // Lazy Native Screenshot & Annotation Studio (0 MB RSS & 0 FPS when closed).
     Loader {
         id: screenshotStudioLoader
         active: AetherBridge.screenshotSessionActive
@@ -95,7 +85,6 @@ ShellRoot {
         sourceComponent: AetherScreenshotOverlay {}
     }
 
-    // Lazy Full-Screen Glassmorphism Session / Suspend Overlay (Super + S): 0 MB RSS & 0 FPS closed.
     Loader {
         id: sessionOverlayLoader
         active: AetherBridge.sessionOverlayVisible
@@ -105,7 +94,6 @@ ShellRoot {
         }
     }
 
-    // Lazy Native Wayland Lockscreen (ext-session-lock-v1 + PAM): 0 MB RSS & 0 FPS when unlocked.
     Loader {
         id: lockscreenLoader
         active: AetherBridge.sessionLocked
@@ -115,7 +103,6 @@ ShellRoot {
         }
     }
 
-    // Lazy Native Widget Gallery Modal: 0 MB RSS & 0 FPS when closed.
     Loader {
         id: widgetGalleryLoader
         active: AetherBridge.widgetGalleryVisible
@@ -125,7 +112,6 @@ ShellRoot {
         }
     }
 
-    // Lazy Interactive Desktop Widget Popover: 0 MB RSS & 0 FPS when closed.
     Loader {
         id: widgetPopoverLoader
         active: AetherBridge.activeWidgetPopoverKind.length > 0
@@ -135,7 +121,6 @@ ShellRoot {
         }
     }
 
-    // Lazy Unified Settings Hub (Super + Enter): 0 MB RSS & 0 FPS when closed.
     Loader {
         id: settingsHubLoader
         active: AetherBridge.settingsHubVisible
@@ -154,7 +139,6 @@ ShellRoot {
         }
     }
 
-    // Lazy Bottom OSD Pill (Volume / Brightness): lives 1.5 s then unloads to 0 MB / 0 FPS.
     Loader {
         id: osdLoader
         active: AetherBridge.osdVisible
@@ -162,7 +146,6 @@ ShellRoot {
         sourceComponent: OsdOverlay {}
     }
 
-    // Lazy tool host (0 MB RSS / 0% GPU while closed).
     LazyToolHost {
         id: lazyToolHost
     }

@@ -6,8 +6,6 @@ import QtQuick.Window
 import "../bridge"
 import "../components"
 
-// Lazy-loaded Glassmorphism Theme Studio (144 Hz local preview / 30 Hz compositor IPC).
-// Consumes 0 MB when closed via LazyToolHost.releaseResources().
 Window {
     id: studioWindow
 
@@ -88,7 +86,6 @@ Window {
             }
         }
 
-        // Live 144 Hz local visual geometry preview card.
         AetherGlassCard {
             Layout.fillWidth: true
             implicitHeight: 96

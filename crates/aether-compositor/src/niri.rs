@@ -1,5 +1,3 @@
-//! Niri backend adapter over `$NIRI_SOCKET` JSON IPC.
-
 use std::env;
 use std::path::PathBuf;
 
@@ -17,14 +15,12 @@ use crate::error::CompositorError;
 const NIRI_NAME: &str = "niri";
 const NIRI_SOCKET_ENV: &str = "NIRI_SOCKET";
 
-/// Async Niri compositor adapter implementing `CompositorBackend`.
 pub struct NiriBackend {
     socket_path: PathBuf,
     event_reader: Option<BufReader<UnixStream>>,
 }
 
 impl NiriBackend {
-    /// Creates a backend using `$NIRI_SOCKET` from the current session environment.
     pub fn from_env() -> Result<Self, CompositorError> {
         let raw = env::var(NIRI_SOCKET_ENV)
             .ok()
@@ -33,7 +29,6 @@ impl NiriBackend {
         Ok(Self::from_socket_path(PathBuf::from(raw)))
     }
 
-    /// Creates a backend with an injected Unix socket path.
     #[must_use]
     pub const fn from_socket_path(socket_path: PathBuf) -> Self {
         Self {
@@ -217,7 +212,6 @@ impl CompositorBackend for NiriBackend {
     }
 }
 
-/// Serializes a `CompositorBatch` into Niri JSON-line IPC requests.
 pub fn format_niri_actions(batch: &CompositorBatch) -> Result<Vec<String>, CompositorError> {
     let mut requests = Vec::new();
     for action in batch.actions() {
@@ -226,7 +220,6 @@ pub fn format_niri_actions(batch: &CompositorBatch) -> Result<Vec<String>, Compo
     Ok(requests)
 }
 
-/// Parses a single JSON line from Niri's `EventStream` into a `CompositorEvent`.
 pub fn parse_niri_event_line(line: &str) -> Result<Option<CompositorEvent>, CompositorError> {
     let trimmed = line.trim();
     if trimmed.is_empty() {
@@ -284,7 +277,6 @@ fn append_niri_action(
         | CompositorAction::SetActiveBorderColor(_)
         | CompositorAction::SetKeyboardLayout(_)
         | CompositorAction::SetPointerAccel(_) => {
-            // Niri loads visual and input tokens from generated KDL config; trigger clean reload.
             push_json_line(requests, &json!({ "Action": "LoadConfigFile" }))
         }
         CompositorAction::SwitchWorkspace(id) => push_json_line(

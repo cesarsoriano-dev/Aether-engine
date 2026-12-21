@@ -5,9 +5,6 @@ import QtQuick.Effects
 import Quickshell.Widgets
 import "../bridge"
 
-// Adaptive Luminous Glassmorphism card with vertical translucent gradient, 1px specular top edge,
-// primary-tinted hover glow (auto-off in Game Mode), optional static SDF luminous halo (0 FPS),
-// and optional APCA-safe ambient wallpaper backdrop.
 Item {
     id: card
 
@@ -63,7 +60,6 @@ Item {
         ? Qt.rgba(1.0, 1.0, 1.0, 0.34)
         : Qt.rgba(1.0, 1.0, 1.0, card.glowIntensity === "vivid" ? 0.18 : 0.14)
 
-    // Static SDF luminous halo when active or enabled (0 FPS at rest, zero loop shaders).
     RectangularShadow {
         visible: card.glowIntensity !== "none" && (card.showGlow || card.active || card.glowIntensity === "vivid")
         anchors.fill: glassFrame
@@ -74,7 +70,6 @@ Item {
         color: AetherBridge.luminousHalo
     }
 
-    // Zero-RAM native diagonal Specular border (primary -> secondary/mono -> transparent).
     Rectangle {
         id: multicolorBorderOuter
         visible: card.borderGradientOpacity > 0.01
@@ -116,7 +111,6 @@ Item {
             ColorAnimation { duration: AetherBridge.effectiveMotionMs }
         }
 
-        // Translucent dark/light adaptive glass base gradient adapting to surfaceVariant.
         Rectangle {
             anchors.fill: parent
             opacity: card.surfaceVariant === "frosted_minimal" ? 0.78 : 1.0
@@ -134,7 +128,6 @@ Item {
             }
         }
 
-        // Optional cached .webp ambient wallpaper layer with APCA-preserving horizontal fade.
         Image {
             visible: card.ambientImageSource.length > 0
             anchors.fill: parent
@@ -156,7 +149,6 @@ Item {
             }
         }
 
-        // Crisp 1px top internal crystal reflection (#ffffff at 14-18% dark opacity).
         Rectangle {
             anchors.left: parent.left
             anchors.right: parent.right
@@ -167,7 +159,6 @@ Item {
             color: card.crystalTopHighlight
         }
 
-        // Interactive hover tint overlay.
         Rectangle {
             anchors.fill: parent
             color: AetherBridge.primary

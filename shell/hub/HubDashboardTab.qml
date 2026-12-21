@@ -6,7 +6,6 @@ import Quickshell.Services.UPower
 import "../bridge"
 import "../components"
 
-// Section 1: Flagship Dashboard (lazy-loaded on demand by AetherSettingsHub).
 ColumnLayout {
     id: dashboardTab
 
@@ -16,7 +15,6 @@ ColumnLayout {
     readonly property int batteryPercent: Math.round(UPower.displayDevice.percentage * 100)
     readonly property bool batteryCharging: UPower.displayDevice.state === UPowerDeviceState.Charging
 
-    // Panoramic Hero Banner with Active Wallpaper Ambient Fade.
     AetherGlassCard {
         Layout.fillWidth: true
         implicitHeight: 112
@@ -55,14 +53,12 @@ ColumnLayout {
         }
     }
 
-    // 2x2 Interactive Glass Cards (Night Light, DND, Caffeine, Eco).
     GridLayout {
         Layout.fillWidth: true
         columns: 2
         columnSpacing: 12
         rowSpacing: 12
 
-        // Card 1: Night Light.
         AetherGlassCard {
             Layout.fillWidth: true
             implicitHeight: 82
@@ -128,7 +124,6 @@ ColumnLayout {
             }
         }
 
-        // Card 2: Do Not Disturb.
         AetherGlassCard {
             Layout.fillWidth: true
             implicitHeight: 82
@@ -191,7 +186,6 @@ ColumnLayout {
             }
         }
 
-        // Card 3: Caffeine Mode.
         AetherGlassCard {
             Layout.fillWidth: true
             implicitHeight: 82
@@ -254,7 +248,6 @@ ColumnLayout {
             }
         }
 
-        // Card 4: Eco Mode.
         AetherGlassCard {
             Layout.fillWidth: true
             implicitHeight: 82
@@ -318,7 +311,6 @@ ColumnLayout {
         }
     }
 
-    // Hardware Monitoring Panel: "Estado del Hardware (RTD3-Safe)".
     AetherGlassCard {
         Layout.fillWidth: true
         implicitHeight: 196
@@ -379,12 +371,10 @@ ColumnLayout {
                 }
             }
 
-            // 3-Column Row: CPU, RAM, dGPU.
             RowLayout {
                 Layout.fillWidth: true
                 spacing: 14
 
-                // CPU Column.
                 ColumnLayout {
                     Layout.fillWidth: true
                     spacing: 5
@@ -415,7 +405,6 @@ ColumnLayout {
                     }
                 }
 
-                // RAM Column.
                 ColumnLayout {
                     Layout.fillWidth: true
                     spacing: 5
@@ -447,7 +436,6 @@ ColumnLayout {
                     }
                 }
 
-                // dGPU Column (RTD3-Safe).
                 ColumnLayout {
                     Layout.fillWidth: true
                     spacing: 5
@@ -485,7 +473,6 @@ ColumnLayout {
                 }
             }
 
-            // Full-width Battery Progress Row.
             ColumnLayout {
                 Layout.fillWidth: true
                 spacing: 5
@@ -532,7 +519,6 @@ ColumnLayout {
         }
     }
 
-    // System Sounds Quick Control Card (Zero-Idle pw-play synthesis).
     AetherGlassCard {
         Layout.fillWidth: true
         implicitHeight: 64

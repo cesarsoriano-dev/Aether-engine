@@ -1,6 +1,3 @@
-//! On-demand Dev HUD inspection: `/proc/net/tcp{,6}` listening ports and local Docker/Podman sockets.
-//! Invoked strictly when the user opens the HUD or runs `aetherctl inspect` (0% CPU in idle).
-
 use std::env;
 use std::fs;
 use std::net::{Ipv4Addr, Ipv6Addr};
@@ -10,7 +7,6 @@ use serde::{Deserialize, Serialize};
 
 const TCP_LISTEN_STATE_HEX: &str = "0A";
 
-/// Local TCP socket currently in `LISTEN` state (`0A` in `/proc/net/tcp{,6}`).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ListeningPort {
     pub bind_addr: String,
@@ -18,21 +14,18 @@ pub struct ListeningPort {
     pub inode: u64,
 }
 
-/// Detected local container runtime Unix socket.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ContainerSocketInfo {
     pub runtime: String,
     pub path: PathBuf,
 }
 
-/// Snapshot of local developer ports and container sockets collected on demand.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct DevHudSnapshot {
     pub listening_ports: Vec<ListeningPort>,
     pub container_sockets: Vec<ContainerSocketInfo>,
 }
 
-/// Collects an on-demand snapshot from `/proc/net/tcp`, `/proc/net/tcp6`, and local container sockets.
 #[must_use]
 pub fn collect_dev_hud_snapshot() -> DevHudSnapshot {
     let mut listening_ports = Vec::new();
@@ -51,7 +44,6 @@ pub fn collect_dev_hud_snapshot() -> DevHudSnapshot {
     }
 }
 
-/// Pure parser for Linux `/proc/net/tcp` and `/proc/net/tcp6` tables returning only `LISTEN` entries.
 #[must_use]
 pub fn parse_proc_net_tcp(table: &str) -> Vec<ListeningPort> {
     let mut ports = Vec::new();
@@ -63,7 +55,6 @@ pub fn parse_proc_net_tcp(table: &str) -> Vec<ListeningPort> {
     ports
 }
 
-/// Checks standard rootless Podman and Docker Unix socket paths without starting any daemon.
 #[must_use]
 pub fn detect_container_sockets() -> Vec<ContainerSocketInfo> {
     let mut found = Vec::new();
