@@ -140,6 +140,11 @@ ShellRoot {
         id: settingsHubLoader
         active: AetherBridge.settingsHubVisible
         asynchronous: true
+        onActiveChanged: {
+            if (!active) {
+                gc()
+            }
+        }
         sourceComponent: AetherSettingsHub {
             onCloseRequested: AetherBridge.requestCloseSettingsHub()
             onOpenToolRequested: function (toolUrl) {

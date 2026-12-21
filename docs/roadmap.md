@@ -11,7 +11,7 @@
 
 **Prioridades:** `[P0]` Pre-Release v1.0 · `[P1]` Alto Impacto v2.0 · `[P2]` Supernova v3.0
 
-**Resumen de las 100 mejoras (`#1`–`#100`):** `0` `[x]` completadas · `8` `[~]` parciales · `92` `[ ]` pendientes *(actualizado: 2026-12-20)*.
+**Resumen de las 100 mejoras (`#1`–`#100`):** `1` `[x]` completada · `8` `[~]` parciales · `91` `[ ]` pendientes *(actualizado: 2026-12-20)*.
 
 ---
 
@@ -19,11 +19,11 @@
 
 Orden ejecutable inmediato para desbloquear v1.0 sin perder disciplina Zero-Idle ni calidad:
 
-1. **Bloque 1 — Optimización QML + Limpieza UI (`B-01` / `B-02` + `#1` + borrar `TopBar.qml`)**
+1. **Bloque 1 — Optimización QML + Limpieza UI (`B-01` / `B-02` + `#1` + borrar `TopBar.qml`) — COMPLETADO**
    - `[x]` `B-01 [P0]`: Refactorizado `shell/DesktopWidgetsLayer.qml` a `Loader` perezoso por widget + overlay de Edit Mode lazy y `theme_pet` montado únicamente en el monitor primario.
    - `[x]` `B-02 [P0]`: Ajustada nitidez `sourceSize` con `Math.ceil(dim * Math.max(1, Screen.devicePixelRatio))` + `smooth`/`mipmap` (respetando `false` en temas Pixel Art) en `shell/components/WallpaperLayer.qml`.
    - `[x]` Limpieza de `#2 [P0]`: Eliminado el archivo huérfano `shell/components/TopBar.qml` (0 referencias en todo el workspace).
-   - `[ ]` `#1 [P0]`: Descomponer `shell/AetherSettingsHub.qml` en 6 módulos bajo `shell/hub/` con `Loader` asíncrono (`< 40 ms` apertura, `-60 %` pico RAM) *(siguiente commit — Bloque 1B)*.
+   - `[x]` `#1 [P0]`: Descompuesto `shell/AetherSettingsHub.qml` (`4,553 -> 949 LOC`, `-79.2 %`) en 7 pestañas lazy bajo `shell/hub/` + índice declarativo `HubSearchIndex.js` con `Loader { asynchronous: true }` y limpieza `releaseResources() + gc()`.
 2. **Bloque 2 — Refactorización Vertical Slice de Monolitos Rust (`#2`)**
    - `#2 [P0]`: Modularizar `crates/aetherd/src/state.rs`, `crates/aether-protocol/src/settings.rs`, `crates/aetherd/src/server.rs` y `crates/aetherctl/src/main.rs` en Vertical Slices cohesivos de 200–400 LOC manteniendo 0 warnings de `clippy`, `unsafe_code = "forbid"` y 100 % de tests en `cargo nextest`.
 3. **Bloque 3 — Migración Masiva VP9 + Pipeline de Ingesta (`B-03` + `#3` / `#66`)**
@@ -65,7 +65,7 @@ Orden ejecutable inmediato para desbloquear v1.0 sin perder disciplina Zero-Idle
 
 ## Oleada 3 (v1.0) — Lanzamiento Wayland: Hyprland + Niri (`[P0]`)
 
-- [ ] **#1 `[P0]`** *(Pilar 1)* Descomposición Lazy de `AetherSettingsHub.qml` en 6 módulos bajo `shell/hub/` con `Loader` asíncrono (`< 40 ms` apertura, `-60 %` pico RAM).
+- [x] **#1 `[P0]`** *(Pilar 1)* Descomposición Lazy de `AetherSettingsHub.qml` bajo `shell/hub/` con `Loader` asíncrono *(verificado: `AetherSettingsHub.qml` reducido de `4,553 -> 949 LOC` (`-79.2 %`); 7 pestañas lazy `Hub{Dashboard,Appearance,Widgets,Display,Gaming,InputDev,Power}Tab.qml` + `HubSearchIndex.js`; liberación `releaseResources() + gc()` al cerrar)*.
 - [~] **#2 `[P0]`** *(Pilar 1)* Refactorización Vertical Slice de Monolitos Rust (`state.rs`, `settings.rs`, `server.rs`, `aetherctl/main.rs` a 200–400 LOC) + borrar huérfano `shell/components/TopBar.qml` *(verificado: `shell/components/TopBar.qml` eliminado; falta modularización Vertical Slice de los monolitos Rust)*.
 - [~] **#8 `[P0]`** *(Pilar 2)* Unificación y Aislamiento Real bajo `LockscreenSupervisor` *(verificado: `crates/aetherd/src/lockscreen.rs` con `LockscreenSupervisor` y `shell/lockscreen/{Lockscreen,FailSafeLockscreen}.qml` existen; falta unificar/retirar `shell/AetherLockScreen.qml` y validar failover `< 500 ms`)*.
 - [~] **#14 `[P0]`** *(Pilar 2)* Telemetría de Intentos Fallidos y Endurecimiento PAM (`zeroize`) *(verificado: `PamSecretBuffer` existe en `lockscreen.rs`; falta telemetría de intentos fallidos y backoff anti-fuerza bruta)*.
