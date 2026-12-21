@@ -1,11 +1,11 @@
 use aether_protocol::{
-    BarPosition, BarStyle, DockVisibilityMode, IpcCommand, IpcEventPayload, IpcRequest,
-    OverlayVisibility,
+    BarMaterialMode, BarPosition, BarStyle, DockVisibilityMode, IpcCommand, IpcEventPayload,
+    IpcRequest, OverlayVisibility,
 };
 
 use crate::cli::{
-    AppsCommand, BarCommand, BarPositionArg, BarStyleArg, ClipboardCommand, DockCommand,
-    DockModeArg, LauncherCommand, ScreenshotCommand, SessionCommand, SessionTargetArg,
+    AppsCommand, BarCommand, BarMaterialModeArg, BarPositionArg, BarStyleArg, ClipboardCommand,
+    DockCommand, DockModeArg, LauncherCommand, ScreenshotCommand, SessionCommand, SessionTargetArg,
     WelcomeCommand,
 };
 use crate::client::{CliError, send_ipc_request};
@@ -234,6 +234,13 @@ pub(crate) async fn execute_bar_command(
             };
             IpcRequest::new(IpcCommand::SetBarPosition { position: mapped })
         }
+        BarCommand::Material { mode } => {
+            let mapped = match mode {
+                BarMaterialModeArg::Theme => BarMaterialMode::Theme,
+                BarMaterialModeArg::Clean => BarMaterialMode::Clean,
+            };
+            IpcRequest::new(IpcCommand::SetBarMaterialMode { mode: mapped })
+        }
     };
     let reply = send_ipc_request(socket_path, &request).await?;
     print_json(&reply)
@@ -313,6 +320,22 @@ mod tests {
                 command: Command::Bar {
                     action: BarCommand::Position {
                         position: BarPositionArg::Left
+                    }
+                },
+                ..
+            })
+        ));
+    }
+
+    #[test]
+    fn parses_bar_material_clean_subcommand() {
+        let parsed = Cli::try_parse_from(["aetherctl", "bar", "material", "clean"]);
+        assert!(matches!(
+            parsed,
+            Ok(Cli {
+                command: Command::Bar {
+                    action: BarCommand::Material {
+                        mode: BarMaterialModeArg::Clean
                     }
                 },
                 ..

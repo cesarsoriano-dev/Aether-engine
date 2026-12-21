@@ -4,22 +4,25 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 
 use crate::error::ProtocolError;
-use crate::manifest::{AccentMode, GeometryConfig, PaletteHarmony, RenderingStyle, ThemeMode};
+use crate::manifest::{
+    AccentMode, BarMaterial, BarMaterialIntensity, GeometryConfig, PaletteHarmony, RenderingStyle,
+    ThemeMode,
+};
 use crate::screenshot::{
     AnnotationOp, CropRect, ScreenshotCaptureMode, ScreenshotExportAction, ScreenshotSessionInfo,
 };
 use crate::settings::{
-    AppIntegrationEntry, AudioPlaybackState, AudioSpectrumState, AuthFailureTelemetry, BarPosition,
-    BarStyle, CaffeineMode, CalendarEventDraft, CalendarEventItem, ClockFormat, ClockQuote,
-    CursorSize, CursorThemeSource, DesktopAppId, DesktopWidgetsConfig, DesktopWidgetsSuspendReason,
-    DockVisibilityMode, EditModeState, GameModeState, GpuPowerState, KeyboardLayout,
-    MotionPreference, NetworkConnectionState, NightLightState, NotificationDisposition,
-    NotificationMode, NotificationUrgency, OverlayVisibility, PerformanceProfile, PetAssetSource,
-    PointerAccelProfile, QuickNoteDraft, QuickNoteItem, QuickNoteText, ResolvedWidgetAppearance,
-    SettingsHubState, SoundEffectsMode, StoredNotification, SystemSoundEvent, UiLanguage,
-    VisualizerStyle, WallpaperTransition, WeatherFetchState, WeatherLocation, WeatherSnapshot,
-    WidgetGaugeStyle, WidgetGlowLevel, WidgetKind, WidgetLayoutPreset, WidgetPlacement,
-    WidgetSurfaceStyle,
+    AppIntegrationEntry, AudioPlaybackState, AudioSpectrumState, AuthFailureTelemetry,
+    BarMaterialMode, BarPosition, BarStyle, CaffeineMode, CalendarEventDraft, CalendarEventItem,
+    ClockFormat, ClockQuote, CursorSize, CursorThemeSource, DesktopAppId, DesktopWidgetsConfig,
+    DesktopWidgetsSuspendReason, DockVisibilityMode, EditModeState, GameModeState, GpuPowerState,
+    KeyboardLayout, MotionPreference, NetworkConnectionState, NightLightState,
+    NotificationDisposition, NotificationMode, NotificationUrgency, OverlayVisibility,
+    PerformanceProfile, PetAssetSource, PointerAccelProfile, QuickNoteDraft, QuickNoteItem,
+    QuickNoteText, ResolvedWidgetAppearance, SettingsHubState, SoundEffectsMode,
+    StoredNotification, SystemSoundEvent, UiLanguage, VisualizerStyle, WallpaperTransition,
+    WeatherFetchState, WeatherLocation, WeatherSnapshot, WidgetGaugeStyle, WidgetGlowLevel,
+    WidgetKind, WidgetLayoutPreset, WidgetPlacement, WidgetSurfaceStyle,
 };
 use crate::types::{HexColor, MonitorName, SafeRelativePath, ThemeId, WidgetId, WindowId};
 
@@ -251,6 +254,12 @@ pub struct ActiveState {
     pub bar_style: BarStyle,
     #[serde(default)]
     pub bar_position: BarPosition,
+    #[serde(default)]
+    pub bar_material_mode: BarMaterialMode,
+    #[serde(default)]
+    pub resolved_bar_material: BarMaterial,
+    #[serde(default)]
+    pub bar_material_intensity: BarMaterialIntensity,
     #[serde(default)]
     pub quick_notes: Vec<QuickNoteItem>,
     #[serde(default)]
@@ -626,6 +635,9 @@ pub enum IpcCommand {
     SetBarPosition {
         position: BarPosition,
     },
+    SetBarMaterialMode {
+        mode: BarMaterialMode,
+    },
     AddQuickNote {
         text: QuickNoteText,
     },
@@ -870,6 +882,11 @@ pub enum IpcEventPayload {
     BarLayoutChanged {
         style: BarStyle,
         position: BarPosition,
+    },
+    BarMaterialChanged {
+        mode: BarMaterialMode,
+        resolved_material: BarMaterial,
+        intensity: BarMaterialIntensity,
     },
     QuickNotesChanged {
         notes: Vec<QuickNoteItem>,

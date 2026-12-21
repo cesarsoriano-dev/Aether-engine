@@ -385,6 +385,17 @@ pub enum BarCommand {
         #[arg(value_enum)]
         position: BarPositionArg,
     },
+    /// Set thematic surface material mode (`theme` or `clean`).
+    Material {
+        #[arg(value_enum)]
+        mode: BarMaterialModeArg,
+    },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+pub enum BarMaterialModeArg {
+    Theme,
+    Clean,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]

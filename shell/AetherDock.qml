@@ -7,11 +7,14 @@ import Quickshell
 import Quickshell.Wayland
 import Quickshell.Widgets
 import "bridge"
+import "components"
 
 PanelWindow {
     id: dockWindow
 
-    readonly property int dockRadius: Math.min(20, Math.max(12, AetherBridge.geometryRounding))
+    readonly property int dockRadius: AetherBridge.resolvedBarMaterial === "pixel_dither"
+        ? 4
+        : Math.min(20, Math.max(12, AetherBridge.geometryRounding))
     readonly property bool isAlwaysVisible: AetherBridge.dockMode === "always_visible"
     readonly property bool hasFullscreenOrActiveWindow: {
         const list = ToplevelManager.toplevels.values
@@ -434,9 +437,7 @@ PanelWindow {
         implicitWidth: dockRow.implicitWidth + 20
         height: 54
         radius: dockWindow.dockRadius
-        color: AetherBridge.glassBarBg
-        border.width: 1
-        border.color: AetherBridge.outlineHover
+        color: "transparent"
 
         Behavior on y {
             NumberAnimation { duration: AetherBridge.effectiveMotionMs; easing.type: Easing.OutCubic }
@@ -445,15 +446,11 @@ PanelWindow {
             NumberAnimation { duration: AetherBridge.effectiveMotionMs }
         }
 
-        Rectangle {
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.top: parent.top
-            anchors.leftMargin: 12
-            anchors.rightMargin: 12
-            anchors.topMargin: 1
-            height: 1
-            color: AetherBridge.specularHighlight
+        AetherSurfaceMaterial {
+            anchors.fill: parent
+            surfaceRadius: dockWindow.dockRadius
+            orientation: "horizontal"
+            compact: true
         }
 
         MouseArea {

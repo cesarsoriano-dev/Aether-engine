@@ -6,6 +6,7 @@ use crate::error::DaemonError;
 use crate::pause_engine::PowerProfile;
 
 use super::DaemonState;
+use super::theme_assets::recompute_resolved_bar_material;
 
 impl DaemonState {
     pub fn apply_workspace_snapshot(&mut self, snapshot: WorkspaceSnapshot) {
@@ -91,7 +92,9 @@ impl DaemonState {
     fn broadcast_game_mode_side_effects(&mut self) {
         let motion_changed = self.recompute_effective_motion_ms();
         let widgets_state = self.recompute_desktop_widgets_state();
-        if !motion_changed && widgets_state.is_none() {
+        let bar_material_changed =
+            recompute_resolved_bar_material(&self.themes_root, &mut self.active);
+        if !motion_changed && widgets_state.is_none() && !bar_material_changed {
             return;
         }
         let rev = self.active.state_revision.saturating_add(1);
@@ -110,6 +113,16 @@ impl DaemonState {
             self.broadcast(&IpcEvent::new(
                 rev,
                 IpcEventPayload::DesktopWidgetsRuntimeStateChanged { state },
+            ));
+        }
+        if bar_material_changed {
+            self.broadcast(&IpcEvent::new(
+                rev,
+                IpcEventPayload::BarMaterialChanged {
+                    mode: self.active.bar_material_mode,
+                    resolved_material: self.active.resolved_bar_material,
+                    intensity: self.active.bar_material_intensity,
+                },
             ));
         }
     }
@@ -155,11 +168,23 @@ impl DaemonState {
         self.apply_wallpaper_transitions(&transitions);
         let motion_changed = self.recompute_effective_motion_ms();
         let widgets_state_changed = self.recompute_desktop_widgets_state();
+        let bar_material_changed =
+            recompute_resolved_bar_material(&self.themes_root, &mut self.active);
 
         self.bump_and_persist()?;
         let rev = self.active.state_revision;
         for transition in transitions {
             self.broadcast(&transition.into_ipc_event(rev));
+        }
+        if bar_material_changed {
+            self.broadcast(&IpcEvent::new(
+                rev,
+                IpcEventPayload::BarMaterialChanged {
+                    mode: self.active.bar_material_mode,
+                    resolved_material: self.active.resolved_bar_material,
+                    intensity: self.active.bar_material_intensity,
+                },
+            ));
         }
         if motion_changed {
             self.broadcast(&IpcEvent::new(

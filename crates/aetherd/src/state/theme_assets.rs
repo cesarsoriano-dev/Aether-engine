@@ -9,15 +9,16 @@ use aether_core::{
     resolve_effective_widget_appearance, write_rendered_templates,
 };
 use aether_protocol::{
-    AccentMode, ActiveState, AuthFailureTelemetry, BarPosition, BarStyle, CaffeineMode, ClockQuote,
-    CursorSize, CursorThemeSource, DesktopWidgetsConfig, DesktopWidgetsSuspendReason,
-    DockVisibilityMode, EditModeState, GameModeState, GeometryConfig, HexColor,
-    IPC_PROTOCOL_VERSION, KeyboardLayout, MonitorName, MotionPreference, NightLightState,
-    NotificationMode, OverlayVisibility, PaletteHarmony, PerformanceProfile, PointerAccelProfile,
-    RenderingStyle, SafeRelativePath, SettingsHubState, SoundEffectsMode, ThemeId, ThemeManifest,
-    ThemeMode, UiLanguage, VisualizerStyle, WallpaperState, WallpaperTransition, WeatherFetchState,
-    WidgetGaugeStyle, WidgetGlowLevel, WidgetSurfaceStyle, default_pinned_dock_apps,
-    is_retro_pixel_art_theme_id,
+    AccentMode, ActiveState, AuthFailureTelemetry, BarMaterial, BarMaterialIntensity,
+    BarMaterialMode, BarPosition, BarStyle, CaffeineMode, ClockQuote, CursorSize,
+    CursorThemeSource, DesktopWidgetsConfig, DesktopWidgetsSuspendReason, DockVisibilityMode,
+    EditModeState, GameModeState, GeometryConfig, HexColor, IPC_PROTOCOL_VERSION, KeyboardLayout,
+    MonitorName, MotionPreference, NightLightState, NotificationMode, OverlayVisibility,
+    PaletteHarmony, PerformanceProfile, PointerAccelProfile, RenderingStyle, SafeRelativePath,
+    SettingsHubState, SoundEffectsMode, ThemeId, ThemeManifest, ThemeMode, UiLanguage,
+    VisualizerStyle, WallpaperState, WallpaperTransition, WeatherFetchState, WidgetGaugeStyle,
+    WidgetGlowLevel, WidgetSurfaceStyle, default_pinned_dock_apps, is_retro_pixel_art_theme_id,
+    resolve_effective_bar_material, resolve_runtime_bar_material,
 };
 
 use crate::cursor_runtime::{
@@ -131,6 +132,46 @@ pub(super) fn refresh_theme_metadata(themes_root: &Path, xdg: &XdgPaths, active:
         });
 
     refresh_cursor_metadata(effective_themes_base, active);
+    let _ = sync_resolved_bar_material(manifest.as_ref(), active);
+}
+
+pub(super) fn sync_resolved_bar_material(
+    manifest: Option<&ThemeManifest>,
+    active: &mut ActiveState,
+) -> bool {
+    let explicit = manifest.and_then(|parsed| parsed.bar_material);
+    let intensity = manifest
+        .and_then(|parsed| parsed.bar_material_intensity)
+        .unwrap_or_default();
+    let theme_material = resolve_effective_bar_material(
+        active.active_theme.as_str(),
+        explicit,
+        active.rendering_style,
+    );
+    let resolved = resolve_runtime_bar_material(
+        theme_material,
+        active.bar_material_mode,
+        active.eco_mode,
+        active.game_mode,
+    );
+    let changed =
+        active.resolved_bar_material != resolved || active.bar_material_intensity != intensity;
+    active.resolved_bar_material = resolved;
+    active.bar_material_intensity = intensity;
+    changed
+}
+
+pub(super) fn recompute_resolved_bar_material(
+    themes_root: &Path,
+    active: &mut ActiveState,
+) -> bool {
+    let resolved_root = resolve_theme_root(&active.active_theme, themes_root);
+    let effective_base = resolved_root
+        .as_deref()
+        .and_then(Path::parent)
+        .unwrap_or(themes_root);
+    let manifest = read_active_theme_manifest(effective_base, &active.active_theme);
+    sync_resolved_bar_material(manifest.as_ref(), active)
 }
 
 pub(super) fn refresh_cursor_metadata(themes_root: &Path, active: &mut ActiveState) {
@@ -373,6 +414,9 @@ pub(super) fn default_active_state() -> Result<ActiveState, DaemonError> {
         wallpaper_transition: WallpaperTransition::Auto,
         bar_style: BarStyle::FloatingIslands,
         bar_position: BarPosition::Top,
+        bar_material_mode: BarMaterialMode::Theme,
+        resolved_bar_material: BarMaterial::GlassClean,
+        bar_material_intensity: BarMaterialIntensity::default(),
         quick_notes: Vec::new(),
         calendar_events: Vec::new(),
         weather: None,

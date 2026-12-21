@@ -208,19 +208,13 @@ PanelWindow {
             id: horizontalFullBg
             visible: !barWindow.isVertical && barWindow.isFullGlass
             anchors.fill: parent
-            color: AetherBridge.glassBarBg
+            color: "transparent"
 
-            Rectangle {
-                anchors.left: parent.left
-                anchors.right: parent.right
-                anchors.bottom: parent.bottom
-                height: 1
-                opacity: barWindow.barBorderOpacity
-                gradient: Gradient {
-                    orientation: Gradient.Horizontal
-                    GradientStop { position: 0.0; color: AetherBridge.primary }
-                    GradientStop { position: 1.0; color: AetherBridge.secondary }
-                }
+            AetherSurfaceMaterial {
+                anchors.fill: parent
+                orientation: "horizontal"
+                fullBleed: true
+                fullEdge: "bottom"
             }
         }
 
@@ -233,43 +227,11 @@ PanelWindow {
             radius: 18
             color: "transparent"
 
-            Rectangle {
+            AetherSurfaceMaterial {
                 anchors.fill: parent
-                radius: 18
-                opacity: barWindow.barBorderOpacity
-                gradient: Gradient {
-                    orientation: Gradient.Horizontal
-                    GradientStop { position: 0.0; color: AetherBridge.primary }
-                    GradientStop { position: 1.0; color: AetherBridge.secondary }
-                }
-                Rectangle {
-                    anchors.fill: parent
-                    radius: 18
-                    opacity: 0.50
-                    gradient: Gradient {
-                        orientation: Gradient.Vertical
-                        GradientStop { position: 0.0; color: AetherBridge.primary }
-                        GradientStop { position: 1.0; color: AetherBridge.secondary }
-                    }
-                }
-            }
-
-            Rectangle {
-                anchors.fill: parent
-                anchors.margins: 1
-                radius: 17
-                color: AetherBridge.glassBarBg
-            }
-
-            Rectangle {
-                anchors.left: parent.left
-                anchors.right: parent.right
-                anchors.top: parent.top
-                anchors.leftMargin: 16
-                anchors.rightMargin: 16
-                anchors.topMargin: 1
-                height: 1
-                color: barWindow.barCrystalHighlight
+                surfaceRadius: 18
+                orientation: "horizontal"
+                compact: true
             }
 
             RowLayout {
@@ -439,46 +401,11 @@ PanelWindow {
                 radius: barWindow.isFullGlass ? 0 : barWindow.islandRadius
                 color: "transparent"
 
-                Rectangle {
+                AetherSurfaceMaterial {
                     visible: !barWindow.isFullGlass
                     anchors.fill: parent
-                    radius: barWindow.islandRadius
-                    opacity: barWindow.barBorderOpacity
-                    gradient: Gradient {
-                        orientation: Gradient.Horizontal
-                        GradientStop { position: 0.0; color: AetherBridge.primary }
-                        GradientStop { position: 1.0; color: AetherBridge.secondary }
-                    }
-                    Rectangle {
-                        anchors.fill: parent
-                        radius: barWindow.islandRadius
-                        opacity: 0.50
-                        gradient: Gradient {
-                            orientation: Gradient.Vertical
-                            GradientStop { position: 0.0; color: AetherBridge.primary }
-                            GradientStop { position: 1.0; color: AetherBridge.secondary }
-                        }
-                    }
-                }
-
-                Rectangle {
-                    visible: !barWindow.isFullGlass
-                    anchors.fill: parent
-                    anchors.margins: 1
-                    radius: Math.max(0, barWindow.islandRadius - 1)
-                    color: AetherBridge.glassBarBg
-                }
-
-                Rectangle {
-                    visible: !barWindow.isFullGlass
-                    anchors.left: parent.left
-                    anchors.right: parent.right
-                    anchors.top: parent.top
-                    anchors.leftMargin: 10
-                    anchors.rightMargin: 10
-                    anchors.topMargin: 1
-                    height: 1
-                    color: barWindow.barCrystalHighlight
+                    surfaceRadius: barWindow.islandRadius
+                    orientation: "horizontal"
                 }
 
                 RowLayout {
@@ -676,46 +603,11 @@ PanelWindow {
                 radius: barWindow.isFullGlass ? 0 : barWindow.islandRadius
                 color: "transparent"
 
-                Rectangle {
+                AetherSurfaceMaterial {
                     visible: !barWindow.isFullGlass
                     anchors.fill: parent
-                    radius: barWindow.islandRadius
-                    opacity: barWindow.barBorderOpacity
-                    gradient: Gradient {
-                        orientation: Gradient.Horizontal
-                        GradientStop { position: 0.0; color: AetherBridge.primary }
-                        GradientStop { position: 1.0; color: AetherBridge.secondary }
-                    }
-                    Rectangle {
-                        anchors.fill: parent
-                        radius: barWindow.islandRadius
-                        opacity: 0.50
-                        gradient: Gradient {
-                            orientation: Gradient.Vertical
-                            GradientStop { position: 0.0; color: AetherBridge.primary }
-                            GradientStop { position: 1.0; color: AetherBridge.secondary }
-                        }
-                    }
-                }
-
-                Rectangle {
-                    visible: !barWindow.isFullGlass
-                    anchors.fill: parent
-                    anchors.margins: 1
-                    radius: Math.max(0, barWindow.islandRadius - 1)
-                    color: AetherBridge.glassBarBg
-                }
-
-                Rectangle {
-                    visible: !barWindow.isFullGlass
-                    anchors.left: parent.left
-                    anchors.right: parent.right
-                    anchors.top: parent.top
-                    anchors.leftMargin: 10
-                    anchors.rightMargin: 10
-                    anchors.topMargin: 1
-                    height: 1
-                    color: barWindow.barCrystalHighlight
+                    surfaceRadius: barWindow.islandRadius
+                    orientation: "horizontal"
                 }
 
                 RowLayout {
@@ -911,46 +803,11 @@ PanelWindow {
                 radius: barWindow.isFullGlass ? 0 : barWindow.islandRadius
                 color: "transparent"
 
-                Rectangle {
+                AetherSurfaceMaterial {
                     visible: !barWindow.isFullGlass
                     anchors.fill: parent
-                    radius: barWindow.islandRadius
-                    opacity: barWindow.barBorderOpacity
-                    gradient: Gradient {
-                        orientation: Gradient.Horizontal
-                        GradientStop { position: 0.0; color: AetherBridge.primary }
-                        GradientStop { position: 1.0; color: AetherBridge.secondary }
-                    }
-                    Rectangle {
-                        anchors.fill: parent
-                        radius: barWindow.islandRadius
-                        opacity: 0.50
-                        gradient: Gradient {
-                            orientation: Gradient.Vertical
-                            GradientStop { position: 0.0; color: AetherBridge.primary }
-                            GradientStop { position: 1.0; color: AetherBridge.secondary }
-                        }
-                    }
-                }
-
-                Rectangle {
-                    visible: !barWindow.isFullGlass
-                    anchors.fill: parent
-                    anchors.margins: 1
-                    radius: Math.max(0, barWindow.islandRadius - 1)
-                    color: AetherBridge.glassBarBg
-                }
-
-                Rectangle {
-                    visible: !barWindow.isFullGlass
-                    anchors.left: parent.left
-                    anchors.right: parent.right
-                    anchors.top: parent.top
-                    anchors.leftMargin: 10
-                    anchors.rightMargin: 10
-                    anchors.topMargin: 1
-                    height: 1
-                    color: barWindow.barCrystalHighlight
+                    surfaceRadius: barWindow.islandRadius
+                    orientation: "horizontal"
                 }
 
                 RowLayout {
@@ -1188,15 +1045,13 @@ PanelWindow {
             id: verticalRailBg
             visible: barWindow.isVertical && barWindow.isFullGlass
             anchors.fill: parent
-            color: AetherBridge.glassBarBg
+            color: "transparent"
 
-            Rectangle {
-                anchors.top: parent.top
-                anchors.bottom: parent.bottom
-                anchors.right: AetherBridge.barPosition === "left" ? parent.right : undefined
-                anchors.left: AetherBridge.barPosition === "right" ? parent.left : undefined
-                width: 1
-                color: Qt.rgba(AetherBridge.primary.r, AetherBridge.primary.g, AetherBridge.primary.b, 0.45)
+            AetherSurfaceMaterial {
+                anchors.fill: parent
+                orientation: "vertical"
+                fullBleed: true
+                fullEdge: AetherBridge.barPosition === "left" ? "right" : "left"
             }
         }
 
@@ -1207,9 +1062,14 @@ PanelWindow {
             width: 42
             implicitHeight: Math.min(parent.height - 24, vMinimalCol.implicitHeight + 24)
             radius: 21
-            color: AetherBridge.glassBarBg
-            border.width: 1
-            border.color: AetherBridge.outlineHover
+            color: "transparent"
+
+            AetherSurfaceMaterial {
+                anchors.fill: parent
+                surfaceRadius: 21
+                orientation: "vertical"
+                compact: true
+            }
 
             ColumnLayout {
                 id: vMinimalCol
@@ -1341,9 +1201,14 @@ PanelWindow {
                 Layout.fillWidth: true
                 implicitHeight: vTopCol.implicitHeight + 16
                 radius: barWindow.isFullGlass ? 0 : barWindow.islandRadius
-                color: barWindow.isFullGlass ? "transparent" : AetherBridge.glassBarBg
-                border.width: barWindow.isFullGlass ? 0 : 1
-                border.color: AetherBridge.outline
+                color: "transparent"
+
+                AetherSurfaceMaterial {
+                    visible: !barWindow.isFullGlass
+                    anchors.fill: parent
+                    surfaceRadius: barWindow.islandRadius
+                    orientation: "vertical"
+                }
 
                 ColumnLayout {
                     id: vTopCol
@@ -1460,9 +1325,14 @@ PanelWindow {
                 Layout.fillWidth: true
                 implicitHeight: vMidCol.implicitHeight + 16
                 radius: barWindow.isFullGlass ? 0 : barWindow.islandRadius
-                color: barWindow.isFullGlass ? "transparent" : AetherBridge.glassBarBg
-                border.width: barWindow.isFullGlass ? 0 : 1
-                border.color: AetherBridge.outline
+                color: "transparent"
+
+                AetherSurfaceMaterial {
+                    visible: !barWindow.isFullGlass
+                    anchors.fill: parent
+                    surfaceRadius: barWindow.islandRadius
+                    orientation: "vertical"
+                }
 
                 ColumnLayout {
                     id: vMidCol
@@ -1500,9 +1370,14 @@ PanelWindow {
                 Layout.fillWidth: true
                 implicitHeight: vBotCol.implicitHeight + 16
                 radius: barWindow.isFullGlass ? 0 : barWindow.islandRadius
-                color: barWindow.isFullGlass ? "transparent" : AetherBridge.glassBarBg
-                border.width: barWindow.isFullGlass ? 0 : 1
-                border.color: AetherBridge.outline
+                color: "transparent"
+
+                AetherSurfaceMaterial {
+                    visible: !barWindow.isFullGlass
+                    anchors.fill: parent
+                    surfaceRadius: barWindow.islandRadius
+                    orientation: "vertical"
+                }
 
                 ColumnLayout {
                     id: vBotCol

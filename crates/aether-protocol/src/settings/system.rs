@@ -345,6 +345,26 @@ impl FromStr for BarPosition {
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
+pub enum BarMaterialMode {
+    #[default]
+    Theme,
+    Clean,
+}
+
+impl FromStr for BarMaterialMode {
+    type Err = ProtocolError;
+
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        match s.trim().to_ascii_lowercase().as_str() {
+            "theme" | "auto" => Ok(Self::Theme),
+            "clean" | "glass" | "glass_clean" => Ok(Self::Clean),
+            other => Err(ProtocolError::InvalidBarMaterialMode(other.to_owned())),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
 pub enum NetworkConnectionState {
     #[default]
     Disconnected,

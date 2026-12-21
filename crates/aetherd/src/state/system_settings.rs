@@ -1,13 +1,14 @@
 use aether_protocol::{
-    BarPosition, BarStyle, CaffeineMode, DesktopAppId, DockVisibilityMode, GameModeState, IpcEvent,
-    IpcEventPayload, KeyboardLayout, MotionPreference, NightLightState, NotificationMode,
-    PerformanceProfile, PointerAccelProfile, SoundEffectsMode, UiLanguage,
+    BarMaterialMode, BarPosition, BarStyle, CaffeineMode, DesktopAppId, DockVisibilityMode,
+    GameModeState, IpcEvent, IpcEventPayload, KeyboardLayout, MotionPreference, NightLightState,
+    NotificationMode, PerformanceProfile, PointerAccelProfile, SoundEffectsMode, UiLanguage,
 };
 
 use crate::error::DaemonError;
 use crate::pause_engine::PowerProfile;
 
 use super::DaemonState;
+use super::theme_assets::recompute_resolved_bar_material;
 
 impl DaemonState {
     pub fn toggle_favorite_app(&mut self, app_id: DesktopAppId) -> Result<IpcEvent, DaemonError> {
@@ -146,6 +147,8 @@ impl DaemonState {
         self.apply_wallpaper_transitions(&transitions);
         let motion_changed = self.recompute_effective_motion_ms();
         let widgets_state_changed = self.recompute_desktop_widgets_state();
+        let bar_material_changed =
+            recompute_resolved_bar_material(&self.themes_root, &mut self.active);
 
         self.bump_and_persist()?;
         let rev = self.active.state_revision;
@@ -166,6 +169,16 @@ impl DaemonState {
             self.broadcast(&IpcEvent::new(
                 rev,
                 IpcEventPayload::DesktopWidgetsRuntimeStateChanged { state },
+            ));
+        }
+        if bar_material_changed {
+            self.broadcast(&IpcEvent::new(
+                rev,
+                IpcEventPayload::BarMaterialChanged {
+                    mode: self.active.bar_material_mode,
+                    resolved_material: self.active.resolved_bar_material,
+                    intensity: self.active.bar_material_intensity,
+                },
             ));
         }
 
@@ -235,6 +248,25 @@ impl DaemonState {
             IpcEventPayload::BarLayoutChanged {
                 style: self.active.bar_style,
                 position: self.active.bar_position,
+            },
+        );
+        self.broadcast(&event);
+        Ok(event)
+    }
+
+    pub fn set_bar_material_mode(
+        &mut self,
+        mode: BarMaterialMode,
+    ) -> Result<IpcEvent, DaemonError> {
+        self.active.bar_material_mode = mode;
+        let _ = recompute_resolved_bar_material(&self.themes_root, &mut self.active);
+        self.bump_and_persist()?;
+        let event = IpcEvent::new(
+            self.active.state_revision,
+            IpcEventPayload::BarMaterialChanged {
+                mode: self.active.bar_material_mode,
+                resolved_material: self.active.resolved_bar_material,
+                intensity: self.active.bar_material_intensity,
             },
         );
         self.broadcast(&event);

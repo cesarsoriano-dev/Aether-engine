@@ -13,9 +13,10 @@ pub use ipc::{
     WallpaperVariant, WidgetUpdate, decode_ndjson, default_pinned_dock_apps, encode_ndjson,
 };
 pub use manifest::{
-    ACCENT_SLOT_COUNT, AccentMode, ColorStrategy, EffectsConfig, FetchConfig, FetchLoopMode,
-    GeometryConfig, MANIFEST_SCHEMA_VERSION, MAX_PALETTE_ACCENTS, PaletteHarmony, PaletteOverrides,
-    PhysicsConfig, RenderingStyle, ThemeManifest, ThemeMode, is_retro_pixel_art_theme_id,
+    ACCENT_SLOT_COUNT, AccentMode, BarMaterial, BarMaterialIntensity, ColorStrategy, EffectsConfig,
+    FetchConfig, FetchLoopMode, GeometryConfig, MANIFEST_SCHEMA_VERSION, MAX_PALETTE_ACCENTS,
+    PaletteHarmony, PaletteOverrides, PhysicsConfig, RenderingStyle, ThemeManifest, ThemeMode,
+    is_retro_pixel_art_theme_id, resolve_effective_bar_material, resolve_runtime_bar_material,
 };
 pub use screenshot::{
     AnnotationColor, AnnotationOp, AnnotationStrokeWidth, CropRect, ImagePoint,
@@ -23,7 +24,7 @@ pub use screenshot::{
 };
 pub use settings::{
     AUDIO_SPECTRUM_BANDS, AppIntegrationEntry, AppIntegrationTarget, AudioPlaybackState,
-    AudioSpectrumState, AuthFailureTelemetry, BarPosition, BarStyle, CaffeineMode,
+    AudioSpectrumState, AuthFailureTelemetry, BarMaterialMode, BarPosition, BarStyle, CaffeineMode,
     CalendarEventDraft, CalendarEventItem, ClockFormat, ClockQuote, ClockQuoteSource,
     ClockWidgetConfig, ColorTemperature, CursorSize, CursorThemeName, CursorThemeSource,
     DesktopAppId, DesktopWidgetsConfig, DesktopWidgetsSuspendReason, DockVisibilityMode,
@@ -272,6 +273,9 @@ mod tests {
             wallpaper_transition: WallpaperTransition::Auto,
             bar_style: BarStyle::FloatingIslands,
             bar_position: BarPosition::Top,
+            bar_material_mode: BarMaterialMode::Theme,
+            resolved_bar_material: BarMaterial::GlassClean,
+            bar_material_intensity: BarMaterialIntensity::default(),
             quick_notes: Vec::new(),
             calendar_events: Vec::new(),
             weather: None,
@@ -728,6 +732,130 @@ mod tests {
             "invalid_fx".parse::<WallpaperTransition>(),
             Err(ProtocolError::InvalidWallpaperTransition(_))
         ));
+        Ok(())
+    }
+
+    #[test]
+    fn bar_material_maps_all_featured_themes_and_respects_overrides() -> Result<(), ProtocolError> {
+        let cases = [
+            ("chroma-flow", BarMaterial::PrismSpectrum),
+            ("prog-prism", BarMaterial::PrismSpectrum),
+            ("acid-mandala", BarMaterial::PrismSpectrum),
+            ("glacial", BarMaterial::FrostCrystal),
+            ("polar-aurora", BarMaterial::FrostCrystal),
+            ("frutiger-aqua", BarMaterial::AeroGloss),
+            ("pixel-arcade", BarMaterial::PixelDither),
+            ("pixel-valley", BarMaterial::PixelDither),
+            ("pixel-dungeon", BarMaterial::PixelDither),
+            ("gameboy-sage", BarMaterial::PixelDither),
+            ("pixel-lofi", BarMaterial::PixelDither),
+            ("cyber-bit", BarMaterial::PixelDither),
+            ("pop-halftone", BarMaterial::HalftoneInk),
+            ("e-ink-paper", BarMaterial::PaperGrain),
+            ("ukiyo-ink", BarMaterial::PaperGrain),
+            ("crt-phosphor", BarMaterial::ScanlineCrt),
+            ("blueprint-cad", BarMaterial::CadGrid),
+            ("kintsugi-lacquer", BarMaterial::KintsugiVeins),
+            ("noir-artdeco", BarMaterial::KintsugiVeins),
+            ("clockwork-brass", BarMaterial::BrassRivets),
+            ("stained-cathedral", BarMaterial::StainedLead),
+            ("evergreen", BarMaterial::GlassClean),
+        ];
+        for (theme_id, expected) in cases {
+            assert_eq!(
+                resolve_effective_bar_material(theme_id, None, RenderingStyle::Standard),
+                expected
+            );
+        }
+        assert_eq!(
+            resolve_effective_bar_material("custom-retro", None, RenderingStyle::PixelArt),
+            BarMaterial::PixelDither
+        );
+        assert_eq!(
+            resolve_effective_bar_material(
+                "evergreen",
+                Some(BarMaterial::KintsugiVeins),
+                RenderingStyle::Standard
+            ),
+            BarMaterial::KintsugiVeins
+        );
+
+        let with_explicit = REFERENCE_MANIFEST.replace(
+            "\"mode\": \"dark\",",
+            "\"mode\": \"dark\",\n        \"bar_material\": \"frost_crystal\",\n        \"bar_material_intensity\": 85,",
+        );
+        let parsed = ThemeManifest::from_json_str(&with_explicit)?;
+        assert_eq!(parsed.effective_bar_material(), BarMaterial::FrostCrystal);
+        assert_eq!(
+            parsed
+                .bar_material_intensity
+                .map(BarMaterialIntensity::percent),
+            Some(85)
+        );
+        assert!(matches!(
+            BarMaterialIntensity::new(101),
+            Err(ProtocolError::InvalidBarMaterialIntensity(101))
+        ));
+
+        let legacy = ThemeManifest::from_json_str(REFERENCE_MANIFEST)?;
+        assert_eq!(legacy.bar_material, None);
+        assert_eq!(legacy.effective_bar_material(), BarMaterial::GlassClean);
+        Ok(())
+    }
+
+    #[test]
+    fn bar_material_runtime_degrades_for_clean_eco_and_gaming_and_roundtrips_ipc()
+    -> Result<(), ProtocolError> {
+        assert_eq!(
+            resolve_runtime_bar_material(
+                BarMaterial::PrismSpectrum,
+                BarMaterialMode::Theme,
+                false,
+                GameModeState::Inactive
+            ),
+            BarMaterial::PrismSpectrum
+        );
+        assert_eq!(
+            resolve_runtime_bar_material(
+                BarMaterial::PrismSpectrum,
+                BarMaterialMode::Clean,
+                false,
+                GameModeState::Inactive
+            ),
+            BarMaterial::GlassClean
+        );
+        assert_eq!(
+            resolve_runtime_bar_material(
+                BarMaterial::FrostCrystal,
+                BarMaterialMode::Theme,
+                true,
+                GameModeState::Inactive
+            ),
+            BarMaterial::GlassClean
+        );
+        assert_eq!(
+            resolve_runtime_bar_material(
+                BarMaterial::AeroGloss,
+                BarMaterialMode::Theme,
+                false,
+                GameModeState::Active
+            ),
+            BarMaterial::GlassClean
+        );
+
+        assert_eq!("theme".parse::<BarMaterialMode>()?, BarMaterialMode::Theme);
+        assert_eq!("clean".parse::<BarMaterialMode>()?, BarMaterialMode::Clean);
+        assert!(matches!(
+            "invalid".parse::<BarMaterialMode>(),
+            Err(ProtocolError::InvalidBarMaterialMode(_))
+        ));
+
+        let req = IpcRequest::new(IpcCommand::SetBarMaterialMode {
+            mode: BarMaterialMode::Clean,
+        });
+        let encoded = encode_ndjson(&req)?;
+        let decoded: IpcRequest = decode_ndjson(&encoded)?;
+        assert_eq!(decoded, req);
         Ok(())
     }
 }

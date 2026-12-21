@@ -33,6 +33,9 @@ Singleton {
     readonly property alias accentColor: themeStore.accentColor
     readonly property alias secondaryColor: themeStore.secondaryColor
     readonly property alias tertiaryColor: themeStore.tertiaryColor
+    readonly property alias targetPrimary: themeStore.targetAccentColor
+    readonly property alias targetSecondary: themeStore.targetSecondaryColor
+    readonly property alias targetTertiary: themeStore.targetTertiaryColor
     property alias paletteHarmony: themeStore.paletteHarmony
     property alias accentPalette: themeStore.accentPalette
     property alias accentSlots: themeStore.accentSlots
@@ -83,6 +86,9 @@ Singleton {
     property alias wallpaperTransitionShader: themeStore.wallpaperTransitionShader
     property alias wallpaperTransitionMode: themeStore.wallpaperTransitionMode
     readonly property alias transitionPreviewNonce: themeStore.transitionPreviewNonce
+    property alias barMaterialMode: themeStore.barMaterialMode
+    property alias resolvedBarMaterial: themeStore.resolvedBarMaterial
+    property alias barMaterialIntensity: themeStore.barMaterialIntensity
     property alias resolvedPetAsset: themeStore.resolvedPetAsset
     property alias resolvedFetchAsset: themeStore.resolvedFetchAsset
     readonly property alias activeWallpaperThumb: themeStore.activeWallpaperThumb
@@ -225,6 +231,7 @@ Singleton {
     function resolveWallpaperUrl(entry) { return themeStore.resolveWallpaperUrl(entry) }
     function setWallpaperTransitionMode(mode) { themeStore.setWallpaperTransitionMode(mode) }
     function requestPreviewWallpaperTransition() { themeStore.requestPreviewWallpaperTransition() }
+    function requestSetBarMaterialMode(mode) { themeStore.requestSetBarMaterialMode(mode) }
     function requestApplyTheme(themeId) { themeStore.requestApplyTheme(themeId) }
     function requestNextWallpaper(monitorName) { themeStore.requestNextWallpaper(monitorName) }
     function requestSetWallpaper(monitorName, relativePath) { themeStore.requestSetWallpaper(monitorName, relativePath) }

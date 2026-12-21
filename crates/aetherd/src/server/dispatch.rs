@@ -19,8 +19,8 @@ use super::media_widget_handlers::{
 use super::shell_handlers::{
     handle_add_quick_note, handle_get_system_details, handle_move_window_to_workspace,
     handle_refresh_weather, handle_remove_calendar_event, handle_remove_quick_note,
-    handle_save_calendar_event, handle_save_quick_note, handle_set_bar_position,
-    handle_set_bar_style, handle_set_caffeine_mode, handle_set_dock_mode,
+    handle_save_calendar_event, handle_save_quick_note, handle_set_bar_material_mode,
+    handle_set_bar_position, handle_set_bar_style, handle_set_caffeine_mode, handle_set_dock_mode,
     handle_set_keyboard_layout, handle_set_night_light, handle_set_notification_mode,
     handle_set_performance_profile, handle_set_pinned_dock_apps, handle_set_pointer_accel,
     handle_set_ui_language, handle_set_weather_location, handle_switch_workspace,
@@ -199,6 +199,7 @@ async fn dispatch_bar_notes_weather_command(
     match command {
         IpcCommand::SetBarStyle { style } => handle_set_bar_style(ctx, style).await,
         IpcCommand::SetBarPosition { position } => handle_set_bar_position(ctx, position).await,
+        IpcCommand::SetBarMaterialMode { mode } => handle_set_bar_material_mode(ctx, mode).await,
         IpcCommand::AddQuickNote { text } => handle_add_quick_note(ctx, text).await,
         IpcCommand::SaveQuickNote { id, draft } => handle_save_quick_note(ctx, id, draft).await,
         IpcCommand::ToggleQuickNote { id } => handle_toggle_quick_note(ctx, id).await,

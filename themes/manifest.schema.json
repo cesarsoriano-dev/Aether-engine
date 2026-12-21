@@ -20,6 +20,26 @@
     "author": {
       "type": "string"
     },
+    "bar_material": {
+      "anyOf": [
+        {
+          "$ref": "#/definitions/BarMaterial"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "bar_material_intensity": {
+      "anyOf": [
+        {
+          "$ref": "#/definitions/BarMaterialIntensity"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
     "color_strategy": {
       "$ref": "#/definitions/ColorStrategy"
     },
@@ -113,6 +133,30 @@
   },
   "additionalProperties": false,
   "definitions": {
+    "BarMaterial": {
+      "description": "Procedural Zero-Idle surface material applied to `Bar.qml` and `AetherDock.qml`.",
+      "type": "string",
+      "enum": [
+        "glass_clean",
+        "frost_crystal",
+        "prism_spectrum",
+        "aero_gloss",
+        "pixel_dither",
+        "halftone_ink",
+        "paper_grain",
+        "scanline_crt",
+        "cad_grid",
+        "kintsugi_veins",
+        "brass_rivets",
+        "stained_lead"
+      ]
+    },
+    "BarMaterialIntensity": {
+      "description": "Validated procedural texture intensity percentage (`0..=100`) for `bar_material`.",
+      "type": "integer",
+      "format": "uint8",
+      "minimum": 0.0
+    },
     "ClockQuote": {
       "description": "Validated motivational quote displayed beneath the wallpaper clock (`0..=96` chars).",
       "type": "string"

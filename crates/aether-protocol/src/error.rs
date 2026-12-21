@@ -89,6 +89,12 @@ pub enum ProtocolError {
     )]
     InvalidBarPosition(String),
 
+    #[error("invalid bar material mode '{0}': expected 'theme' or 'clean'")]
+    InvalidBarMaterialMode(String),
+
+    #[error("invalid bar material intensity {0}: must be within 0..=100")]
+    InvalidBarMaterialIntensity(u8),
+
     #[error("invalid quick note text '{0}': must be 1..=140 printable chars without '<' or '>'")]
     InvalidQuickNote(String),
 

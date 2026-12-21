@@ -2,7 +2,9 @@ use schemars::{JsonSchema, schema::RootSchema, schema_for};
 use serde::{Deserialize, Serialize};
 
 use crate::error::ProtocolError;
-use crate::settings::{CursorThemeName, PetAssetPath, ThemeWidgetsProfile};
+use crate::settings::{
+    BarMaterialMode, CursorThemeName, GameModeState, PetAssetPath, ThemeWidgetsProfile,
+};
 use crate::types::{HexColor, SafeRelativePath, ThemeId};
 
 /// Current supported `manifest.json` schema version.
@@ -148,6 +150,120 @@ pub fn is_retro_pixel_art_theme_id(theme_id: &str) -> bool {
         )
 }
 
+/// Procedural Zero-Idle surface material applied to `Bar.qml` and `AetherDock.qml`.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum BarMaterial {
+    #[default]
+    GlassClean,
+    FrostCrystal,
+    PrismSpectrum,
+    AeroGloss,
+    PixelDither,
+    HalftoneInk,
+    PaperGrain,
+    ScanlineCrt,
+    CadGrid,
+    KintsugiVeins,
+    BrassRivets,
+    StainedLead,
+}
+
+/// Validated procedural texture intensity percentage (`0..=100`) for `bar_material`.
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, JsonSchema,
+)]
+#[serde(try_from = "u8", into = "u8")]
+pub struct BarMaterialIntensity(u8);
+
+impl BarMaterialIntensity {
+    pub const MAX_PERCENT: u8 = 100;
+
+    pub const fn new(percent: u8) -> Result<Self, ProtocolError> {
+        if percent <= Self::MAX_PERCENT {
+            Ok(Self(percent))
+        } else {
+            Err(ProtocolError::InvalidBarMaterialIntensity(percent))
+        }
+    }
+
+    #[must_use]
+    pub const fn percent(self) -> u8 {
+        self.0
+    }
+}
+
+impl Default for BarMaterialIntensity {
+    fn default() -> Self {
+        Self(100)
+    }
+}
+
+impl TryFrom<u8> for BarMaterialIntensity {
+    type Error = ProtocolError;
+
+    fn try_from(value: u8) -> Result<Self, Self::Error> {
+        Self::new(value)
+    }
+}
+
+impl From<BarMaterialIntensity> for u8 {
+    fn from(value: BarMaterialIntensity) -> Self {
+        value.0
+    }
+}
+
+/// Resolves the signature `BarMaterial` for any theme using explicit manifest override,
+/// `rendering_style`, and deterministic curated mappings for all 50 built-in themes.
+#[must_use]
+pub fn resolve_effective_bar_material(
+    theme_id: &str,
+    explicit: Option<BarMaterial>,
+    rendering_style: RenderingStyle,
+) -> BarMaterial {
+    if let Some(material) = explicit {
+        return material;
+    }
+    if rendering_style == RenderingStyle::PixelArt {
+        return BarMaterial::PixelDither;
+    }
+    let lower = theme_id.to_ascii_lowercase();
+    if is_retro_pixel_art_theme_id(&lower) {
+        return BarMaterial::PixelDither;
+    }
+    match lower.as_str() {
+        "chroma-flow" | "prog-prism" | "acid-mandala" => BarMaterial::PrismSpectrum,
+        "glacial" | "polar-aurora" => BarMaterial::FrostCrystal,
+        "frutiger-aqua" => BarMaterial::AeroGloss,
+        "pop-halftone" => BarMaterial::HalftoneInk,
+        "e-ink-paper" | "ukiyo-ink" => BarMaterial::PaperGrain,
+        "crt-phosphor" => BarMaterial::ScanlineCrt,
+        "blueprint-cad" => BarMaterial::CadGrid,
+        "kintsugi-lacquer" | "noir-artdeco" => BarMaterial::KintsugiVeins,
+        "clockwork-brass" => BarMaterial::BrassRivets,
+        "stained-cathedral" => BarMaterial::StainedLead,
+        _ => BarMaterial::GlassClean,
+    }
+}
+
+/// Applies user preference (`theme` vs `clean`) and Zero-Idle Eco/Gaming degradation.
+#[must_use]
+pub const fn resolve_runtime_bar_material(
+    theme_material: BarMaterial,
+    mode: BarMaterialMode,
+    eco_mode: bool,
+    game_mode: GameModeState,
+) -> BarMaterial {
+    if matches!(mode, BarMaterialMode::Clean)
+        || eco_mode
+        || matches!(game_mode, GameModeState::Active)
+    {
+        BarMaterial::GlassClean
+    } else {
+        theme_material
+    }
+}
+
 /// Strict declarative contract for `manifest.json` (schema v2).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -160,6 +276,10 @@ pub struct ThemeManifest {
     pub mode: ThemeMode,
     #[serde(default)]
     pub rendering_style: RenderingStyle,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bar_material: Option<BarMaterial>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bar_material_intensity: Option<BarMaterialIntensity>,
     pub color_strategy: ColorStrategy,
     pub default_wallpaper: SafeRelativePath,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -178,6 +298,15 @@ pub struct ThemeManifest {
 }
 
 impl ThemeManifest {
+    /// Resolves the effective surface material for `Bar.qml` and `AetherDock.qml`.
+    #[must_use]
+    pub fn effective_bar_material(&self) -> BarMaterial {
+        resolve_effective_bar_material(
+            self.id.as_str(),
+            self.bar_material,
+            self.effective_rendering_style(),
+        )
+    }
     /// Resolves the effective rendering style, combining explicit manifest declaration
     /// with retro auto-detection for curated Pixel Art themes.
     #[must_use]

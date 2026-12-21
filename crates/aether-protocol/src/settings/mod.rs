@@ -24,9 +24,9 @@ pub use shell_apps::{
     WallpaperTransition,
 };
 pub use system::{
-    BarPosition, BarStyle, CaffeineMode, ColorTemperature, KeyboardLayout, NetworkConnectionState,
-    NightLightState, NotificationMode, PerformanceProfile, PointerAccelProfile, SettingsHubState,
-    UiLanguage,
+    BarMaterialMode, BarPosition, BarStyle, CaffeineMode, ColorTemperature, KeyboardLayout,
+    NetworkConnectionState, NightLightState, NotificationMode, PerformanceProfile,
+    PointerAccelProfile, SettingsHubState, UiLanguage,
 };
 pub use widget_layout::{
     DesktopWidgetsConfig, EditModeState, WidgetKind, WidgetLayoutPreset, WidgetPlacement,

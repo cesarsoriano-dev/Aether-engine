@@ -153,6 +153,9 @@ QtObject {
 
     property string wallpaperTransitionShader: ""
     property string wallpaperTransitionMode: "auto"
+    property string barMaterialMode: "theme"
+    property string resolvedBarMaterial: "glass_clean"
+    property int barMaterialIntensity: 100
     property string resolvedPetAsset: ""
     property string resolvedFetchAsset: ""
 
@@ -386,6 +389,23 @@ QtObject {
         store.transitionPreviewNonce = store.transitionPreviewNonce + 1
     }
 
+    function requestSetBarMaterialMode(mode) {
+        const cleanMode = String(mode || "theme").trim().toLowerCase() === "clean" ? "clean" : "theme"
+        StateDiff.setScalar(store, "barMaterialMode", cleanMode)
+        if (cleanMode === "clean") {
+            StateDiff.setScalar(store, "resolvedBarMaterial", "glass_clean")
+        }
+        if (store.clearErrorFn) {
+            store.clearErrorFn()
+        }
+        if (store.sendCommandFn) {
+            store.sendCommandFn({
+                type: "set_bar_material_mode",
+                mode: cleanMode
+            })
+        }
+    }
+
     function setResolvedPetAsset(rawPath) {
         return StateDiff.setString(store, "resolvedPetAsset", rawPath, "")
     }
@@ -556,6 +576,15 @@ QtObject {
                 store.normalizeTransitionMode(state.wallpaper_transition)
             )
         }
+        if (state.bar_material_mode) {
+            changed += StateDiff.setString(store, "barMaterialMode", state.bar_material_mode, "theme")
+        }
+        if (state.resolved_bar_material) {
+            changed += StateDiff.setString(store, "resolvedBarMaterial", state.resolved_bar_material, "glass_clean")
+        }
+        if (state.bar_material_intensity !== undefined) {
+            changed += StateDiff.setInt(store, "barMaterialIntensity", state.bar_material_intensity, 100, 0, 100)
+        }
         if (state.wallpapers) {
             changed += StateDiff.setDeep(store, "wallpapersByMonitor", state.wallpapers)
             const pausedMap = {}
@@ -613,6 +642,19 @@ QtObject {
                     store.normalizeTransitionMode(payload.transition)
                 )
             }
+        }
+        if (payload.type === "bar_material_changed") {
+            let changed = 0
+            if (payload.mode) {
+                changed += StateDiff.setString(store, "barMaterialMode", payload.mode, "theme")
+            }
+            if (payload.resolved_material) {
+                changed += StateDiff.setString(store, "resolvedBarMaterial", payload.resolved_material, "glass_clean")
+            }
+            if (payload.intensity !== undefined) {
+                changed += StateDiff.setInt(store, "barMaterialIntensity", payload.intensity, 100, 0, 100)
+            }
+            return { handled: true, mutations: changed }
         }
         if (payload.type === "cursor_config_changed") {
             let changed = 0
