@@ -2,6 +2,7 @@ pub mod backend;
 pub mod error;
 pub mod hyprland;
 pub mod niri;
+pub mod niri_kdl;
 
 pub use backend::{
     BackendFuture, CompositorAction, CompositorBackend, CompositorBatch, CompositorEvent,
@@ -12,7 +13,10 @@ pub use hyprland::{
     HyprlandBackend, HyprlandPaths, format_hyprland_batch, parse_hyprland_event_line,
     parse_hyprland_workspace_snapshot,
 };
-pub use niri::{NiriBackend, format_niri_actions, parse_niri_event_line};
+pub use niri::{
+    NiriBackend, format_niri_actions, parse_niri_event_line, parse_niri_workspace_snapshot,
+};
+pub use niri_kdl::{NiriKdlState, default_niri_kdl_path, render_niri_kdl, write_niri_kdl_atomic};
 
 #[cfg(test)]
 mod tests {
@@ -189,5 +193,76 @@ mod tests {
                 active_window_class: Some("firefox".to_owned()),
             })
         );
+    }
+
+    #[test]
+    fn niri_batch_deduplicates_config_reload_and_formats_tiling_toggle()
+    -> Result<(), CompositorError> {
+        let mut batch = CompositorBatch::new();
+        batch.push(CompositorAction::ApplyGeometry(GeometryConfig {
+            rounding: 12,
+            border_size: 2,
+            gaps_in: 6,
+            gaps_out: 10,
+        }));
+        batch.push(CompositorAction::SetActiveBorderColor(HexColor::new(
+            "#4c9a6e",
+        )?));
+        batch.push(CompositorAction::SetKeyboardLayout(KeyboardLayout::new(
+            "latam",
+        )?));
+        batch.push(CompositorAction::ApplySurgicalRule(
+            SurgicalWindowRule::for_window(WindowId::new("77")?)
+                .with_floating_centered(FeatureToggle::Disabled),
+        ));
+
+        let lines = format_niri_actions(&batch)?;
+        assert_eq!(
+            lines,
+            vec![
+                "{\"Action\":\"LoadConfigFile\"}\n".to_owned(),
+                "{\"Action\":{\"MoveWindowToTiling\":{\"id\":77}}}\n".to_owned(),
+            ]
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn niri_kdl_renders_geometry_borders_xkb_pointer_and_window_rule() -> Result<(), CompositorError>
+    {
+        let mut state = NiriKdlState::new();
+        state.apply_action(&CompositorAction::ApplyGeometry(GeometryConfig {
+            rounding: 16,
+            border_size: 3,
+            gaps_in: 8,
+            gaps_out: 14,
+        }));
+        state.apply_action(&CompositorAction::SetActiveBorderColor(HexColor::new(
+            "#34d399",
+        )?));
+        state.apply_action(&CompositorAction::SetKeyboardLayout(KeyboardLayout::new(
+            "es",
+        )?));
+        state.apply_action(&CompositorAction::SetPointerAccel(
+            PointerAccelProfile::Adaptive,
+        ));
+        state.apply_action(&CompositorAction::ApplySurgicalRule(
+            SurgicalWindowRule::for_window(WindowId::new("com.mitchellh.ghostty")?)
+                .with_border_color(HexColor::new("#ff3333")?)
+                .with_opacity(0.95)
+                .with_floating_centered(FeatureToggle::Enabled),
+        ));
+
+        let rendered = render_niri_kdl(&state);
+        assert!(rendered.contains("layout \"es\""));
+        assert!(rendered.contains("accel-profile \"adaptive\""));
+        assert!(rendered.contains("gaps 8"));
+        assert!(rendered.contains("width 3"));
+        assert!(rendered.contains("geometry-corner-radius 16"));
+        assert!(rendered.contains("active-color \"#34d399\""));
+        assert!(rendered.contains("opacity 0.95"));
+        assert!(rendered.contains("open-floating true"));
+        assert!(rendered.contains("active-color \"#ff3333\""));
+        Ok(())
     }
 }

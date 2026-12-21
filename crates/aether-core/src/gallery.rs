@@ -13,6 +13,7 @@ use crate::error::CoreError;
 use crate::media::{
     ContentHash, THUMBNAIL_MAX_SIDE, encode_thumbnail_webp, resize_rgb_simd, select_decoder,
 };
+use crate::media_cache::Blake3LruCache;
 use crate::storage::{XdgPaths, write_atomic};
 
 const SUPPORTED_WALLPAPER_EXTENSIONS: &[&str] =
@@ -117,6 +118,10 @@ pub fn precompute_missing_thumbnails(
         }
     }
 
+    if generated > 0 {
+        let _ = Blake3LruCache::new(xdg).enforce_quota(None);
+    }
+
     Ok(generated)
 }
 
@@ -156,6 +161,10 @@ pub fn precompute_missing_default_theme_thumbnails(
         if precompute_thumbnail_for_file(&default_wp_path, xdg) {
             generated += 1;
         }
+    }
+
+    if generated > 0 {
+        let _ = Blake3LruCache::new(xdg).enforce_quota(None);
     }
 
     Ok(generated)
@@ -318,38 +327,30 @@ fn precompute_thumbnail_for_file(path: &Path, xdg: &XdgPaths) -> bool {
         return false;
     };
     let thumb_path = xdg.cached_thumb_path(&hash);
-    if thumb_path.exists() {
+    if fs::symlink_metadata(&thumb_path).is_ok_and(|m| m.file_type().is_file() && m.len() > 0) {
         return false;
     }
 
-    let source_image_bytes = if classify_wallpaper_file(path) == WallpaperKind::Video {
-        let Some(frame_png) = extract_video_first_frame_png(path) else {
-            return false;
-        };
-        frame_png
-    } else {
-        let Ok(bytes) = fs::read(path) else {
-            return false;
-        };
-        bytes
-    };
-
-    let Ok(decoder) = select_decoder(&source_image_bytes) else {
-        return false;
-    };
-    let Ok(decoded) = decoder.decode_rgb(&source_image_bytes, DEFAULT_THUMB_BACKDROP) else {
-        return false;
-    };
-    let Ok(target_dims) = decoded.dimensions().fit_within(THUMBNAIL_MAX_SIDE) else {
-        return false;
-    };
-    let Ok(resized) = resize_rgb_simd(&decoded, target_dims) else {
-        return false;
-    };
-    let Ok(webp_bytes) = encode_thumbnail_webp(&resized) else {
+    let Some(webp_bytes) = render_wallpaper_thumbnail_webp(path) else {
         return false;
     };
     write_atomic(&thumb_path, &webp_bytes).is_ok()
+}
+
+pub(crate) fn render_wallpaper_thumbnail_webp(path: &Path) -> Option<Vec<u8>> {
+    let source_image_bytes = if classify_wallpaper_file(path) == WallpaperKind::Video {
+        extract_video_first_frame_png(path)?
+    } else {
+        fs::read(path).ok()?
+    };
+
+    let decoder = select_decoder(&source_image_bytes).ok()?;
+    let decoded = decoder
+        .decode_rgb(&source_image_bytes, DEFAULT_THUMB_BACKDROP)
+        .ok()?;
+    let target_dims = decoded.dimensions().fit_within(THUMBNAIL_MAX_SIDE).ok()?;
+    let resized = resize_rgb_simd(&decoded, target_dims).ok()?;
+    encode_thumbnail_webp(&resized).ok()
 }
 
 fn extract_video_first_frame_png(video_path: &Path) -> Option<Vec<u8>> {
@@ -429,7 +430,8 @@ fn has_supported_wallpaper_ext(file_name: &str) -> bool {
 fn resolve_cached_thumb_path(wallpaper_file: &Path, xdg: &XdgPaths) -> Option<String> {
     let hash = ContentHash::from_file(wallpaper_file).ok()?;
     let thumb = xdg.cached_thumb_path(&hash);
-    if thumb.exists() {
+    let meta = fs::symlink_metadata(&thumb).ok()?;
+    if meta.file_type().is_file() && !meta.file_type().is_symlink() && meta.len() > 0 {
         return Some(thumb.display().to_string());
     }
     None

@@ -1,0 +1,351 @@
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
+
+use aether_compositor::{
+    CompositorAction, CompositorBackend, CompositorBatch, CompositorError, CompositorEvent,
+    FeatureToggle, HyprlandBackend, HyprlandPaths, NiriBackend, SurgicalWindowRule,
+    WorkspaceSnapshot,
+};
+use aether_protocol::{
+    EffectsConfig, GeometryConfig, HexColor, KeyboardLayout, MonitorName, PointerAccelProfile,
+    WindowId,
+};
+use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
+use tokio::net::UnixListener;
+use tokio::sync::Mutex;
+use tokio::task::JoinHandle;
+
+static CONTRACT_DIR_SEQ: AtomicU64 = AtomicU64::new(0);
+
+struct TempDirGuard {
+    path: PathBuf,
+}
+
+impl TempDirGuard {
+    fn new(label: &str) -> Result<Self, std::io::Error> {
+        let seq = CONTRACT_DIR_SEQ.fetch_add(1, Ordering::Relaxed);
+        let path = std::env::temp_dir().join(format!(
+            "aether-compositor-{label}-{}-{seq}",
+            std::process::id()
+        ));
+        fs::create_dir_all(&path)?;
+        Ok(Self { path })
+    }
+
+    fn path(&self) -> &Path {
+        &self.path
+    }
+}
+
+impl Drop for TempDirGuard {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.path);
+    }
+}
+
+struct ContractHarness {
+    backend: Box<dyn CompositorBackend>,
+    expected_name: &'static str,
+    window_id: &'static str,
+    recorded_commands: Arc<Mutex<Vec<String>>>,
+    kdl_fragment_path: Option<PathBuf>,
+    tasks: Vec<JoinHandle<()>>,
+    _tempdir: TempDirGuard,
+}
+
+impl Drop for ContractHarness {
+    fn drop(&mut self) {
+        for task in &self.tasks {
+            task.abort();
+        }
+    }
+}
+
+async fn spawn_hyprland_harness(
+    fail_commands: bool,
+) -> Result<ContractHarness, Box<dyn std::error::Error>> {
+    let tempdir = TempDirGuard::new("hypr-contract")?;
+    let cmd_sock = tempdir.path().join("hypr.sock");
+    let evt_sock = tempdir.path().join("hypr2.sock");
+    let cmd_listener = UnixListener::bind(&cmd_sock)?;
+    let evt_listener = UnixListener::bind(&evt_sock)?;
+    let recorded = Arc::new(Mutex::new(Vec::new()));
+
+    let rec_cmd = Arc::clone(&recorded);
+    let cmd_task = tokio::spawn(async move {
+        while let Ok((mut stream, _)) = cmd_listener.accept().await {
+            let mut buf = [0u8; 4096];
+            if let Ok(len) = stream.read(&mut buf).await {
+                let raw = String::from_utf8_lossy(&buf[..len]).into_owned();
+                rec_cmd.lock().await.push(raw.clone());
+                let reply = if fail_commands {
+                    "err invalid command"
+                } else if raw == "j/activeworkspace" {
+                    r#"{"id":2,"name":"2"}"#
+                } else if raw == "j/workspaces" {
+                    r#"[{"id":4,"windows":1},{"id":1,"windows":2},{"id":3,"windows":0}]"#
+                } else if raw == "j/activewindow" {
+                    r#"{"class":"firefox","title":"Docs"}"#
+                } else {
+                    "ok"
+                };
+                let _ = stream.write_all(reply.as_bytes()).await;
+                let _ = stream.shutdown().await;
+            }
+        }
+    });
+
+    let evt_task = tokio::spawn(async move {
+        if let Ok((mut stream, _)) = evt_listener.accept().await {
+            let events = concat!(
+                "openwindow>>55a8f12c,1,ghostty,nvim\n",
+                "activewindowv2>>55a8f12c\n",
+                "workspacev2>>3,3\n",
+                "monitoradded>>DP-1\n",
+                "monitorremoved>>HDMI-A-1\n",
+                "closewindow>>55a8f12c\n"
+            );
+            let _ = stream.write_all(events.as_bytes()).await;
+            let _ = stream.shutdown().await;
+        }
+    });
+
+    let backend = HyprlandBackend::from_paths(HyprlandPaths::new(cmd_sock, evt_sock));
+    Ok(ContractHarness {
+        backend: Box::new(backend),
+        expected_name: "hyprland",
+        window_id: "0x55a8f12c",
+        recorded_commands: recorded,
+        kdl_fragment_path: None,
+        tasks: vec![cmd_task, evt_task],
+        _tempdir: tempdir,
+    })
+}
+
+async fn spawn_niri_harness(
+    fail_commands: bool,
+) -> Result<ContractHarness, Box<dyn std::error::Error>> {
+    let tempdir = TempDirGuard::new("niri-contract")?;
+    let sock_path = tempdir.path().join("niri.sock");
+    let kdl_path = tempdir.path().join("state").join("niri_aether.kdl");
+    let listener = UnixListener::bind(&sock_path)?;
+    let recorded = Arc::new(Mutex::new(Vec::new()));
+
+    let rec_cmd = Arc::clone(&recorded);
+    let server_task = tokio::spawn(async move {
+        while let Ok((stream, _)) = listener.accept().await {
+            let rec_inner = Arc::clone(&rec_cmd);
+            tokio::spawn(async move {
+                let mut reader = BufReader::new(stream);
+                let mut line = String::new();
+                if reader.read_line(&mut line).await.ok().unwrap_or(0) == 0 {
+                    return;
+                }
+                let trimmed = line.trim().to_owned();
+                if trimmed == "\"EventStream\"" {
+                    let events = concat!(
+                        r#"{"WindowOpenedOrChanged":{"window":{"id":42,"app_id":"ghostty","title":"nvim"}}}"#,
+                        "\n",
+                        r#"{"WindowFocusChanged":{"id":42}}"#,
+                        "\n",
+                        r#"{"WorkspaceActivated":{"id":103,"idx":3,"focused":true}}"#,
+                        "\n",
+                        r#"{"OutputAdded":{"name":"DP-1"}}"#,
+                        "\n",
+                        r#"{"OutputRemoved":{"name":"HDMI-A-1"}}"#,
+                        "\n",
+                        r#"{"WindowClosed":{"id":42}}"#,
+                        "\n"
+                    );
+                    let mut stream = reader.into_inner();
+                    let _ = stream.write_all(events.as_bytes()).await;
+                    let _ = stream.shutdown().await;
+                    return;
+                }
+                rec_inner.lock().await.push(trimmed.clone());
+                let reply = if fail_commands {
+                    "{\"Err\":\"mock failure\"}\n".to_owned()
+                } else if trimmed == "\"Workspaces\"" {
+                    concat!(
+                        r#"{"Ok":{"Workspaces":["#,
+                        r#"{"id":10,"idx":1,"is_active":false,"is_focused":false,"active_window_id":1},"#,
+                        r#"{"id":20,"idx":2,"is_active":true,"is_focused":true,"active_window_id":2},"#,
+                        r#"{"id":30,"idx":3,"is_active":false,"is_focused":false,"active_window_id":null},"#,
+                        r#"{"id":40,"idx":4,"is_active":false,"is_focused":false,"active_window_id":null}"#,
+                        r#"]}}"#,
+                        "\n"
+                    )
+                    .to_owned()
+                } else if trimmed == "\"Windows\"" {
+                    r#"{"Ok":{"Windows":[{"id":4,"workspace_id":40,"app_id":"alacritty"}]}}"#
+                        .to_owned()
+                        + "\n"
+                } else if trimmed == "\"FocusedWindow\"" {
+                    r#"{"Ok":{"FocusedWindow":{"id":2,"app_id":"firefox","title":"Docs"}}}"#
+                        .to_owned()
+                        + "\n"
+                } else {
+                    "{\"Ok\":\"Handled\"}\n".to_owned()
+                };
+                let mut stream = reader.into_inner();
+                let _ = stream.write_all(reply.as_bytes()).await;
+                let _ = stream.shutdown().await;
+            });
+        }
+    });
+
+    let backend = NiriBackend::with_kdl_path(sock_path, kdl_path.clone());
+    Ok(ContractHarness {
+        backend: Box::new(backend),
+        expected_name: "niri",
+        window_id: "42",
+        recorded_commands: recorded,
+        kdl_fragment_path: Some(kdl_path),
+        tasks: vec![server_task],
+        _tempdir: tempdir,
+    })
+}
+
+async fn assert_shared_contract(
+    harness: &ContractHarness,
+) -> Result<(), Box<dyn std::error::Error>> {
+    assert_eq!(harness.backend.name(), harness.expected_name);
+
+    let mut batch = CompositorBatch::new();
+    batch.push(CompositorAction::ApplyGeometry(GeometryConfig {
+        rounding: 14,
+        border_size: 2,
+        gaps_in: 6,
+        gaps_out: 12,
+    }));
+    batch.push(CompositorAction::ApplyEffects(EffectsConfig {
+        blur_enabled: true,
+        blur_size: 8,
+        blur_passes: 3,
+        wallpaper_transition: None,
+        screen_shader: None,
+    }));
+    batch.push(CompositorAction::SetActiveBorderColor(HexColor::new(
+        "#34d399",
+    )?));
+    harness.backend.dispatch_batch(&batch).await?;
+
+    harness
+        .backend
+        .set_keyboard_layout(&KeyboardLayout::new("latam")?)
+        .await?;
+    harness
+        .backend
+        .set_pointer_accel(PointerAccelProfile::Flat)
+        .await?;
+    harness.backend.switch_workspace(3).await?;
+    harness.backend.move_window_to_workspace(2).await?;
+
+    let rule = SurgicalWindowRule::for_window(WindowId::new(harness.window_id)?)
+        .with_border_color(HexColor::new("#ff5555")?)
+        .with_opacity(0.92)
+        .with_floating_centered(FeatureToggle::Enabled);
+    harness.backend.apply_surgical_rule(&rule).await?;
+
+    let snapshot = harness.backend.query_workspace_snapshot().await?;
+    assert_eq!(
+        snapshot,
+        Some(WorkspaceSnapshot {
+            active_workspace: 2,
+            occupied_workspaces: vec![1, 2, 4],
+            active_window_class: Some("firefox".to_owned()),
+        })
+    );
+
+    let mut listener = harness
+        .backend
+        .clone_event_listener()
+        .ok_or("backend must provide an event listener")?;
+    let mut streamed = Vec::new();
+    while let Some(event) = listener.next_event().await? {
+        streamed.push(event);
+    }
+
+    assert_eq!(
+        streamed,
+        vec![
+            CompositorEvent::WindowOpened {
+                window_id: WindowId::new(harness.window_id)?,
+                class: "ghostty".to_owned(),
+                title: "nvim".to_owned(),
+            },
+            CompositorEvent::WindowFocused {
+                window_id: WindowId::new(harness.window_id)?,
+            },
+            CompositorEvent::WorkspaceFocused { id: 3 },
+            CompositorEvent::MonitorAdded {
+                monitor: MonitorName::new("DP-1")?,
+            },
+            CompositorEvent::MonitorRemoved {
+                monitor: MonitorName::new("HDMI-A-1")?,
+            },
+            CompositorEvent::WindowClosed {
+                window_id: WindowId::new(harness.window_id)?,
+            },
+        ]
+    );
+
+    let commands = harness.recorded_commands.lock().await;
+    assert!(commands.len() >= 6);
+
+    if let Some(kdl_path) = &harness.kdl_fragment_path {
+        let kdl = fs::read_to_string(kdl_path)?;
+        assert!(kdl.contains("gaps 6"));
+        assert!(kdl.contains("left 12"));
+        assert!(kdl.contains("width 2"));
+        assert!(kdl.contains("geometry-corner-radius 14"));
+        assert!(kdl.contains("active-color \"#34d399\""));
+        assert!(kdl.contains("layout \"latam\""));
+        assert!(kdl.contains("accel-profile \"flat\""));
+        assert!(kdl.contains("opacity 0.92"));
+        assert!(kdl.contains("active-color \"#ff5555\""));
+    }
+
+    Ok(())
+}
+
+#[tokio::test]
+async fn hyprland_backend_satisfies_shared_compositor_contract()
+-> Result<(), Box<dyn std::error::Error>> {
+    let harness = spawn_hyprland_harness(false).await?;
+    assert_shared_contract(&harness).await
+}
+
+#[tokio::test]
+async fn niri_backend_satisfies_shared_compositor_contract()
+-> Result<(), Box<dyn std::error::Error>> {
+    let harness = spawn_niri_harness(false).await?;
+    assert_shared_contract(&harness).await
+}
+
+#[tokio::test]
+async fn both_backends_propagate_protocol_errors_consistently()
+-> Result<(), Box<dyn std::error::Error>> {
+    let hypr = spawn_hyprland_harness(true).await?;
+    let hypr_err = hypr.backend.switch_workspace(2).await;
+    assert!(matches!(
+        hypr_err,
+        Err(CompositorError::ProtocolReply {
+            compositor: "hyprland",
+            ..
+        })
+    ));
+
+    let niri = spawn_niri_harness(true).await?;
+    let niri_err = niri.backend.switch_workspace(2).await;
+    assert!(matches!(
+        niri_err,
+        Err(CompositorError::ProtocolReply {
+            compositor: "niri",
+            ..
+        })
+    ));
+    Ok(())
+}

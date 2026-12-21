@@ -2,10 +2,13 @@ use std::fs;
 use std::os::unix::fs::{MetadataExt, PermissionsExt};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use aether_compositor::{CompositorBackend, HyprlandBackend, NiriBackend};
 use aether_core::{
-    XdgPaths, precompute_missing_default_theme_thumbnails, precompute_missing_thumbnails,
+    DEFAULT_MEDIA_CACHE_QUOTA_BYTES, PreloadOutcome, XdgPaths,
+    precompute_missing_default_theme_thumbnails, precompute_missing_thumbnails,
+    speculative_preload_next_wallpaper,
 };
 use aether_protocol::{
     IpcEvent, IpcRequest, MAX_IPC_FRAME_BYTES, ThemeId, WeatherLocation, decode_ndjson,
@@ -314,6 +317,42 @@ pub(super) fn spawn_thumbnail_warmup(
             debug!(theme = %theme_id, count, "precomputed missing wallpaper thumbnails");
             let mut guard = state.lock().await;
             guard.notify_thumbnails_warmed(&theme_id);
+        }
+    });
+}
+
+pub(super) fn spawn_speculative_next_wallpaper_preload(
+    preload_slot: &Arc<std::sync::Mutex<Option<Arc<AtomicBool>>>>,
+    candidate: Option<(PathBuf, XdgPaths)>,
+) {
+    let next_cancel = candidate.as_ref().map(|_| Arc::new(AtomicBool::new(false)));
+    {
+        let mut slot = preload_slot
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        if let Some(previous) = std::mem::replace(&mut *slot, next_cancel.clone()) {
+            previous.store(true, Ordering::Relaxed);
+        }
+    }
+
+    let (Some((next_path, xdg)), Some(cancel)) = (candidate, next_cancel) else {
+        return;
+    };
+
+    tokio::spawn(async move {
+        let path_for_log = next_path.clone();
+        let outcome = tokio::task::spawn_blocking(move || {
+            speculative_preload_next_wallpaper(
+                &next_path,
+                &xdg,
+                DEFAULT_MEDIA_CACHE_QUOTA_BYTES,
+                &cancel,
+            )
+        })
+        .await;
+
+        if let Ok(PreloadOutcome::Preloaded(_)) = outcome {
+            debug!(wallpaper = %path_for_log.display(), "speculatively preloaded next wallpaper thumbnail");
         }
     });
 }

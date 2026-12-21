@@ -5,6 +5,7 @@ pub mod dev_hud;
 pub mod error;
 pub mod gallery;
 pub mod media;
+pub mod media_cache;
 pub mod monitors;
 pub mod rollback;
 pub mod rules;
@@ -51,6 +52,10 @@ pub use media::{
     MAX_IMAGE_DIMENSION, PngImageDecoder, ProcessedMedia, RgbImage, THUMBNAIL_MAX_SIDE,
     WebpImageDecoder, encode_png, encode_thumbnail_webp, process_wallpaper_bytes, resize_rgb_simd,
     select_decoder,
+};
+pub use media_cache::{
+    Blake3LruCache, CacheEvictionReport, DEFAULT_MEDIA_CACHE_QUOTA_BYTES, PreloadOutcome,
+    speculative_preload_next_wallpaper, touch_entry_mtime,
 };
 pub use monitors::{
     MONITOR_CONFIRM_TIMEOUT, MonitorLayoutEntry, MonitorProfile, MonitorTransactionSnapshot,

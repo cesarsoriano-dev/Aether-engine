@@ -1,12 +1,12 @@
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use aether_core::{
-    classify_wallpaper_extension, classify_wallpaper_file, inspect_app_integrations,
+    XdgPaths, classify_wallpaper_extension, classify_wallpaper_file, inspect_app_integrations,
     select_next_wallpaper_variant, sync_app_integrations,
 };
 use aether_protocol::{
-    CursorSize, CursorThemeSource, IpcEvent, IpcEventPayload, MonitorName, SafeRelativePath,
-    ThemeId, WallpaperState,
+    CursorSize, CursorThemeSource, GameModeState, IpcEvent, IpcEventPayload, MonitorName,
+    SafeRelativePath, ThemeId, WallpaperState,
 };
 
 use crate::error::DaemonError;
@@ -153,6 +153,30 @@ impl DaemonState {
             let _ = self.set_wallpaper(mon, next_variant.path.clone(), None)?;
         }
         self.set_wallpaper(last_monitor, next_variant.path, None)
+    }
+
+    #[must_use]
+    pub fn next_preload_candidate_for_monitor(
+        &self,
+        monitor: Option<&MonitorName>,
+    ) -> Option<(PathBuf, XdgPaths)> {
+        if self.active.eco_mode || self.active.game_mode == GameModeState::Active {
+            return None;
+        }
+        if self.active.available_wallpapers.len() < 2 {
+            return None;
+        }
+        let current_path = match monitor {
+            Some(mon) => self.active.wallpapers.get(mon).map(|wp| &wp.path),
+            None => self.active.wallpapers.values().next().map(|wp| &wp.path),
+        };
+        let next_variant =
+            select_next_wallpaper_variant(&self.active.available_wallpapers, current_path)?;
+        if current_path.is_some_and(|cur| cur == &next_variant.path) {
+            return None;
+        }
+        let resolved = next_variant.resolved_path.as_deref().map(PathBuf::from)?;
+        Some((resolved, self.xdg.clone()))
     }
 
     pub fn app_integration_status_event(&mut self) -> IpcEvent {

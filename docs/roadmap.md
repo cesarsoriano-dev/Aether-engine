@@ -11,7 +11,7 @@
 
 **Prioridades:** `[P0]` Pre-Release v1.0 · `[P1]` Alto Impacto v2.0 · `[P2]` Supernova v3.0
 
-**Resumen de las 100 mejoras (`#1`–`#100`):** `12` `[x]` completadas · `4` `[~]` parciales · `84` `[ ]` pendientes *(actualizado: 2026-12-20)*.
+**Resumen de las 100 mejoras (`#1`–`#100`):** `14` `[x]` completadas · `2` `[~]` parciales · `84` `[ ]` pendientes *(actualizado: 2026-12-20)*.
 
 ---
 
@@ -90,8 +90,8 @@ Orden ejecutable inmediato para desbloquear v1.0 sin perder disciplina Zero-Idle
 ## Oleada 4 (v2.0) — Sway/SwayFX + Apps Nativas + Factor BOOM (`[P1]`)
 
 ### Pilar 1 — Optimización Extrema
-- [~] **#4 `[P1]`** Caché BLAKE3 con Evicción LRU (512 MiB configurable) y Precarga Especulativa (`< 5 ms`) *(verificado: `ContentHash::from_file` streaming BLAKE3 implementado en `media.rs`/`gallery.rs`; falta evicción LRU y precarga especulativa)*.
-- [~] **#5 `[P1]`** Paridad Total del Backend Niri (`crates/aether-compositor/src/niri.rs`) + Suite de Contrato *(verificado: `NiriBackend` base implementado; falta reemplazar los 9 métodos no-op por reglas KDL, bordes, XKB, puntero y suite de contrato)*.
+- [x] **#4 `[P1]`** Caché BLAKE3 con Evicción LRU (512 MiB configurable) y Precarga Especulativa (`< 5 ms`) *(verificado: `Blake3LruCache` en `crates/aether-core/src/media_cache.rs` con cuota configurable default `512 MiB`, seguimiento LRU por `mtime`, escritura atómica protegiendo la entrada recién escrita, limpieza de huérfanos `.tmp.`/0-byte sin tocar archivos ajenos y precarga especulativa cancelable 1-adelante vía `spawn_blocking` respetando Eco/Gaming en `aetherd`; 4 tests deterministas en `media_lru_cache.rs`)*.
+- [x] **#5 `[P1]`** Paridad Total del Backend Niri (`crates/aether-compositor/src/niri.rs`) + Suite de Contrato *(verificado: `NiriKdlState` + escritura atómica de fragmento aislado `niri_aether.kdl` para geometría/rounding/gaps/borde/color/XKB/puntero/reglas quirúrgicas + recarga deduplicada `LoadConfigFile`, `MoveWindowToFloating`/`MoveWindowToTiling`, `query_workspace_snapshot` real sobre `"Workspaces"`/`"Windows"`/`"FocusedWindow"`, evento `WorkspaceActivated` y suite compartida de contrato `backend_contract.rs` pasando sobre `HyprlandBackend` y `NiriBackend`; nota de protocolo: Niri stock no expone blur Kawase ni tearing por ventana vía IPC y la validación interactiva en sesión Niri en vivo queda pendiente de host Niri)*.
 - [x] **#6 `[P1]`** Desacoplamiento Reactivo de `shell/bridge/AetherBridge.qml` en Sub-Stores (`ThemeStore`, `WidgetsStore`, `SystemStore`, `OverlayStore`) *(verificado: `AetherBridge.qml` reducido de `1,998 -> 375 LOC` (`-81.2 %`) como fachada 100 % retrocompatible con `property alias`, `IpcTransport.qml` y diffing por campo en `StateDiff.js`; `HubWidgetsTab.qml` subdividido de `1,108 -> 256 LOC` (`-76.9 %`) en 4 secciones cohesivas bajo `shell/hub/widgets/`)*.
 
 ### Pilar 2 — Lockscreen de Próxima Generación y Seguridad de Sesión

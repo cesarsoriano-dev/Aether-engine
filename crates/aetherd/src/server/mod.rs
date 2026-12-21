@@ -8,6 +8,7 @@ use std::env;
 use std::fs;
 use std::path::PathBuf;
 use std::sync::Arc;
+use std::sync::atomic::AtomicBool;
 
 use aether_compositor::CompositorBackend;
 use aether_core::{XdgPaths, resolve_config_home};
@@ -34,6 +35,7 @@ struct ServerContext {
     socket_path: PathBuf,
     auth_backoff: Arc<Mutex<AuthBackoffGuard>>,
     lockscreen_ready: Arc<Notify>,
+    preload_cancel: Arc<std::sync::Mutex<Option<Arc<AtomicBool>>>>,
     owner_uid: u32,
     live_reloads_enabled: bool,
 }
@@ -174,6 +176,7 @@ pub async fn run_server(
         socket_path: config.socket_path.clone(),
         auth_backoff: Arc::new(Mutex::new(AuthBackoffGuard::new())),
         lockscreen_ready: Arc::new(Notify::new()),
+        preload_cancel: Arc::new(std::sync::Mutex::new(None)),
         owner_uid: expected_uid,
         live_reloads_enabled,
     };

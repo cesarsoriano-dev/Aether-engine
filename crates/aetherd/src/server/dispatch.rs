@@ -27,7 +27,7 @@ use super::shell_handlers::{
     handle_sync_app_integrations, handle_toggle_calendar_event, handle_toggle_favorite_app,
     handle_toggle_pin_quick_note, handle_toggle_quick_note, handle_trigger_osd,
 };
-use super::transport::spawn_thumbnail_warmup;
+use super::transport::{spawn_speculative_next_wallpaper_preload, spawn_thumbnail_warmup};
 use super::{ServerContext, broadcast_ephemeral_event, map_mutation_error};
 
 pub(super) async fn dispatch_command(command: IpcCommand, ctx: &ServerContext) -> Option<IpcEvent> {
@@ -40,20 +40,40 @@ pub(super) async fn dispatch_command(command: IpcCommand, ctx: &ServerContext) -
         IpcCommand::GetSystemMetrics => Some(ctx.state.lock().await.sample_metrics_event()),
         IpcCommand::ApplyTheme { theme_id } => handle_apply_theme(ctx, theme_id).await,
         IpcCommand::SetWallpaper { monitor, path } => {
-            let mut guard = ctx.state.lock().await;
-            map_mutation_error(
-                guard.set_wallpaper(monitor, path, None),
-                guard.state_revision(),
-                "set_wallpaper_failed",
-            )
+            let (reply, candidate) = {
+                let mut guard = ctx.state.lock().await;
+                let mon_ref = monitor.clone();
+                let res = guard.set_wallpaper(monitor, path, None);
+                let next_candidate = if res.is_ok() {
+                    guard.next_preload_candidate_for_monitor(Some(&mon_ref))
+                } else {
+                    None
+                };
+                (
+                    map_mutation_error(res, guard.state_revision(), "set_wallpaper_failed"),
+                    next_candidate,
+                )
+            };
+            spawn_speculative_next_wallpaper_preload(&ctx.preload_cancel, candidate);
+            reply
         }
         IpcCommand::NextWallpaper { monitor } => {
-            let mut guard = ctx.state.lock().await;
-            map_mutation_error(
-                guard.next_wallpaper(monitor),
-                guard.state_revision(),
-                "next_wallpaper_failed",
-            )
+            let (reply, candidate) = {
+                let mut guard = ctx.state.lock().await;
+                let mon_ref = monitor.clone();
+                let res = guard.next_wallpaper(monitor);
+                let next_candidate = if res.is_ok() {
+                    guard.next_preload_candidate_for_monitor(mon_ref.as_ref())
+                } else {
+                    None
+                };
+                (
+                    map_mutation_error(res, guard.state_revision(), "next_wallpaper_failed"),
+                    next_candidate,
+                )
+            };
+            spawn_speculative_next_wallpaper_preload(&ctx.preload_cancel, candidate);
+            reply
         }
         IpcCommand::SetEcoMode { enabled } => {
             let reply = {
