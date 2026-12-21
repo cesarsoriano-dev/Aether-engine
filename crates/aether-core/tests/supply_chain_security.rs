@@ -3,10 +3,12 @@ use std::io::Cursor;
 use std::os::unix::fs::symlink;
 
 use aether_core::{
-    CoreError, Ed25519SecretSeed, SignaturePolicy, XdgPaths, audit_theme_directory,
-    build_verified_theme_bundle, create_state_snapshot, install_verified_theme_package,
-    parse_aether_install_uri, resolve_trusted_public_key, restore_state_snapshot, sha256_hex,
-    sign_file_detached, verify_and_unpack_signed_theme_archive, verify_and_unpack_theme_archive,
+    CoreError, Ed25519SecretSeed, MAX_ARCHIVE_FILE_COUNT, MAX_ARCHIVE_UNCOMPRESSED_BYTES,
+    PROG_PRISM_MAX_FILE_COUNT, PROG_PRISM_MAX_UNCOMPRESSED_BYTES, SignaturePolicy, XdgPaths,
+    audit_theme_directory, build_verified_theme_bundle, create_state_snapshot,
+    install_verified_theme_package, parse_aether_install_uri, resolve_trusted_public_key,
+    restore_state_snapshot, sha256_hex, sign_file_detached, theme_audit_limits,
+    verify_and_unpack_signed_theme_archive, verify_and_unpack_theme_archive,
     verify_and_unpack_with_limits, verify_signed_registry_bytes, write_atomic,
 };
 use aether_protocol::ThemeManifest;
@@ -372,5 +374,40 @@ fn audit_theme_directory_enforces_apca_symlinks_and_file_quotas() -> Result<(), 
     }
     let quota_audit = audit_theme_directory(&theme_dir);
     assert!(matches!(quota_audit, Err(CoreError::ThemeAuditFailed(_))));
+    Ok(())
+}
+
+#[test]
+fn scopes_prog_prism_quota_exception_without_relaxing_other_themes() -> Result<(), CoreError> {
+    assert_eq!(
+        theme_audit_limits("prog-prism"),
+        (PROG_PRISM_MAX_UNCOMPRESSED_BYTES, PROG_PRISM_MAX_FILE_COUNT)
+    );
+    assert_eq!(
+        theme_audit_limits("evergreen"),
+        (MAX_ARCHIVE_UNCOMPRESSED_BYTES, MAX_ARCHIVE_FILE_COUNT)
+    );
+    assert_eq!(MAX_ARCHIVE_FILE_COUNT, 50);
+    assert_eq!(MAX_ARCHIVE_UNCOMPRESSED_BYTES, 50 * 1024 * 1024);
+
+    let tmp = tempdir().map_err(|source| CoreError::Io {
+        path: std::path::PathBuf::from("tempdir"),
+        source,
+    })?;
+    let prog_dir = tmp.path().join("prog-prism");
+    let prog_manifest = VALID_MANIFEST_JSON
+        .replace(r#""id": "evergreen""#, r#""id": "prog-prism""#)
+        .replace(r#""name": "Evergreen""#, r#""name": "Prog Prism""#);
+    write_atomic(&prog_dir.join("manifest.json"), prog_manifest.as_bytes())?;
+    for idx in 0..51 {
+        write_atomic(
+            &prog_dir.join(format!("wallpapers/wp_{idx:02}.webp")),
+            b"img",
+        )?;
+    }
+
+    let report = audit_theme_directory(&prog_dir)?;
+    assert_eq!(report.theme_id, "prog-prism");
+    assert_eq!(report.file_count, 52);
     Ok(())
 }

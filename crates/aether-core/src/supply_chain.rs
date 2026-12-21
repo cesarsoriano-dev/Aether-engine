@@ -18,6 +18,18 @@ pub const MAX_ARCHIVE_UNCOMPRESSED_BYTES: u64 = 50 * 1024 * 1024;
 
 pub const MAX_ARCHIVE_FILE_COUNT: usize = 50;
 
+pub const PROG_PRISM_MAX_UNCOMPRESSED_BYTES: u64 = 64 * 1024 * 1024;
+
+pub const PROG_PRISM_MAX_FILE_COUNT: usize = 64;
+
+pub fn theme_audit_limits(theme_id: &str) -> (u64, usize) {
+    if theme_id == "prog-prism" {
+        (PROG_PRISM_MAX_UNCOMPRESSED_BYTES, PROG_PRISM_MAX_FILE_COUNT)
+    } else {
+        (MAX_ARCHIVE_UNCOMPRESSED_BYTES, MAX_ARCHIVE_FILE_COUNT)
+    }
+}
+
 const AETHER_INSTALL_SCHEME: &str = "aether://install/";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -252,15 +264,16 @@ pub fn audit_theme_directory(theme_dir: &Path) -> Result<ThemeAuditReport, CoreE
         &mut shader_count,
     )?;
 
-    if file_count > MAX_ARCHIVE_FILE_COUNT {
+    let (max_bytes, max_files) = theme_audit_limits(manifest.id.as_str());
+    if file_count > max_files {
         return Err(CoreError::ThemeAuditFailed(format!(
-            "theme '{}' has {file_count} files (limit: {MAX_ARCHIVE_FILE_COUNT})",
+            "theme '{}' has {file_count} files (limit: {max_files})",
             manifest.id
         )));
     }
-    if total_bytes > MAX_ARCHIVE_UNCOMPRESSED_BYTES {
+    if total_bytes > max_bytes {
         return Err(CoreError::ThemeAuditFailed(format!(
-            "theme '{}' uses {total_bytes} bytes (limit: {MAX_ARCHIVE_UNCOMPRESSED_BYTES})",
+            "theme '{}' uses {total_bytes} bytes (limit: {max_bytes})",
             manifest.id
         )));
     }

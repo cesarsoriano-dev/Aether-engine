@@ -88,9 +88,10 @@ pub use studio::{
     sha256_hex, write_verified_theme_bundle,
 };
 pub use supply_chain::{
-    MAX_ARCHIVE_FILE_COUNT, MAX_ARCHIVE_UNCOMPRESSED_BYTES, ThemeAuditReport, VerifiedArchiveFile,
-    VerifiedThemePackage, audit_theme_directory, install_verified_theme_package,
-    parse_aether_install_uri, verify_and_unpack_signed_theme_archive,
+    MAX_ARCHIVE_FILE_COUNT, MAX_ARCHIVE_UNCOMPRESSED_BYTES, PROG_PRISM_MAX_FILE_COUNT,
+    PROG_PRISM_MAX_UNCOMPRESSED_BYTES, ThemeAuditReport, VerifiedArchiveFile, VerifiedThemePackage,
+    audit_theme_directory, install_verified_theme_package, parse_aether_install_uri,
+    theme_audit_limits, verify_and_unpack_signed_theme_archive,
     verify_and_unpack_signed_with_limits, verify_and_unpack_theme_archive,
     verify_and_unpack_with_limits, verify_sha256_digest,
 };

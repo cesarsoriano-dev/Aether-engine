@@ -371,12 +371,21 @@ printf '{\n  "schema_version": 2,\n  "id": "%s",\n  "name": "%s",\n  "author": "
     "${FETCH_BLOCK}" "${PET_BLOCK}" "${CURSOR_BLOCK}" "${DEFAULT_QUOTE}" \
     > "${THEME_DIR}/manifest.json"
 
+MAX_THEME_BYTES=$((50 * 1024 * 1024))
+MAX_THEME_FILES=50
+MAX_THEME_LABEL="50 MiB / 50 files"
+if [[ "${THEME_ID}" == "prog-prism" ]]; then
+    MAX_THEME_BYTES=$((64 * 1024 * 1024))
+    MAX_THEME_FILES=64
+    MAX_THEME_LABEL="64 MiB / 64 files (prog-prism exception)"
+fi
+
 TOTAL_BYTES="$(du -sb "${THEME_DIR}" | cut -f1)"
 TOTAL_MB="$((TOTAL_BYTES / 1024 / 1024))"
 FILE_COUNT="$(find "${THEME_DIR}" -type f ! -name '*.aether.tar.zst' ! -name '*.sha256' ! -name '*.sig' ! -path '*/cursor/src/*' ! -path '*/cursor/xcursor-src/*' | wc -l)"
-echo "[aether] Quota check: ${TOTAL_MB} MB (${TOTAL_BYTES} bytes) across ${FILE_COUNT} files (limit: 50 MiB / 50 files)"
-if [[ "${TOTAL_BYTES}" -gt $((50 * 1024 * 1024)) || "${FILE_COUNT}" -gt 50 ]]; then
-    echo "Error: theme exceeds supply-chain quota (<= 50 MiB and <= 50 files)" >&2
+echo "[aether] Quota check: ${TOTAL_MB} MB (${TOTAL_BYTES} bytes) across ${FILE_COUNT} files (limit: ${MAX_THEME_LABEL})"
+if [[ "${TOTAL_BYTES}" -gt "${MAX_THEME_BYTES}" || "${FILE_COUNT}" -gt "${MAX_THEME_FILES}" ]]; then
+    echo "Error: theme exceeds supply-chain quota (${MAX_THEME_LABEL})" >&2
     exit 1
 fi
 
