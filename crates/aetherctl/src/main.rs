@@ -142,7 +142,7 @@ async fn execute_runtime_command(
         Command::Dnd { mode } => execute_dnd_command(socket_path, mode).await,
         Command::Profile { profile } => execute_profile_command(socket_path, profile).await,
         Command::Language { action } => execute_language_command(socket_path, action).await,
-        Command::Bar { action } => execute_bar_command(socket_path, action).await,
+        Command::Bar { action, surface } => execute_bar_command(socket_path, action, surface).await,
         Command::Launcher { action } => execute_launcher_command(socket_path, action).await,
         Command::Clipboard { action } => execute_clipboard_command(socket_path, action).await,
         Command::Dock { action } => execute_dock_command(socket_path, action).await,

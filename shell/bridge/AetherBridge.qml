@@ -89,6 +89,11 @@ Singleton {
     property alias barMaterialMode: themeStore.barMaterialMode
     property alias resolvedBarMaterial: themeStore.resolvedBarMaterial
     property alias barMaterialIntensity: themeStore.barMaterialIntensity
+    property alias barSurfaceMode: themeStore.barSurfaceMode
+    property alias customBarSurface: themeStore.customBarSurface
+    property alias resolvedBarSurface: themeStore.resolvedBarSurface
+    property alias resolvedCustomBarShaderPath: themeStore.resolvedCustomBarShaderPath
+    property alias availableCustomBarShaders: themeStore.availableCustomBarShaders
     property alias resolvedPetAsset: themeStore.resolvedPetAsset
     property alias resolvedFetchAsset: themeStore.resolvedFetchAsset
     readonly property alias activeWallpaperThumb: themeStore.activeWallpaperThumb
@@ -232,6 +237,7 @@ Singleton {
     function setWallpaperTransitionMode(mode) { themeStore.setWallpaperTransitionMode(mode) }
     function requestPreviewWallpaperTransition() { themeStore.requestPreviewWallpaperTransition() }
     function requestSetBarMaterialMode(mode) { themeStore.requestSetBarMaterialMode(mode) }
+    function requestSetBarSurfaceConfig(mode, customSpec) { themeStore.requestSetBarSurfaceConfig(mode, customSpec) }
     function requestApplyTheme(themeId) { themeStore.requestApplyTheme(themeId) }
     function requestNextWallpaper(monitorName) { themeStore.requestNextWallpaper(monitorName) }
     function requestSetWallpaper(monitorName, relativePath) { themeStore.requestSetWallpaper(monitorName, relativePath) }

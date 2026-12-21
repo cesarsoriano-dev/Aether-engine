@@ -20,12 +20,13 @@ use super::shell_handlers::{
     handle_add_quick_note, handle_get_system_details, handle_move_window_to_workspace,
     handle_refresh_weather, handle_remove_calendar_event, handle_remove_quick_note,
     handle_save_calendar_event, handle_save_quick_note, handle_set_bar_material_mode,
-    handle_set_bar_position, handle_set_bar_style, handle_set_caffeine_mode, handle_set_dock_mode,
-    handle_set_keyboard_layout, handle_set_night_light, handle_set_notification_mode,
-    handle_set_performance_profile, handle_set_pinned_dock_apps, handle_set_pointer_accel,
-    handle_set_ui_language, handle_set_weather_location, handle_switch_workspace,
-    handle_sync_app_integrations, handle_toggle_calendar_event, handle_toggle_favorite_app,
-    handle_toggle_pin_quick_note, handle_toggle_quick_note, handle_trigger_osd,
+    handle_set_bar_position, handle_set_bar_style, handle_set_bar_surface_config,
+    handle_set_caffeine_mode, handle_set_dock_mode, handle_set_keyboard_layout,
+    handle_set_night_light, handle_set_notification_mode, handle_set_performance_profile,
+    handle_set_pinned_dock_apps, handle_set_pointer_accel, handle_set_ui_language,
+    handle_set_weather_location, handle_switch_workspace, handle_sync_app_integrations,
+    handle_toggle_calendar_event, handle_toggle_favorite_app, handle_toggle_pin_quick_note,
+    handle_toggle_quick_note, handle_trigger_osd,
 };
 use super::transport::{spawn_speculative_next_wallpaper_preload, spawn_thumbnail_warmup};
 use super::{ServerContext, broadcast_ephemeral_event, map_mutation_error};
@@ -200,6 +201,9 @@ async fn dispatch_bar_notes_weather_command(
         IpcCommand::SetBarStyle { style } => handle_set_bar_style(ctx, style).await,
         IpcCommand::SetBarPosition { position } => handle_set_bar_position(ctx, position).await,
         IpcCommand::SetBarMaterialMode { mode } => handle_set_bar_material_mode(ctx, mode).await,
+        IpcCommand::SetBarSurfaceConfig { mode, custom } => {
+            handle_set_bar_surface_config(ctx, mode, custom.map(|boxed| *boxed)).await
+        }
         IpcCommand::AddQuickNote { text } => handle_add_quick_note(ctx, text).await,
         IpcCommand::SaveQuickNote { id, draft } => handle_save_quick_note(ctx, id, draft).await,
         IpcCommand::ToggleQuickNote { id } => handle_toggle_quick_note(ctx, id).await,

@@ -6,7 +6,7 @@ use crate::error::DaemonError;
 use crate::pause_engine::PowerProfile;
 
 use super::DaemonState;
-use super::theme_assets::recompute_resolved_bar_material;
+use super::theme_assets::{recompute_resolved_bar_material, recompute_resolved_bar_surface};
 
 impl DaemonState {
     pub fn apply_workspace_snapshot(&mut self, snapshot: WorkspaceSnapshot) {
@@ -94,7 +94,13 @@ impl DaemonState {
         let widgets_state = self.recompute_desktop_widgets_state();
         let bar_material_changed =
             recompute_resolved_bar_material(&self.themes_root, &mut self.active);
-        if !motion_changed && widgets_state.is_none() && !bar_material_changed {
+        let bar_surface_changed =
+            recompute_resolved_bar_surface(&self.themes_root, &self.config_home, &mut self.active);
+        if !motion_changed
+            && widgets_state.is_none()
+            && !bar_material_changed
+            && !bar_surface_changed
+        {
             return;
         }
         let rev = self.active.state_revision.saturating_add(1);
@@ -115,13 +121,26 @@ impl DaemonState {
                 IpcEventPayload::DesktopWidgetsRuntimeStateChanged { state },
             ));
         }
-        if bar_material_changed {
+        if bar_material_changed || bar_surface_changed {
             self.broadcast(&IpcEvent::new(
                 rev,
                 IpcEventPayload::BarMaterialChanged {
                     mode: self.active.bar_material_mode,
                     resolved_material: self.active.resolved_bar_material,
                     intensity: self.active.bar_material_intensity,
+                },
+            ));
+            self.broadcast(&IpcEvent::new(
+                rev,
+                IpcEventPayload::BarSurfaceChanged {
+                    mode: self.active.bar_surface_mode,
+                    custom: Box::new(self.active.custom_bar_surface.clone()),
+                    resolved: Box::new(self.active.resolved_bar_surface.clone()),
+                    resolved_custom_shader_path: self
+                        .active
+                        .resolved_custom_bar_shader_path
+                        .clone(),
+                    available_custom_shaders: self.active.available_custom_bar_shaders.clone(),
                 },
             ));
         }
@@ -170,19 +189,34 @@ impl DaemonState {
         let widgets_state_changed = self.recompute_desktop_widgets_state();
         let bar_material_changed =
             recompute_resolved_bar_material(&self.themes_root, &mut self.active);
+        let bar_surface_changed =
+            recompute_resolved_bar_surface(&self.themes_root, &self.config_home, &mut self.active);
 
         self.bump_and_persist()?;
         let rev = self.active.state_revision;
         for transition in transitions {
             self.broadcast(&transition.into_ipc_event(rev));
         }
-        if bar_material_changed {
+        if bar_material_changed || bar_surface_changed {
             self.broadcast(&IpcEvent::new(
                 rev,
                 IpcEventPayload::BarMaterialChanged {
                     mode: self.active.bar_material_mode,
                     resolved_material: self.active.resolved_bar_material,
                     intensity: self.active.bar_material_intensity,
+                },
+            ));
+            self.broadcast(&IpcEvent::new(
+                rev,
+                IpcEventPayload::BarSurfaceChanged {
+                    mode: self.active.bar_surface_mode,
+                    custom: Box::new(self.active.custom_bar_surface.clone()),
+                    resolved: Box::new(self.active.resolved_bar_surface.clone()),
+                    resolved_custom_shader_path: self
+                        .active
+                        .resolved_custom_bar_shader_path
+                        .clone(),
+                    available_custom_shaders: self.active.available_custom_bar_shaders.clone(),
                 },
             ));
         }

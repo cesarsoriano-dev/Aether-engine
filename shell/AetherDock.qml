@@ -12,7 +12,12 @@ import "components"
 PanelWindow {
     id: dockWindow
 
-    readonly property int dockRadius: AetherBridge.resolvedBarMaterial === "pixel_dither"
+    readonly property string activeSurfaceEffect: AetherBridge.resolvedBarSurface && AetherBridge.resolvedBarSurface.effect
+        ? String(AetherBridge.resolvedBarSurface.effect)
+        : "glass_clean"
+    readonly property int dockRadius: (dockWindow.activeSurfaceEffect === "pixel_dither"
+        || dockWindow.activeSurfaceEffect === "lcd_matrix"
+        || dockWindow.activeSurfaceEffect === "swiss_flat")
         ? 4
         : Math.min(20, Math.max(12, AetherBridge.geometryRounding))
     readonly property bool isAlwaysVisible: AetherBridge.dockMode === "always_visible"
@@ -451,6 +456,7 @@ PanelWindow {
             surfaceRadius: dockWindow.dockRadius
             orientation: "horizontal"
             compact: true
+            pauseAmbient: !dockWindow.dockRevealed || dockWindow.hasFullscreenOrActiveWindow
         }
 
         MouseArea {

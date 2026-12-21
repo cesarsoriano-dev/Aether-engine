@@ -52,6 +52,7 @@ pub fn run_theme_new(theme_id: &str, output_root: &Path) -> Result<(), CliError>
         rendering_style: aether_protocol::RenderingStyle::Standard,
         bar_material: None,
         bar_material_intensity: None,
+        bar_surface: None,
         color_strategy: ColorStrategy::OklchApca,
         default_wallpaper: SafeRelativePath::new("wallpapers/default.png")?,
         palette_overrides: None,

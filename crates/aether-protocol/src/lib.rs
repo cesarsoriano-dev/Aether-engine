@@ -1,9 +1,18 @@
+pub mod bar_surface;
 pub mod error;
 pub mod ipc;
 pub mod manifest;
 pub mod screenshot;
 pub mod settings;
 pub mod types;
+
+pub use bar_surface::{
+    BarColorSource, BarMotionMode, BarScrimOpacity, BarSurfaceEffect, BarSurfaceMode,
+    BarSurfacePercent, BarSurfaceResolveContext, BarSurfaceSpec, CustomShaderId,
+    DEFAULT_BORDER_GLOW, DEFAULT_SCRIM_OPACITY, DEFAULT_SURFACE_INTENSITY, DEFAULT_SURFACE_SEED,
+    MAX_CUSTOM_SHADER_ID_LEN, MAX_SCRIM_OPACITY, MIN_SCRIM_OPACITY, curated_bar_surface_for_theme,
+    resolve_effective_bar_surface,
+};
 
 pub use error::ProtocolError;
 pub use ipc::{
@@ -276,6 +285,11 @@ mod tests {
             bar_material_mode: BarMaterialMode::Theme,
             resolved_bar_material: BarMaterial::GlassClean,
             bar_material_intensity: BarMaterialIntensity::default(),
+            bar_surface_mode: BarSurfaceMode::Theme,
+            custom_bar_surface: BarSurfaceSpec::default(),
+            resolved_bar_surface: BarSurfaceSpec::default(),
+            resolved_custom_bar_shader_path: None,
+            available_custom_bar_shaders: Vec::new(),
             quick_notes: Vec::new(),
             calendar_events: Vec::new(),
             weather: None,

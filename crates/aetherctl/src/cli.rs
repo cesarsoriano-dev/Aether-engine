@@ -149,10 +149,12 @@ pub enum Command {
         #[command(subcommand)]
         action: LanguageCommand,
     },
-    /// Configure Aether Bar visual style (`islands`, `full`, `minimal`) and edge (`top`, `left`, `right`).
+    /// Configure Aether Bar style (`islands`, `full`, `minimal`), edge (`top`, `left`, `right`), or GPU surface effects.
     Bar {
         #[command(subcommand)]
-        action: BarCommand,
+        action: Option<BarCommand>,
+        #[command(flatten)]
+        surface: BarSurfaceArgs,
     },
     /// Control the native Glassmorphism App Launcher (`Super + Space`).
     Launcher {
@@ -390,6 +392,62 @@ pub enum BarCommand {
         #[arg(value_enum)]
         mode: BarMaterialModeArg,
     },
+    /// List all built-in parametric GPU surface effects and detected custom `.frag.qsb` user shaders.
+    Effects,
+}
+
+#[derive(Debug, Default, clap::Args)]
+pub struct BarSurfaceArgs {
+    /// Surface mode (`clean`, `theme`, or `custom`).
+    #[arg(long = "surface-mode")]
+    pub surface_mode: Option<String>,
+    /// Built-in surface effect id (e.g. `ember_fire`, `frost_ice`, `prism_spectrum`, `kintsugi_veins`).
+    #[arg(long)]
+    pub effect: Option<String>,
+    /// Procedural effect intensity (`0..=100`).
+    #[arg(long)]
+    pub intensity: Option<u8>,
+    /// APCA frosted scrim opacity (`50..=95`).
+    #[arg(long)]
+    pub scrim: Option<u8>,
+    /// Signature border glow strength (`0..=100`).
+    #[arg(long)]
+    pub glow: Option<u8>,
+    /// Palette source (`theme`, `native`, or `custom`).
+    #[arg(long = "color-source")]
+    pub color_source: Option<String>,
+    /// Custom primary hex color (`#RRGGBB`) when `--color-source custom`.
+    #[arg(long = "color-a")]
+    pub color_a: Option<String>,
+    /// Custom secondary hex color (`#RRGGBB`) when `--color-source custom`.
+    #[arg(long = "color-b")]
+    pub color_b: Option<String>,
+    /// Animation mode (`static` Zero-Idle default, or `ambient` opt-in).
+    #[arg(long)]
+    pub motion: Option<String>,
+    /// Deterministic procedural seed (`0..=65535`).
+    #[arg(long)]
+    pub seed: Option<u16>,
+    /// Custom user shader id under `$XDG_CONFIG_HOME/aether/bar-effects/<id>.frag.qsb`.
+    #[arg(long = "custom-shader")]
+    pub custom_shader: Option<String>,
+}
+
+impl BarSurfaceArgs {
+    #[must_use]
+    pub fn has_any(&self) -> bool {
+        self.surface_mode.is_some()
+            || self.effect.is_some()
+            || self.intensity.is_some()
+            || self.scrim.is_some()
+            || self.glow.is_some()
+            || self.color_source.is_some()
+            || self.color_a.is_some()
+            || self.color_b.is_some()
+            || self.motion.is_some()
+            || self.seed.is_some()
+            || self.custom_shader.is_some()
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]

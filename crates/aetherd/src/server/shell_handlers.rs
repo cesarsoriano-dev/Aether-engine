@@ -1,10 +1,10 @@
 use std::sync::Arc;
 
 use aether_protocol::{
-    BarMaterialMode, BarPosition, BarStyle, CaffeineMode, CalendarEventDraft, DesktopAppId,
-    DockVisibilityMode, IpcEvent, IpcEventPayload, KeyboardLayout, NightLightState,
-    NotificationMode, PerformanceProfile, PointerAccelProfile, QuickNoteDraft, QuickNoteText,
-    UiLanguage, WeatherLocation,
+    BarMaterialMode, BarPosition, BarStyle, BarSurfaceMode, BarSurfaceSpec, CaffeineMode,
+    CalendarEventDraft, DesktopAppId, DockVisibilityMode, IpcEvent, IpcEventPayload,
+    KeyboardLayout, NightLightState, NotificationMode, PerformanceProfile, PointerAccelProfile,
+    QuickNoteDraft, QuickNoteText, UiLanguage, WeatherLocation,
 };
 use tracing::warn;
 
@@ -46,6 +46,19 @@ pub(super) async fn handle_set_bar_material_mode(
         guard.set_bar_material_mode(mode),
         guard.state_revision(),
         "set_bar_material_mode_failed",
+    )
+}
+
+pub(super) async fn handle_set_bar_surface_config(
+    ctx: &ServerContext,
+    mode: BarSurfaceMode,
+    custom: Option<BarSurfaceSpec>,
+) -> Option<IpcEvent> {
+    let mut guard = ctx.state.lock().await;
+    map_mutation_error(
+        guard.set_bar_surface_config(mode, custom),
+        guard.state_revision(),
+        "set_bar_surface_config_failed",
     )
 }
 

@@ -21,6 +21,16 @@ PanelWindow {
     readonly property bool isFullGlass: AetherBridge.barStyle === "full_glass"
     readonly property bool isMinimalPill: AetherBridge.barStyle === "minimal_pill"
     readonly property bool isFloatingIslands: !isFullGlass && !isMinimalPill
+    readonly property bool hasFullscreenToplevel: {
+        const list = ToplevelManager.toplevels.values
+        for (let i = 0; i < list.length; i++) {
+            const tl = list[i]
+            if (tl && tl.fullscreen) {
+                return true
+            }
+        }
+        return false
+    }
     readonly property real barBorderOpacity: AetherBridge.resolvedGlowLevel === "vivid"
         ? 0.70
         : (AetherBridge.resolvedGlowLevel === "none" ? 0.26 : 0.46)
@@ -215,6 +225,7 @@ PanelWindow {
                 orientation: "horizontal"
                 fullBleed: true
                 fullEdge: "bottom"
+                pauseAmbient: barWindow.hasFullscreenToplevel
             }
         }
 
@@ -232,6 +243,7 @@ PanelWindow {
                 surfaceRadius: 18
                 orientation: "horizontal"
                 compact: true
+                pauseAmbient: barWindow.hasFullscreenToplevel
             }
 
             RowLayout {
@@ -406,6 +418,7 @@ PanelWindow {
                     anchors.fill: parent
                     surfaceRadius: barWindow.islandRadius
                     orientation: "horizontal"
+                    pauseAmbient: barWindow.hasFullscreenToplevel
                 }
 
                 RowLayout {
@@ -608,6 +621,7 @@ PanelWindow {
                     anchors.fill: parent
                     surfaceRadius: barWindow.islandRadius
                     orientation: "horizontal"
+                    pauseAmbient: barWindow.hasFullscreenToplevel
                 }
 
                 RowLayout {
@@ -808,6 +822,7 @@ PanelWindow {
                     anchors.fill: parent
                     surfaceRadius: barWindow.islandRadius
                     orientation: "horizontal"
+                    pauseAmbient: barWindow.hasFullscreenToplevel
                 }
 
                 RowLayout {
@@ -1052,6 +1067,7 @@ PanelWindow {
                 orientation: "vertical"
                 fullBleed: true
                 fullEdge: AetherBridge.barPosition === "left" ? "right" : "left"
+                pauseAmbient: barWindow.hasFullscreenToplevel
             }
         }
 
@@ -1069,6 +1085,7 @@ PanelWindow {
                 surfaceRadius: 21
                 orientation: "vertical"
                 compact: true
+                pauseAmbient: barWindow.hasFullscreenToplevel
             }
 
             ColumnLayout {
@@ -1208,6 +1225,7 @@ PanelWindow {
                     anchors.fill: parent
                     surfaceRadius: barWindow.islandRadius
                     orientation: "vertical"
+                    pauseAmbient: barWindow.hasFullscreenToplevel
                 }
 
                 ColumnLayout {
@@ -1332,6 +1350,7 @@ PanelWindow {
                     anchors.fill: parent
                     surfaceRadius: barWindow.islandRadius
                     orientation: "vertical"
+                    pauseAmbient: barWindow.hasFullscreenToplevel
                 }
 
                 ColumnLayout {
@@ -1377,6 +1396,7 @@ PanelWindow {
                     anchors.fill: parent
                     surfaceRadius: barWindow.islandRadius
                     orientation: "vertical"
+                    pauseAmbient: barWindow.hasFullscreenToplevel
                 }
 
                 ColumnLayout {

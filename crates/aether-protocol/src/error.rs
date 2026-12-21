@@ -95,6 +95,29 @@ pub enum ProtocolError {
     #[error("invalid bar material intensity {0}: must be within 0..=100")]
     InvalidBarMaterialIntensity(u8),
 
+    #[error("invalid bar surface mode '{0}': expected 'clean', 'theme', or 'custom'")]
+    InvalidBarSurfaceMode(String),
+
+    #[error("invalid bar surface effect '{0}'")]
+    InvalidBarSurfaceEffect(String),
+
+    #[error("invalid bar color source '{0}': expected 'theme', 'native', or 'custom'")]
+    InvalidBarColorSource(String),
+
+    #[error("invalid bar motion mode '{0}': expected 'static' or 'ambient'")]
+    InvalidBarMotionMode(String),
+
+    #[error("invalid bar surface percentage {0}: must be within 0..=100")]
+    InvalidBarSurfacePercent(u8),
+
+    #[error("invalid bar scrim opacity {0}: must be within 50..=95")]
+    InvalidBarScrimOpacity(u8),
+
+    #[error(
+        "invalid custom shader id '{0}': expected 1..=48 lowercase ASCII alphanumeric chars, '-' or '_' without path separators"
+    )]
+    InvalidCustomShaderId(String),
+
     #[error("invalid quick note text '{0}': must be 1..=140 printable chars without '<' or '>'")]
     InvalidQuickNote(String),
 

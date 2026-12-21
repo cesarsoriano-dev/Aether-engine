@@ -12,8 +12,8 @@ use aether_protocol::{
 use crate::error::DaemonError;
 
 use super::theme_assets::{
-    read_active_theme_manifest, refresh_cursor_metadata, refresh_theme_metadata,
-    render_and_write_theme_templates, resolve_theme_asset_abs,
+    read_active_theme_manifest, recompute_resolved_bar_surface, refresh_cursor_metadata,
+    refresh_theme_metadata, render_and_write_theme_templates, resolve_theme_asset_abs,
     sync_monitor_wallpapers_to_theme_default,
 };
 use super::{DaemonState, FALLBACK_MONITOR_NAME};
@@ -39,6 +39,8 @@ impl DaemonState {
     pub fn apply_theme(&mut self, theme_id: ThemeId) -> Result<IpcEvent, DaemonError> {
         self.active.active_theme = theme_id.clone();
         refresh_theme_metadata(&self.themes_root, &self.xdg, &mut self.active);
+        let _ =
+            recompute_resolved_bar_surface(&self.themes_root, &self.config_home, &mut self.active);
         if let Some(manifest) =
             read_active_theme_manifest(&self.themes_root, &self.active.active_theme)
         {

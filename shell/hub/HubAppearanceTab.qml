@@ -637,58 +637,8 @@ ColumnLayout {
                 }
             }
 
-            RowLayout {
+            HubBarSurfaceSection {
                 Layout.fillWidth: true
-                Layout.topMargin: 2
-                spacing: 8
-
-                Text {
-                    text: AetherI18n.t("bar_material_title")
-                    color: AetherBridge.onSurfaceMuted
-                    font.pixelSize: 11
-                    font.weight: Font.Medium
-                }
-
-                AetherButton {
-                    text: AetherI18n.t("bar_material_theme")
-                    implicitHeight: 26
-                    horizontalPadding: 10
-                    fontSize: 11
-                    active: AetherBridge.barMaterialMode === "theme"
-                    onClicked: AetherBridge.requestSetBarMaterialMode("theme")
-                }
-
-                AetherButton {
-                    text: AetherI18n.t("bar_material_clean")
-                    implicitHeight: 26
-                    horizontalPadding: 10
-                    fontSize: 11
-                    active: AetherBridge.barMaterialMode === "clean"
-                    onClicked: AetherBridge.requestSetBarMaterialMode("clean")
-                }
-
-                Item { Layout.fillWidth: true }
-
-                Item {
-                    implicitWidth: matPreviewLabel.implicitWidth + 22
-                    implicitHeight: 26
-
-                    AetherSurfaceMaterial {
-                        anchors.fill: parent
-                        surfaceRadius: 8
-                        orientation: "horizontal"
-                        compact: true
-                    }
-
-                    Text {
-                        id: matPreviewLabel
-                        anchors.centerIn: parent
-                        text: AetherI18n.t("bar_mat_" + AetherBridge.resolvedBarMaterial)
-                        color: AetherBridge.onSurface
-                        font.pixelSize: 10
-                        font.bold: true
-                    }
-                }
             }
         }
     }

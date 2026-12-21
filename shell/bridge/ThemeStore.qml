@@ -156,6 +156,27 @@ QtObject {
     property string barMaterialMode: "theme"
     property string resolvedBarMaterial: "glass_clean"
     property int barMaterialIntensity: 100
+    property string barSurfaceMode: "theme"
+    property var customBarSurface: ({
+        effect: "glass_clean",
+        intensity: 55,
+        scrim_opacity: 82,
+        border_glow: 60,
+        color_source: "theme_palette",
+        motion: "static",
+        seed: 42
+    })
+    property var resolvedBarSurface: ({
+        effect: "glass_clean",
+        intensity: 55,
+        scrim_opacity: 82,
+        border_glow: 60,
+        color_source: "theme_palette",
+        motion: "static",
+        seed: 42
+    })
+    property string resolvedCustomBarShaderPath: ""
+    property var availableCustomBarShaders: []
     property string resolvedPetAsset: ""
     property string resolvedFetchAsset: ""
 
@@ -392,6 +413,7 @@ QtObject {
     function requestSetBarMaterialMode(mode) {
         const cleanMode = String(mode || "theme").trim().toLowerCase() === "clean" ? "clean" : "theme"
         StateDiff.setScalar(store, "barMaterialMode", cleanMode)
+        StateDiff.setScalar(store, "barSurfaceMode", cleanMode)
         if (cleanMode === "clean") {
             StateDiff.setScalar(store, "resolvedBarMaterial", "glass_clean")
         }
@@ -403,6 +425,28 @@ QtObject {
                 type: "set_bar_material_mode",
                 mode: cleanMode
             })
+        }
+    }
+
+    function requestSetBarSurfaceConfig(mode, customSpec) {
+        const raw = String(mode || "theme").trim().toLowerCase()
+        const cleanMode = (raw === "clean" || raw === "custom") ? raw : "theme"
+        StateDiff.setScalar(store, "barSurfaceMode", cleanMode)
+        if (customSpec) {
+            StateDiff.setDeep(store, "customBarSurface", customSpec)
+        }
+        if (store.clearErrorFn) {
+            store.clearErrorFn()
+        }
+        if (store.sendCommandFn) {
+            const payload = {
+                type: "set_bar_surface_config",
+                mode: cleanMode
+            }
+            if (customSpec) {
+                payload.custom = customSpec
+            }
+            store.sendCommandFn(payload)
         }
     }
 
@@ -585,6 +629,22 @@ QtObject {
         if (state.bar_material_intensity !== undefined) {
             changed += StateDiff.setInt(store, "barMaterialIntensity", state.bar_material_intensity, 100, 0, 100)
         }
+        if (state.bar_surface_mode) {
+            changed += StateDiff.setString(store, "barSurfaceMode", state.bar_surface_mode, "theme")
+        }
+        if (state.custom_bar_surface) {
+            changed += StateDiff.setDeep(store, "customBarSurface", state.custom_bar_surface)
+        }
+        if (state.resolved_bar_surface) {
+            changed += StateDiff.setDeep(store, "resolvedBarSurface", state.resolved_bar_surface)
+        }
+        const nextCustomPath = state.resolved_custom_bar_shader_path
+            ? String(state.resolved_custom_bar_shader_path)
+            : ""
+        changed += StateDiff.setScalar(store, "resolvedCustomBarShaderPath", nextCustomPath)
+        if (Array.isArray(state.available_custom_bar_shaders)) {
+            changed += StateDiff.setDeep(store, "availableCustomBarShaders", state.available_custom_bar_shaders)
+        }
         if (state.wallpapers) {
             changed += StateDiff.setDeep(store, "wallpapersByMonitor", state.wallpapers)
             const pausedMap = {}
@@ -653,6 +713,26 @@ QtObject {
             }
             if (payload.intensity !== undefined) {
                 changed += StateDiff.setInt(store, "barMaterialIntensity", payload.intensity, 100, 0, 100)
+            }
+            return { handled: true, mutations: changed }
+        }
+        if (payload.type === "bar_surface_changed") {
+            let changed = 0
+            if (payload.mode) {
+                changed += StateDiff.setString(store, "barSurfaceMode", payload.mode, "theme")
+            }
+            if (payload.custom) {
+                changed += StateDiff.setDeep(store, "customBarSurface", payload.custom)
+            }
+            if (payload.resolved) {
+                changed += StateDiff.setDeep(store, "resolvedBarSurface", payload.resolved)
+            }
+            const nextPath = payload.resolved_custom_shader_path
+                ? String(payload.resolved_custom_shader_path)
+                : ""
+            changed += StateDiff.setScalar(store, "resolvedCustomBarShaderPath", nextPath)
+            if (Array.isArray(payload.available_custom_shaders)) {
+                changed += StateDiff.setDeep(store, "availableCustomBarShaders", payload.available_custom_shaders)
             }
             return { handled: true, mutations: changed }
         }

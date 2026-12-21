@@ -1,6 +1,7 @@
 use schemars::{JsonSchema, schema::RootSchema, schema_for};
 use serde::{Deserialize, Serialize};
 
+use crate::bar_surface::BarSurfaceSpec;
 use crate::error::ProtocolError;
 use crate::settings::{
     BarMaterialMode, CursorThemeName, GameModeState, PetAssetPath, ThemeWidgetsProfile,
@@ -280,6 +281,8 @@ pub struct ThemeManifest {
     pub bar_material: Option<BarMaterial>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub bar_material_intensity: Option<BarMaterialIntensity>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bar_surface: Option<BarSurfaceSpec>,
     pub color_strategy: ColorStrategy,
     pub default_wallpaper: SafeRelativePath,
     #[serde(default, skip_serializing_if = "Option::is_none")]

@@ -10,7 +10,8 @@ use aether_core::{
 };
 use aether_protocol::{
     AccentMode, ActiveState, AuthFailureTelemetry, BarMaterial, BarMaterialIntensity,
-    BarMaterialMode, BarPosition, BarStyle, CaffeineMode, ClockQuote, CursorSize,
+    BarMaterialMode, BarPosition, BarStyle, BarSurfaceEffect, BarSurfaceMode,
+    BarSurfaceResolveContext, BarSurfaceSpec, CaffeineMode, ClockQuote, CursorSize,
     CursorThemeSource, DesktopWidgetsConfig, DesktopWidgetsSuspendReason, DockVisibilityMode,
     EditModeState, GameModeState, GeometryConfig, HexColor, IPC_PROTOCOL_VERSION, KeyboardLayout,
     MonitorName, MotionPreference, NightLightState, NotificationMode, OverlayVisibility,
@@ -18,8 +19,10 @@ use aether_protocol::{
     SettingsHubState, SoundEffectsMode, ThemeId, ThemeManifest, ThemeMode, UiLanguage,
     VisualizerStyle, WallpaperState, WallpaperTransition, WeatherFetchState, WidgetGaugeStyle,
     WidgetGlowLevel, WidgetSurfaceStyle, default_pinned_dock_apps, is_retro_pixel_art_theme_id,
-    resolve_effective_bar_material, resolve_runtime_bar_material,
+    resolve_effective_bar_material, resolve_effective_bar_surface, resolve_runtime_bar_material,
 };
+
+use super::bar_surface_runtime::{discover_custom_bar_shaders_in, resolve_custom_bar_effects_dir};
 
 use crate::cursor_runtime::{
     discover_installed_cursor_themes, resolve_effective_cursor_theme, sync_theme_bundled_cursor,
@@ -172,6 +175,70 @@ pub(super) fn recompute_resolved_bar_material(
         .unwrap_or(themes_root);
     let manifest = read_active_theme_manifest(effective_base, &active.active_theme);
     sync_resolved_bar_material(manifest.as_ref(), active)
+}
+
+pub(super) fn recompute_resolved_bar_surface(
+    themes_root: &Path,
+    config_home: &Path,
+    active: &mut ActiveState,
+) -> bool {
+    let resolved_root = resolve_theme_root(&active.active_theme, themes_root);
+    let effective_base = resolved_root
+        .as_deref()
+        .and_then(Path::parent)
+        .unwrap_or(themes_root);
+    let manifest = read_active_theme_manifest(effective_base, &active.active_theme);
+
+    let fx_dir = resolve_custom_bar_effects_dir(config_home);
+    let discovered = discover_custom_bar_shaders_in(&fx_dir);
+    let available_ids: Vec<_> = discovered.iter().map(|(id, _)| id.clone()).collect();
+
+    let resolved = resolve_effective_bar_surface(&BarSurfaceResolveContext {
+        theme_id: active.active_theme.as_str(),
+        manifest_spec: manifest.as_ref().and_then(|m| m.bar_surface.as_ref()),
+        legacy_material: manifest.as_ref().and_then(|m| m.bar_material),
+        rendering_style: active.rendering_style,
+        user_mode: active.bar_surface_mode,
+        user_custom_spec: &active.custom_bar_surface,
+        available_custom_shaders: &available_ids,
+        eco_mode: active.eco_mode,
+        game_mode: active.game_mode,
+    });
+
+    let resolved_custom_path = if resolved.effect == BarSurfaceEffect::CustomShader {
+        resolved.custom_shader_id.as_ref().and_then(|target_id| {
+            discovered
+                .iter()
+                .find(|(id, _)| id == target_id)
+                .map(|(_, path)| path.to_string_lossy().into_owned())
+        })
+    } else {
+        None
+    };
+
+    let legacy_material = resolved.effect.to_legacy_material();
+    let legacy_intensity =
+        BarMaterialIntensity::new(resolved.intensity.percent()).unwrap_or_default();
+    let legacy_mode = if active.bar_surface_mode == BarSurfaceMode::Clean {
+        BarMaterialMode::Clean
+    } else {
+        BarMaterialMode::Theme
+    };
+
+    let changed = active.resolved_bar_surface != resolved
+        || active.resolved_custom_bar_shader_path != resolved_custom_path
+        || active.available_custom_bar_shaders != available_ids
+        || active.resolved_bar_material != legacy_material
+        || active.bar_material_intensity != legacy_intensity
+        || active.bar_material_mode != legacy_mode;
+
+    active.resolved_bar_surface = resolved;
+    active.resolved_custom_bar_shader_path = resolved_custom_path;
+    active.available_custom_bar_shaders = available_ids;
+    active.resolved_bar_material = legacy_material;
+    active.bar_material_intensity = legacy_intensity;
+    active.bar_material_mode = legacy_mode;
+    changed
 }
 
 pub(super) fn refresh_cursor_metadata(themes_root: &Path, active: &mut ActiveState) {
@@ -417,6 +484,11 @@ pub(super) fn default_active_state() -> Result<ActiveState, DaemonError> {
         bar_material_mode: BarMaterialMode::Theme,
         resolved_bar_material: BarMaterial::GlassClean,
         bar_material_intensity: BarMaterialIntensity::default(),
+        bar_surface_mode: BarSurfaceMode::Theme,
+        custom_bar_surface: BarSurfaceSpec::default(),
+        resolved_bar_surface: BarSurfaceSpec::default(),
+        resolved_custom_bar_shader_path: None,
+        available_custom_bar_shaders: Vec::new(),
         quick_notes: Vec::new(),
         calendar_events: Vec::new(),
         weather: None,

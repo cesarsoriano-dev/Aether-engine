@@ -1,12 +1,13 @@
 use aether_protocol::{
-    BarMaterialMode, BarPosition, BarStyle, DockVisibilityMode, IpcCommand, IpcEventPayload,
-    IpcRequest, OverlayVisibility,
+    BarColorSource, BarMaterialMode, BarMotionMode, BarPosition, BarScrimOpacity, BarStyle,
+    BarSurfaceEffect, BarSurfaceMode, BarSurfacePercent, BarSurfaceSpec, CustomShaderId,
+    DockVisibilityMode, HexColor, IpcCommand, IpcEventPayload, IpcRequest, OverlayVisibility,
 };
 
 use crate::cli::{
-    AppsCommand, BarCommand, BarMaterialModeArg, BarPositionArg, BarStyleArg, ClipboardCommand,
-    DockCommand, DockModeArg, LauncherCommand, ScreenshotCommand, SessionCommand, SessionTargetArg,
-    WelcomeCommand,
+    AppsCommand, BarCommand, BarMaterialModeArg, BarPositionArg, BarStyleArg, BarSurfaceArgs,
+    ClipboardCommand, DockCommand, DockModeArg, LauncherCommand, ScreenshotCommand, SessionCommand,
+    SessionTargetArg, WelcomeCommand,
 };
 use crate::client::{CliError, send_ipc_request};
 use crate::print_json;
@@ -215,16 +216,35 @@ pub(crate) async fn execute_dock_command(
 
 pub(crate) async fn execute_bar_command(
     socket_path: &std::path::Path,
-    action: BarCommand,
+    action: Option<BarCommand>,
+    surface: BarSurfaceArgs,
 ) -> Result<(), CliError> {
-    let request = match action {
+    if let Some(sub) = action {
+        return execute_bar_subcommand(socket_path, sub).await;
+    }
+    if !surface.has_any() {
+        return print_available_bar_effects(socket_path).await;
+    }
+    execute_bar_surface_flags(socket_path, surface).await
+}
+
+async fn execute_bar_subcommand(
+    socket_path: &std::path::Path,
+    sub: BarCommand,
+) -> Result<(), CliError> {
+    match sub {
         BarCommand::Style { style } => {
             let mapped = match style {
                 BarStyleArg::Islands => BarStyle::FloatingIslands,
                 BarStyleArg::Full => BarStyle::FullGlass,
                 BarStyleArg::Minimal => BarStyle::MinimalPill,
             };
-            IpcRequest::new(IpcCommand::SetBarStyle { style: mapped })
+            let reply = send_ipc_request(
+                socket_path,
+                &IpcRequest::new(IpcCommand::SetBarStyle { style: mapped }),
+            )
+            .await?;
+            print_json(&reply)
         }
         BarCommand::Position { position } => {
             let mapped = match position {
@@ -232,18 +252,155 @@ pub(crate) async fn execute_bar_command(
                 BarPositionArg::Left => BarPosition::Left,
                 BarPositionArg::Right => BarPosition::Right,
             };
-            IpcRequest::new(IpcCommand::SetBarPosition { position: mapped })
+            let reply = send_ipc_request(
+                socket_path,
+                &IpcRequest::new(IpcCommand::SetBarPosition { position: mapped }),
+            )
+            .await?;
+            print_json(&reply)
         }
         BarCommand::Material { mode } => {
             let mapped = match mode {
                 BarMaterialModeArg::Theme => BarMaterialMode::Theme,
                 BarMaterialModeArg::Clean => BarMaterialMode::Clean,
             };
-            IpcRequest::new(IpcCommand::SetBarMaterialMode { mode: mapped })
+            let reply = send_ipc_request(
+                socket_path,
+                &IpcRequest::new(IpcCommand::SetBarMaterialMode { mode: mapped }),
+            )
+            .await?;
+            print_json(&reply)
         }
+        BarCommand::Effects => print_available_bar_effects(socket_path).await,
+    }
+}
+
+async fn execute_bar_surface_flags(
+    socket_path: &std::path::Path,
+    surface: BarSurfaceArgs,
+) -> Result<(), CliError> {
+    let current_state = match send_ipc_request(socket_path, &IpcRequest::new(IpcCommand::GetState))
+        .await?
+        .payload
+    {
+        IpcEventPayload::FullStateSnapshot { state } => Some(*state),
+        _ => None,
     };
+
+    let mut spec = current_state
+        .as_ref()
+        .map_or_else(BarSurfaceSpec::default, |s| {
+            if s.bar_surface_mode == BarSurfaceMode::Custom {
+                s.custom_bar_surface.clone()
+            } else {
+                s.resolved_bar_surface.clone()
+            }
+        });
+
+    let touched_custom = apply_surface_args_to_spec(&surface, &mut spec)?;
+    let target_mode = if let Some(ref raw_mode) = surface.surface_mode {
+        raw_mode.parse::<BarSurfaceMode>()?
+    } else if touched_custom {
+        BarSurfaceMode::Custom
+    } else {
+        current_state
+            .as_ref()
+            .map_or(BarSurfaceMode::Theme, |s| s.bar_surface_mode)
+    };
+
+    let request = IpcRequest::new(IpcCommand::SetBarSurfaceConfig {
+        mode: target_mode,
+        custom: if touched_custom || target_mode == BarSurfaceMode::Custom {
+            Some(Box::new(spec))
+        } else {
+            None
+        },
+    });
     let reply = send_ipc_request(socket_path, &request).await?;
     print_json(&reply)
+}
+
+fn apply_surface_args_to_spec(
+    surface: &BarSurfaceArgs,
+    spec: &mut BarSurfaceSpec,
+) -> Result<bool, CliError> {
+    let mut touched = false;
+    if let Some(ref eff) = surface.effect {
+        spec.effect = eff.parse::<BarSurfaceEffect>()?;
+        touched = true;
+    }
+    if let Some(ref custom_id) = surface.custom_shader {
+        spec.custom_shader_id = Some(CustomShaderId::new(custom_id)?);
+        spec.effect = BarSurfaceEffect::CustomShader;
+        touched = true;
+    }
+    if let Some(intensity) = surface.intensity {
+        spec.intensity = BarSurfacePercent::new(intensity)?;
+        touched = true;
+    }
+    if let Some(scrim) = surface.scrim {
+        spec.scrim_opacity = BarScrimOpacity::new(scrim)?;
+        touched = true;
+    }
+    if let Some(glow) = surface.glow {
+        spec.border_glow = BarSurfacePercent::new(glow)?;
+        touched = true;
+    }
+    if let Some(ref src) = surface.color_source {
+        spec.color_source = src.parse::<BarColorSource>()?;
+        touched = true;
+    }
+    if let Some(ref hex_a) = surface.color_a {
+        spec.custom_primary = Some(HexColor::new(hex_a)?);
+        touched = true;
+    }
+    if let Some(ref hex_b) = surface.color_b {
+        spec.custom_secondary = Some(HexColor::new(hex_b)?);
+        touched = true;
+    }
+    if let Some(ref motion) = surface.motion {
+        spec.motion = motion.parse::<BarMotionMode>()?;
+        touched = true;
+    }
+    if let Some(seed) = surface.seed {
+        spec.seed = seed;
+        touched = true;
+    }
+    Ok(touched)
+}
+
+async fn print_available_bar_effects(socket_path: &std::path::Path) -> Result<(), CliError> {
+    let custom_shaders: Vec<String> =
+        match send_ipc_request(socket_path, &IpcRequest::new(IpcCommand::GetState)).await {
+            Ok(ev) => match ev.payload {
+                IpcEventPayload::FullStateSnapshot { state } => state
+                    .available_custom_bar_shaders
+                    .into_iter()
+                    .map(String::from)
+                    .collect(),
+                _ => Vec::new(),
+            },
+            Err(_) => Vec::new(),
+        };
+
+    let builtins: Vec<serde_json::Value> = BarSurfaceEffect::ALL_BUILTINS
+        .iter()
+        .map(|eff| {
+            serde_json::json!({
+                "id": eff.as_str(),
+                "category": eff.category(),
+            })
+        })
+        .collect();
+    let output = serde_json::json!({
+        "builtin_effects": builtins,
+        "custom_shaders": custom_shaders,
+        "custom_shader_dir": "$XDG_CONFIG_HOME/aether/bar-effects/*.frag.qsb",
+    });
+    let rendered =
+        serde_json::to_string_pretty(&output).map_err(aether_protocol::ProtocolError::from)?;
+    println!("{rendered}");
+    Ok(())
 }
 
 #[cfg(test)]
@@ -302,9 +459,10 @@ mod tests {
             parsed,
             Ok(Cli {
                 command: Command::Bar {
-                    action: BarCommand::Style {
+                    action: Some(BarCommand::Style {
                         style: BarStyleArg::Full
-                    }
+                    }),
+                    ..
                 },
                 ..
             })
@@ -318,9 +476,10 @@ mod tests {
             parsed,
             Ok(Cli {
                 command: Command::Bar {
-                    action: BarCommand::Position {
+                    action: Some(BarCommand::Position {
                         position: BarPositionArg::Left
-                    }
+                    }),
+                    ..
                 },
                 ..
             })
@@ -334,9 +493,63 @@ mod tests {
             parsed,
             Ok(Cli {
                 command: Command::Bar {
-                    action: BarCommand::Material {
+                    action: Some(BarCommand::Material {
                         mode: BarMaterialModeArg::Clean
+                    }),
+                    ..
+                },
+                ..
+            })
+        ));
+    }
+
+    #[test]
+    fn parses_bar_universal_surface_flags_and_effects_subcommand() {
+        let fx = Cli::try_parse_from([
+            "aetherctl",
+            "bar",
+            "--effect",
+            "ember_fire",
+            "--color-source",
+            "native",
+            "--intensity",
+            "70",
+            "--scrim",
+            "82",
+            "--glow",
+            "65",
+            "--motion",
+            "ambient",
+            "--seed",
+            "99",
+        ]);
+        assert!(matches!(
+            fx,
+            Ok(Cli {
+                command: Command::Bar {
+                    action: None,
+                    surface: BarSurfaceArgs {
+                        effect: Some(_),
+                        color_source: Some(_),
+                        intensity: Some(70),
+                        scrim: Some(82),
+                        glow: Some(65),
+                        motion: Some(_),
+                        seed: Some(99),
+                        ..
                     }
+                },
+                ..
+            })
+        ));
+
+        let list = Cli::try_parse_from(["aetherctl", "bar", "effects"]);
+        assert!(matches!(
+            list,
+            Ok(Cli {
+                command: Command::Bar {
+                    action: Some(BarCommand::Effects),
+                    ..
                 },
                 ..
             })

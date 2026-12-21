@@ -40,6 +40,16 @@
         }
       ]
     },
+    "bar_surface": {
+      "anyOf": [
+        {
+          "$ref": "#/definitions/BarSurfaceSpec"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
     "color_strategy": {
       "$ref": "#/definitions/ColorStrategy"
     },
@@ -133,6 +143,15 @@
   },
   "additionalProperties": false,
   "definitions": {
+    "BarColorSource": {
+      "description": "Palette source for parametric surface shaders.",
+      "type": "string",
+      "enum": [
+        "theme_palette",
+        "element_native",
+        "custom_hex"
+      ]
+    },
     "BarMaterial": {
       "description": "Procedural Zero-Idle surface material applied to `Bar.qml` and `AetherDock.qml`.",
       "type": "string",
@@ -157,6 +176,151 @@
       "format": "uint8",
       "minimum": 0.0
     },
+    "BarMotionMode": {
+      "description": "Animation cadence policy for bar and dock surface shaders.",
+      "type": "string",
+      "enum": [
+        "static",
+        "ambient"
+      ]
+    },
+    "BarScrimOpacity": {
+      "description": "APCA-protective frosted scrim opacity percentage (`50..=95`).",
+      "type": "integer",
+      "format": "uint8",
+      "minimum": 0.0
+    },
+    "BarSurfaceEffect": {
+      "description": "Universal parametric GPU surface effect identifier.",
+      "type": "string",
+      "enum": [
+        "glass_clean",
+        "frost_ice",
+        "ember_fire",
+        "lava_magma",
+        "forest_canopy",
+        "mycelium_spores",
+        "ocean_caustics",
+        "rain_glass",
+        "mist_fog",
+        "sand_dune",
+        "prism_spectrum",
+        "aurora_veil",
+        "plasma_arc",
+        "nebula_cosmos",
+        "solar_eclipse",
+        "aero_gloss",
+        "laser_horizon",
+        "stained_lead",
+        "kintsugi_veins",
+        "brass_rivets",
+        "paper_grain",
+        "halftone_ink",
+        "scanline_crt",
+        "cad_grid",
+        "pixel_dither",
+        "lcd_matrix",
+        "swiss_flat",
+        "custom_shader"
+      ]
+    },
+    "BarSurfacePercent": {
+      "description": "Bounded percentage (`0..=100`) used for effect intensity and border glow.",
+      "type": "integer",
+      "format": "uint8",
+      "minimum": 0.0
+    },
+    "BarSurfaceSpec": {
+      "description": "Complete declarative specification for `Bar.qml` and `AetherDock.qml` surface effects.",
+      "type": "object",
+      "properties": {
+        "border_glow": {
+          "default": 60,
+          "allOf": [
+            {
+              "$ref": "#/definitions/BarSurfacePercent"
+            }
+          ]
+        },
+        "color_source": {
+          "default": "theme_palette",
+          "allOf": [
+            {
+              "$ref": "#/definitions/BarColorSource"
+            }
+          ]
+        },
+        "custom_primary": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/HexColor"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "custom_secondary": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/HexColor"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "custom_shader_id": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/CustomShaderId"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "effect": {
+          "default": "glass_clean",
+          "allOf": [
+            {
+              "$ref": "#/definitions/BarSurfaceEffect"
+            }
+          ]
+        },
+        "intensity": {
+          "default": 55,
+          "allOf": [
+            {
+              "$ref": "#/definitions/BarSurfacePercent"
+            }
+          ]
+        },
+        "motion": {
+          "default": "static",
+          "allOf": [
+            {
+              "$ref": "#/definitions/BarMotionMode"
+            }
+          ]
+        },
+        "scrim_opacity": {
+          "default": 82,
+          "allOf": [
+            {
+              "$ref": "#/definitions/BarScrimOpacity"
+            }
+          ]
+        },
+        "seed": {
+          "default": 42,
+          "type": "integer",
+          "format": "uint16",
+          "minimum": 0.0
+        }
+      },
+      "additionalProperties": false
+    },
     "ClockQuote": {
       "description": "Validated motivational quote displayed beneath the wallpaper clock (`0..=96` chars).",
       "type": "string"
@@ -172,6 +336,10 @@
     },
     "CursorThemeName": {
       "description": "Validated cursor theme identifier (`1..=128` safe printable characters without path separators).",
+      "type": "string"
+    },
+    "CustomShaderId": {
+      "description": "Safe custom shader identifier (`[a-z0-9_-]`, `<= 48` chars, zero path traversal).",
       "type": "string"
     },
     "EffectsConfig": {

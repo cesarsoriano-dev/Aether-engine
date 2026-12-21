@@ -1,3 +1,4 @@
+mod bar_surface_runtime;
 mod compositor;
 mod lockscreen_state;
 mod overlays;
@@ -141,6 +142,8 @@ impl DaemonState {
         active.notifications = notification_history.items();
         active.unread_notifications = notification_history.unread_count();
         refresh_theme_metadata(&themes_root, &xdg, &mut active);
+        let _ =
+            theme_assets::recompute_resolved_bar_surface(&themes_root, &config_home, &mut active);
         active.serial_ports = detect_serial_ports_in(Path::new("/dev"));
         active.app_integrations = inspect_app_integrations(&config_home, &xdg);
         active.effective_motion_ms = active

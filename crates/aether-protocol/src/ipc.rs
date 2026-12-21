@@ -3,6 +3,7 @@ use std::collections::BTreeMap;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 
+use crate::bar_surface::{BarSurfaceMode, BarSurfaceSpec, CustomShaderId};
 use crate::error::ProtocolError;
 use crate::manifest::{
     AccentMode, BarMaterial, BarMaterialIntensity, GeometryConfig, PaletteHarmony, RenderingStyle,
@@ -260,6 +261,16 @@ pub struct ActiveState {
     pub resolved_bar_material: BarMaterial,
     #[serde(default)]
     pub bar_material_intensity: BarMaterialIntensity,
+    #[serde(default)]
+    pub bar_surface_mode: BarSurfaceMode,
+    #[serde(default)]
+    pub custom_bar_surface: BarSurfaceSpec,
+    #[serde(default)]
+    pub resolved_bar_surface: BarSurfaceSpec,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub resolved_custom_bar_shader_path: Option<String>,
+    #[serde(default)]
+    pub available_custom_bar_shaders: Vec<CustomShaderId>,
     #[serde(default)]
     pub quick_notes: Vec<QuickNoteItem>,
     #[serde(default)]
@@ -638,6 +649,11 @@ pub enum IpcCommand {
     SetBarMaterialMode {
         mode: BarMaterialMode,
     },
+    SetBarSurfaceConfig {
+        mode: BarSurfaceMode,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        custom: Option<Box<BarSurfaceSpec>>,
+    },
     AddQuickNote {
         text: QuickNoteText,
     },
@@ -887,6 +903,15 @@ pub enum IpcEventPayload {
         mode: BarMaterialMode,
         resolved_material: BarMaterial,
         intensity: BarMaterialIntensity,
+    },
+    BarSurfaceChanged {
+        mode: BarSurfaceMode,
+        custom: Box<BarSurfaceSpec>,
+        resolved: Box<BarSurfaceSpec>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        resolved_custom_shader_path: Option<String>,
+        #[serde(default)]
+        available_custom_shaders: Vec<CustomShaderId>,
     },
     QuickNotesChanged {
         notes: Vec<QuickNoteItem>,
