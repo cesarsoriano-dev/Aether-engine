@@ -11,7 +11,7 @@
 
 **Prioridades:** `[P0]` Pre-Release v1.0 · `[P1]` Alto Impacto v2.0 · `[P2]` Supernova v3.0
 
-**Resumen de las 100 mejoras (`#1`–`#100`):** `1` `[x]` completada · `8` `[~]` parciales · `91` `[ ]` pendientes *(actualizado: 2026-12-20)*.
+**Resumen de las 100 mejoras (`#1`–`#100`):** `2` `[x]` completadas · `7` `[~]` parciales · `91` `[ ]` pendientes *(actualizado: 2026-12-20)*.
 
 ---
 
@@ -24,8 +24,8 @@ Orden ejecutable inmediato para desbloquear v1.0 sin perder disciplina Zero-Idle
    - `[x]` `B-02 [P0]`: Ajustada nitidez `sourceSize` con `Math.ceil(dim * Math.max(1, Screen.devicePixelRatio))` + `smooth`/`mipmap` (respetando `false` en temas Pixel Art) en `shell/components/WallpaperLayer.qml`.
    - `[x]` Limpieza de `#2 [P0]`: Eliminado el archivo huérfano `shell/components/TopBar.qml` (0 referencias en todo el workspace).
    - `[x]` `#1 [P0]`: Descompuesto `shell/AetherSettingsHub.qml` (`4,553 -> 949 LOC`, `-79.2 %`) en 7 pestañas lazy bajo `shell/hub/` + índice declarativo `HubSearchIndex.js` con `Loader { asynchronous: true }` y limpieza `releaseResources() + gc()`.
-2. **Bloque 2 — Refactorización Vertical Slice de Monolitos Rust (`#2`)**
-   - `#2 [P0]`: Modularizar `crates/aetherd/src/state.rs`, `crates/aether-protocol/src/settings.rs`, `crates/aetherd/src/server.rs` y `crates/aetherctl/src/main.rs` en Vertical Slices cohesivos de 200–400 LOC manteniendo 0 warnings de `clippy`, `unsafe_code = "forbid"` y 100 % de tests en `cargo nextest`.
+2. **Bloque 2 — Refactorización Vertical Slice de Monolitos Rust (`#2`) — COMPLETADO**
+   - `[x]` `#2 [P0]`: Modularizados `crates/aether-protocol/src/settings/` (8 archivos), `crates/aetherd/src/state/` (8 archivos), `crates/aetherd/src/server/` (5 archivos) y `crates/aetherctl/src/{main,commands_*}.rs` (6 archivos) en Vertical Slices cohesivos con `274/274` tests `nextest`, `0` warnings `clippy`, `unsafe_code = "forbid"` y binario release recompilado.
 3. **Bloque 3 — Migración Masiva VP9 + Pipeline de Ingesta (`B-03` + `#3` / `#66`)**
    - `B-03 [P0]`: Migrar los 49 temas restantes (piloto `evergreen` ya validado con 4 `.webm`) a `.webm` VP9 `1080p30` dentro de cuota `<= 50 MiB` (excepción Pixel Art preservando nitidez con `flags=neighbor` / WebP).
    - `#3 [P0]`: Evolucionar `scripts/assemble-theme.sh` a v2 (automatización de `wallpapers/`, `animated/` VP9, `preview.webp` y compilación dual Hyprcursor `.hlc` + XCursor).
@@ -66,7 +66,7 @@ Orden ejecutable inmediato para desbloquear v1.0 sin perder disciplina Zero-Idle
 ## Oleada 3 (v1.0) — Lanzamiento Wayland: Hyprland + Niri (`[P0]`)
 
 - [x] **#1 `[P0]`** *(Pilar 1)* Descomposición Lazy de `AetherSettingsHub.qml` bajo `shell/hub/` con `Loader` asíncrono *(verificado: `AetherSettingsHub.qml` reducido de `4,553 -> 949 LOC` (`-79.2 %`); 7 pestañas lazy `Hub{Dashboard,Appearance,Widgets,Display,Gaming,InputDev,Power}Tab.qml` + `HubSearchIndex.js`; liberación `releaseResources() + gc()` al cerrar)*.
-- [~] **#2 `[P0]`** *(Pilar 1)* Refactorización Vertical Slice de Monolitos Rust (`state.rs`, `settings.rs`, `server.rs`, `aetherctl/main.rs` a 200–400 LOC) + borrar huérfano `shell/components/TopBar.qml` *(verificado: `shell/components/TopBar.qml` eliminado; falta modularización Vertical Slice de los monolitos Rust)*.
+- [x] **#2 `[P0]`** *(Pilar 1)* Refactorización Vertical Slice de Monolitos Rust (`state.rs`, `settings.rs`, `server.rs`, `aetherctl/main.rs` a 200–400 LOC) + borrar huérfano `shell/components/TopBar.qml` *(verificado: `TopBar.qml` eliminado; 4 monolitos `7,483 LOC` divididos en 27 archivos cohesivos bajo `settings/`, `state/`, `server/` y `aetherctl/src/commands_*.rs`; `274/274` tests PASS, `0` warnings `clippy`, `release` PASS)*.
 - [~] **#8 `[P0]`** *(Pilar 2)* Unificación y Aislamiento Real bajo `LockscreenSupervisor` *(verificado: `crates/aetherd/src/lockscreen.rs` con `LockscreenSupervisor` y `shell/lockscreen/{Lockscreen,FailSafeLockscreen}.qml` existen; falta unificar/retirar `shell/AetherLockScreen.qml` y validar failover `< 500 ms`)*.
 - [~] **#14 `[P0]`** *(Pilar 2)* Telemetría de Intentos Fallidos y Endurecimiento PAM (`zeroize`) *(verificado: `PamSecretBuffer` existe en `lockscreen.rs`; falta telemetría de intentos fallidos y backoff anti-fuerza bruta)*.
 - [ ] **#16 `[P0]`** *(Pilar 3)* Modularización de `shell/bridge/i18n/locales.js` en `lang/<code>.json` bajo demanda + Validador de Claves en CI (`cargo nextest`).

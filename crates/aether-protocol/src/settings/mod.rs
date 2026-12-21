@@ -1,0 +1,44 @@
+//! Validated system settings Value Objects and domain enums for Aether Engine v2.1.
+
+mod audio_cursor;
+mod productivity;
+mod shell_apps;
+mod system;
+mod widget_layout;
+mod widget_primitives;
+mod widget_profiles;
+
+pub use audio_cursor::{
+    AUDIO_SPECTRUM_BANDS, AudioPlaybackState, AudioSpectrumState, CursorSize, CursorThemeName,
+    CursorThemeSource,
+};
+pub use productivity::{
+    CalendarEventDraft, CalendarEventItem, ClockQuote, EventAccentTag, IsoDateString,
+    MAX_CALENDAR_EVENTS, MAX_QUICK_NOTES, QuickNoteDraft, QuickNoteItem, QuickNoteKind,
+    QuickNoteState, QuickNoteText, WeatherFetchState, WeatherForecastDay, WeatherLocation,
+    WeatherSnapshot,
+};
+pub use shell_apps::{
+    AppIntegrationEntry, AppIntegrationTarget, DesktopAppId, DockVisibilityMode, GameModeState,
+    GpuPowerState, IntegrationPresence, IntegrationTier, MAX_NOTIFICATION_HISTORY,
+    MotionPreference, NotificationDisposition, NotificationUrgency, OverlayVisibility, ReadStatus,
+    SoundEffectsMode, StoredNotification, SystemSoundEvent,
+};
+pub use system::{
+    BarPosition, BarStyle, CaffeineMode, ColorTemperature, KeyboardLayout, NetworkConnectionState,
+    NightLightState, NotificationMode, PerformanceProfile, PointerAccelProfile, SettingsHubState,
+    UiLanguage,
+};
+pub use widget_layout::{
+    DesktopWidgetsConfig, EditModeState, WidgetKind, WidgetLayoutPreset, WidgetPlacement,
+    WidgetVisibility, default_widget_placements,
+};
+pub use widget_primitives::{
+    ClockFormat, DesktopWidgetsSuspendReason, FacingDirection, PetAssetPath, PetMotionMode,
+    PetSpeed, VisualizerStyle, WidgetAnchor, WidgetGaugeStyle, WidgetGlowLevel, WidgetScale,
+    WidgetSurfaceStyle, WidgetToggle,
+};
+pub use widget_profiles::{
+    ClockQuoteSource, ClockWidgetConfig, HardwareWidgetConfig, PetAssetSource, PetWidgetConfig,
+    ResolvedWidgetAppearance, ThemeWidgetsProfile, WidgetStyleSource,
+};

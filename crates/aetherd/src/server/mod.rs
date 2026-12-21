@@ -1,0 +1,251 @@
+//! Hardened Unix Domain Socket IPC server (`0700`/`0600`, `SO_PEERCRED`, 64 KiB NDJSON framing).
+
+mod dispatch;
+mod media_widget_handlers;
+mod shell_handlers;
+mod transport;
+
+use std::env;
+use std::fs;
+use std::path::PathBuf;
+use std::sync::Arc;
+
+use aether_compositor::CompositorBackend;
+use aether_core::{XdgPaths, resolve_config_home};
+use aether_protocol::{IpcEvent, IpcEventPayload};
+use tokio::sync::{Mutex, watch};
+use tracing::{info, warn};
+
+use crate::error::DaemonError;
+use crate::settings_runtime::RuntimeControllers;
+use crate::state::DaemonState;
+
+use transport::{
+    bind_hardened_listener, current_process_uid, detect_compositor_backend, handle_client,
+    hydrate_initial_workspaces, spawn_compositor_event_loop, spawn_metrics_publisher,
+    spawn_thumbnail_warmup, spawn_weather_refresher,
+};
+
+#[derive(Clone)]
+struct ServerContext {
+    state: Arc<Mutex<DaemonState>>,
+    controllers: Arc<Mutex<RuntimeControllers>>,
+    compositor: Option<Arc<dyn CompositorBackend>>,
+    owner_uid: u32,
+    live_reloads_enabled: bool,
+}
+
+const RUNTIME_DIR_MODE: u32 = 0o700;
+const SOCKET_FILE_MODE: u32 = 0o600;
+const DEFAULT_SOCKET_SUBDIR: &str = "aether";
+const DEFAULT_SOCKET_FILENAME: &str = "aether.sock";
+
+/// Controls whether `aetherd` auto-detects the running Wayland compositor or runs headless.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CompositorDiscovery {
+    AutoDetect,
+    Headless,
+}
+
+/// Runtime configuration injected into `run_server`.
+#[derive(Debug, Clone)]
+pub struct DaemonConfig {
+    pub socket_path: PathBuf,
+    pub xdg: XdgPaths,
+    pub themes_root: PathBuf,
+    pub config_home: PathBuf,
+    pub compositor_mode: CompositorDiscovery,
+}
+
+impl DaemonConfig {
+    /// Resolves default XDG runtime, state, cache, config, and themes paths from environment variables.
+    pub fn from_env() -> Result<Self, DaemonError> {
+        Ok(Self {
+            socket_path: resolve_default_socket_path()?,
+            xdg: XdgPaths::from_env()?,
+            themes_root: resolve_default_themes_root(),
+            config_home: resolve_config_home()?,
+            compositor_mode: CompositorDiscovery::AutoDetect,
+        })
+    }
+}
+
+fn resolve_default_themes_root() -> PathBuf {
+    if let Ok(data_home) = env::var("XDG_DATA_HOME")
+        && !data_home.is_empty()
+    {
+        let xdg_data_themes = PathBuf::from(data_home).join("aether").join("themes");
+        if xdg_data_themes.exists() {
+            return xdg_data_themes;
+        }
+    }
+    if let Ok(home) = env::var("HOME")
+        && !home.is_empty()
+    {
+        let home_data_themes = PathBuf::from(&home)
+            .join(".local")
+            .join("share")
+            .join("aether")
+            .join("themes");
+        if home_data_themes.exists() {
+            return home_data_themes;
+        }
+    }
+    if let Ok(config_home) = env::var("XDG_CONFIG_HOME")
+        && !config_home.is_empty()
+    {
+        let xdg_themes = PathBuf::from(config_home).join("aether").join("themes");
+        if xdg_themes.exists() {
+            return xdg_themes;
+        }
+    }
+    if let Ok(home) = env::var("HOME")
+        && !home.is_empty()
+    {
+        let home_themes = PathBuf::from(home)
+            .join(".config")
+            .join("aether")
+            .join("themes");
+        if home_themes.exists() {
+            return home_themes;
+        }
+    }
+    let repo_themes = PathBuf::from("/home/lesorius/aether-engine/themes");
+    if repo_themes.exists() {
+        return repo_themes;
+    }
+    PathBuf::from("themes")
+}
+
+/// Resolves `$XDG_RUNTIME_DIR/aether/aether.sock`.
+pub fn resolve_default_socket_path() -> Result<PathBuf, DaemonError> {
+    let runtime_dir = env::var("XDG_RUNTIME_DIR")
+        .ok()
+        .filter(|value| !value.is_empty())
+        .ok_or(DaemonError::MissingRuntimeDir)?;
+    Ok(PathBuf::from(runtime_dir)
+        .join(DEFAULT_SOCKET_SUBDIR)
+        .join(DEFAULT_SOCKET_FILENAME))
+}
+
+/// Runs the event-driven Unix socket server until `shutdown` transitions to `true`.
+pub async fn run_server(
+    config: DaemonConfig,
+    mut shutdown: watch::Receiver<bool>,
+) -> Result<(), DaemonError> {
+    let expected_uid = current_process_uid()?;
+    let listener = bind_hardened_listener(&config.socket_path)?;
+    let state = Arc::new(Mutex::new(DaemonState::load_or_default(
+        config.xdg.clone(),
+        config.themes_root.clone(),
+        config.config_home.clone(),
+    )?));
+    let initial_theme = state.lock().await.active_theme_id();
+    spawn_thumbnail_warmup(
+        Arc::clone(&state),
+        config.themes_root,
+        config.xdg,
+        initial_theme,
+    );
+    spawn_metrics_publisher(Arc::clone(&state), shutdown.clone());
+    let live_reloads_enabled = matches!(config.compositor_mode, CompositorDiscovery::AutoDetect);
+    if live_reloads_enabled {
+        spawn_weather_refresher(Arc::clone(&state), shutdown.clone());
+    }
+    let controllers = Arc::new(Mutex::new(RuntimeControllers::new()));
+    let compositor = match config.compositor_mode {
+        CompositorDiscovery::AutoDetect => detect_compositor_backend(),
+        CompositorDiscovery::Headless => None,
+    };
+    if let Some(backend) = compositor.as_ref() {
+        hydrate_initial_workspaces(&state, backend).await;
+        if let Some(listener_backend) = backend.clone_event_listener() {
+            spawn_compositor_event_loop(
+                Arc::clone(&state),
+                Arc::clone(&controllers),
+                live_reloads_enabled,
+                listener_backend,
+                shutdown.clone(),
+            );
+        }
+    }
+    let ctx = ServerContext {
+        state,
+        controllers,
+        compositor: compositor.clone(),
+        owner_uid: expected_uid,
+        live_reloads_enabled,
+    };
+
+    info!(
+        socket = %config.socket_path.display(),
+        uid = expected_uid,
+        compositor = compositor.as_ref().map_or("headless", |backend| backend.name()),
+        "aetherd IPC server listening"
+    );
+
+    loop {
+        tokio::select! {
+            changed = shutdown.changed() => {
+                if changed.is_err() || *shutdown.borrow() {
+                    break;
+                }
+            }
+            accepted = listener.accept() => {
+                match accepted {
+                    Ok((stream, _addr)) => {
+                        let client_ctx = ctx.clone();
+                        tokio::spawn(async move {
+                            if let Err(err) = handle_client(
+                                stream,
+                                expected_uid,
+                                client_ctx,
+                            ).await {
+                                warn!(error = %err, "IPC client session ended with error");
+                            }
+                        });
+                    }
+                    Err(source) => {
+                        warn!(error = %source, "failed to accept IPC client");
+                    }
+                }
+            }
+        }
+    }
+
+    ctx.controllers.lock().await.night_light.stop();
+    let _ = fs::remove_file(&config.socket_path);
+    info!("aetherd IPC server shut down cleanly");
+    Ok(())
+}
+
+async fn broadcast_ephemeral_event(
+    state: &Arc<Mutex<DaemonState>>,
+    payload: IpcEventPayload,
+) -> Option<IpcEvent> {
+    let mut guard = state.lock().await;
+    let event = IpcEvent::new(guard.state_revision(), payload);
+    guard.broadcast(&event);
+    None
+}
+
+fn map_mutation_error(
+    result: Result<IpcEvent, DaemonError>,
+    rev: u64,
+    code: &str,
+) -> Option<IpcEvent> {
+    match result {
+        Ok(_) => None,
+        Err(err) => Some(error_event(rev, code, err.to_string())),
+    }
+}
+
+fn error_event(state_revision: u64, code: &str, message: String) -> IpcEvent {
+    IpcEvent::new(
+        state_revision,
+        IpcEventPayload::Error {
+            code: code.to_owned(),
+            message,
+        },
+    )
+}

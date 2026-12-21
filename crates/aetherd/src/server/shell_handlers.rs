@@ -1,0 +1,395 @@
+//! IPC handlers for bar, notes, calendar, weather, OSD, apps sync, system settings, workspaces, and dock.
+
+use std::sync::Arc;
+
+use aether_protocol::{
+    BarPosition, BarStyle, CaffeineMode, CalendarEventDraft, DesktopAppId, DockVisibilityMode,
+    IpcEvent, IpcEventPayload, KeyboardLayout, NightLightState, NotificationMode,
+    PerformanceProfile, PointerAccelProfile, QuickNoteDraft, QuickNoteText, UiLanguage,
+    WeatherLocation,
+};
+use tracing::warn;
+
+use crate::error::DaemonError;
+use crate::portals::reload_live_theme_apps;
+use crate::settings_runtime::sync_power_profile;
+
+use super::media_widget_handlers::sync_audio_visualizer;
+use super::transport::spawn_oneshot_weather_fetch;
+use super::{ServerContext, error_event, map_mutation_error};
+
+pub(super) async fn handle_set_bar_style(ctx: &ServerContext, style: BarStyle) -> Option<IpcEvent> {
+    let mut guard = ctx.state.lock().await;
+    map_mutation_error(
+        guard.set_bar_style(style),
+        guard.state_revision(),
+        "set_bar_style_failed",
+    )
+}
+
+pub(super) async fn handle_set_bar_position(
+    ctx: &ServerContext,
+    position: BarPosition,
+) -> Option<IpcEvent> {
+    let mut guard = ctx.state.lock().await;
+    map_mutation_error(
+        guard.set_bar_position(position),
+        guard.state_revision(),
+        "set_bar_position_failed",
+    )
+}
+
+pub(super) async fn handle_add_quick_note(
+    ctx: &ServerContext,
+    text: QuickNoteText,
+) -> Option<IpcEvent> {
+    let mut guard = ctx.state.lock().await;
+    map_mutation_error(
+        guard.add_quick_note(text),
+        guard.state_revision(),
+        "add_quick_note_failed",
+    )
+}
+
+pub(super) async fn handle_save_quick_note(
+    ctx: &ServerContext,
+    id: Option<u64>,
+    draft: QuickNoteDraft,
+) -> Option<IpcEvent> {
+    let mut guard = ctx.state.lock().await;
+    map_mutation_error(
+        guard.save_quick_note(id, draft),
+        guard.state_revision(),
+        "save_quick_note_failed",
+    )
+}
+
+pub(super) async fn handle_toggle_quick_note(ctx: &ServerContext, id: u64) -> Option<IpcEvent> {
+    let mut guard = ctx.state.lock().await;
+    map_mutation_error(
+        guard.toggle_quick_note(id),
+        guard.state_revision(),
+        "toggle_quick_note_failed",
+    )
+}
+
+pub(super) async fn handle_toggle_pin_quick_note(ctx: &ServerContext, id: u64) -> Option<IpcEvent> {
+    let mut guard = ctx.state.lock().await;
+    map_mutation_error(
+        guard.toggle_pin_quick_note(id),
+        guard.state_revision(),
+        "toggle_pin_quick_note_failed",
+    )
+}
+
+pub(super) async fn handle_remove_quick_note(ctx: &ServerContext, id: u64) -> Option<IpcEvent> {
+    let mut guard = ctx.state.lock().await;
+    map_mutation_error(
+        guard.remove_quick_note(id),
+        guard.state_revision(),
+        "remove_quick_note_failed",
+    )
+}
+
+pub(super) async fn handle_save_calendar_event(
+    ctx: &ServerContext,
+    id: Option<u64>,
+    draft: CalendarEventDraft,
+) -> Option<IpcEvent> {
+    let mut guard = ctx.state.lock().await;
+    map_mutation_error(
+        guard.save_calendar_event(id, draft),
+        guard.state_revision(),
+        "save_calendar_event_failed",
+    )
+}
+
+pub(super) async fn handle_toggle_calendar_event(ctx: &ServerContext, id: u64) -> Option<IpcEvent> {
+    let mut guard = ctx.state.lock().await;
+    map_mutation_error(
+        guard.toggle_calendar_event(id),
+        guard.state_revision(),
+        "toggle_calendar_event_failed",
+    )
+}
+
+pub(super) async fn handle_remove_calendar_event(ctx: &ServerContext, id: u64) -> Option<IpcEvent> {
+    let mut guard = ctx.state.lock().await;
+    map_mutation_error(
+        guard.remove_calendar_event(id),
+        guard.state_revision(),
+        "remove_calendar_event_failed",
+    )
+}
+
+pub(super) async fn handle_get_system_details(ctx: &ServerContext) -> Option<IpcEvent> {
+    let (rev, rx_kib_s, tx_kib_s) = {
+        let guard = ctx.state.lock().await;
+        (
+            guard.state_revision(),
+            guard.latest_metrics_rx_kib_s(),
+            guard.latest_metrics_tx_kib_s(),
+        )
+    };
+    let (top_processes, network) = tokio::join!(
+        crate::details::collect_top_processes(),
+        crate::details::collect_network_details(rx_kib_s, tx_kib_s),
+    );
+    Some(IpcEvent::new(
+        rev,
+        IpcEventPayload::SystemDetails {
+            top_processes,
+            network,
+        },
+    ))
+}
+
+pub(super) async fn handle_trigger_osd(
+    ctx: &ServerContext,
+    kind: aether_protocol::OsdKind,
+    value: u8,
+    muted: bool,
+) -> Option<IpcEvent> {
+    let mut guard = ctx.state.lock().await;
+    let event = IpcEvent::new(
+        guard.state_revision(),
+        IpcEventPayload::OsdTriggered {
+            kind,
+            value: value.min(100),
+            muted,
+        },
+    );
+    guard.broadcast(&event);
+    Some(event)
+}
+
+pub(super) async fn handle_set_weather_location(
+    ctx: &ServerContext,
+    location: Option<WeatherLocation>,
+) -> Option<IpcEvent> {
+    let (rev, result, target) = {
+        let mut guard = ctx.state.lock().await;
+        let res = guard.set_weather_location(location);
+        (guard.state_revision(), res, guard.active_weather_request())
+    };
+    if ctx.live_reloads_enabled
+        && result.is_ok()
+        && let Some(loc) = target
+    {
+        spawn_oneshot_weather_fetch(Arc::clone(&ctx.state), loc);
+    }
+    map_mutation_error(result, rev, "set_weather_location_failed")
+}
+
+pub(super) async fn handle_refresh_weather(ctx: &ServerContext) -> Option<IpcEvent> {
+    let (rev, target) = {
+        let mut guard = ctx.state.lock().await;
+        let req = guard.active_weather_request();
+        if req.is_some() {
+            guard.mark_weather_loading();
+        }
+        (guard.state_revision(), req)
+    };
+    if ctx.live_reloads_enabled
+        && let Some(loc) = target
+    {
+        spawn_oneshot_weather_fetch(Arc::clone(&ctx.state), loc);
+    }
+    Some(IpcEvent::new(rev, IpcEventPayload::Pong))
+}
+
+pub(super) async fn handle_sync_app_integrations(ctx: &ServerContext) -> Option<IpcEvent> {
+    let result = {
+        let mut guard = ctx.state.lock().await;
+        let rev = guard.state_revision();
+        (rev, guard.sync_apps())
+    };
+    if ctx.live_reloads_enabled && result.1.is_ok() {
+        let _ = reload_live_theme_apps(ctx.owner_uid);
+    }
+    map_mutation_error(result.1, result.0, "sync_app_integrations_failed")
+}
+
+pub(super) async fn handle_set_keyboard_layout(
+    ctx: &ServerContext,
+    layout: KeyboardLayout,
+) -> Option<IpcEvent> {
+    if let Some(backend) = ctx.compositor.as_ref()
+        && let Err(err) = backend.set_keyboard_layout(&layout).await
+    {
+        warn!(error = %err, layout = layout.as_str(), "compositor keyboard layout dispatch failed");
+    }
+    let mut guard = ctx.state.lock().await;
+    map_mutation_error(
+        guard.set_keyboard_layout(layout),
+        guard.state_revision(),
+        "set_keyboard_layout_failed",
+    )
+}
+
+pub(super) async fn handle_set_night_light(
+    ctx: &ServerContext,
+    target: NightLightState,
+) -> Option<IpcEvent> {
+    let apply_result = ctx.controllers.lock().await.night_light.apply(target);
+    if let Err(err) = apply_result {
+        let rev = ctx.state.lock().await.state_revision();
+        let code = match err {
+            DaemonError::NightLightUnavailable => "night_light_unavailable",
+            _ => "set_night_light_failed",
+        };
+        return Some(error_event(rev, code, err.to_string()));
+    }
+    let mut guard = ctx.state.lock().await;
+    map_mutation_error(
+        guard.set_night_light(target),
+        guard.state_revision(),
+        "set_night_light_failed",
+    )
+}
+
+pub(super) async fn handle_set_performance_profile(
+    ctx: &ServerContext,
+    profile: PerformanceProfile,
+) -> Option<IpcEvent> {
+    sync_power_profile(profile).await;
+    let reply = {
+        let mut guard = ctx.state.lock().await;
+        map_mutation_error(
+            guard.set_performance_profile(profile),
+            guard.state_revision(),
+            "set_performance_profile_failed",
+        )
+    };
+    sync_audio_visualizer(ctx).await;
+    reply
+}
+
+pub(super) async fn handle_set_pointer_accel(
+    ctx: &ServerContext,
+    profile: PointerAccelProfile,
+) -> Option<IpcEvent> {
+    if let Some(backend) = ctx.compositor.as_ref()
+        && let Err(err) = backend.set_pointer_accel(profile).await
+    {
+        warn!(error = %err, profile = profile.as_compositor_token(), "compositor pointer accel dispatch failed");
+    }
+    let mut guard = ctx.state.lock().await;
+    map_mutation_error(
+        guard.set_pointer_accel(profile),
+        guard.state_revision(),
+        "set_pointer_accel_failed",
+    )
+}
+
+pub(super) async fn handle_set_notification_mode(
+    ctx: &ServerContext,
+    mode: NotificationMode,
+) -> Option<IpcEvent> {
+    let mut guard = ctx.state.lock().await;
+    map_mutation_error(
+        guard.set_notification_mode(mode),
+        guard.state_revision(),
+        "set_notification_mode_failed",
+    )
+}
+
+pub(super) async fn handle_set_caffeine_mode(
+    ctx: &ServerContext,
+    mode: CaffeineMode,
+) -> Option<IpcEvent> {
+    ctx.controllers.lock().await.caffeine.apply(mode).await;
+    let mut guard = ctx.state.lock().await;
+    map_mutation_error(
+        guard.set_caffeine_mode(mode),
+        guard.state_revision(),
+        "set_caffeine_mode_failed",
+    )
+}
+
+pub(super) async fn handle_switch_workspace(ctx: &ServerContext, id: u32) -> Option<IpcEvent> {
+    if id == 0 {
+        let rev = ctx.state.lock().await.state_revision();
+        return Some(error_event(
+            rev,
+            "invalid_workspace",
+            "workspace id must be >= 1".to_owned(),
+        ));
+    }
+    if let Some(backend) = ctx.compositor.as_ref()
+        && let Err(err) = backend.switch_workspace(id).await
+    {
+        warn!(error = %err, workspace = id, "compositor switch_workspace failed");
+    }
+    let _ = ctx.state.lock().await.record_workspace_switch(id);
+    None
+}
+
+pub(super) async fn handle_move_window_to_workspace(
+    ctx: &ServerContext,
+    id: u32,
+) -> Option<IpcEvent> {
+    if id == 0 {
+        let rev = ctx.state.lock().await.state_revision();
+        return Some(error_event(
+            rev,
+            "invalid_workspace",
+            "workspace id must be >= 1".to_owned(),
+        ));
+    }
+    if let Some(backend) = ctx.compositor.as_ref()
+        && let Err(err) = backend.move_window_to_workspace(id).await
+    {
+        warn!(error = %err, workspace = id, "compositor move_window_to_workspace failed");
+    }
+    let _ = ctx.state.lock().await.record_workspace_move(id);
+    None
+}
+
+pub(super) async fn handle_set_ui_language(
+    ctx: &ServerContext,
+    language: UiLanguage,
+) -> Option<IpcEvent> {
+    let mut guard = ctx.state.lock().await;
+    map_mutation_error(
+        guard.set_ui_language(language),
+        guard.state_revision(),
+        "set_ui_language_failed",
+    )
+}
+
+pub(super) async fn handle_toggle_favorite_app(
+    ctx: &ServerContext,
+    app_id: DesktopAppId,
+) -> Option<IpcEvent> {
+    let mut guard = ctx.state.lock().await;
+    map_mutation_error(
+        guard.toggle_favorite_app(app_id),
+        guard.state_revision(),
+        "toggle_favorite_app_failed",
+    )
+}
+
+pub(super) async fn handle_set_pinned_dock_apps(
+    ctx: &ServerContext,
+    apps: Vec<DesktopAppId>,
+) -> Option<IpcEvent> {
+    let mut guard = ctx.state.lock().await;
+    map_mutation_error(
+        guard.set_pinned_dock_apps(apps),
+        guard.state_revision(),
+        "set_pinned_dock_apps_failed",
+    )
+}
+
+pub(super) async fn handle_set_dock_mode(
+    ctx: &ServerContext,
+    mode: DockVisibilityMode,
+) -> Option<IpcEvent> {
+    let mut guard = ctx.state.lock().await;
+    map_mutation_error(
+        guard.set_dock_mode(mode),
+        guard.state_revision(),
+        "set_dock_mode_failed",
+    )
+}

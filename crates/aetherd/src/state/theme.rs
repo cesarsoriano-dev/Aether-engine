@@ -1,0 +1,237 @@
+//! Theme activation, wallpaper rotation, cursor runtime settings, and app integration sync.
+
+use std::path::Path;
+
+use aether_core::{
+    classify_wallpaper_extension, classify_wallpaper_file, inspect_app_integrations,
+    select_next_wallpaper_variant, sync_app_integrations,
+};
+use aether_protocol::{
+    CursorSize, CursorThemeSource, IpcEvent, IpcEventPayload, MonitorName, SafeRelativePath,
+    ThemeId, WallpaperState,
+};
+
+use crate::error::DaemonError;
+
+use super::theme_assets::{
+    read_active_theme_manifest, refresh_cursor_metadata, refresh_theme_metadata,
+    render_and_write_theme_templates, resolve_theme_asset_abs,
+    sync_monitor_wallpapers_to_theme_default,
+};
+use super::{DaemonState, FALLBACK_MONITOR_NAME};
+
+impl DaemonState {
+    /// Refreshes gallery metadata after background thumbnail precomputation finishes and
+    /// broadcasts `WallpapersGalleryUpdated` when `theme_id` is still active.
+    pub fn notify_thumbnails_warmed(&mut self, theme_id: &ThemeId) {
+        if self.active.active_theme != *theme_id {
+            return;
+        }
+        refresh_theme_metadata(&self.themes_root, &self.xdg, &mut self.active);
+        if self.bump_and_persist().is_ok() {
+            let event = IpcEvent::new(
+                self.active.state_revision,
+                IpcEventPayload::WallpapersGalleryUpdated {
+                    theme_id: theme_id.clone(),
+                    wallpapers: self.active.available_wallpapers.clone(),
+                },
+            );
+            self.broadcast(&event);
+        }
+    }
+
+    /// Applies a theme change, refreshes its wallpaper gallery, generates app templates,
+    /// persists atomically, and broadcasts the update.
+    pub fn apply_theme(&mut self, theme_id: ThemeId) -> Result<IpcEvent, DaemonError> {
+        self.active.active_theme = theme_id.clone();
+        refresh_theme_metadata(&self.themes_root, &self.xdg, &mut self.active);
+        if let Some(manifest) =
+            read_active_theme_manifest(&self.themes_root, &self.active.active_theme)
+        {
+            sync_monitor_wallpapers_to_theme_default(
+                &self.themes_root,
+                &self.active.active_theme,
+                &manifest,
+                &mut self.active.wallpapers,
+            );
+        }
+        let _ = render_and_write_theme_templates(&self.themes_root, &self.xdg, &self.active);
+        self.active.app_integrations = inspect_app_integrations(&self.config_home, &self.xdg);
+        self.bump_and_persist()?;
+        let rev = self.active.state_revision;
+        let event = IpcEvent::new(rev, IpcEventPayload::ThemeApplied { theme_id });
+        self.broadcast(&event);
+        self.broadcast(&IpcEvent::new(
+            rev,
+            IpcEventPayload::DesktopWidgetsConfigChanged {
+                config: Box::new(self.active.desktop_widgets.clone()),
+                resolved_pet_asset: self.active.resolved_pet_asset.clone(),
+                resolved_appearance: self.current_resolved_appearance(),
+            },
+        ));
+        Ok(event)
+    }
+
+    /// Updates a monitor's wallpaper state, bumps `state_revision`, persists atomically, and fans out.
+    pub fn set_wallpaper(
+        &mut self,
+        monitor: MonitorName,
+        path: SafeRelativePath,
+        blake3_hash: Option<String>,
+    ) -> Result<IpcEvent, DaemonError> {
+        self.pause_engine.register_monitor(monitor.clone());
+        let resolved_path =
+            resolve_theme_asset_abs(&self.themes_root, &self.active.active_theme, path.as_str());
+        let kind = resolved_path.as_deref().map(Path::new).map_or_else(
+            || classify_wallpaper_extension(path.as_str()),
+            classify_wallpaper_file,
+        );
+        let paused = matches!(
+            self.pause_engine.effective_playback(&monitor),
+            crate::pause_engine::WallpaperPlayback::Paused
+        );
+        let wallpaper = WallpaperState {
+            path,
+            resolved_path,
+            kind,
+            blake3_hash,
+            paused,
+        };
+        self.active
+            .wallpapers
+            .insert(monitor.clone(), wallpaper.clone());
+        self.bump_and_persist()?;
+        let event = IpcEvent::new(
+            self.active.state_revision,
+            IpcEventPayload::WallpaperUpdated { monitor, wallpaper },
+        );
+        self.broadcast(&event);
+        Ok(event)
+    }
+
+    /// Rotates circularly to the next wallpaper variant of the active theme in `< 15 ms`.
+    /// When `monitor` is `None`, rotates all registered monitors in lockstep so every active screen
+    /// updates immediately on `Super + W`.
+    pub fn next_wallpaper(
+        &mut self,
+        monitor: Option<MonitorName>,
+    ) -> Result<IpcEvent, DaemonError> {
+        if self.active.available_wallpapers.is_empty() {
+            refresh_theme_metadata(&self.themes_root, &self.xdg, &mut self.active);
+        }
+
+        let explicit_target = monitor.is_some();
+        let target_monitor = match monitor {
+            Some(explicit) => explicit,
+            None => self
+                .active
+                .wallpapers
+                .keys()
+                .next()
+                .cloned()
+                .unwrap_or(MonitorName::new(FALLBACK_MONITOR_NAME)?),
+        };
+
+        let current_path = self
+            .active
+            .wallpapers
+            .get(&target_monitor)
+            .map(|state| &state.path);
+        let next_variant =
+            select_next_wallpaper_variant(&self.active.available_wallpapers, current_path)
+                .cloned()
+                .ok_or_else(|| aether_core::CoreError::Io {
+                    path: self
+                        .themes_root
+                        .join(self.active.active_theme.as_str())
+                        .join("wallpapers"),
+                    source: std::io::Error::new(
+                        std::io::ErrorKind::NotFound,
+                        "active theme has no wallpaper variants to rotate",
+                    ),
+                })?;
+
+        if explicit_target {
+            return self.set_wallpaper(target_monitor, next_variant.path, None);
+        }
+
+        let mut monitors: Vec<MonitorName> = self.active.wallpapers.keys().cloned().collect();
+        let Some(last_monitor) = monitors.pop() else {
+            return self.set_wallpaper(target_monitor, next_variant.path, None);
+        };
+        for mon in monitors {
+            let _ = self.set_wallpaper(mon, next_variant.path.clone(), None)?;
+        }
+        self.set_wallpaper(last_monitor, next_variant.path, None)
+    }
+
+    /// Inspects all managed application symlinks without modifying disk.
+    pub fn app_integration_status_event(&mut self) -> IpcEvent {
+        let entries = inspect_app_integrations(&self.config_home, &self.xdg);
+        self.active.app_integrations = entries.clone();
+        IpcEvent::new(
+            self.active.state_revision,
+            IpcEventPayload::AppIntegrationsUpdated { entries },
+        )
+    }
+
+    /// Generates current templates, creates/updates atomic symlinks with `.aether.bak` backups,
+    /// and broadcasts the updated integration status list.
+    pub fn sync_apps(&mut self) -> Result<IpcEvent, DaemonError> {
+        render_and_write_theme_templates(&self.themes_root, &self.xdg, &self.active)?;
+        let entries = sync_app_integrations(&self.config_home, &self.xdg)?;
+        self.active.app_integrations = entries.clone();
+        self.bump_and_persist()?;
+        let event = IpcEvent::new(
+            self.active.state_revision,
+            IpcEventPayload::AppIntegrationsUpdated { entries },
+        );
+        self.broadcast(&event);
+        Ok(event)
+    }
+
+    /// Updates persisted cursor pixel size (`16..=64`), persists atomically, and broadcasts `CursorConfigChanged`.
+    pub fn set_cursor_size(&mut self, size: CursorSize) -> Result<IpcEvent, DaemonError> {
+        self.active.cursor_size = size;
+        refresh_cursor_metadata(&self.themes_root, &mut self.active);
+        self.bump_and_persist()?;
+        let event = IpcEvent::new(
+            self.active.state_revision,
+            IpcEventPayload::CursorConfigChanged {
+                size: self.active.cursor_size,
+                source: self.active.cursor_theme_source.clone(),
+                resolved_theme: self.active.resolved_cursor_theme.clone(),
+                available_themes: self.active.available_cursor_themes.clone(),
+            },
+        );
+        self.broadcast(&event);
+        Ok(event)
+    }
+
+    /// Updates persisted cursor theme source (`ThemeDefault` or `CustomTheme`), persists, and broadcasts.
+    pub fn set_cursor_theme(&mut self, source: CursorThemeSource) -> Result<IpcEvent, DaemonError> {
+        self.active.cursor_theme_source = source;
+        refresh_cursor_metadata(&self.themes_root, &mut self.active);
+        self.bump_and_persist()?;
+        let event = IpcEvent::new(
+            self.active.state_revision,
+            IpcEventPayload::CursorConfigChanged {
+                size: self.active.cursor_size,
+                source: self.active.cursor_theme_source.clone(),
+                resolved_theme: self.active.resolved_cursor_theme.clone(),
+                available_themes: self.active.available_cursor_themes.clone(),
+            },
+        );
+        self.broadcast(&event);
+        Ok(event)
+    }
+
+    /// Returns the resolved cursor theme name and validated pixel size for live Hyprland/GTK sync.
+    #[must_use]
+    pub fn effective_cursor_target(&self) -> (String, CursorSize) {
+        (
+            self.active.resolved_cursor_theme.clone(),
+            self.active.cursor_size,
+        )
+    }
+}

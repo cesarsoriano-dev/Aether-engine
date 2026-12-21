@@ -1,0 +1,315 @@
+//! Socket hardening, `SO_PEERCRED` peer verification, bounded 64 KiB NDJSON loop, and background publishers.
+
+use std::fs;
+use std::os::unix::fs::{MetadataExt, PermissionsExt};
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+
+use aether_compositor::{CompositorBackend, HyprlandBackend, NiriBackend};
+use aether_core::{XdgPaths, precompute_missing_thumbnails};
+use aether_protocol::{
+    IpcEvent, IpcRequest, MAX_IPC_FRAME_BYTES, ThemeId, WeatherLocation, decode_ndjson,
+    encode_ndjson,
+};
+use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
+use tokio::net::{UnixListener, UnixStream};
+use tokio::sync::{Mutex, mpsc, watch};
+use tracing::debug;
+
+use crate::error::DaemonError;
+use crate::settings_runtime::RuntimeControllers;
+use crate::state::DaemonState;
+use crate::weather::{WEATHER_CACHE_TTL, fetch_weather_state};
+
+use super::dispatch::dispatch_command;
+use super::{RUNTIME_DIR_MODE, SOCKET_FILE_MODE, ServerContext, error_event};
+
+pub(super) fn bind_hardened_listener(socket_path: &Path) -> Result<UnixListener, DaemonError> {
+    let parent = socket_path.parent().unwrap_or_else(|| Path::new("."));
+    fs::create_dir_all(parent).map_err(|source| DaemonError::Io {
+        path: parent.to_path_buf(),
+        source,
+    })?;
+    fs::set_permissions(parent, fs::Permissions::from_mode(RUNTIME_DIR_MODE)).map_err(
+        |source| DaemonError::Io {
+            path: parent.to_path_buf(),
+            source,
+        },
+    )?;
+
+    if socket_path.exists() {
+        fs::remove_file(socket_path).map_err(|source| DaemonError::Io {
+            path: socket_path.to_path_buf(),
+            source,
+        })?;
+    }
+
+    let listener = UnixListener::bind(socket_path).map_err(|source| DaemonError::Io {
+        path: socket_path.to_path_buf(),
+        source,
+    })?;
+    fs::set_permissions(socket_path, fs::Permissions::from_mode(SOCKET_FILE_MODE)).map_err(
+        |source| DaemonError::Io {
+            path: socket_path.to_path_buf(),
+            source,
+        },
+    )?;
+
+    Ok(listener)
+}
+
+pub(super) fn current_process_uid() -> Result<u32, DaemonError> {
+    let proc_self = Path::new("/proc/self");
+    let meta = fs::metadata(proc_self).map_err(|source| DaemonError::Io {
+        path: proc_self.to_path_buf(),
+        source,
+    })?;
+    Ok(meta.uid())
+}
+
+pub(super) fn verify_peer_uid(stream: &UnixStream, expected_uid: u32) -> Result<(), DaemonError> {
+    let cred = stream.peer_cred().map_err(|source| DaemonError::Io {
+        path: PathBuf::from("SO_PEERCRED"),
+        source,
+    })?;
+    let peer_uid = cred.uid();
+    if peer_uid != expected_uid {
+        return Err(DaemonError::UnauthorizedPeer {
+            expected_uid,
+            peer_uid,
+        });
+    }
+    Ok(())
+}
+
+pub(super) fn detect_compositor_backend() -> Option<Arc<dyn CompositorBackend>> {
+    if let Ok(hypr) = HyprlandBackend::from_env() {
+        return Some(Arc::new(hypr));
+    }
+    if let Ok(niri) = NiriBackend::from_env() {
+        return Some(Arc::new(niri));
+    }
+    None
+}
+
+pub(super) async fn handle_client(
+    stream: UnixStream,
+    expected_uid: u32,
+    ctx: ServerContext,
+) -> Result<(), DaemonError> {
+    verify_peer_uid(&stream, expected_uid)?;
+
+    let (read_half, mut write_half) = stream.into_split();
+    let mut reader = BufReader::new(read_half);
+    let (direct_tx, mut rx): (mpsc::Sender<String>, mpsc::Receiver<String>) = {
+        let mut guard = ctx.state.lock().await;
+        guard.subscribe()
+    };
+
+    let writer_task = tokio::spawn(async move {
+        while let Some(frame) = rx.recv().await {
+            if write_half.write_all(frame.as_bytes()).await.is_err() {
+                break;
+            }
+        }
+    });
+
+    loop {
+        let maybe_line = read_bounded_ndjson_line(&mut reader).await?;
+        let Some(line) = maybe_line else {
+            break;
+        };
+
+        if let Some(reply) = process_raw_frame(&line, &ctx).await
+            && let Ok(encoded) = encode_ndjson(&reply)
+        {
+            let _ = direct_tx.try_send(encoded);
+        }
+    }
+
+    writer_task.abort();
+    Ok(())
+}
+
+async fn read_bounded_ndjson_line<R: AsyncBufReadExt + Unpin>(
+    reader: &mut R,
+) -> Result<Option<String>, DaemonError> {
+    let mut buffer = Vec::new();
+    let max_read = (MAX_IPC_FRAME_BYTES + 1) as u64;
+    let bytes_read = reader
+        .take(max_read)
+        .read_until(b'\n', &mut buffer)
+        .await
+        .map_err(|source| DaemonError::Io {
+            path: PathBuf::from("ipc-stream"),
+            source,
+        })?;
+
+    if bytes_read == 0 {
+        return Ok(None);
+    }
+
+    let line = String::from_utf8_lossy(&buffer).into_owned();
+    Ok(Some(line))
+}
+
+async fn process_raw_frame(line: &str, ctx: &ServerContext) -> Option<IpcEvent> {
+    let request: IpcRequest = match decode_ndjson(line) {
+        Ok(req) => req,
+        Err(err) => {
+            debug!(error = %err, "rejected invalid IPC frame");
+            return Some(error_event(0, "invalid_frame", err.to_string()));
+        }
+    };
+
+    if let Err(err) = request.validate() {
+        return Some(error_event(0, "unsupported_version", err.to_string()));
+    }
+
+    dispatch_command(request.command, ctx).await
+}
+
+pub(super) fn spawn_oneshot_weather_fetch(
+    state: Arc<Mutex<DaemonState>>,
+    location: Option<WeatherLocation>,
+) {
+    tokio::spawn(async move {
+        let result_state = fetch_weather_state(location.as_ref()).await;
+        state.lock().await.apply_weather_state(result_state);
+    });
+}
+
+pub(super) fn spawn_weather_refresher(
+    state: Arc<Mutex<DaemonState>>,
+    mut shutdown: watch::Receiver<bool>,
+) {
+    tokio::spawn(async move {
+        let mut ticker = tokio::time::interval(WEATHER_CACHE_TTL);
+        ticker.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+        loop {
+            tokio::select! {
+                changed = shutdown.changed() => {
+                    if changed.is_err() || *shutdown.borrow() {
+                        break;
+                    }
+                }
+                _ = ticker.tick() => {
+                    let target = state.lock().await.active_weather_request();
+                    if let Some(loc) = target {
+                        let result_state = fetch_weather_state(loc.as_ref()).await;
+                        state.lock().await.apply_weather_state(result_state);
+                    }
+                }
+            }
+        }
+    });
+}
+
+pub(super) async fn hydrate_initial_workspaces(
+    state: &Arc<Mutex<DaemonState>>,
+    backend: &Arc<dyn CompositorBackend>,
+) {
+    match backend.query_workspace_snapshot().await {
+        Ok(Some(snapshot)) => {
+            state.lock().await.apply_workspace_snapshot(snapshot);
+        }
+        Ok(None) => {}
+        Err(err) => {
+            debug!(error = %err, "initial compositor workspace hydration skipped");
+        }
+    }
+}
+
+pub(super) fn spawn_compositor_event_loop(
+    state: Arc<Mutex<DaemonState>>,
+    controllers: Arc<Mutex<RuntimeControllers>>,
+    live_reloads_enabled: bool,
+    mut listener: Box<dyn CompositorBackend>,
+    mut shutdown: watch::Receiver<bool>,
+) {
+    const RECONNECT_BACKOFF: std::time::Duration = std::time::Duration::from_secs(2);
+
+    tokio::spawn(async move {
+        loop {
+            tokio::select! {
+                changed = shutdown.changed() => {
+                    if changed.is_err() || *shutdown.borrow() {
+                        break;
+                    }
+                }
+                next = listener.next_event() => {
+                    match next {
+                        Ok(Some(event)) => {
+                            let desired = {
+                                let mut guard = state.lock().await;
+                                guard.apply_compositor_event(event);
+                                guard.desired_audio_visualizer_state()
+                            };
+                            if live_reloads_enabled {
+                                controllers
+                                    .lock()
+                                    .await
+                                    .audio_visualizer
+                                    .sync_state(desired, Arc::clone(&state))
+                                    .await;
+                            }
+                        }
+                        Ok(None) | Err(_) => {
+                            tokio::time::sleep(RECONNECT_BACKOFF).await;
+                        }
+                    }
+                }
+            }
+        }
+    });
+}
+
+pub(super) fn spawn_metrics_publisher(
+    state: Arc<Mutex<DaemonState>>,
+    mut shutdown: watch::Receiver<bool>,
+) {
+    const METRICS_INTERVAL: std::time::Duration = std::time::Duration::from_secs(3);
+
+    tokio::spawn(async move {
+        let mut ticker = tokio::time::interval(METRICS_INTERVAL);
+        ticker.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+        loop {
+            tokio::select! {
+                changed = shutdown.changed() => {
+                    if changed.is_err() || *shutdown.borrow() {
+                        break;
+                    }
+                }
+                _ = ticker.tick() => {
+                    let mut guard = state.lock().await;
+                    if guard.has_subscribers() {
+                        guard.broadcast_metrics_if_changed();
+                    }
+                }
+            }
+        }
+    });
+}
+
+pub(super) fn spawn_thumbnail_warmup(
+    state: Arc<Mutex<DaemonState>>,
+    themes_root: PathBuf,
+    xdg: XdgPaths,
+    theme_id: ThemeId,
+) {
+    tokio::spawn(async move {
+        let warmup_theme = theme_id.clone();
+        let generated = tokio::task::spawn_blocking(move || {
+            precompute_missing_thumbnails(&themes_root, &warmup_theme, &xdg)
+        })
+        .await;
+
+        if let Ok(Ok(count)) = generated
+            && count > 0
+        {
+            debug!(theme = %theme_id, count, "precomputed missing wallpaper thumbnails");
+            let mut guard = state.lock().await;
+            guard.notify_thumbnails_warmed(&theme_id);
+        }
+    });
+}

@@ -1,0 +1,269 @@
+//! Pure IPC command router dispatching `IpcCommand` variants to domain handler modules.
+
+use std::sync::Arc;
+
+use aether_protocol::{IpcCommand, IpcEvent, IpcEventPayload, SystemSoundEvent};
+use tracing::info;
+
+use crate::settings_runtime::dispatch_monitor_command;
+
+use super::media_widget_handlers::{
+    handle_add_desktop_widget, handle_apply_theme, handle_apply_widget_layout_preset,
+    handle_commit_screenshot, handle_play_system_sound, handle_remove_desktop_widget,
+    handle_set_audio_playback_state, handle_set_cursor_size, handle_set_cursor_theme,
+    handle_set_desktop_pet_asset, handle_set_motion_preference, handle_set_sound_effects_mode,
+    handle_set_widget_edit_mode, handle_set_widget_placement, handle_set_window_border,
+    handle_start_screenshot_session, handle_update_desktop_widgets_config, sync_audio_visualizer,
+};
+use super::shell_handlers::{
+    handle_add_quick_note, handle_get_system_details, handle_move_window_to_workspace,
+    handle_refresh_weather, handle_remove_calendar_event, handle_remove_quick_note,
+    handle_save_calendar_event, handle_save_quick_note, handle_set_bar_position,
+    handle_set_bar_style, handle_set_caffeine_mode, handle_set_dock_mode,
+    handle_set_keyboard_layout, handle_set_night_light, handle_set_notification_mode,
+    handle_set_performance_profile, handle_set_pinned_dock_apps, handle_set_pointer_accel,
+    handle_set_ui_language, handle_set_weather_location, handle_switch_workspace,
+    handle_sync_app_integrations, handle_toggle_calendar_event, handle_toggle_favorite_app,
+    handle_toggle_pin_quick_note, handle_toggle_quick_note, handle_trigger_osd,
+};
+use super::transport::spawn_thumbnail_warmup;
+use super::{ServerContext, broadcast_ephemeral_event, map_mutation_error};
+
+pub(super) async fn dispatch_command(command: IpcCommand, ctx: &ServerContext) -> Option<IpcEvent> {
+    match command {
+        IpcCommand::Ping => {
+            let rev = ctx.state.lock().await.state_revision();
+            Some(IpcEvent::new(rev, IpcEventPayload::Pong))
+        }
+        IpcCommand::GetState => Some(ctx.state.lock().await.snapshot_event()),
+        IpcCommand::GetSystemMetrics => Some(ctx.state.lock().await.sample_metrics_event()),
+        IpcCommand::ApplyTheme { theme_id } => handle_apply_theme(ctx, theme_id).await,
+        IpcCommand::SetWallpaper { monitor, path } => {
+            let mut guard = ctx.state.lock().await;
+            map_mutation_error(
+                guard.set_wallpaper(monitor, path, None),
+                guard.state_revision(),
+                "set_wallpaper_failed",
+            )
+        }
+        IpcCommand::NextWallpaper { monitor } => {
+            let mut guard = ctx.state.lock().await;
+            map_mutation_error(
+                guard.next_wallpaper(monitor),
+                guard.state_revision(),
+                "next_wallpaper_failed",
+            )
+        }
+        IpcCommand::SetEcoMode { enabled } => {
+            let reply = {
+                let mut guard = ctx.state.lock().await;
+                map_mutation_error(
+                    guard.set_eco_mode(enabled),
+                    guard.state_revision(),
+                    "set_eco_mode_failed",
+                )
+            };
+            sync_audio_visualizer(ctx).await;
+            reply
+        }
+        IpcCommand::SetWindowBorder { window_id, color } => {
+            handle_set_window_border(&ctx.state, ctx.compositor.as_ref(), window_id, color).await
+        }
+        IpcCommand::RegisterWidget(widget) => {
+            broadcast_ephemeral_event(&ctx.state, IpcEventPayload::WidgetUpdated(widget)).await
+        }
+        IpcCommand::RemoveWidget { id } => {
+            broadcast_ephemeral_event(&ctx.state, IpcEventPayload::WidgetRemoved { id }).await
+        }
+        IpcCommand::ReportBuild(status) => {
+            broadcast_ephemeral_event(&ctx.state, IpcEventPayload::BuildUpdated(status)).await
+        }
+        other => dispatch_settings_and_shell_command(other, ctx).await,
+    }
+}
+
+async fn dispatch_settings_and_shell_command(
+    command: IpcCommand,
+    ctx: &ServerContext,
+) -> Option<IpcEvent> {
+    match command {
+        IpcCommand::ToggleSettingsHub => {
+            let _ = ctx.state.lock().await.toggle_settings_hub();
+            None
+        }
+        IpcCommand::ToggleLauncher => {
+            let _ = ctx.state.lock().await.toggle_launcher();
+            None
+        }
+        IpcCommand::ToggleClipboard => {
+            let _ = ctx.state.lock().await.toggle_clipboard();
+            None
+        }
+        IpcCommand::ToggleWallpaperPicker => {
+            let (visible, themes_root, xdg, active_theme) = {
+                let mut guard = ctx.state.lock().await;
+                let _ = guard.toggle_wallpaper_picker();
+                (
+                    guard.wallpaper_picker_state() == aether_protocol::OverlayVisibility::Visible,
+                    guard.themes_root(),
+                    guard.xdg_paths(),
+                    guard.active_theme_id(),
+                )
+            };
+            if visible {
+                spawn_thumbnail_warmup(Arc::clone(&ctx.state), themes_root, xdg, active_theme);
+            }
+            None
+        }
+        IpcCommand::SetKeyboardLayout { layout } => handle_set_keyboard_layout(ctx, layout).await,
+        IpcCommand::SetNightLight { state } => handle_set_night_light(ctx, state).await,
+        IpcCommand::SetPerformanceProfile { profile } => {
+            handle_set_performance_profile(ctx, profile).await
+        }
+        IpcCommand::SetPointerAccel { profile } => handle_set_pointer_accel(ctx, profile).await,
+        IpcCommand::SetNotificationMode { mode } => handle_set_notification_mode(ctx, mode).await,
+        IpcCommand::SetCaffeineMode { mode } => handle_set_caffeine_mode(ctx, mode).await,
+        IpcCommand::SwitchWorkspace { id } => handle_switch_workspace(ctx, id).await,
+        IpcCommand::MoveWindowToWorkspace { id } => handle_move_window_to_workspace(ctx, id).await,
+        IpcCommand::SetUiLanguage { language } => handle_set_ui_language(ctx, language).await,
+        other => dispatch_shell_and_widgets_command(other, ctx).await,
+    }
+}
+
+async fn dispatch_shell_and_widgets_command(
+    command: IpcCommand,
+    ctx: &ServerContext,
+) -> Option<IpcEvent> {
+    match command {
+        IpcCommand::ToggleFavoriteApp { app_id } => handle_toggle_favorite_app(ctx, app_id).await,
+        IpcCommand::SetPinnedDockApps { apps } => handle_set_pinned_dock_apps(ctx, apps).await,
+        IpcCommand::SetDockMode { mode } => handle_set_dock_mode(ctx, mode).await,
+        IpcCommand::SetMotionPreference { preference } => {
+            handle_set_motion_preference(ctx, preference).await
+        }
+        IpcCommand::SetSoundEffectsMode { mode } => handle_set_sound_effects_mode(ctx, mode).await,
+        IpcCommand::PlaySystemSound { event } => handle_play_system_sound(ctx, event).await,
+        IpcCommand::SyncAppIntegrations => handle_sync_app_integrations(ctx).await,
+        IpcCommand::GetAppIntegrationStatus => {
+            Some(ctx.state.lock().await.app_integration_status_event())
+        }
+        IpcCommand::UpdateDesktopWidgetsConfig { config } => {
+            handle_update_desktop_widgets_config(ctx, *config).await
+        }
+        IpcCommand::SetDesktopPetAsset { source } => {
+            handle_set_desktop_pet_asset(ctx, source).await
+        }
+        IpcCommand::LockSession => {
+            let _ = handle_play_system_sound(ctx, SystemSoundEvent::SessionLock).await;
+            let mut guard = ctx.state.lock().await;
+            info!("LockSession requested (native ext-session-lock-v1 via AetherLockScreen)");
+            guard.broadcast_ephemeral(IpcEventPayload::SessionLocked);
+            None
+        }
+        other => dispatch_bar_notes_weather_command(other, ctx).await,
+    }
+}
+
+async fn dispatch_bar_notes_weather_command(
+    command: IpcCommand,
+    ctx: &ServerContext,
+) -> Option<IpcEvent> {
+    match command {
+        IpcCommand::SetBarStyle { style } => handle_set_bar_style(ctx, style).await,
+        IpcCommand::SetBarPosition { position } => handle_set_bar_position(ctx, position).await,
+        IpcCommand::AddQuickNote { text } => handle_add_quick_note(ctx, text).await,
+        IpcCommand::SaveQuickNote { id, draft } => handle_save_quick_note(ctx, id, draft).await,
+        IpcCommand::ToggleQuickNote { id } => handle_toggle_quick_note(ctx, id).await,
+        IpcCommand::TogglePinQuickNote { id } => handle_toggle_pin_quick_note(ctx, id).await,
+        IpcCommand::RemoveQuickNote { id } => handle_remove_quick_note(ctx, id).await,
+        IpcCommand::SaveCalendarEvent { id, draft } => {
+            handle_save_calendar_event(ctx, id, draft).await
+        }
+        IpcCommand::ToggleCalendarEvent { id } => handle_toggle_calendar_event(ctx, id).await,
+        IpcCommand::RemoveCalendarEvent { id } => handle_remove_calendar_event(ctx, id).await,
+        IpcCommand::GetSystemDetails => handle_get_system_details(ctx).await,
+        IpcCommand::TriggerOsd { kind, value, muted } => {
+            handle_trigger_osd(ctx, kind, value, muted).await
+        }
+        IpcCommand::SetWeatherLocation { location } => {
+            handle_set_weather_location(ctx, location).await
+        }
+        IpcCommand::RefreshWeather => handle_refresh_weather(ctx).await,
+        IpcCommand::RecordNotification {
+            app_name,
+            summary,
+            body,
+            urgency,
+        } => {
+            let _ = ctx
+                .state
+                .lock()
+                .await
+                .record_notification(&app_name, &summary, &body, urgency);
+            None
+        }
+        IpcCommand::DismissNotificationHistoryItem { id } => {
+            let _ = ctx.state.lock().await.dismiss_notification_history_item(id);
+            None
+        }
+        IpcCommand::ClearNotificationHistory => {
+            let _ = ctx.state.lock().await.clear_notification_history();
+            None
+        }
+        IpcCommand::MarkNotificationsRead => {
+            let _ = ctx.state.lock().await.mark_notifications_read();
+            None
+        }
+        other => dispatch_studio_and_widget_layout_command(other, ctx).await,
+    }
+}
+
+async fn dispatch_studio_and_widget_layout_command(
+    command: IpcCommand,
+    ctx: &ServerContext,
+) -> Option<IpcEvent> {
+    match command {
+        IpcCommand::SetCursorSize { size } => handle_set_cursor_size(ctx, size).await,
+        IpcCommand::SetCursorTheme { source } => handle_set_cursor_theme(ctx, source).await,
+        IpcCommand::SetAudioPlaybackState { state } => {
+            handle_set_audio_playback_state(ctx, state).await
+        }
+        IpcCommand::SetWidgetPlacement { placement } => {
+            handle_set_widget_placement(ctx, placement).await
+        }
+        IpcCommand::AddDesktopWidget { kind } => handle_add_desktop_widget(ctx, kind).await,
+        IpcCommand::RemoveDesktopWidget { kind } => handle_remove_desktop_widget(ctx, kind).await,
+        IpcCommand::ApplyWidgetLayoutPreset { preset } => {
+            handle_apply_widget_layout_preset(ctx, preset).await
+        }
+        IpcCommand::SetWidgetEditMode { state } => handle_set_widget_edit_mode(ctx, state).await,
+        IpcCommand::ToggleWidgetGallery => {
+            let _ = ctx.state.lock().await.toggle_widget_gallery();
+            None
+        }
+        IpcCommand::ToggleSessionOverlay => {
+            let _ = ctx.state.lock().await.toggle_session_overlay();
+            None
+        }
+        IpcCommand::StartScreenshotSession { mode } => {
+            handle_start_screenshot_session(ctx, mode).await
+        }
+        IpcCommand::CommitScreenshot {
+            session_id,
+            crop,
+            annotations,
+            action,
+        } => handle_commit_screenshot(ctx, session_id, crop, annotations, action).await,
+        IpcCommand::CancelScreenshot { session_id } => {
+            let _ = ctx.state.lock().await.cancel_screenshot_session(session_id);
+            None
+        }
+        cmd @ (IpcCommand::RefreshMonitors
+        | IpcCommand::ApplyMonitorConfig { .. }
+        | IpcCommand::ConfirmMonitorConfig
+        | IpcCommand::RevertMonitorConfig) => {
+            dispatch_monitor_command(cmd, Arc::clone(&ctx.state)).await
+        }
+        _ => None,
+    }
+}
