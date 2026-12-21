@@ -50,6 +50,7 @@ Singleton {
     readonly property alias surfaceContainer: themeStore.surfaceContainer
     readonly property alias onSurface: themeStore.onSurface
     readonly property alias onSurfaceMuted: themeStore.onSurfaceMuted
+    readonly property alias accentLabel: themeStore.accentLabel
     readonly property alias outline: themeStore.outline
     readonly property alias outlineHover: themeStore.outlineHover
     readonly property alias primarySubtle: themeStore.primarySubtle

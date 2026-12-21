@@ -219,23 +219,23 @@ FloatingWindow {
             Rectangle {
                 anchors.fill: parent
                 radius: AetherBridge.geometryRounding
-                opacity: AetherBridge.resolvedGlowLevel === "vivid" ? 0.68 : 0.48
+                opacity: AetherBridge.resolvedGlowLevel === "vivid" ? 0.88 : 0.72
                 gradient: Gradient {
                     orientation: Gradient.Horizontal
                     GradientStop { position: 0.0; color: AetherBridge.primary }
                     GradientStop { position: 0.58; color: AetherBridge.borderEndAccent }
-                    GradientStop { position: 1.0; color: "transparent" }
+                    GradientStop { position: 1.0; color: Qt.rgba(AetherBridge.primary.r, AetherBridge.primary.g, AetherBridge.primary.b, 0.32) }
                 }
 
                 Rectangle {
                     anchors.fill: parent
                     radius: parent.radius
-                    opacity: 0.52
+                    opacity: 0.58
                     gradient: Gradient {
                         orientation: Gradient.Vertical
                         GradientStop { position: 0.0; color: AetherBridge.primary }
                         GradientStop { position: 0.58; color: AetherBridge.borderEndAccent }
-                        GradientStop { position: 1.0; color: "transparent" }
+                        GradientStop { position: 1.0; color: Qt.rgba(AetherBridge.primary.r, AetherBridge.primary.g, AetherBridge.primary.b, 0.24) }
                     }
                 }
             }
@@ -363,9 +363,9 @@ FloatingWindow {
                                     text: AetherBridge.activeTheme
                                         + "  ·  " + AetherBridge.keyboardLayout.toUpperCase()
                                         + "  ·  " + AetherBridge.performanceProfile
-                                    color: AetherBridge.primary
+                                    color: AetherBridge.accentLabel
                                     font.pixelSize: 11
-                                    font.weight: Font.Medium
+                                    font.weight: Font.DemiBold
                                 }
                             }
                         }
@@ -539,7 +539,7 @@ FloatingWindow {
                                         Text {
                                             text: String(navItem.modelData.icon)
                                             color: navItem.selected
-                                                ? AetherBridge.primary
+                                                ? AetherBridge.accentLabel
                                                 : AetherBridge.onSurfaceMuted
                                             font.pixelSize: 15
                                             Layout.preferredWidth: 20
@@ -548,14 +548,17 @@ FloatingWindow {
 
                                         ColumnLayout {
                                             Layout.fillWidth: true
-                                            spacing: 0
+                                            spacing: 1
 
                                             Text {
                                                 text: String(navItem.modelData.tag)
-                                                color: AetherBridge.primary
+                                                color: navItem.selected
+                                                    ? AetherBridge.accentLabel
+                                                    : AetherBridge.onSurfaceMuted
                                                 font.pixelSize: 9
                                                 font.bold: true
-                                                opacity: navItem.selected ? 1.0 : 0.72
+                                                font.letterSpacing: 0.5
+                                                opacity: navItem.selected ? 1.0 : 0.85
                                             }
 
                                             Text {
@@ -564,7 +567,7 @@ FloatingWindow {
                                                     ? AetherBridge.onSurface
                                                     : AetherBridge.onSurfaceMuted
                                                 font.pixelSize: 12
-                                                font.bold: navItem.selected
+                                                font.weight: navItem.selected ? Font.Bold : Font.Medium
                                                 elide: Text.ElideRight
                                                 Layout.fillWidth: true
                                             }
@@ -903,13 +906,52 @@ FloatingWindow {
                                 id: activeTabLoader
                                 Layout.fillWidth: true
                                 active: hubWindow.searchQuery.trim().length === 0
-                                visible: active
+                                visible: active && status !== Loader.Error
                                 asynchronous: true
                                 source: active ? hubWindow.activeTabSource : ""
 
                                 onStatusChanged: {
                                     if (status === Loader.Ready) {
                                         rightFlickable.contentY = 0
+                                    }
+                                }
+                            }
+
+                            AetherGlassCard {
+                                visible: hubWindow.searchQuery.trim().length === 0 && activeTabLoader.status === Loader.Error
+                                Layout.fillWidth: true
+                                implicitHeight: tabErrorRow.implicitHeight + 28
+                                customBorderColor: AetherBridge.warningColor
+                                padding: 14
+
+                                RowLayout {
+                                    id: tabErrorRow
+                                    anchors.left: parent.left
+                                    anchors.right: parent.right
+                                    anchors.top: parent.top
+                                    spacing: 12
+
+                                    AetherIconLabel {
+                                        icon: "\uf071"
+                                        text: AetherI18n.t("hub_tab_load_error") + " (" + hubWindow.activeTabSource + ")"
+                                        iconColor: AetherBridge.warningColor
+                                        textColor: AetherBridge.onSurface
+                                        fontSize: 12
+                                        bold: true
+                                        fillText: true
+                                        Layout.fillWidth: true
+                                    }
+
+                                    AetherButton {
+                                        icon: "\uf021"
+                                        text: AetherI18n.t("hub_tab_retry")
+                                        variant: "primary"
+                                        implicitHeight: 30
+                                        onClicked: {
+                                            const src = hubWindow.activeTabSource
+                                            activeTabLoader.source = ""
+                                            activeTabLoader.source = src
+                                        }
                                     }
                                 }
                             }

@@ -87,6 +87,18 @@ PanelWindow {
         barWindow.activePopover = ""
     }
 
+    function friendlyWindowName(rawClass) {
+        const clean = String(rawClass || "").trim()
+        if (clean.length === 0) {
+            return ""
+        }
+        const lower = clean.toLowerCase()
+        if (lower === "org.quickshell" || lower === "quickshell") {
+            return AetherBridge.settingsHubVisible ? AetherI18n.t("hub_title") : "Aether Shell"
+        }
+        return clean
+    }
+
     function triggerScreenshot(mode) {
         barWindow.closeAllPopovers()
         AetherBridge.requestStartScreenshot(
@@ -618,7 +630,7 @@ PanelWindow {
                             spacing: 5
                             Text { text: "\uf2d0"; color: AetherBridge.tertiary; font.pixelSize: 10 }
                             Text {
-                                text: AetherBridge.activeWindowClass
+                                text: barWindow.friendlyWindowName(AetherBridge.activeWindowClass)
                                 color: AetherBridge.onSurfaceMuted
                                 font.pixelSize: 11
                                 elide: Text.ElideRight

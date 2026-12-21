@@ -246,6 +246,9 @@ fn append_settings_hub_window_rule(out: &mut String) {
     out.push_str("window-rule {\n");
     out.push_str("    match title=r#\"^Aether Settings Hub$\"#\n");
     out.push_str("    open-floating true\n");
+    out.push_str("    border {\n");
+    out.push_str("        off\n");
+    out.push_str("    }\n");
     out.push_str("}\n");
 }
 

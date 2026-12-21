@@ -248,7 +248,8 @@ pub fn render_compositor_tokens(state: &ActiveState) -> String {
          layerrule = ignore_alpha 0.25, match:namespace ^(aether:bar|aether:picker|aether:hub|aether:popover|aether:widget-popover|aether:osd|aether:launcher|aether:dock|aether:notifications|aether:clipboard|aether:welcome)$\n\
          layerrule = blur_popups on, match:namespace ^(aether:bar|aether:picker|aether:hub|aether:launcher|aether:dock|aether:clipboard|aether:welcome)$\n\
          windowrule = float on, match:title ^Aether Settings Hub$\n\
-         windowrule = center on, match:title ^Aether Settings Hub$\n",
+         windowrule = center on, match:title ^Aether Settings Hub$\n\
+         windowrule = border_size 0, match:title ^Aether Settings Hub$\n",
         state.active_theme.as_str()
     )
 }
@@ -286,6 +287,7 @@ pub fn render_compositor_tokens_lua(state: &ActiveState) -> String {
              match = {{ title = \"^Aether Settings Hub$\" }},\n\
              float = true,\n\
              center = true,\n\
+             border_size = 0,\n\
          }})\n"
     )
 }
@@ -1093,6 +1095,30 @@ mod monitor_manager_tests {
         assert!(lua.contains("title = \"^Aether Settings Hub$\""));
         assert!(lua.contains("float = true"));
         assert!(lua.contains("center = true"));
+        assert!(lua.contains("border_size = 0"));
+        Ok(())
+    }
+
+    #[test]
+    fn hub_widgets_qmldir_declares_all_widget_section_components()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let widgets_dir =
+            std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../shell/hub/widgets");
+        let qmldir = std::fs::read_to_string(widgets_dir.join("qmldir"))?;
+        let mut qml_count = 0usize;
+        for entry in std::fs::read_dir(&widgets_dir)? {
+            let path = entry?.path();
+            if path.extension().and_then(|ext| ext.to_str()) == Some("qml")
+                && let Some(stem) = path.file_stem().and_then(|s| s.to_str())
+            {
+                qml_count += 1;
+                assert!(
+                    qmldir.contains(&format!("{stem} 1.0 {stem}.qml")),
+                    "shell/hub/widgets/qmldir missing registration for {stem}.qml"
+                );
+            }
+        }
+        assert!(qml_count >= 4);
         Ok(())
     }
 }

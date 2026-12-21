@@ -15,6 +15,64 @@ ColumnLayout {
     spacing: 12
 
     property bool showUninstalledApps: false
+    property string themeSearchQuery: ""
+    property string themeModeFilter: "all"
+
+    readonly property var filteredThemes: {
+        const list = Array.isArray(AetherBridge.availableThemes) ? AetherBridge.availableThemes : []
+        const q = appearanceTab.themeSearchQuery.trim().toLowerCase()
+        const modeFilter = appearanceTab.themeModeFilter
+        const out = []
+        for (let i = 0; i < list.length; i++) {
+            const item = list[i]
+            if (!item) continue
+            const mode = String(item.mode || "dark").toLowerCase()
+            if (modeFilter === "dark" && mode === "light") continue
+            if (modeFilter === "light" && mode !== "light") continue
+            if (q.length > 0) {
+                const hay = (
+                    String(item.name || "") + " "
+                    + String(item.id || "") + " "
+                    + String(item.author || "") + " "
+                    + String(item.family || "") + " "
+                    + mode
+                ).toLowerCase()
+                if (hay.indexOf(q) === -1) continue
+            }
+            out.push(item)
+        }
+        return out
+    }
+
+    readonly property int themePageCount: Math.max(1, Math.ceil(appearanceTab.filteredThemes.length / 4))
+    readonly property int currentThemePage: {
+        if (themesGrid.width <= 0) return 1
+        const maxX = Math.max(0, themesGrid.contentWidth - themesGrid.width)
+        if (maxX <= 1) return 1
+        return Math.max(1, Math.min(appearanceTab.themePageCount, Math.round(themesGrid.contentX / themesGrid.width) + 1))
+    }
+
+    function scrollThemesTo(targetX) {
+        const maxX = Math.max(0, themesGrid.contentWidth - themesGrid.width)
+        const clamped = Math.max(0, Math.min(maxX, Math.round(targetX)))
+        if (AetherBridge.effectiveMotionMs > 0) {
+            carouselScrollAnim.stop()
+            carouselScrollAnim.to = clamped
+            carouselScrollAnim.start()
+        } else {
+            themesGrid.contentX = clamped
+        }
+    }
+
+    function stepThemePage(delta) {
+        const pageW = Math.max(themesGrid.cellWidth * 2, themesGrid.width)
+        appearanceTab.scrollThemesTo(themesGrid.contentX + delta * pageW)
+    }
+
+    onFilteredThemesChanged: {
+        carouselScrollAnim.stop()
+        themesGrid.contentX = 0
+    }
 
     readonly property string primaryMonitor: Quickshell.screens.length > 0 && Quickshell.screens[0]
         ? String(Quickshell.screens[0].name)
@@ -103,60 +161,288 @@ ColumnLayout {
         }
     }
 
-    Text {
-        text: AetherI18n.t("installed_themes") + " (" + AetherBridge.availableThemes.length + ")"
-        color: AetherBridge.primary
-        font.pixelSize: 12
-        font.bold: true
-    }
-
-    GridLayout {
+    AetherGlassCard {
         Layout.fillWidth: true
-        columns: 3
-        columnSpacing: 10
-        rowSpacing: 10
+        implicitHeight: themesCarouselCol.implicitHeight + 28
+        padding: 14
 
-        Repeater {
-            model: AetherBridge.availableThemes
+        ColumnLayout {
+            id: themesCarouselCol
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.top: parent.top
+            spacing: 10
 
-            AetherGlassCard {
-                id: themeCard
-                required property var modelData
-                readonly property bool isSelected: String(themeCard.modelData.id)
-                    === AetherBridge.activeTheme
-
+            RowLayout {
                 Layout.fillWidth: true
-                implicitHeight: 74
-                interactive: true
-                active: themeCard.isSelected
-                padding: 12
-                ambientImageSource: themeCard.modelData.default_wallpaper_thumb
-                    ? "file://" + String(themeCard.modelData.default_wallpaper_thumb)
-                    : ""
-                ambientOpacity: 0.32
-                onClicked: AetherBridge.requestApplyTheme(String(themeCard.modelData.id))
+                spacing: 10
 
-                ColumnLayout {
+                AetherIconLabel {
+                    icon: "\uf53f"
+                    text: AetherI18n.t("installed_themes")
+                        + " (" + appearanceTab.filteredThemes.length + "/" + AetherBridge.availableThemes.length + ")"
+                    iconColor: AetherBridge.primary
+                    textColor: AetherBridge.accentLabel
+                    iconSize: 13
+                    fontSize: 12
+                    bold: true
+                    gap: 7
+                }
+
+                Item { Layout.fillWidth: true }
+
+                AetherSearchField {
+                    Layout.preferredWidth: 230
+                    text: appearanceTab.themeSearchQuery
+                    placeholderText: AetherI18n.t("themes_search_ph")
+                    onQueryEdited: function (newText) {
+                        appearanceTab.themeSearchQuery = newText
+                    }
+                }
+            }
+
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 6
+
+                AetherButton {
+                    text: AetherI18n.t("themes_filter_all")
+                    implicitHeight: 26
+                    horizontalPadding: 10
+                    fontSize: 11
+                    active: appearanceTab.themeModeFilter === "all"
+                    onClicked: appearanceTab.themeModeFilter = "all"
+                }
+
+                AetherButton {
+                    icon: "\uf186"
+                    text: AetherI18n.t("themes_filter_dark")
+                    implicitHeight: 26
+                    horizontalPadding: 10
+                    fontSize: 11
+                    active: appearanceTab.themeModeFilter === "dark"
+                    onClicked: appearanceTab.themeModeFilter = "dark"
+                }
+
+                AetherButton {
+                    icon: "\uf185"
+                    text: AetherI18n.t("themes_filter_light")
+                    implicitHeight: 26
+                    horizontalPadding: 10
+                    fontSize: 11
+                    active: appearanceTab.themeModeFilter === "light"
+                    onClicked: appearanceTab.themeModeFilter = "light"
+                }
+
+                Item { Layout.fillWidth: true }
+
+                Text {
+                    visible: appearanceTab.filteredThemes.length > 0
+                    text: appearanceTab.currentThemePage + " / " + appearanceTab.themePageCount
+                    color: AetherBridge.onSurfaceMuted
+                    font.pixelSize: 11
+                    font.weight: Font.DemiBold
+                    font.features: ({ "tnum": 1 })
+                }
+
+                AetherButton {
+                    icon: "\uf053"
+                    variant: "secondary"
+                    implicitHeight: 26
+                    horizontalPadding: 9
+                    enabledState: themesGrid.contentX > 2
+                    onClicked: appearanceTab.stepThemePage(-1)
+                }
+
+                AetherButton {
+                    icon: "\uf054"
+                    variant: "secondary"
+                    implicitHeight: 26
+                    horizontalPadding: 9
+                    enabledState: themesGrid.contentX < Math.max(0, themesGrid.contentWidth - themesGrid.width - 2)
+                    onClicked: appearanceTab.stepThemePage(1)
+                }
+            }
+
+            Text {
+                visible: appearanceTab.filteredThemes.length === 0
+                Layout.fillWidth: true
+                horizontalAlignment: Text.AlignHCenter
+                padding: 18
+                text: AetherI18n.t("no_results")
+                color: AetherBridge.onSurfaceMuted
+                font.pixelSize: 12
+            }
+
+            Item {
+                visible: appearanceTab.filteredThemes.length > 0
+                Layout.fillWidth: true
+                implicitHeight: 176
+
+                NumberAnimation {
+                    id: carouselScrollAnim
+                    target: themesGrid
+                    property: "contentX"
+                    duration: Math.max(120, AetherBridge.effectiveMotionMs)
+                    easing.type: Easing.OutCubic
+                }
+
+                WheelHandler {
+                    target: null
+                    onWheel: function (event) {
+                        const delta = event.angleDelta.x !== 0 ? event.angleDelta.x : event.angleDelta.y
+                        if (delta === 0) return
+                        const step = Math.max(140, Math.round(themesGrid.cellWidth * 0.72))
+                        appearanceTab.scrollThemesTo(themesGrid.contentX + (delta > 0 ? -step : step))
+                        event.accepted = true
+                    }
+                }
+
+                GridView {
+                    id: themesGrid
                     anchors.fill: parent
-                    spacing: 2
+                    clip: true
+                    flow: GridView.TopToBottom
+                    flickableDirection: Flickable.HorizontalFlick
+                    boundsBehavior: Flickable.StopAtBounds
+                    cellWidth: Math.max(220, Math.floor(width / 2))
+                    cellHeight: 88
+                    model: appearanceTab.filteredThemes
 
-                    Text {
-                        text: String(themeCard.modelData.name || themeCard.modelData.id)
-                        color: AetherBridge.onSurface
-                        font.pixelSize: 13
-                        font.bold: true
-                        elide: Text.ElideRight
-                        Layout.fillWidth: true
-                    }
+                    delegate: Item {
+                        id: themeSlot
+                        required property var modelData
+                        readonly property bool isSelected: String(themeSlot.modelData.id) === AetherBridge.activeTheme
+                        readonly property string modeStr: String(themeSlot.modelData.mode || "dark")
 
-                    Text {
-                        text: String(themeCard.modelData.mode || "dark")
-                            + " · " + String(themeCard.modelData.author || "")
-                        color: AetherBridge.primary
-                        font.pixelSize: 10
-                        elide: Text.ElideRight
-                        Layout.fillWidth: true
+                        width: themesGrid.cellWidth
+                        height: themesGrid.cellHeight
+
+                        AetherGlassCard {
+                            anchors.fill: parent
+                            anchors.rightMargin: 8
+                            anchors.bottomMargin: 8
+                            cardRadius: 12
+                            interactive: true
+                            active: themeSlot.isSelected
+                            padding: 9
+                            ambientImageSource: themeSlot.modelData.default_wallpaper_thumb
+                                ? "file://" + String(themeSlot.modelData.default_wallpaper_thumb)
+                                : ""
+                            ambientOpacity: 0.22
+                            onClicked: AetherBridge.requestApplyTheme(String(themeSlot.modelData.id))
+
+                            RowLayout {
+                                anchors.fill: parent
+                                spacing: 10
+
+                                ClippingRectangle {
+                                    implicitWidth: 74
+                                    implicitHeight: 54
+                                    radius: 8
+                                    color: AetherBridge.glassPillBg
+                                    contentUnderBorder: true
+                                    border.width: 1
+                                    border.color: themeSlot.isSelected ? AetherBridge.primary : AetherBridge.outline
+
+                                    Image {
+                                        anchors.fill: parent
+                                        asynchronous: true
+                                        cache: false
+                                        smooth: true
+                                        mipmap: true
+                                        fillMode: Image.PreserveAspectCrop
+                                        sourceSize.width: 148
+                                        sourceSize.height: 108
+                                        source: themeSlot.modelData.default_wallpaper_thumb
+                                            ? "file://" + String(themeSlot.modelData.default_wallpaper_thumb)
+                                            : ""
+                                    }
+                                }
+
+                                ColumnLayout {
+                                    Layout.fillWidth: true
+                                    spacing: 4
+
+                                    Text {
+                                        text: String(themeSlot.modelData.name || themeSlot.modelData.id)
+                                        color: AetherBridge.onSurface
+                                        font.pixelSize: 12
+                                        font.weight: Font.Bold
+                                        elide: Text.ElideRight
+                                        Layout.fillWidth: true
+                                    }
+
+                                    RowLayout {
+                                        Layout.fillWidth: true
+                                        spacing: 6
+
+                                        Rectangle {
+                                            implicitWidth: modeChipLbl.implicitWidth + 10
+                                            implicitHeight: 16
+                                            radius: 8
+                                            color: themeSlot.isSelected ? AetherBridge.primarySubtle : AetherBridge.glassPillBg
+                                            border.width: 1
+                                            border.color: themeSlot.isSelected ? AetherBridge.primary : AetherBridge.outline
+
+                                            Text {
+                                                id: modeChipLbl
+                                                anchors.centerIn: parent
+                                                text: themeSlot.modeStr
+                                                color: AetherBridge.accentLabel
+                                                font.pixelSize: 9
+                                                font.weight: Font.DemiBold
+                                            }
+                                        }
+
+                                        Text {
+                                            text: String(themeSlot.modelData.author || "")
+                                            color: AetherBridge.onSurfaceMuted
+                                            font.pixelSize: 10
+                                            elide: Text.ElideRight
+                                            Layout.fillWidth: true
+                                        }
+                                    }
+                                }
+
+                                Rectangle {
+                                    visible: themeSlot.isSelected
+                                    implicitWidth: 22
+                                    implicitHeight: 22
+                                    radius: 11
+                                    color: AetherBridge.primary
+
+                                    Text {
+                                        anchors.centerIn: parent
+                                        text: "\uf00c"
+                                        color: AetherBridge.surfaceColor
+                                        font.pixelSize: 10
+                                        font.bold: true
+                                    }
+                                }
+                            }
+                        }
                     }
+                }
+            }
+
+            Rectangle {
+                visible: appearanceTab.themePageCount > 1
+                Layout.fillWidth: true
+                implicitHeight: 3
+                radius: 2
+                color: Qt.rgba(AetherBridge.primary.r, AetherBridge.primary.g, AetherBridge.primary.b, 0.16)
+
+                Rectangle {
+                    readonly property real maxScroll: Math.max(1, themesGrid.contentWidth - themesGrid.width)
+                    readonly property real thumbFrac: Math.max(0.12, Math.min(1.0, themesGrid.width / Math.max(1, themesGrid.contentWidth)))
+                    readonly property real posFrac: Math.max(0.0, Math.min(1.0, themesGrid.contentX / maxScroll))
+                    y: 0
+                    height: parent.height
+                    radius: 2
+                    width: Math.max(24, Math.round(parent.width * thumbFrac))
+                    x: Math.round((parent.width - width) * posFrac)
+                    color: AetherBridge.primary
                 }
             }
         }
@@ -167,7 +453,7 @@ ColumnLayout {
 
         Text {
             text: AetherI18n.t("theme_wallpapers") + " (" + AetherBridge.availableWallpapers.length + ")"
-            color: AetherBridge.primary
+            color: AetherBridge.accentLabel
             font.pixelSize: 12
             font.bold: true
         }
@@ -266,7 +552,7 @@ ColumnLayout {
                 icon: "\uf2d0"
                 text: AetherI18n.t("bar_layout_title")
                 iconColor: AetherBridge.primary
-                textColor: AetherBridge.primary
+                textColor: AetherBridge.accentLabel
                 iconSize: 13
                 fontSize: 12
                 bold: true
@@ -349,7 +635,7 @@ ColumnLayout {
                     icon: "\uf245"
                     text: AetherI18n.t("cursor_card_title")
                     iconColor: AetherBridge.primary
-                    textColor: AetherBridge.primary
+                    textColor: AetherBridge.accentLabel
                     iconSize: 13
                     fontSize: 12
                     bold: true
@@ -369,7 +655,7 @@ ColumnLayout {
                         id: cursorBadgeText
                         anchors.centerIn: parent
                         text: AetherBridge.resolvedCursorTheme + " · SVG"
-                        color: AetherBridge.primary
+                        color: AetherBridge.accentLabel
                         font.pixelSize: 10
                         font.bold: true
                     }
@@ -440,7 +726,7 @@ ColumnLayout {
                 icon: "\uf00a"
                 text: AetherI18n.t("dock_settings_title")
                 iconColor: AetherBridge.primary
-                textColor: AetherBridge.primary
+                textColor: AetherBridge.accentLabel
                 iconSize: 13
                 fontSize: 12
                 bold: true
@@ -496,7 +782,7 @@ ColumnLayout {
                     icon: "\uf121"
                     text: AetherI18n.t("apps_integration_title")
                     iconColor: AetherBridge.primary
-                    textColor: AetherBridge.primary
+                    textColor: AetherBridge.accentLabel
                     iconSize: 13
                     fontSize: 12
                     bold: true

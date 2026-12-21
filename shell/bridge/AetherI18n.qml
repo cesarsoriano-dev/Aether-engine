@@ -11,6 +11,22 @@ Singleton {
     readonly property string lang: AetherBridge.uiLanguage || I18nRuntime.DEFAULT_LANG
     readonly property string activeCode: I18nRuntime.normalizeLangCode(i18n.lang)
     readonly property string i18nBaseUrl: String(Qt.resolvedUrl("i18n/"))
+    readonly property var availableLanguages: {
+        const codes = I18nRuntime.FALLBACK_LANG_CODES
+        const list = []
+        for (let i = 0; i < codes.length; i++) {
+            const code = String(codes[i])
+            list.push({
+                code: code,
+                label: I18nRuntime.languageDisplayName(code)
+            })
+        }
+        return list
+    }
+
+    function languageDisplayName(code) {
+        return I18nRuntime.languageDisplayName(code)
+    }
 
     property var activeDict: ({})
     property var activeDate: null

@@ -50,7 +50,10 @@ QtObject {
     }
     readonly property color surfaceContainer: surfaceContainerColor
     readonly property color onSurface: textColor
-    readonly property color onSurfaceMuted: Qt.rgba(textColor.r, textColor.g, textColor.b, 0.72)
+    readonly property color onSurfaceMuted: Qt.rgba(textColor.r, textColor.g, textColor.b, themeMode === "light" ? 0.78 : 0.80)
+    readonly property color accentLabel: themeMode === "light"
+        ? Qt.darker(accentColor, 1.38)
+        : Qt.lighter(accentColor, 1.18)
     readonly property color outline: Qt.rgba(accentColor.r, accentColor.g, accentColor.b, 0.30)
     readonly property color outlineHover: Qt.rgba(accentColor.r, accentColor.g, accentColor.b, 0.72)
     readonly property color primarySubtle: Qt.rgba(accentColor.r, accentColor.g, accentColor.b, 0.16)

@@ -14,17 +14,26 @@ ColumnLayout {
     spacing: 12
 
     property string customLayoutInput: ""
+    property string languageSearchQuery: ""
     readonly property var xkbPresets: ["latam", "es", "us", "de", "br", "fr"]
-    readonly property var languageChoices: [
-        { code: "es-419", label: "Español (LatAm)" },
-        { code: "es-ES", label: "Español (ES)" },
-        { code: "qu", label: "Runasimi (QU)" },
-        { code: "en", label: "English (EN)" },
-        { code: "de", label: "Deutsch (DE)" },
-        { code: "pt", label: "Português (PT)" },
-        { code: "fr", label: "Français (FR)" },
-        { code: "it", label: "Italiano (IT)" }
-    ]
+
+    readonly property var filteredLanguages: {
+        const list = Array.isArray(AetherI18n.availableLanguages) ? AetherI18n.availableLanguages : []
+        const q = inputDevTab.languageSearchQuery.trim().toLowerCase()
+        if (q.length === 0) {
+            return list
+        }
+        const out = []
+        for (let i = 0; i < list.length; i++) {
+            const item = list[i]
+            if (!item) continue
+            const hay = (String(item.label || "") + " " + String(item.code || "")).toLowerCase()
+            if (hay.indexOf(q) !== -1) {
+                out.push(item)
+            }
+        }
+        return out
+    }
 
     Text {
         text: AetherI18n.t("nav_input_dev")
@@ -35,43 +44,149 @@ ColumnLayout {
 
     AetherGlassCard {
         Layout.fillWidth: true
-        implicitHeight: langGridCol.implicitHeight + 28
+        implicitHeight: langCol.implicitHeight + 28
+        padding: 14
 
         ColumnLayout {
-            id: langGridCol
+            id: langCol
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.top: parent.top
             spacing: 10
 
-            AetherIconLabel {
-                icon: "\uf1ab"
-                text: AetherI18n.t("ui_language")
-                iconColor: AetherBridge.primary
-                textColor: AetherBridge.primary
-                iconSize: 13
-                fontSize: 12
-                bold: true
-                gap: 7
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 8
+
+                AetherIconLabel {
+                    icon: "\uf1ab"
+                    text: AetherI18n.t("ui_language")
+                    iconColor: AetherBridge.primary
+                    textColor: AetherBridge.accentLabel
+                    iconSize: 13
+                    fontSize: 12
+                    bold: true
+                    gap: 7
+                }
+
+                Item { Layout.fillWidth: true }
+
+                Rectangle {
+                    implicitWidth: activeLangRow.implicitWidth + 16
+                    implicitHeight: 24
+                    radius: 12
+                    color: AetherBridge.primarySubtle
+                    border.width: 1
+                    border.color: AetherBridge.primary
+
+                    RowLayout {
+                        id: activeLangRow
+                        anchors.centerIn: parent
+                        spacing: 6
+
+                        Text {
+                            text: "\uf00c"
+                            color: AetherBridge.accentLabel
+                            font.pixelSize: 10
+                        }
+
+                        Text {
+                            text: AetherI18n.languageDisplayName(AetherI18n.activeCode)
+                                + " · " + AetherI18n.activeCode.toUpperCase()
+                            color: AetherBridge.onSurface
+                            font.pixelSize: 10
+                            font.weight: Font.DemiBold
+                        }
+                    }
+                }
             }
 
-            GridLayout {
+            AetherSearchField {
                 Layout.fillWidth: true
-                columns: 4
-                columnSpacing: 8
-                rowSpacing: 8
+                text: inputDevTab.languageSearchQuery
+                placeholderText: AetherI18n.t("lang_search_ph")
+                onQueryEdited: function (newText) {
+                    inputDevTab.languageSearchQuery = newText
+                }
+                onEscapePressed: inputDevTab.closeRequested()
+            }
 
-                Repeater {
-                    model: inputDevTab.languageChoices
+            Text {
+                visible: inputDevTab.filteredLanguages.length === 0
+                Layout.fillWidth: true
+                horizontalAlignment: Text.AlignHCenter
+                padding: 10
+                text: AetherI18n.t("no_results")
+                color: AetherBridge.onSurfaceMuted
+                font.pixelSize: 11
+            }
 
-                    AetherButton {
-                        id: langBtn
-                        required property var modelData
-                        Layout.fillWidth: true
-                        text: String(langBtn.modelData.label)
-                        active: AetherBridge.uiLanguage === String(langBtn.modelData.code)
-                            || (String(langBtn.modelData.code) === "es-419" && AetherBridge.uiLanguage === "es")
-                        onClicked: AetherBridge.requestSetUiLanguage(String(langBtn.modelData.code))
+            Flickable {
+                visible: inputDevTab.filteredLanguages.length > 0
+                Layout.fillWidth: true
+                implicitHeight: Math.min(136, langResultsGrid.implicitHeight)
+                clip: true
+                boundsBehavior: Flickable.StopAtBounds
+                flickableDirection: Flickable.VerticalFlick
+                contentWidth: width
+                contentHeight: langResultsGrid.implicitHeight
+
+                GridLayout {
+                    id: langResultsGrid
+                    width: parent.width
+                    columns: 2
+                    columnSpacing: 8
+                    rowSpacing: 8
+
+                    Repeater {
+                        model: inputDevTab.filteredLanguages
+
+                        AetherGlassCard {
+                            id: langCard
+                            required property var modelData
+                            readonly property string codeStr: String(langCard.modelData.code || "")
+                            readonly property bool isCurrent: AetherI18n.activeCode === langCard.codeStr
+
+                            Layout.fillWidth: true
+                            implicitHeight: 40
+                            cardRadius: 10
+                            interactive: true
+                            active: langCard.isCurrent
+                            padding: 8
+                            onClicked: AetherBridge.requestSetUiLanguage(langCard.codeStr)
+
+                            RowLayout {
+                                anchors.fill: parent
+                                spacing: 8
+
+                                Text {
+                                    Layout.fillWidth: true
+                                    text: String(langCard.modelData.label || langCard.codeStr)
+                                    color: AetherBridge.onSurface
+                                    font.pixelSize: 12
+                                    font.weight: langCard.isCurrent ? Font.Bold : Font.Medium
+                                    elide: Text.ElideRight
+                                }
+
+                                Rectangle {
+                                    implicitWidth: codeBadge.implicitWidth + 10
+                                    implicitHeight: 18
+                                    radius: 9
+                                    color: langCard.isCurrent ? AetherBridge.primary : AetherBridge.glassPillBg
+                                    border.width: 1
+                                    border.color: langCard.isCurrent ? AetherBridge.primary : AetherBridge.outline
+
+                                    Text {
+                                        id: codeBadge
+                                        anchors.centerIn: parent
+                                        text: langCard.codeStr.toUpperCase()
+                                        color: langCard.isCurrent ? AetherBridge.surfaceColor : AetherBridge.onSurfaceMuted
+                                        font.pixelSize: 9
+                                        font.bold: true
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -80,10 +195,14 @@ ColumnLayout {
 
     AetherGlassCard {
         Layout.fillWidth: true
-        implicitHeight: 150
+        implicitHeight: kbSectionCol.implicitHeight + 28
+        padding: 14
 
         ColumnLayout {
-            anchors.fill: parent
+            id: kbSectionCol
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.top: parent.top
             spacing: 10
 
             AetherIconLabel {
@@ -91,7 +210,7 @@ ColumnLayout {
                 text: AetherI18n.t("keyboard_layout")
                     + ": " + AetherBridge.keyboardLayout.toUpperCase()
                 iconColor: AetherBridge.primary
-                textColor: AetherBridge.primary
+                textColor: AetherBridge.accentLabel
                 iconSize: 13
                 fontSize: 12
                 bold: true
@@ -114,6 +233,10 @@ ColumnLayout {
                         onClicked: AetherBridge.requestSetKeyboardLayout(xkbBtn.modelData)
                     }
                 }
+            }
+
+            KeyboardLayoutPreview {
+                layoutCode: AetherBridge.keyboardLayout
             }
 
             RowLayout {
@@ -148,17 +271,21 @@ ColumnLayout {
 
     AetherGlassCard {
         Layout.fillWidth: true
-        implicitHeight: 136
+        implicitHeight: serialCol.implicitHeight + 28
+        padding: 14
 
         ColumnLayout {
-            anchors.fill: parent
+            id: serialCol
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.top: parent.top
             spacing: 8
 
             AetherIconLabel {
                 icon: "\uf287"
                 text: AetherI18n.t("serial_and_guard")
                 iconColor: AetherBridge.primary
-                textColor: AetherBridge.primary
+                textColor: AetherBridge.accentLabel
                 iconSize: 13
                 fontSize: 12
                 bold: true
