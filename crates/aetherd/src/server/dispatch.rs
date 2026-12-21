@@ -1,10 +1,13 @@
 use std::sync::Arc;
 
-use aether_protocol::{IpcCommand, IpcEvent, IpcEventPayload, SystemSoundEvent};
-use tracing::info;
+use aether_protocol::{IpcCommand, IpcEvent, IpcEventPayload};
 
 use crate::settings_runtime::dispatch_monitor_command;
 
+use super::lockscreen_handlers::{
+    handle_dismiss_auth_failure_telemetry, handle_get_lockscreen_snapshot, handle_lock_session,
+    handle_lockscreen_ready, handle_record_lock_auth_failure, handle_record_lock_auth_success,
+};
 use super::media_widget_handlers::{
     handle_add_desktop_widget, handle_apply_theme, handle_apply_widget_layout_preset,
     handle_commit_screenshot, handle_play_system_sound, handle_remove_desktop_widget,
@@ -151,13 +154,12 @@ async fn dispatch_shell_and_widgets_command(
         IpcCommand::SetDesktopPetAsset { source } => {
             handle_set_desktop_pet_asset(ctx, source).await
         }
-        IpcCommand::LockSession => {
-            let _ = handle_play_system_sound(ctx, SystemSoundEvent::SessionLock).await;
-            let mut guard = ctx.state.lock().await;
-            info!("LockSession requested (native ext-session-lock-v1 via AetherLockScreen)");
-            guard.broadcast_ephemeral(IpcEventPayload::SessionLocked);
-            None
-        }
+        IpcCommand::LockSession => handle_lock_session(ctx).await,
+        IpcCommand::LockscreenReady => handle_lockscreen_ready(ctx).await,
+        IpcCommand::GetLockscreenSnapshot => handle_get_lockscreen_snapshot(ctx).await,
+        IpcCommand::RecordLockAuthFailure => handle_record_lock_auth_failure(ctx).await,
+        IpcCommand::RecordLockAuthSuccess => handle_record_lock_auth_success(ctx).await,
+        IpcCommand::DismissAuthFailureTelemetry => handle_dismiss_auth_failure_telemetry(ctx).await,
         other => dispatch_bar_notes_weather_command(other, ctx).await,
     }
 }

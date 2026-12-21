@@ -8,9 +8,9 @@ pub mod types;
 pub use error::ProtocolError;
 pub use ipc::{
     ActiveState, BuildStatus, IPC_PROTOCOL_VERSION, IpcCommand, IpcEvent, IpcEventPayload,
-    IpcRequest, MAX_IPC_FRAME_BYTES, NetworkDetailSnapshot, OsdKind, ProcessMetricEntry,
-    SystemMetrics, ThemeSummary, WallpaperKind, WallpaperState, WallpaperVariant, WidgetUpdate,
-    decode_ndjson, default_pinned_dock_apps, encode_ndjson,
+    IpcRequest, LockscreenPublicPayload, MAX_IPC_FRAME_BYTES, NetworkDetailSnapshot, OsdKind,
+    ProcessMetricEntry, SystemMetrics, ThemeSummary, WallpaperKind, WallpaperState,
+    WallpaperVariant, WidgetUpdate, decode_ndjson, default_pinned_dock_apps, encode_ndjson,
 };
 pub use manifest::{
     ACCENT_SLOT_COUNT, AccentMode, ColorStrategy, EffectsConfig, FetchConfig, FetchLoopMode,
@@ -23,22 +23,22 @@ pub use screenshot::{
 };
 pub use settings::{
     AUDIO_SPECTRUM_BANDS, AppIntegrationEntry, AppIntegrationTarget, AudioPlaybackState,
-    AudioSpectrumState, BarPosition, BarStyle, CaffeineMode, CalendarEventDraft, CalendarEventItem,
-    ClockFormat, ClockQuote, ClockQuoteSource, ClockWidgetConfig, ColorTemperature, CursorSize,
-    CursorThemeName, CursorThemeSource, DesktopAppId, DesktopWidgetsConfig,
-    DesktopWidgetsSuspendReason, DockVisibilityMode, EditModeState, EventAccentTag,
-    FacingDirection, GameModeState, GpuPowerState, HardwareWidgetConfig, IntegrationPresence,
-    IntegrationTier, IsoDateString, KeyboardLayout, MAX_CALENDAR_EVENTS, MAX_NOTIFICATION_HISTORY,
-    MAX_QUICK_NOTES, MotionPreference, NetworkConnectionState, NightLightState,
-    NotificationDisposition, NotificationMode, NotificationUrgency, OverlayVisibility,
-    PerformanceProfile, PetAssetPath, PetAssetSource, PetMotionMode, PetSpeed, PetWidgetConfig,
-    PointerAccelProfile, QuickNoteDraft, QuickNoteItem, QuickNoteKind, QuickNoteState,
-    QuickNoteText, ReadStatus, ResolvedWidgetAppearance, SettingsHubState, SoundEffectsMode,
-    StoredNotification, SystemSoundEvent, ThemeWidgetsProfile, UiLanguage, VisualizerStyle,
-    WeatherFetchState, WeatherForecastDay, WeatherLocation, WeatherSnapshot, WidgetAnchor,
-    WidgetGaugeStyle, WidgetGlowLevel, WidgetKind, WidgetLayoutPreset, WidgetPlacement,
-    WidgetScale, WidgetStyleSource, WidgetSurfaceStyle, WidgetToggle, WidgetVisibility,
-    default_widget_placements,
+    AudioSpectrumState, AuthFailureTelemetry, BarPosition, BarStyle, CaffeineMode,
+    CalendarEventDraft, CalendarEventItem, ClockFormat, ClockQuote, ClockQuoteSource,
+    ClockWidgetConfig, ColorTemperature, CursorSize, CursorThemeName, CursorThemeSource,
+    DesktopAppId, DesktopWidgetsConfig, DesktopWidgetsSuspendReason, DockVisibilityMode,
+    EditModeState, EventAccentTag, FacingDirection, GameModeState, GpuPowerState,
+    HardwareWidgetConfig, IntegrationPresence, IntegrationTier, IsoDateString, KeyboardLayout,
+    MAX_CALENDAR_EVENTS, MAX_NOTIFICATION_HISTORY, MAX_QUICK_NOTES, MotionPreference,
+    NetworkConnectionState, NightLightState, NotificationDisposition, NotificationMode,
+    NotificationUrgency, OverlayVisibility, PerformanceProfile, PetAssetPath, PetAssetSource,
+    PetMotionMode, PetSpeed, PetWidgetConfig, PointerAccelProfile, QuickNoteDraft, QuickNoteItem,
+    QuickNoteKind, QuickNoteState, QuickNoteText, ReadStatus, ResolvedWidgetAppearance,
+    SettingsHubState, SoundEffectsMode, StoredNotification, SystemSoundEvent, ThemeWidgetsProfile,
+    UiLanguage, VisualizerStyle, WeatherFetchState, WeatherForecastDay, WeatherLocation,
+    WeatherSnapshot, WidgetAnchor, WidgetGaugeStyle, WidgetGlowLevel, WidgetKind,
+    WidgetLayoutPreset, WidgetPlacement, WidgetScale, WidgetStyleSource, WidgetSurfaceStyle,
+    WidgetToggle, WidgetVisibility, default_widget_placements,
 };
 pub use types::{HexColor, MonitorName, SafeRelativePath, ThemeId, WidgetId, WindowId};
 
@@ -276,6 +276,7 @@ mod tests {
             weather_state: WeatherFetchState::Loading,
             notifications: Vec::new(),
             unread_notifications: 0,
+            auth_failures: AuthFailureTelemetry::default(),
         })
     }
 

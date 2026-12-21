@@ -11,11 +11,11 @@
 
 **Prioridades:** `[P0]` Pre-Release v1.0 · `[P1]` Alto Impacto v2.0 · `[P2]` Supernova v3.0
 
-**Resumen de las 100 mejoras (`#1`–`#100`):** `2` `[x]` completadas · `7` `[~]` parciales · `91` `[ ]` pendientes *(actualizado: 2026-12-20)*.
+**Resumen de las 100 mejoras (`#1`–`#100`):** `7` `[x]` completadas · `5` `[~]` parciales · `88` `[ ]` pendientes *(actualizado: 2026-12-20)*.
 
 ---
 
-## Foco Activo (Próximos 3 bloques `[P0]`)
+## Foco Activo (Próximos bloques `[P0]`)
 
 Orden ejecutable inmediato para desbloquear v1.0 sin perder disciplina Zero-Idle ni calidad:
 
@@ -26,7 +26,11 @@ Orden ejecutable inmediato para desbloquear v1.0 sin perder disciplina Zero-Idle
    - `[x]` `#1 [P0]`: Descompuesto `shell/AetherSettingsHub.qml` (`4,553 -> 949 LOC`, `-79.2 %`) en 7 pestañas lazy bajo `shell/hub/` + índice declarativo `HubSearchIndex.js` con `Loader { asynchronous: true }` y limpieza `releaseResources() + gc()`.
 2. **Bloque 2 — Refactorización Vertical Slice de Monolitos Rust (`#2`) — COMPLETADO**
    - `[x]` `#2 [P0]`: Modularizados `crates/aether-protocol/src/settings/` (8 archivos), `crates/aetherd/src/state/` (8 archivos), `crates/aetherd/src/server/` (5 archivos) y `crates/aetherctl/src/{main,commands_*}.rs` (6 archivos) en Vertical Slices cohesivos con `274/274` tests `nextest`, `0` warnings `clippy`, `unsafe_code = "forbid"` y binario release recompilado.
-3. **Bloque 3 — Migración Masiva VP9 + Pipeline de Ingesta (`B-03` + `#3` / `#66`)**
+3. **Bloque 2B — Lockscreen Studio Aislado + Plugins Vivos + Endurecimiento PAM (`#8` / `#14` + `#10` / `#11` / `#12`) — COMPLETADO**
+   - `[x]` `#8 [P0]`: Retirado `shell/AetherLockScreen.qml` y el montaje duplicado en `shell/shell.qml`; unificado en subproceso aislado `shell/lockscreen/Lockscreen.qml` vía `LockscreenSupervisor` con payload público mínimo (`0600`) y failover `< 500 ms` hacia `FailSafeLockscreen.qml`.
+   - `[x]` `#14 [P0]`: Endurecimiento `PamSecretBuffer` (`Zeroizing<Vec<u8>>` + `Debug` redactado), PAM aislado sin cruzar IPC/logs, backoff progresivo Tokio `[0, 0, 2, 5, 10, 30]s` y telemetría atómica persistente `AuthFailureTelemetry` descartable tras desbloqueo.
+   - `[x]` `#10`/`#11`/`#12 [P1]`: 9 módulos QML bajo `shell/lockscreen/plugins/` (`LockClockHero`, `LockAccessCard`, `LockMediaPlugin`, `LockAtmospherePlugin`, `LockPrivacyPlugin`, `LockInputSecurityPlugin`, `LockPetCompanion`, `LockPowerPill`, `LockTouchKeyboard` lazy bajo `Loader`).
+4. **Bloque 3 (Siguiente `[P0]`) — Migración Masiva VP9 + Pipeline de Ingesta (`B-03` + `#3` / `#66`)**
    - `B-03 [P0]`: Migrar los 49 temas restantes (piloto `evergreen` ya validado con 4 `.webm`) a `.webm` VP9 `1080p30` dentro de cuota `<= 50 MiB` (excepción Pixel Art preservando nitidez con `flags=neighbor` / WebP).
    - `#3 [P0]`: Evolucionar `scripts/assemble-theme.sh` a v2 (automatización de `wallpapers/`, `animated/` VP9, `preview.webp` y compilación dual Hyprcursor `.hlc` + XCursor).
    - `#66 [P0]`: Crear `scripts/sync-drive-themes.sh` (Google Drive / `rclone` → compilación `.aether.tar.zst` → firma Ed25519 `#46` → actualización de `themes/registry.json` y publicación en Releases/R2).
@@ -67,8 +71,8 @@ Orden ejecutable inmediato para desbloquear v1.0 sin perder disciplina Zero-Idle
 
 - [x] **#1 `[P0]`** *(Pilar 1)* Descomposición Lazy de `AetherSettingsHub.qml` bajo `shell/hub/` con `Loader` asíncrono *(verificado: `AetherSettingsHub.qml` reducido de `4,553 -> 949 LOC` (`-79.2 %`); 7 pestañas lazy `Hub{Dashboard,Appearance,Widgets,Display,Gaming,InputDev,Power}Tab.qml` + `HubSearchIndex.js`; liberación `releaseResources() + gc()` al cerrar)*.
 - [x] **#2 `[P0]`** *(Pilar 1)* Refactorización Vertical Slice de Monolitos Rust (`state.rs`, `settings.rs`, `server.rs`, `aetherctl/main.rs` a 200–400 LOC) + borrar huérfano `shell/components/TopBar.qml` *(verificado: `TopBar.qml` eliminado; 4 monolitos `7,483 LOC` divididos en 27 archivos cohesivos bajo `settings/`, `state/`, `server/` y `aetherctl/src/commands_*.rs`; `274/274` tests PASS, `0` warnings `clippy`, `release` PASS)*.
-- [~] **#8 `[P0]`** *(Pilar 2)* Unificación y Aislamiento Real bajo `LockscreenSupervisor` *(verificado: `crates/aetherd/src/lockscreen.rs` con `LockscreenSupervisor` y `shell/lockscreen/{Lockscreen,FailSafeLockscreen}.qml` existen; falta unificar/retirar `shell/AetherLockScreen.qml` y validar failover `< 500 ms`)*.
-- [~] **#14 `[P0]`** *(Pilar 2)* Telemetría de Intentos Fallidos y Endurecimiento PAM (`zeroize`) *(verificado: `PamSecretBuffer` existe en `lockscreen.rs`; falta telemetría de intentos fallidos y backoff anti-fuerza bruta)*.
+- [x] **#8 `[P0]`** *(Pilar 2)* Unificación y Aislamiento Real bajo `LockscreenSupervisor` *(verificado: eliminado `shell/AetherLockScreen.qml` y su `Loader` en `shell/shell.qml`; `crates/aetherd/src/lockscreen/` modularizado con payload público mínimo `lockscreen_state.json` `0600` sin datos privados, watchdog `< 500 ms` con `ChildKillGuard` hacia `FailSafeLockscreen.qml` probado en `nextest` y UI editorial unificada en `shell/lockscreen/Lockscreen.qml`)*.
+- [x] **#14 `[P0]`** *(Pilar 2)* Telemetría de Intentos Fallidos y Endurecimiento PAM (`zeroize`) *(verificado: auditoría `PamSecretBuffer` con `Zeroizing<Vec<u8>>` + `Debug` redactado, PAM nativo aislado sin tránsito de contraseñas por IPC/logs, `AuthBackoffGuard` Tokio `[0, 0, 2, 5, 10, 30]s` y `AuthFailureTelemetry` atómica persistente con aviso descartable en `NotificationOverlay.qml`)*.
 - [ ] **#16 `[P0]`** *(Pilar 3)* Modularización de `shell/bridge/i18n/locales.js` en `lang/<code>.json` bajo demanda + Validador de Claves en CI (`cargo nextest`).
 - [ ] **#45 `[P0]`** *(Pilar 8)* `AetherWelcome` — Asistente Efímero de Primer Arranque (idioma, vitrina, barra/dock y respaldo `.aether.bak`).
 - [ ] **#47 `[P0]`** *(Pilar 8)* CI Auditor Automático de PRs de Temas Comunitarios (`.github/workflows/theme-audit.yml`: JSON v2, cuotas `<= 50 MiB`, APCA, cero symlinks, QSB).
@@ -88,9 +92,9 @@ Orden ejecutable inmediato para desbloquear v1.0 sin perder disciplina Zero-Idle
 
 ### Pilar 2 — Lockscreen de Próxima Generación y Seguridad de Sesión
 - [ ] **#9 `[P1]`** Autenticación Biométrica Paralela (`fprintd` + FIDO2/YubiKey + PAM sin esperas secuenciales).
-- [ ] **#10 `[P1]`** Controles MPRIS, Clima Open-Meteo y Batería en Lockscreen Zero-Idle (0 FPS sin interacción).
-- [ ] **#11 `[P1]`** Indicador XKB, Aviso CapsLock/NumLock y Teclado Táctil bajo demanda.
-- [ ] **#12 `[P1]`** Modo Privacidad de Notificaciones en Sesión Bloqueada (solo contadores hasta autenticarse).
+- [x] **#10 `[P1]`** Controles MPRIS, Clima Open-Meteo y Batería en Lockscreen Zero-Idle (0 FPS sin interacción) *(verificado: `LockMediaPlugin.qml` con ecualizador activo solo en `Playing`, `LockAtmospherePlugin.qml` leyendo clima cacheado de `weather.rs` sin HTTP y batería UPower con alerta `< 20 %`)*.
+- [x] **#11 `[P1]`** Indicador XKB, Aviso CapsLock/NumLock y Teclado Táctil bajo demanda *(verificado: `LockInputSecurityPlugin.qml` con conmutador XKB clicable, badges `CAPS`/`NUM` vía eventos + `/sys/class/leds` y `LockTouchKeyboard.qml` cargado perezosamente bajo `Loader` sin dependencias externas)*.
+- [x] **#12 `[P1]`** Modo Privacidad de Notificaciones en Sesión Bloqueada (solo contadores hasta autenticarse) *(verificado: `LockPrivacyPlugin.qml` muestra únicamente `unread_notifications` localizado cuando `> 0`; el payload público nunca serializa remitentes, títulos ni cuerpos)*.
 
 ### Pilar 3 — Internacionalización (i18n) Global y Accesibilidad
 - [ ] **#15 `[P1]`** Expansión a 15 Idiomas Oficiales (`ja`, `zh-CN`, `ko`, `ru`, `pl`, `tr`, `ar`) + Soporte RTL (`LayoutMirroring.enabled`).

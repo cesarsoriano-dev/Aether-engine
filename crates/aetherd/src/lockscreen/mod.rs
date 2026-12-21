@@ -1,0 +1,290 @@
+pub mod payload;
+pub mod security;
+
+use std::env;
+use std::future::Future;
+use std::path::PathBuf;
+use std::pin::Pin;
+use std::sync::Arc;
+use std::time::{Duration, Instant};
+
+use tokio::process::{Child, Command};
+use tokio::sync::Notify;
+use tracing::{error, info, warn};
+
+use crate::error::DaemonError;
+
+pub use payload::{
+    LOCKSCREEN_STATE_FILENAME, build_public_lockscreen_payload, lockscreen_state_path,
+    remove_lockscreen_payload, write_lockscreen_payload_atomic,
+};
+pub use security::{AuthBackoffGuard, BACKOFF_SCHEDULE_SECS, PamSecretBuffer};
+
+pub const LOCKSCREEN_WATCHDOG_TIMEOUT: Duration = Duration::from_millis(500);
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LockscreenMode {
+    PrimaryQml,
+    FailSafeMinimal,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct LockscreenLaunchOutcome {
+    pub mode: LockscreenMode,
+    pub elapsed: Duration,
+}
+
+pub type SpawnFuture<'a> = Pin<Box<dyn Future<Output = Result<(), DaemonError>> + Send + 'a>>;
+
+pub trait LockscreenSpawner: Send + Sync {
+    fn launch_primary(&self) -> SpawnFuture<'_>;
+
+    fn launch_failsafe(&self) -> SpawnFuture<'_>;
+}
+
+pub struct LockscreenSupervisor<S: LockscreenSpawner> {
+    spawner: S,
+    watchdog_timeout: Duration,
+}
+
+impl<S: LockscreenSpawner> LockscreenSupervisor<S> {
+    #[must_use]
+    pub const fn new(spawner: S) -> Self {
+        Self {
+            spawner,
+            watchdog_timeout: LOCKSCREEN_WATCHDOG_TIMEOUT,
+        }
+    }
+
+    #[must_use]
+    pub const fn with_timeout(spawner: S, watchdog_timeout: Duration) -> Self {
+        Self {
+            spawner,
+            watchdog_timeout,
+        }
+    }
+
+    pub async fn activate(&self) -> Result<LockscreenLaunchOutcome, DaemonError> {
+        let started = Instant::now();
+        let primary_result =
+            tokio::time::timeout(self.watchdog_timeout, self.spawner.launch_primary()).await;
+
+        match primary_result {
+            Ok(Ok(())) => {
+                let elapsed = started.elapsed();
+                info!(?elapsed, "primary isolated lockscreen ready");
+                Ok(LockscreenLaunchOutcome {
+                    mode: LockscreenMode::PrimaryQml,
+                    elapsed,
+                })
+            }
+            Ok(Err(err)) => {
+                warn!(error = %err, "primary lockscreen failed; activating fail-safe");
+                self.activate_failsafe(started).await
+            }
+            Err(_) => {
+                error!(
+                    timeout_ms = self.watchdog_timeout.as_millis(),
+                    "primary lockscreen exceeded watchdog; activating fail-safe"
+                );
+                self.activate_failsafe(started).await
+            }
+        }
+    }
+
+    async fn activate_failsafe(
+        &self,
+        started: Instant,
+    ) -> Result<LockscreenLaunchOutcome, DaemonError> {
+        self.spawner.launch_failsafe().await?;
+        let elapsed = started.elapsed();
+        info!(?elapsed, "minimal fail-safe lockscreen activated");
+        Ok(LockscreenLaunchOutcome {
+            mode: LockscreenMode::FailSafeMinimal,
+            elapsed,
+        })
+    }
+}
+
+#[derive(Debug, Clone)]
+pub struct QuickshellLockscreenSpawner {
+    primary_qml: PathBuf,
+    failsafe_qml: PathBuf,
+    state_file: Option<PathBuf>,
+    socket_path: Option<PathBuf>,
+    ready_notify: Option<Arc<Notify>>,
+}
+
+impl QuickshellLockscreenSpawner {
+    #[must_use]
+    pub const fn new(primary_qml: PathBuf, failsafe_qml: PathBuf) -> Self {
+        Self {
+            primary_qml,
+            failsafe_qml,
+            state_file: None,
+            socket_path: None,
+            ready_notify: None,
+        }
+    }
+
+    #[must_use]
+    pub fn with_runtime(
+        primary_qml: PathBuf,
+        failsafe_qml: PathBuf,
+        state_file: PathBuf,
+        socket_path: PathBuf,
+        ready_notify: Arc<Notify>,
+    ) -> Self {
+        Self {
+            primary_qml,
+            failsafe_qml,
+            state_file: Some(state_file),
+            socket_path: Some(socket_path),
+            ready_notify: Some(ready_notify),
+        }
+    }
+
+    async fn spawn_quickshell(
+        qml_path: &PathBuf,
+        state_file: Option<&PathBuf>,
+        socket_path: Option<&PathBuf>,
+        ready_notify: Option<&Arc<Notify>>,
+    ) -> Result<(), DaemonError> {
+        if !qml_path.exists() {
+            return Err(DaemonError::Io {
+                path: qml_path.clone(),
+                source: std::io::Error::new(
+                    std::io::ErrorKind::NotFound,
+                    "lockscreen QML entrypoint missing",
+                ),
+            });
+        }
+
+        let mut cmd = Command::new("quickshell");
+        cmd.arg("-p").arg(qml_path);
+        if let Some(path) = state_file {
+            cmd.env("AETHER_LOCKSCREEN_STATE", path);
+        }
+        if let Some(path) = socket_path {
+            cmd.env("AETHER_SOCKET", path);
+        }
+
+        let child = cmd.spawn().map_err(|source| DaemonError::Io {
+            path: qml_path.clone(),
+            source,
+        })?;
+
+        if let Some(notify) = ready_notify {
+            let mut guard = ChildKillGuard::new(child);
+            let notified = notify.notified();
+            tokio::select! {
+                () = notified => {
+                    guard.disarm();
+                    return Ok(());
+                }
+                status_res = guard.wait() => {
+                    let status = status_res.map_err(|source| DaemonError::Io {
+                        path: qml_path.clone(),
+                        source,
+                    })?;
+                    return Err(DaemonError::Io {
+                        path: qml_path.clone(),
+                        source: std::io::Error::other(format!("quickshell exited before ready: {status}")),
+                    });
+                }
+            }
+        }
+
+        let mut child = child;
+
+        tokio::time::sleep(Duration::from_millis(60)).await;
+        if let Some(status) = child.try_wait().map_err(|source| DaemonError::Io {
+            path: qml_path.clone(),
+            source,
+        })? && !status.success()
+        {
+            return Err(DaemonError::Io {
+                path: qml_path.clone(),
+                source: std::io::Error::other(format!("quickshell exited early: {status}")),
+            });
+        }
+
+        Ok(())
+    }
+}
+
+struct ChildKillGuard(Option<Child>);
+
+impl ChildKillGuard {
+    const fn new(child: Child) -> Self {
+        Self(Some(child))
+    }
+
+    fn disarm(&mut self) {
+        let _ = self.0.take();
+    }
+
+    async fn wait(&mut self) -> std::io::Result<std::process::ExitStatus> {
+        match self.0.as_mut() {
+            Some(child) => child.wait().await,
+            None => Err(std::io::Error::other("child process already disarmed")),
+        }
+    }
+}
+
+impl Drop for ChildKillGuard {
+    fn drop(&mut self) {
+        if let Some(mut child) = self.0.take() {
+            let _ = child.start_kill();
+        }
+    }
+}
+
+impl LockscreenSpawner for QuickshellLockscreenSpawner {
+    fn launch_primary(&self) -> SpawnFuture<'_> {
+        Box::pin(async move {
+            Self::spawn_quickshell(
+                &self.primary_qml,
+                self.state_file.as_ref(),
+                self.socket_path.as_ref(),
+                self.ready_notify.as_ref(),
+            )
+            .await
+        })
+    }
+
+    fn launch_failsafe(&self) -> SpawnFuture<'_> {
+        Box::pin(async move {
+            Self::spawn_quickshell(
+                &self.failsafe_qml,
+                self.state_file.as_ref(),
+                self.socket_path.as_ref(),
+                None,
+            )
+            .await
+        })
+    }
+}
+
+#[must_use]
+pub fn resolve_lockscreen_qml_paths() -> (PathBuf, PathBuf) {
+    let candidates = [
+        env::var("AETHER_SHELL_DIR").ok().map(PathBuf::from),
+        Some(PathBuf::from("/home/lesorius/aether-engine/shell")),
+        Some(PathBuf::from("/usr/share/aether-engine/shell")),
+        Some(PathBuf::from("shell")),
+    ];
+
+    for candidate in candidates.into_iter().flatten() {
+        let primary = candidate.join("lockscreen").join("Lockscreen.qml");
+        let failsafe = candidate.join("lockscreen").join("FailSafeLockscreen.qml");
+        if primary.exists() || failsafe.exists() {
+            return (primary, failsafe);
+        }
+    }
+
+    (
+        PathBuf::from("shell/lockscreen/Lockscreen.qml"),
+        PathBuf::from("shell/lockscreen/FailSafeLockscreen.qml"),
+    )
+}

@@ -9,14 +9,14 @@ use aether_core::{
     resolve_effective_widget_appearance, write_rendered_templates,
 };
 use aether_protocol::{
-    AccentMode, ActiveState, BarPosition, BarStyle, CaffeineMode, ClockQuote, CursorSize,
-    CursorThemeSource, DesktopWidgetsConfig, DesktopWidgetsSuspendReason, DockVisibilityMode,
-    EditModeState, GameModeState, GeometryConfig, HexColor, IPC_PROTOCOL_VERSION, KeyboardLayout,
-    MonitorName, MotionPreference, NightLightState, NotificationMode, OverlayVisibility,
-    PaletteHarmony, PerformanceProfile, PointerAccelProfile, SafeRelativePath, SettingsHubState,
-    SoundEffectsMode, ThemeId, ThemeManifest, ThemeMode, UiLanguage, VisualizerStyle,
-    WallpaperState, WeatherFetchState, WidgetGaugeStyle, WidgetGlowLevel, WidgetSurfaceStyle,
-    default_pinned_dock_apps,
+    AccentMode, ActiveState, AuthFailureTelemetry, BarPosition, BarStyle, CaffeineMode, ClockQuote,
+    CursorSize, CursorThemeSource, DesktopWidgetsConfig, DesktopWidgetsSuspendReason,
+    DockVisibilityMode, EditModeState, GameModeState, GeometryConfig, HexColor,
+    IPC_PROTOCOL_VERSION, KeyboardLayout, MonitorName, MotionPreference, NightLightState,
+    NotificationMode, OverlayVisibility, PaletteHarmony, PerformanceProfile, PointerAccelProfile,
+    SafeRelativePath, SettingsHubState, SoundEffectsMode, ThemeId, ThemeManifest, ThemeMode,
+    UiLanguage, VisualizerStyle, WallpaperState, WeatherFetchState, WidgetGaugeStyle,
+    WidgetGlowLevel, WidgetSurfaceStyle, default_pinned_dock_apps,
 };
 
 use crate::cursor_runtime::{
@@ -364,6 +364,7 @@ pub(super) fn default_active_state() -> Result<ActiveState, DaemonError> {
         weather_state: WeatherFetchState::Loading,
         notifications: Vec::new(),
         unread_notifications: 0,
+        auth_failures: AuthFailureTelemetry::default(),
     })
 }
 

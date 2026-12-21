@@ -9,12 +9,12 @@ use crate::screenshot::{
     AnnotationOp, CropRect, ScreenshotCaptureMode, ScreenshotExportAction, ScreenshotSessionInfo,
 };
 use crate::settings::{
-    AppIntegrationEntry, AudioPlaybackState, AudioSpectrumState, BarPosition, BarStyle,
-    CaffeineMode, CalendarEventDraft, CalendarEventItem, ClockQuote, CursorSize, CursorThemeSource,
-    DesktopAppId, DesktopWidgetsConfig, DesktopWidgetsSuspendReason, DockVisibilityMode,
-    EditModeState, GameModeState, GpuPowerState, KeyboardLayout, MotionPreference,
-    NetworkConnectionState, NightLightState, NotificationDisposition, NotificationMode,
-    NotificationUrgency, OverlayVisibility, PerformanceProfile, PetAssetSource,
+    AppIntegrationEntry, AudioPlaybackState, AudioSpectrumState, AuthFailureTelemetry, BarPosition,
+    BarStyle, CaffeineMode, CalendarEventDraft, CalendarEventItem, ClockFormat, ClockQuote,
+    CursorSize, CursorThemeSource, DesktopAppId, DesktopWidgetsConfig, DesktopWidgetsSuspendReason,
+    DockVisibilityMode, EditModeState, GameModeState, GpuPowerState, KeyboardLayout,
+    MotionPreference, NetworkConnectionState, NightLightState, NotificationDisposition,
+    NotificationMode, NotificationUrgency, OverlayVisibility, PerformanceProfile, PetAssetSource,
     PointerAccelProfile, QuickNoteDraft, QuickNoteItem, QuickNoteText, ResolvedWidgetAppearance,
     SettingsHubState, SoundEffectsMode, StoredNotification, SystemSoundEvent, UiLanguage,
     VisualizerStyle, WeatherFetchState, WeatherLocation, WeatherSnapshot, WidgetGaugeStyle,
@@ -256,6 +256,46 @@ pub struct ActiveState {
     pub notifications: Vec<StoredNotification>,
     #[serde(default)]
     pub unread_notifications: usize,
+    #[serde(default)]
+    pub auth_failures: AuthFailureTelemetry,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct LockscreenPublicPayload {
+    pub theme_id: ThemeId,
+    pub mode: ThemeMode,
+    pub primary: HexColor,
+    pub secondary: HexColor,
+    pub tertiary: HexColor,
+    pub geometry_rounding: u16,
+    #[serde(default)]
+    pub wallpapers: BTreeMap<MonitorName, String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fallback_wallpaper: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub resolved_pet_asset: Option<String>,
+    #[serde(default)]
+    pub resolved_clock_quote: ClockQuote,
+    #[serde(default)]
+    pub clock_format: ClockFormat,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub weather: Option<WeatherSnapshot>,
+    #[serde(default)]
+    pub unread_notifications: usize,
+    #[serde(default)]
+    pub keyboard_layout: KeyboardLayout,
+    #[serde(default)]
+    pub available_layouts: Vec<String>,
+    #[serde(default)]
+    pub ui_language: UiLanguage,
+    #[serde(default)]
+    pub effective_motion_ms: u32,
+    pub username: String,
+    #[serde(default)]
+    pub auth_failures: AuthFailureTelemetry,
+    #[serde(default)]
+    pub backoff_remaining_ms: u64,
 }
 
 const fn default_effective_motion_ms() -> u32 {
@@ -678,6 +718,11 @@ pub enum IpcCommand {
     ToggleClipboard,
     ToggleWallpaperPicker,
     LockSession,
+    LockscreenReady,
+    GetLockscreenSnapshot,
+    RecordLockAuthFailure,
+    RecordLockAuthSuccess,
+    DismissAuthFailureTelemetry,
     Ping,
 }
 
@@ -882,6 +927,17 @@ pub enum IpcEventPayload {
         state: OverlayVisibility,
     },
     SessionLocked,
+    LockscreenSnapshot {
+        payload: Box<LockscreenPublicPayload>,
+    },
+    LockAuthStatus {
+        auth_failures: AuthFailureTelemetry,
+        backoff_remaining_ms: u64,
+    },
+    SessionUnlocked {
+        auth_failures: AuthFailureTelemetry,
+    },
+    AuthFailureTelemetryDismissed,
     Pong,
     Error {
         code: String,

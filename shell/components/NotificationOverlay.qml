@@ -20,7 +20,7 @@ PanelWindow {
         return "normal"
     }
 
-    visible: !AetherBridge.doNotDisturb && AetherBridge.activeToasts.length > 0
+    visible: (!AetherBridge.doNotDisturb && AetherBridge.activeToasts.length > 0) || AetherBridge.failedAuthAttempts > 0
     implicitWidth: 356
     implicitHeight: Math.min(480, Math.max(1, toastColumn.implicitHeight + 56))
     exclusionMode: ExclusionMode.Ignore
@@ -73,6 +73,64 @@ PanelWindow {
         anchors.topMargin: AetherBridge.barPosition === "top" ? 56 : 16
         anchors.rightMargin: AetherBridge.barPosition === "right" ? 64 : 14
         spacing: 8
+
+        AetherGlassCard {
+            visible: AetherBridge.failedAuthAttempts > 0
+            Layout.fillWidth: true
+            implicitHeight: authAlertRow.implicitHeight + 22
+            cardRadius: Math.max(10, AetherBridge.geometryRounding - 2)
+            popoverSurface: true
+            active: true
+            padding: 11
+
+            RowLayout {
+                id: authAlertRow
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.top: parent.top
+                spacing: 8
+
+                Text {
+                    text: "\uf071"
+                    color: AetherBridge.dangerColor
+                    font.pixelSize: 13
+                }
+
+                Text {
+                    Layout.fillWidth: true
+                    text: AetherBridge.uiLanguage === "en"
+                        ? (AetherBridge.failedAuthAttempts + " failed unlock attempt(s)")
+                        : (AetherBridge.failedAuthAttempts + " intento(s) fallido(s) de desbloqueo")
+                    color: AetherBridge.onSurface
+                    font.pixelSize: 12
+                    font.bold: true
+                    wrapMode: Text.WordWrap
+                }
+
+                Rectangle {
+                    implicitWidth: 22
+                    implicitHeight: 22
+                    radius: 11
+                    color: dismissAuthMa.containsMouse ? AetherBridge.primarySubtle : "transparent"
+
+                    Text {
+                        anchors.centerIn: parent
+                        text: "×"
+                        color: AetherBridge.onSurfaceMuted
+                        font.pixelSize: 13
+                        font.bold: true
+                    }
+
+                    MouseArea {
+                        id: dismissAuthMa
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: AetherBridge.requestDismissFailedAuthTelemetry()
+                    }
+                }
+            }
+        }
 
         Repeater {
             model: AetherBridge.activeToasts

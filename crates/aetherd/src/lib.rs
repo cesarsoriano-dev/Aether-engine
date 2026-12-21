@@ -1388,4 +1388,109 @@ mod tests {
         ));
         Ok(())
     }
+
+    #[tokio::test]
+    async fn lockscreen_ipc_flow_enforces_backoff_persists_telemetry_and_cleans_payload()
+    -> Result<(), DaemonError> {
+        use std::os::unix::fs::PermissionsExt;
+
+        let (_dir, socket_path, _xdg, shutdown_tx) = spawn_test_daemon().await?;
+        let state_file = crate::lockscreen::lockscreen_state_path(&socket_path);
+
+        let _ = send_request(&socket_path, &IpcRequest::new(IpcCommand::LockSession)).await?;
+        assert!(state_file.exists());
+        let mode = std::fs::metadata(&state_file)
+            .map_err(|source| DaemonError::Io {
+                path: state_file.clone(),
+                source,
+            })?
+            .permissions()
+            .mode()
+            & 0o777;
+        assert_eq!(mode, 0o600);
+
+        let snap = send_request(
+            &socket_path,
+            &IpcRequest::new(IpcCommand::GetLockscreenSnapshot),
+        )
+        .await?;
+        assert!(matches!(
+            snap.payload,
+            IpcEventPayload::LockscreenSnapshot { ref payload } if payload.backoff_remaining_ms == 0
+        ));
+
+        let f1 = send_request(
+            &socket_path,
+            &IpcRequest::new(IpcCommand::RecordLockAuthFailure),
+        )
+        .await?;
+        assert!(matches!(
+            f1.payload,
+            IpcEventPayload::LockAuthStatus {
+                auth_failures: aether_protocol::AuthFailureTelemetry { count: 1, .. },
+                backoff_remaining_ms: 0,
+            }
+        ));
+        let f2 = send_request(
+            &socket_path,
+            &IpcRequest::new(IpcCommand::RecordLockAuthFailure),
+        )
+        .await?;
+        assert!(matches!(
+            f2.payload,
+            IpcEventPayload::LockAuthStatus {
+                auth_failures: aether_protocol::AuthFailureTelemetry { count: 2, .. },
+                backoff_remaining_ms: 0,
+            }
+        ));
+        let f3 = send_request(
+            &socket_path,
+            &IpcRequest::new(IpcCommand::RecordLockAuthFailure),
+        )
+        .await?;
+        assert!(matches!(
+            f3.payload,
+            IpcEventPayload::LockAuthStatus {
+                auth_failures: aether_protocol::AuthFailureTelemetry { count: 3, .. },
+                backoff_remaining_ms: 2_000,
+            }
+        ));
+
+        let unlocked = send_request(
+            &socket_path,
+            &IpcRequest::new(IpcCommand::RecordLockAuthSuccess),
+        )
+        .await?;
+        assert!(matches!(
+            unlocked.payload,
+            IpcEventPayload::SessionUnlocked {
+                auth_failures: aether_protocol::AuthFailureTelemetry { count: 3, .. }
+            }
+        ));
+        assert!(!state_file.exists());
+
+        let dismissed = send_request(
+            &socket_path,
+            &IpcRequest::new(IpcCommand::DismissAuthFailureTelemetry),
+        )
+        .await?;
+        assert_eq!(
+            dismissed.payload,
+            IpcEventPayload::AuthFailureTelemetryDismissed
+        );
+
+        let after_snap = send_request(
+            &socket_path,
+            &IpcRequest::new(IpcCommand::GetLockscreenSnapshot),
+        )
+        .await?;
+        assert!(matches!(
+            after_snap.payload,
+            IpcEventPayload::LockscreenSnapshot { ref payload }
+                if payload.auth_failures.count == 0 && payload.backoff_remaining_ms == 0
+        ));
+
+        let _ = shutdown_tx.send(true);
+        Ok(())
+    }
 }

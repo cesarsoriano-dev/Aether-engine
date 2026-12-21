@@ -1,4 +1,5 @@
 mod dispatch;
+mod lockscreen_handlers;
 mod media_widget_handlers;
 mod shell_handlers;
 mod transport;
@@ -11,10 +12,11 @@ use std::sync::Arc;
 use aether_compositor::CompositorBackend;
 use aether_core::{XdgPaths, resolve_config_home};
 use aether_protocol::{IpcEvent, IpcEventPayload};
-use tokio::sync::{Mutex, watch};
+use tokio::sync::{Mutex, Notify, watch};
 use tracing::{info, warn};
 
 use crate::error::DaemonError;
+use crate::lockscreen::AuthBackoffGuard;
 use crate::settings_runtime::RuntimeControllers;
 use crate::state::DaemonState;
 
@@ -29,6 +31,9 @@ struct ServerContext {
     state: Arc<Mutex<DaemonState>>,
     controllers: Arc<Mutex<RuntimeControllers>>,
     compositor: Option<Arc<dyn CompositorBackend>>,
+    socket_path: PathBuf,
+    auth_backoff: Arc<Mutex<AuthBackoffGuard>>,
+    lockscreen_ready: Arc<Notify>,
     owner_uid: u32,
     live_reloads_enabled: bool,
 }
@@ -166,6 +171,9 @@ pub async fn run_server(
         state,
         controllers,
         compositor: compositor.clone(),
+        socket_path: config.socket_path.clone(),
+        auth_backoff: Arc::new(Mutex::new(AuthBackoffGuard::new())),
+        lockscreen_ready: Arc::new(Notify::new()),
         owner_uid: expected_uid,
         live_reloads_enabled,
     };

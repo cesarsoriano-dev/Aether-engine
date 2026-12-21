@@ -1,4 +1,5 @@
 mod compositor;
+mod lockscreen_state;
 mod overlays;
 mod productivity;
 mod system_settings;
@@ -28,6 +29,11 @@ use crate::settings_runtime::{
 };
 
 pub use theme_assets::resolve_theme_root;
+
+#[cfg(test)]
+pub(crate) fn default_state_for_tests() -> Result<ActiveState, DaemonError> {
+    default_active_state()
+}
 use theme_assets::{default_active_state, load_persisted_state, refresh_theme_metadata};
 
 pub const CLIENT_CHANNEL_CAPACITY: usize = 64;

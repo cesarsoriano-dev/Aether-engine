@@ -95,15 +95,6 @@ ShellRoot {
     }
 
     Loader {
-        id: lockscreenLoader
-        active: AetherBridge.sessionLocked
-        asynchronous: false
-        sourceComponent: AetherLockScreen {
-            onUnlocked: AetherBridge.finishSessionUnlock()
-        }
-    }
-
-    Loader {
         id: widgetGalleryLoader
         active: AetherBridge.widgetGalleryVisible
         asynchronous: true

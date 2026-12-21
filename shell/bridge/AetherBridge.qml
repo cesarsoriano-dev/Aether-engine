@@ -131,7 +131,8 @@ Singleton {
     property bool clipboardVisible: false
     property bool wallpaperPickerVisible: false
     property bool sessionOverlayVisible: false
-    property bool sessionLocked: false
+    property int failedAuthAttempts: 0
+    property double lastFailedAuthUnix: 0
     property bool screenshotSessionActive: false
     property int screenshotSessionId: 0
     property string screenshotImagePath: ""
@@ -426,14 +427,18 @@ Singleton {
         root.widgetGalleryVisible = false
         root.widgetEditModeActive = false
         if (!ipcSocket.connected) {
-            root.sessionLocked = true
             return
         }
         root.sendCommand({ type: "lock_session" })
     }
 
-    function finishSessionUnlock() {
-        root.sessionLocked = false
+    function requestDismissFailedAuthTelemetry() {
+        root.failedAuthAttempts = 0
+        root.lastFailedAuthUnix = 0
+        if (!ipcSocket.connected) {
+            return
+        }
+        root.sendCommand({ type: "dismiss_auth_failure_telemetry" })
     }
 
     function requestToggleSettingsHub() {
@@ -1571,7 +1576,14 @@ Singleton {
             root.sessionOverlayVisible = false
             root.widgetGalleryVisible = false
             root.widgetEditModeActive = false
-            root.sessionLocked = true
+        } else if (payload.type === "session_unlocked" || payload.type === "lock_auth_status") {
+            if (payload.auth_failures && typeof payload.auth_failures === "object") {
+                root.failedAuthAttempts = Math.max(0, Number(payload.auth_failures.count || 0))
+                root.lastFailedAuthUnix = Number(payload.auth_failures.last_failed_unix || 0)
+            }
+        } else if (payload.type === "auth_failure_telemetry_dismissed") {
+            root.failedAuthAttempts = 0
+            root.lastFailedAuthUnix = 0
         } else if (payload.type === "screenshot_session_opened") {
             root.screenshotSessionId = Number(payload.session_id || 0)
             root.screenshotImagePath = payload.image_path ? String(payload.image_path) : ""
@@ -1850,6 +1862,10 @@ Singleton {
         }
         if (state.unread_notifications !== undefined) {
             root.unreadNotifications = Math.max(0, Number(state.unread_notifications || 0))
+        }
+        if (state.auth_failures && typeof state.auth_failures === "object") {
+            root.failedAuthAttempts = Math.max(0, Number(state.auth_failures.count || 0))
+            root.lastFailedAuthUnix = Number(state.auth_failures.last_failed_unix || 0)
         }
         if (Array.isArray(state.favorite_apps)) {
             root.favoriteApps = state.favorite_apps

@@ -351,3 +351,12 @@ pub struct StoredNotification {
     #[serde(default)]
     pub read: ReadStatus,
 }
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct AuthFailureTelemetry {
+    #[serde(default)]
+    pub count: u32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub last_failed_unix: Option<u64>,
+}

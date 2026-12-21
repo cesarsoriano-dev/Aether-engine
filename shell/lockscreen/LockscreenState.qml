@@ -1,0 +1,413 @@
+pragma ComponentBehavior: Bound
+
+import QtQuick
+import Quickshell
+import Quickshell.Io
+import "../bridge/i18n/locales.js" as Locales
+
+Item {
+    id: lockState
+
+    signal authFailureRecorded(int count, int backoffMs)
+    signal authSuccessAcknowledged()
+
+    property string themeId: "evergreen"
+    property string themeMode: "dark"
+    property color primary: "#34d399"
+    property color secondary: "#38bdf8"
+    property color tertiary: "#a78bfa"
+    property int geometryRounding: 16
+    property var wallpapers: ({})
+    property string fallbackWallpaper: ""
+    property string resolvedPetAsset: ""
+    property string resolvedClockQuote: ""
+    property string clockFormat: "hour24"
+    property var weather: null
+    property int unreadNotifications: 0
+    property string keyboardLayout: "latam"
+    property var availableLayouts: ["latam", "es", "us", "de", "br", "fr"]
+    property string uiLanguage: "es-419"
+    property int effectiveMotionMs: 350
+    property string username: Quickshell.env("USER") || "linux"
+    property int failedAttempts: 0
+    property double lastFailedUnix: 0
+    property int backoffRemainingMs: 0
+    property int backoffTotalMs: 0
+    property bool capsLockOn: false
+    property bool numLockOn: false
+    property bool readySent: false
+
+    readonly property bool isLight: lockState.themeMode === "light"
+    readonly property bool isPixelArtTheme: {
+        const id = String(lockState.themeId || "").toLowerCase()
+        return id.startsWith("pixel-") || id === "gameboy-sage" || id === "cyber-bit"
+    }
+    readonly property color surfaceBase: lockState.isLight ? "#f4f6fa" : "#0b0f14"
+    readonly property color glassTop: lockState.isLight
+        ? Qt.rgba(0.98, 0.99, 1.0, 0.80)
+        : Qt.rgba(0.08, 0.11, 0.15, 0.72)
+    readonly property color glassBottom: lockState.isLight
+        ? Qt.rgba(0.93, 0.95, 0.98, 0.86)
+        : Qt.rgba(0.05, 0.07, 0.10, 0.82)
+    readonly property color pillBg: lockState.isLight
+        ? Qt.rgba(0.98, 0.99, 1.0, 0.72)
+        : Qt.rgba(0.07, 0.10, 0.14, 0.64)
+    readonly property color glassBorder: lockState.isLight
+        ? Qt.rgba(0.10, 0.14, 0.20, 0.14)
+        : Qt.rgba(1.0, 1.0, 1.0, 0.14)
+    readonly property color specularTop: lockState.isLight
+        ? Qt.rgba(1.0, 1.0, 1.0, 0.75)
+        : Qt.rgba(1.0, 1.0, 1.0, 0.18)
+    readonly property color surfaceText: lockState.isLight ? "#0f172a" : "#f1f5f9"
+    readonly property color mutedText: lockState.isLight ? "#475569" : "#94a3b8"
+    readonly property color scrimCenter: lockState.isLight
+        ? Qt.rgba(0.96, 0.97, 0.99, 0.28)
+        : Qt.rgba(0.02, 0.04, 0.07, 0.34)
+    readonly property color scrimOuter: lockState.isLight
+        ? Qt.rgba(0.88, 0.91, 0.95, 0.62)
+        : Qt.rgba(0.01, 0.02, 0.04, 0.74)
+    readonly property color dangerColor: lockState.isLight ? "#dc2626" : "#f87171"
+    readonly property color warningColor: lockState.isLight ? "#d97706" : "#fbbf24"
+    readonly property color inputFill: lockState.isLight
+        ? Qt.rgba(0.06, 0.09, 0.14, 0.06)
+        : Qt.rgba(1.0, 1.0, 1.0, 0.07)
+    readonly property bool inBackoff: lockState.backoffRemainingMs > 0
+    readonly property real backoffProgress: lockState.backoffTotalMs > 0
+        ? Math.max(0.0, Math.min(1.0, lockState.backoffRemainingMs / lockState.backoffTotalMs))
+        : 0.0
+
+    readonly property string runtimeDir: Quickshell.env("XDG_RUNTIME_DIR") || ""
+    readonly property string socketPath: {
+        const override = Quickshell.env("AETHER_SOCKET") || ""
+        if (override.length > 0) {
+            return override
+        }
+        return lockState.runtimeDir.length > 0 ? (lockState.runtimeDir + "/aether/aether.sock") : ""
+    }
+    readonly property string stateFilePath: {
+        const override = Quickshell.env("AETHER_LOCKSCREEN_STATE") || ""
+        if (override.length > 0) {
+            return override
+        }
+        return lockState.runtimeDir.length > 0 ? (lockState.runtimeDir + "/aether/lockscreen_state.json") : ""
+    }
+
+    function toFileUrl(rawPath) {
+        const s = String(rawPath || "").trim()
+        if (s.length === 0) {
+            return ""
+        }
+        if (s.startsWith("file://") || s.startsWith("qrc:/")) {
+            return s
+        }
+        return "file://" + s
+    }
+
+    function wallpaperUrlForMonitor(monitorName) {
+        const map = lockState.wallpapers
+        if (map && monitorName && monitorName.length > 0 && map[monitorName]) {
+            return lockState.toFileUrl(map[monitorName])
+        }
+        return lockState.toFileUrl(lockState.fallbackWallpaper)
+    }
+
+    function t(key) {
+        return Locales.translate(lockState.uiLanguage, key)
+    }
+
+    function formatDateLong(dateObj) {
+        return Locales.formatDateLong(lockState.uiLanguage, dateObj)
+    }
+
+    function greetingForHour(hour) {
+        const lang = lockState.uiLanguage
+        const isMorning = hour >= 5 && hour < 12
+        const isAfternoon = hour >= 12 && hour < 19
+        if (lang === "en") return isMorning ? "Good morning" : (isAfternoon ? "Good afternoon" : "Good evening")
+        if (lang === "de") return isMorning ? "Guten Morgen" : (isAfternoon ? "Guten Tag" : "Guten Abend")
+        if (lang === "pt") return isMorning ? "Bom dia" : (isAfternoon ? "Boa tarde" : "Boa noite")
+        if (lang === "fr") return isMorning ? "Bonjour" : (isAfternoon ? "Bon après-midi" : "Bonsoir")
+        if (lang === "it") return isMorning ? "Buongiorno" : (isAfternoon ? "Buon pomeriggio" : "Buonasera")
+        if (lang === "qu") return isMorning ? "Allin p'unchay" : (isAfternoon ? "Allin ch'isi" : "Allin tuta")
+        return isMorning ? "Buenos días" : (isAfternoon ? "Buenas tardes" : "Buenas noches")
+    }
+
+    function unreadNotificationsLabel(count) {
+        const n = Math.max(0, Number(count || 0))
+        const lang = lockState.uiLanguage
+        if (lang === "en") return n === 1 ? "1 new notification" : (n + " new notifications")
+        if (lang === "de") return n === 1 ? "1 neue Benachrichtigung" : (n + " neue Benachrichtigungen")
+        if (lang === "pt") return n === 1 ? "1 nova notificação" : (n + " novas notificações")
+        if (lang === "fr") return n === 1 ? "1 nouvelle notification" : (n + " nouvelles notifications")
+        if (lang === "it") return n === 1 ? "1 nuova notifica" : (n + " nuove notifiche")
+        if (lang === "qu") return n + " musuq willakuykuna"
+        return n === 1 ? "1 notificación nueva" : (n + " notificaciones nuevas")
+    }
+
+    function failedAttemptsLabel(count) {
+        const n = Math.max(0, Number(count || 0))
+        const lang = lockState.uiLanguage
+        if (lang === "en") return n === 1 ? "1 failed attempt" : (n + " failed attempts")
+        if (lang === "de") return n === 1 ? "1 Fehlversuch" : (n + " Fehlversuche")
+        if (lang === "pt") return n === 1 ? "1 tentativa falha" : (n + " tentativas falhas")
+        if (lang === "fr") return n === 1 ? "1 échec" : (n + " échecs")
+        if (lang === "it") return n === 1 ? "1 tentativo fallito" : (n + " tentativi falliti")
+        if (lang === "qu") return n + " pantasqa yaykuy"
+        return n === 1 ? "1 intento fallido" : (n + " intentos fallidos")
+    }
+
+    function passwordPlaceholder() {
+        const lang = lockState.uiLanguage
+        if (lang === "en") return "Enter password"
+        if (lang === "de") return "Passwort eingeben"
+        if (lang === "pt") return "Digite a senha"
+        if (lang === "fr") return "Mot de passe"
+        if (lang === "it") return "Inserisci password"
+        if (lang === "qu") return "Yaykuna simi"
+        return "Contraseña"
+    }
+
+    function authFailedMessage() {
+        const lang = lockState.uiLanguage
+        if (lang === "en") return "Incorrect password"
+        if (lang === "de") return "Falsches Passwort"
+        if (lang === "pt") return "Senha incorreta"
+        if (lang === "fr") return "Mot de passe incorrect"
+        if (lang === "it") return "Password errata"
+        if (lang === "qu") return "Mana allin yaykuna simi"
+        return "Contraseña incorrecta"
+    }
+
+    function backoffMessage(secs) {
+        const lang = lockState.uiLanguage
+        if (lang === "en") return "Try again in " + secs + "s"
+        if (lang === "de") return "Warten: " + secs + "s"
+        if (lang === "pt") return "Aguarde " + secs + "s"
+        if (lang === "fr") return "Patientez " + secs + "s"
+        if (lang === "it") return "Attendi " + secs + "s"
+        if (lang === "qu") return "Suyay " + secs + "s"
+        return "Reintenta en " + secs + "s"
+    }
+
+    function powerLabel(verb) {
+        const lang = lockState.uiLanguage
+        if (verb === "suspend") {
+            if (lang === "en") return "Sleep"
+            if (lang === "de") return "Ruhe"
+            if (lang === "fr") return "Veille"
+            if (lang === "it") return "Sospendi"
+            if (lang === "qu") return "Puñuy"
+            return "Suspender"
+        }
+        if (verb === "reboot") {
+            if (lang === "en") return "Reboot"
+            if (lang === "de") return "Neustart"
+            if (lang === "fr") return "Redémarrer"
+            if (lang === "it") return "Riavvia"
+            if (lang === "qu") return "Qallarichiy"
+            return "Reiniciar"
+        }
+        if (lang === "en") return "Power"
+        if (lang === "de") return "Aus"
+        if (lang === "pt") return "Desligar"
+        if (lang === "fr") return "Éteindre"
+        if (lang === "it") return "Spegni"
+        if (lang === "qu") return "Wañuchiy"
+        return "Apagar"
+    }
+
+    function applyPublicPayload(p) {
+        if (!p || typeof p !== "object") {
+            return
+        }
+        if (p.theme_id) lockState.themeId = String(p.theme_id)
+        if (p.mode) lockState.themeMode = String(p.mode)
+        if (p.primary) lockState.primary = String(p.primary)
+        if (p.secondary) lockState.secondary = String(p.secondary)
+        if (p.tertiary) lockState.tertiary = String(p.tertiary)
+        if (p.geometry_rounding !== undefined) lockState.geometryRounding = Number(p.geometry_rounding)
+        if (p.wallpapers && typeof p.wallpapers === "object") lockState.wallpapers = p.wallpapers
+        if (p.fallback_wallpaper !== undefined) lockState.fallbackWallpaper = String(p.fallback_wallpaper || "")
+        if (p.resolved_pet_asset !== undefined) lockState.resolvedPetAsset = String(p.resolved_pet_asset || "")
+        if (p.resolved_clock_quote !== undefined) lockState.resolvedClockQuote = String(p.resolved_clock_quote || "")
+        if (p.clock_format) lockState.clockFormat = String(p.clock_format)
+        if (p.weather !== undefined) lockState.weather = p.weather
+        if (p.unread_notifications !== undefined) lockState.unreadNotifications = Math.max(0, Number(p.unread_notifications || 0))
+        if (p.keyboard_layout) lockState.keyboardLayout = String(p.keyboard_layout)
+        if (Array.isArray(p.available_layouts) && p.available_layouts.length > 0) {
+            lockState.availableLayouts = p.available_layouts
+        }
+        if (p.ui_language) lockState.uiLanguage = String(p.ui_language)
+        if (p.effective_motion_ms !== undefined) lockState.effectiveMotionMs = Math.max(0, Number(p.effective_motion_ms || 0))
+        if (p.username && String(p.username).length > 0) lockState.username = String(p.username)
+        if (p.auth_failures && typeof p.auth_failures === "object") {
+            lockState.failedAttempts = Math.max(0, Number(p.auth_failures.count || 0))
+            lockState.lastFailedUnix = Number(p.auth_failures.last_failed_unix || 0)
+        }
+        if (p.backoff_remaining_ms !== undefined) {
+            const ms = Math.max(0, Number(p.backoff_remaining_ms || 0))
+            lockState.backoffRemainingMs = ms
+            lockState.backoffTotalMs = ms > 0 ? Math.max(lockState.backoffTotalMs, ms) : 0
+        }
+    }
+
+    function sendCommand(cmd) {
+        if (!ipcSocket.connected) {
+            return false
+        }
+        const frame = JSON.stringify({ protocol_version: 1, command: cmd }) + "\n"
+        ipcSocket.write(frame)
+        ipcSocket.flush()
+        return true
+    }
+
+    function notifyReady() {
+        if (!lockState.readySent && lockState.sendCommand({ type: "lockscreen_ready" })) {
+            lockState.readySent = true
+        }
+    }
+
+    function recordAuthFailure() {
+        if (!lockState.sendCommand({ type: "record_lock_auth_failure" })) {
+            lockState.failedAttempts += 1
+            const schedule = [0, 0, 2000, 5000, 10000, 30000]
+            const idx = Math.min(schedule.length - 1, Math.max(0, lockState.failedAttempts - 1))
+            const ms = schedule[idx]
+            lockState.backoffRemainingMs = ms
+            lockState.backoffTotalMs = ms
+            lockState.authFailureRecorded(lockState.failedAttempts, ms)
+        }
+    }
+
+    function recordAuthSuccess() {
+        lockState.backoffRemainingMs = 0
+        lockState.backoffTotalMs = 0
+        lockState.sendCommand({ type: "record_lock_auth_success" })
+    }
+
+    function cycleKeyboardLayout() {
+        const list = lockState.availableLayouts
+        if (!Array.isArray(list) || list.length < 2) {
+            return
+        }
+        let idx = 0
+        for (let i = 0; i < list.length; i++) {
+            if (String(list[i]) === lockState.keyboardLayout) {
+                idx = i
+                break
+            }
+        }
+        const nextLayout = String(list[(idx + 1) % list.length])
+        lockState.keyboardLayout = nextLayout
+        lockState.sendCommand({ type: "set_keyboard_layout", layout: nextLayout })
+    }
+
+    function refreshLockIndicators() {
+        if (!ledProbeProc.running) {
+            ledProbeProc.running = true
+        }
+    }
+
+    function handleIncomingFrame(line) {
+        const trimmed = String(line || "").trim()
+        if (trimmed.length === 0) {
+            return
+        }
+        try {
+            const msg = JSON.parse(trimmed)
+            const payload = msg && msg.payload ? msg.payload : null
+            if (!payload) {
+                return
+            }
+            if (payload.type === "lockscreen_snapshot" && payload.payload) {
+                lockState.applyPublicPayload(payload.payload)
+            } else if (payload.type === "lock_auth_status") {
+                const count = payload.auth_failures ? Number(payload.auth_failures.count || 0) : lockState.failedAttempts
+                const ms = Math.max(0, Number(payload.backoff_remaining_ms || 0))
+                lockState.failedAttempts = count
+                lockState.lastFailedUnix = payload.auth_failures ? Number(payload.auth_failures.last_failed_unix || 0) : 0
+                lockState.backoffRemainingMs = ms
+                lockState.backoffTotalMs = ms
+                lockState.authFailureRecorded(count, ms)
+            } else if (payload.type === "keyboard_layout_changed" && payload.layout) {
+                lockState.keyboardLayout = String(payload.layout)
+            } else if (payload.type === "weather_updated" && payload.weather) {
+                lockState.weather = payload.weather
+            } else if (payload.type === "notification_history_updated") {
+                lockState.unreadNotifications = Math.max(0, Number(payload.unread_count || 0))
+            } else if (payload.type === "session_unlocked") {
+                lockState.authSuccessAcknowledged()
+            }
+        } catch (err) {
+        }
+    }
+
+    FileView {
+        id: stateFileView
+        path: lockState.stateFilePath
+        blockLoading: true
+        onLoaded: {
+            try {
+                const parsed = JSON.parse(stateFileView.text())
+                lockState.applyPublicPayload(parsed)
+            } catch (err) {
+            }
+        }
+    }
+
+    Socket {
+        id: ipcSocket
+        path: lockState.socketPath
+        connected: lockState.socketPath.length > 0
+
+        onConnectedChanged: {
+            if (ipcSocket.connected) {
+                lockState.notifyReady()
+                lockState.sendCommand({ type: "get_lockscreen_snapshot" })
+            }
+        }
+
+        parser: SplitParser {
+            onRead: function (data) {
+                lockState.handleIncomingFrame(data)
+            }
+        }
+    }
+
+    Process {
+        id: ledProbeProc
+        running: false
+        command: [
+            "sh",
+            "-c",
+            "c=0; n=0; for f in /sys/class/leds/*::capslock/brightness; do [ -r \"$f\" ] && [ \"$(cat \"$f\")\" = \"1\" ] && c=1; done; for f in /sys/class/leds/*::numlock/brightness; do [ -r \"$f\" ] && [ \"$(cat \"$f\")\" = \"1\" ] && n=1; done; printf '%s %s\\n' \"$c\" \"$n\""
+        ]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const parts = text.trim().split(/\s+/)
+                if (parts.length >= 2) {
+                    lockState.capsLockOn = parts[0] === "1"
+                    lockState.numLockOn = parts[1] === "1"
+                }
+            }
+        }
+    }
+
+    Timer {
+        id: backoffTicker
+        interval: 100
+        repeat: true
+        running: lockState.backoffRemainingMs > 0
+        onTriggered: {
+            const next = Math.max(0, lockState.backoffRemainingMs - 100)
+            lockState.backoffRemainingMs = next
+            if (next === 0) {
+                lockState.backoffTotalMs = 0
+            }
+        }
+    }
+
+    Component.onCompleted: {
+        lockState.refreshLockIndicators()
+    }
+}
