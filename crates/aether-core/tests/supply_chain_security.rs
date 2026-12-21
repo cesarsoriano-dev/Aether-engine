@@ -1,10 +1,13 @@
 use std::fs;
 use std::io::Cursor;
+use std::os::unix::fs::symlink;
 
 use aether_core::{
-    CoreError, XdgPaths, build_verified_theme_bundle, create_state_snapshot,
-    install_verified_theme_package, parse_aether_install_uri, restore_state_snapshot, sha256_hex,
-    verify_and_unpack_theme_archive, verify_and_unpack_with_limits, write_atomic,
+    CoreError, Ed25519SecretSeed, SignaturePolicy, XdgPaths, audit_theme_directory,
+    build_verified_theme_bundle, create_state_snapshot, install_verified_theme_package,
+    parse_aether_install_uri, resolve_trusted_public_key, restore_state_snapshot, sha256_hex,
+    sign_file_detached, verify_and_unpack_signed_theme_archive, verify_and_unpack_theme_archive,
+    verify_and_unpack_with_limits, verify_signed_registry_bytes, write_atomic,
 };
 use aether_protocol::ThemeManifest;
 use tempfile::tempdir;
@@ -165,5 +168,209 @@ fn rollback_snapshot_restores_previous_generated_state() -> Result<(), CoreError
         source,
     })?;
     assert_eq!(restored, r#"{"state_revision":10}"#);
+    Ok(())
+}
+
+#[test]
+fn verifies_ed25519_signed_theme_archive_in_hex_and_base64() -> Result<(), CoreError> {
+    let seed = Ed25519SecretSeed::generate_from_os_random()?;
+    let pubkey = seed.public_key();
+    let manifest = ThemeManifest::from_json_str(VALID_MANIFEST_JSON)?;
+    let bundle = build_verified_theme_bundle(&manifest, &[])?;
+    let sig = seed.sign_bytes(&bundle.archive_bytes);
+
+    let unpacked_hex = verify_and_unpack_signed_theme_archive(
+        &bundle.archive_bytes,
+        &bundle.sha256_hex,
+        SignaturePolicy::RequireValid {
+            public_key: &pubkey,
+            signature_text: &sig.to_hex(),
+        },
+    )?;
+    assert_eq!(unpacked_hex.manifest.id.as_str(), "evergreen");
+
+    let unpacked_b64 = verify_and_unpack_signed_theme_archive(
+        &bundle.archive_bytes,
+        &bundle.sha256_hex,
+        SignaturePolicy::RequireValid {
+            public_key: &pubkey,
+            signature_text: &sig.to_base64(),
+        },
+    )?;
+    assert_eq!(unpacked_b64.manifest.id.as_str(), "evergreen");
+    Ok(())
+}
+
+#[test]
+fn verifies_ed25519_signed_registry_and_rejects_one_byte_tamper() -> Result<(), CoreError> {
+    let seed = Ed25519SecretSeed::generate_from_os_random()?;
+    let pubkey = seed.public_key();
+    let mut registry = br#"{"schema_version":2,"themes":[{"id":"evergreen"}]}"#.to_vec();
+    let sig = seed.sign_bytes(&registry);
+
+    verify_signed_registry_bytes(&registry, &sig.to_sig_file_text(), &pubkey)?;
+
+    registry[0] ^= 0x01;
+    let tampered = verify_signed_registry_bytes(&registry, &sig.to_sig_file_text(), &pubkey);
+    assert!(matches!(
+        tampered,
+        Err(CoreError::SignatureVerificationFailed(_))
+    ));
+    Ok(())
+}
+
+#[test]
+fn rejects_one_byte_tampered_archive_before_decompression() -> Result<(), CoreError> {
+    let seed = Ed25519SecretSeed::generate_from_os_random()?;
+    let pubkey = seed.public_key();
+    let manifest = ThemeManifest::from_json_str(VALID_MANIFEST_JSON)?;
+    let bundle = build_verified_theme_bundle(&manifest, &[])?;
+    let sig = seed.sign_bytes(&bundle.archive_bytes);
+
+    let mut tampered = bundle.archive_bytes.clone();
+    let last_idx = tampered.len().saturating_sub(1);
+    tampered[last_idx] ^= 0x01;
+    let recomputed_sha = sha256_hex(&tampered);
+
+    let result = verify_and_unpack_signed_theme_archive(
+        &tampered,
+        &recomputed_sha,
+        SignaturePolicy::RequireValid {
+            public_key: &pubkey,
+            signature_text: &sig.to_hex(),
+        },
+    );
+    assert!(matches!(
+        result,
+        Err(CoreError::SignatureVerificationFailed(_))
+    ));
+    Ok(())
+}
+
+#[test]
+fn rejects_signature_from_untrusted_key_and_malformed_signatures() -> Result<(), CoreError> {
+    let trusted_seed = Ed25519SecretSeed::generate_from_os_random()?;
+    let rogue_seed = Ed25519SecretSeed::generate_from_os_random()?;
+    let trusted_pub = trusted_seed.public_key();
+
+    let manifest = ThemeManifest::from_json_str(VALID_MANIFEST_JSON)?;
+    let bundle = build_verified_theme_bundle(&manifest, &[])?;
+    let rogue_sig = rogue_seed.sign_bytes(&bundle.archive_bytes);
+
+    let wrong_key = verify_and_unpack_signed_theme_archive(
+        &bundle.archive_bytes,
+        &bundle.sha256_hex,
+        SignaturePolicy::RequireValid {
+            public_key: &trusted_pub,
+            signature_text: &rogue_sig.to_hex(),
+        },
+    );
+    assert!(matches!(
+        wrong_key,
+        Err(CoreError::SignatureVerificationFailed(_))
+    ));
+
+    let empty_sig = verify_and_unpack_signed_theme_archive(
+        &bundle.archive_bytes,
+        &bundle.sha256_hex,
+        SignaturePolicy::RequireValid {
+            public_key: &trusted_pub,
+            signature_text: "   \n",
+        },
+    );
+    assert!(matches!(empty_sig, Err(CoreError::MissingSignature(_))));
+
+    let truncated_sig = verify_and_unpack_signed_theme_archive(
+        &bundle.archive_bytes,
+        &bundle.sha256_hex,
+        SignaturePolicy::RequireValid {
+            public_key: &trusted_pub,
+            signature_text: "deadbeef",
+        },
+    );
+    assert!(matches!(
+        truncated_sig,
+        Err(CoreError::InvalidSignatureFormat(_))
+    ));
+    Ok(())
+}
+
+#[test]
+fn fails_closed_when_no_trusted_public_key_is_configured() {
+    if std::env::var(aether_core::DEV_PUBLIC_KEY_ENV).is_err() {
+        let resolved = resolve_trusted_public_key(None);
+        assert!(matches!(
+            resolved,
+            Err(CoreError::NoTrustedPublicKeyConfigured)
+        ));
+    }
+}
+
+#[test]
+fn signs_file_detached_with_ephemeral_0600_key_and_redacted_debug() -> Result<(), CoreError> {
+    let dir = tempdir().map_err(|source| CoreError::Io {
+        path: std::path::PathBuf::from("tempdir"),
+        source,
+    })?;
+    let seed = Ed25519SecretSeed::generate_from_os_random()?;
+    assert!(format!("{seed:?}").contains("REDACTED"));
+
+    let key_path = dir.path().join("ephemeral.key");
+    seed.write_secret_file_0600(&key_path)?;
+    let reloaded = Ed25519SecretSeed::read_from_file(&key_path)?;
+    assert_eq!(seed.public_key(), reloaded.public_key());
+
+    let registry_path = dir.path().join("registry.json");
+    let sig_path = dir.path().join("registry.json.sig");
+    write_atomic(&registry_path, br#"{"themes":[]}"#)?;
+    sign_file_detached(&registry_path, &sig_path, &reloaded)?;
+
+    let registry_bytes = fs::read(&registry_path).map_err(|source| CoreError::Io {
+        path: registry_path,
+        source,
+    })?;
+    let sig_text = fs::read_to_string(&sig_path).map_err(|source| CoreError::Io {
+        path: sig_path,
+        source,
+    })?;
+    verify_signed_registry_bytes(&registry_bytes, &sig_text, &reloaded.public_key())?;
+    Ok(())
+}
+
+#[test]
+fn audit_theme_directory_enforces_apca_symlinks_and_file_quotas() -> Result<(), CoreError> {
+    let dir = tempdir().map_err(|source| CoreError::Io {
+        path: std::path::PathBuf::from("tempdir"),
+        source,
+    })?;
+    let theme_dir = dir.path().join("evergreen");
+    write_atomic(
+        &theme_dir.join("manifest.json"),
+        VALID_MANIFEST_JSON.as_bytes(),
+    )?;
+    write_atomic(&theme_dir.join("wallpapers/lluvia.jpg"), b"cover")?;
+
+    let report = audit_theme_directory(&theme_dir)?;
+    assert_eq!(report.theme_id, "evergreen");
+    assert!(report.passes_apca);
+    assert_eq!(report.file_count, 2);
+
+    let evil_link = theme_dir.join("evil-link");
+    symlink("/etc/hosts", &evil_link).map_err(|source| CoreError::Io {
+        path: evil_link.clone(),
+        source,
+    })?;
+    let symlink_audit = audit_theme_directory(&theme_dir);
+    assert!(matches!(symlink_audit, Err(CoreError::ThemeAuditFailed(_))));
+    let _ = fs::remove_file(&evil_link);
+
+    for idx in 0..55 {
+        write_atomic(
+            &theme_dir.join(format!("wallpapers/extra_{idx:02}.txt")),
+            b"x",
+        )?;
+    }
+    let quota_audit = audit_theme_directory(&theme_dir);
+    assert!(matches!(quota_audit, Err(CoreError::ThemeAuditFailed(_))));
     Ok(())
 }

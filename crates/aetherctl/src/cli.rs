@@ -426,13 +426,16 @@ pub enum ThemeCommand {
         #[arg(long, default_value = "themes")]
         output: PathBuf,
     },
-    /// Compile auditable `.frag` shaders to `.qsb` and export `.aether.tar.zst` + `.sha256`.
+    /// Compile shaders and dual cursors, enforce quotas, and export `.aether.tar.zst` + `.sha256` (+ optional `.sig`).
     Build {
         theme_dir: PathBuf,
         #[arg(long)]
         output: Option<PathBuf>,
+        /// Optional path to an Ed25519 private key seed file for detached `.sig` signing.
+        #[arg(long)]
+        sign_key: Option<PathBuf>,
     },
-    /// Verify SHA-256 + anti Zip-Slip/Zip-Bomb quotas and install a theme archive.
+    /// Verify Ed25519 signature (fail-closed), SHA-256, and anti Zip-Slip/Zip-Bomb quotas before installing a theme archive.
     Install {
         source: String,
         #[arg(long)]
@@ -441,7 +444,58 @@ pub enum ThemeCommand {
         target_dir: PathBuf,
         #[arg(long)]
         confirm_install: bool,
+        /// Optional path to detached `.sig` file (defaults to `<source>.sig`).
+        #[arg(long)]
+        signature: Option<PathBuf>,
+        /// Optional trusted Ed25519 public key (hex or base64).
+        #[arg(long)]
+        pubkey: Option<String>,
+        /// Optional path to trusted Ed25519 public key file.
+        #[arg(long)]
+        pubkey_file: Option<PathBuf>,
+        /// Explicit opt-in for local development without Ed25519 signature verification.
+        #[arg(long)]
+        allow_unsigned: bool,
     },
+    /// Generate an Ed25519 signing keypair (`0600` private seed + public key file).
+    Keygen {
+        /// Output path for the `0600` Ed25519 private seed (never commit to Git).
+        #[arg(long)]
+        secret_out: PathBuf,
+        /// Output path for the Ed25519 public key (hex).
+        #[arg(long)]
+        public_out: PathBuf,
+    },
+    /// Sign a `registry.json` or `.aether.tar.zst` artifact with an Ed25519 private seed.
+    Sign {
+        /// File to sign (`registry.json` or `*.aether.tar.zst`).
+        file: PathBuf,
+        /// Path to the Ed25519 private key seed file (or set `AETHER_SIGNING_KEY`).
+        #[arg(long)]
+        key: Option<PathBuf>,
+        /// Optional output path for the detached `.sig` file (defaults to `<file>.sig`).
+        #[arg(long)]
+        output: Option<PathBuf>,
+    },
+    /// Verify an Ed25519 detached signature over `registry.json` or a `.aether.tar.zst` bundle.
+    Verify {
+        /// File to verify (`registry.json` or `*.aether.tar.zst`).
+        file: PathBuf,
+        /// Optional path to detached `.sig` file (defaults to `<file>.sig`).
+        #[arg(long)]
+        signature: Option<PathBuf>,
+        /// Optional trusted Ed25519 public key (hex or base64).
+        #[arg(long)]
+        pubkey: Option<String>,
+        /// Optional path to trusted Ed25519 public key file.
+        #[arg(long)]
+        pubkey_file: Option<PathBuf>,
+        /// Optional expected SHA-256 hex digest when verifying `.aether.tar.zst` (defaults to `<file>.sha256`).
+        #[arg(long)]
+        sha256: Option<String>,
+    },
+    /// Audit a theme directory (Schema v2, <=50 MiB, <=50 files, 0 symlinks, APCA contrast, shaders).
+    Audit { theme_dir: PathBuf },
 }
 
 #[derive(Debug, Subcommand)]

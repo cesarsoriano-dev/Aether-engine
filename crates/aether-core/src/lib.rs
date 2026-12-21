@@ -9,6 +9,7 @@ pub mod monitors;
 pub mod rollback;
 pub mod rules;
 pub mod screenshot_editor;
+pub mod signing;
 pub mod sound;
 pub mod storage;
 pub mod studio;
@@ -65,6 +66,12 @@ pub use rules::{
 pub use screenshot_editor::{
     decode_png_rgba, encode_png_rgba, read_png_dimensions, render_annotated_crop,
 };
+pub use signing::{
+    DEV_PUBLIC_KEY_ENV, Ed25519DetachedSignature, Ed25519SecretSeed,
+    OFFICIAL_ED25519_PUBLIC_KEY_HEX, SIGNING_KEY_ENV, SignaturePolicy, TrustedPublicKey,
+    resolve_trusted_public_key, sign_file_detached, verify_detached_signature,
+    verify_signed_registry_bytes,
+};
 pub use sound::{
     SoundPlaybackDecision, ensure_cached_sound_file, evaluate_sound_playback, synthesize_wav_bytes,
 };
@@ -75,9 +82,11 @@ pub use studio::{
     sha256_hex, write_verified_theme_bundle,
 };
 pub use supply_chain::{
-    MAX_ARCHIVE_FILE_COUNT, MAX_ARCHIVE_UNCOMPRESSED_BYTES, VerifiedArchiveFile,
-    VerifiedThemePackage, install_verified_theme_package, parse_aether_install_uri,
-    verify_and_unpack_theme_archive, verify_and_unpack_with_limits, verify_sha256_digest,
+    MAX_ARCHIVE_FILE_COUNT, MAX_ARCHIVE_UNCOMPRESSED_BYTES, ThemeAuditReport, VerifiedArchiveFile,
+    VerifiedThemePackage, audit_theme_directory, install_verified_theme_package,
+    parse_aether_install_uri, verify_and_unpack_signed_theme_archive,
+    verify_and_unpack_signed_with_limits, verify_and_unpack_theme_archive,
+    verify_and_unpack_with_limits, verify_sha256_digest,
 };
 pub use telemetry::{
     CpuCounters, MemoryUsage, NetCounters, SystemMetricsCollector, compute_cpu_percent,

@@ -40,6 +40,29 @@ pub enum CoreError {
     #[error("blocked unsafe theme archive: {0}")]
     UnsafeThemeArchive(String),
 
+    #[error("invalid Ed25519 public key: {0}")]
+    InvalidPublicKey(String),
+
+    #[error("invalid Ed25519 private key: {0}")]
+    InvalidPrivateKey(String),
+
+    #[error("invalid Ed25519 signature format: {0}")]
+    InvalidSignatureFormat(String),
+
+    #[error("missing Ed25519 signature: {0}")]
+    MissingSignature(String),
+
+    #[error("Ed25519 signature verification failed: {0}")]
+    SignatureVerificationFailed(String),
+
+    #[error(
+        "no trusted Ed25519 public key configured (provide --pubkey/--pubkey-file, set AETHER_DEV_PUBLIC_KEY, or pass --allow-unsigned in dev mode)"
+    )]
+    NoTrustedPublicKeyConfigured,
+
+    #[error("theme audit failed: {0}")]
+    ThemeAuditFailed(String),
+
     #[error("cannot resolve XDG directory: missing {0}")]
     MissingXdgDirectory(&'static str),
 

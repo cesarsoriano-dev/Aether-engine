@@ -1,6 +1,7 @@
 use std::env;
 use std::fs::{self, File, OpenOptions};
 use std::io::Write;
+use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
@@ -77,6 +78,14 @@ impl XdgPaths {
 }
 
 pub fn write_atomic(target: &Path, bytes: &[u8]) -> Result<(), CoreError> {
+    write_atomic_inner(target, bytes, None)
+}
+
+pub fn write_atomic_with_mode(target: &Path, bytes: &[u8], mode: u32) -> Result<(), CoreError> {
+    write_atomic_inner(target, bytes, Some(mode))
+}
+
+fn write_atomic_inner(target: &Path, bytes: &[u8], mode: Option<u32>) -> Result<(), CoreError> {
     let parent = target.parent().unwrap_or_else(|| Path::new("."));
     fs::create_dir_all(parent).map_err(|source| CoreError::Io {
         path: parent.to_path_buf(),
@@ -84,7 +93,7 @@ pub fn write_atomic(target: &Path, bytes: &[u8]) -> Result<(), CoreError> {
     })?;
 
     let tmp_path = build_sibling_temp_path(parent, target);
-    let write_result = write_and_sync_temp_file(&tmp_path, bytes);
+    let write_result = write_and_sync_temp_file(&tmp_path, bytes, mode);
     if let Err(err) = write_result {
         let _ = fs::remove_file(&tmp_path);
         return Err(err);
@@ -125,15 +134,27 @@ fn build_sibling_temp_path(parent: &Path, target: &Path) -> PathBuf {
     parent.join(format!(".{base_name}.tmp.{pid}.{seq}"))
 }
 
-fn write_and_sync_temp_file(tmp_path: &Path, bytes: &[u8]) -> Result<(), CoreError> {
-    let mut file = OpenOptions::new()
-        .write(true)
-        .create_new(true)
-        .open(tmp_path)
-        .map_err(|source| CoreError::Io {
-            path: tmp_path.to_path_buf(),
-            source,
-        })?;
+fn write_and_sync_temp_file(
+    tmp_path: &Path,
+    bytes: &[u8],
+    mode: Option<u32>,
+) -> Result<(), CoreError> {
+    let mut options = OpenOptions::new();
+    options.write(true).create_new(true);
+    if let Some(bits) = mode {
+        options.mode(bits);
+    }
+    let mut file = options.open(tmp_path).map_err(|source| CoreError::Io {
+        path: tmp_path.to_path_buf(),
+        source,
+    })?;
+    if let Some(bits) = mode {
+        file.set_permissions(fs::Permissions::from_mode(bits))
+            .map_err(|source| CoreError::Io {
+                path: tmp_path.to_path_buf(),
+                source,
+            })?;
+    }
 
     file.write_all(bytes).map_err(|source| CoreError::Io {
         path: tmp_path.to_path_buf(),

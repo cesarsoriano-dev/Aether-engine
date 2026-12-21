@@ -9,6 +9,7 @@ use sha2::{Digest, Sha256};
 use crate::color::{ApcaContrast, OklchColor, RgbColor, derive_palette_from_seed};
 use crate::error::CoreError;
 use crate::storage::write_atomic;
+use crate::supply_chain::{MAX_ARCHIVE_FILE_COUNT, MAX_ARCHIVE_UNCOMPRESSED_BYTES};
 
 pub const COMPOSITOR_GEOMETRY_MIN_INTERVAL: Duration = Duration::from_millis(33);
 
@@ -125,6 +126,28 @@ pub fn build_verified_theme_bundle(
     manifest.validate()?;
     let manifest_bytes =
         serde_json::to_vec_pretty(manifest).map_err(aether_protocol::ProtocolError::from)?;
+
+    let total_files = extra_entries.len().saturating_add(1);
+    if total_files > MAX_ARCHIVE_FILE_COUNT {
+        return Err(CoreError::UnsafeThemeArchive(format!(
+            "bundle file count {total_files} exceeds limit of {MAX_ARCHIVE_FILE_COUNT}"
+        )));
+    }
+    let mut total_bytes = manifest_bytes.len() as u64;
+    for entry in extra_entries {
+        let _ = aether_protocol::SafeRelativePath::new(&entry.relative_path).map_err(|err| {
+            CoreError::UnsafeThemeArchive(format!(
+                "unsafe bundle path '{}': {err}",
+                entry.relative_path
+            ))
+        })?;
+        total_bytes = total_bytes.saturating_add(entry.bytes.len() as u64);
+        if total_bytes > MAX_ARCHIVE_UNCOMPRESSED_BYTES {
+            return Err(CoreError::UnsafeThemeArchive(format!(
+                "bundle uncompressed size {total_bytes} exceeds quota of {MAX_ARCHIVE_UNCOMPRESSED_BYTES} bytes"
+            )));
+        }
+    }
 
     let mut tar_buffer = Vec::new();
     {

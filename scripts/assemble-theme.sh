@@ -1,26 +1,22 @@
 #!/usr/bin/env bash
-# =============================================================================
-# Aether Engine v2.1 — Reproducible Theme Assembly & Packaging Pipeline
-# =============================================================================
-# Usage:
-#   ./scripts/assemble-theme.sh <source_dir> <theme_id> <theme_name> <dark|light> <hex_seed> [quote]
-#
-# Example:
-#   ./scripts/assemble-theme.sh ~/Descargas/TEMAIMAGENES evergreen "Evergreen" dark "#34d399" "Sigue avanzando."
-#
-# Classifies source assets automatically without modifying <source_dir>:
-#   - Panoramic static images (jpg/jpeg/png) -> 3840x2160 progressive JPG (q=92) in wallpapers/
-#   - Videos (mp4/mkv/webm) & animated panoramic WebP/GIF -> 1920x1080 24fps animated WebP loop in wallpapers/
-#   - Desktop pet sprite (*pet*/*mascota* or vertical/square transparent animation) -> pets/<theme_id>_pet.webp
-#   - Terminal fetch logo (*fetch*/*logo*) -> 400x400 transparent animated WebP in fetch/logo.webp
-# Generates manifest.json (schema v2), icons/folder.svg.tpl, validates via `aetherctl validate`,
-# builds `.aether.tar.zst` + `.sha256` via `aetherctl theme build`, and enforces supply-chain quotas.
-# =============================================================================
-
 set -euo pipefail
 
+usage() {
+    cat >&2 <<'EOF'
+Usage:
+  ./scripts/assemble-theme.sh <source_dir> <theme_id> <theme_name> <dark|light> <hex_seed> [default_quote] [options]
+
+Options:
+  --pixel-art                  Preserve hard pixel edges (-filter Point / flags=neighbor)
+  --secondary <#RRGGBB>        Optional hybrid secondary palette color
+  --tertiary <#RRGGBB>         Optional hybrid tertiary palette color
+  --harmony <mode>             analogous|complementary|triadic|split_complementary|monochrome
+  --sign-key <path>            Optional Ed25519 private seed file to sign the built bundle
+EOF
+}
+
 if [[ $# -lt 5 ]]; then
-    echo "Usage: $0 <source_dir> <theme_id> <theme_name> <dark|light> <hex_seed> [default_quote]" >&2
+    usage
     exit 1
 fi
 
@@ -29,7 +25,53 @@ THEME_ID="$2"
 THEME_NAME="$3"
 THEME_MODE="$4"
 HEX_SEED="$5"
-DEFAULT_QUOTE="${6:-Sigue avanzando.}"
+shift 5
+
+DEFAULT_QUOTE="Sigue avanzando."
+if [[ $# -gt 0 && "${1}" != --* ]]; then
+    DEFAULT_QUOTE="$1"
+    shift
+fi
+
+PIXEL_ART=0
+SECONDARY_HEX=""
+TERTIARY_HEX=""
+HARMONY=""
+SIGN_KEY_PATH=""
+
+while [[ $# -gt 0 ]]; do
+    case "$1" in
+        --pixel-art)
+            PIXEL_ART=1
+            shift
+            ;;
+        --secondary)
+            SECONDARY_HEX="${2:-}"
+            shift 2
+            ;;
+        --tertiary)
+            TERTIARY_HEX="${2:-}"
+            shift 2
+            ;;
+        --harmony)
+            HARMONY="${2:-}"
+            shift 2
+            ;;
+        --sign-key)
+            SIGN_KEY_PATH="${2:-}"
+            shift 2
+            ;;
+        -h|--help)
+            usage
+            exit 0
+            ;;
+        *)
+            echo "Error: unknown option '$1'" >&2
+            usage
+            exit 1
+            ;;
+    esac
+done
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
@@ -40,15 +82,30 @@ if [[ ! -d "${SOURCE_DIR}" ]]; then
     echo "Error: source directory not found: ${SOURCE_DIR}" >&2
     exit 1
 fi
-
 if [[ "${THEME_MODE}" != "dark" && "${THEME_MODE}" != "light" ]]; then
     echo "Error: mode must be 'dark' or 'light' (got '${THEME_MODE}')" >&2
     exit 1
 fi
-
 if [[ ! "${HEX_SEED}" =~ ^#[0-9a-fA-F]{6}$ ]]; then
     echo "Error: hex_seed must be #RRGGBB (got '${HEX_SEED}')" >&2
     exit 1
+fi
+if [[ -n "${SECONDARY_HEX}" && ! "${SECONDARY_HEX}" =~ ^#[0-9a-fA-F]{6}$ ]]; then
+    echo "Error: --secondary must be #RRGGBB (got '${SECONDARY_HEX}')" >&2
+    exit 1
+fi
+if [[ -n "${TERTIARY_HEX}" && ! "${TERTIARY_HEX}" =~ ^#[0-9a-fA-F]{6}$ ]]; then
+    echo "Error: --tertiary must be #RRGGBB (got '${TERTIARY_HEX}')" >&2
+    exit 1
+fi
+if [[ -n "${HARMONY}" ]]; then
+    case "${HARMONY}" in
+        analogous|complementary|triadic|split_complementary|monochrome) ;;
+        *)
+            echo "Error: invalid --harmony '${HARMONY}'" >&2
+            exit 1
+            ;;
+    esac
 fi
 
 for tool in magick identify ffmpeg ffprobe; do
@@ -63,33 +120,43 @@ if [[ ! -x "${AETHERCTL_BIN}" ]]; then
     (cd "${REPO_ROOT}" && cargo build --release -p aetherctl)
 fi
 
-echo "[aether] Assembling theme '${THEME_ID}' (${THEME_NAME}, ${THEME_MODE}, ${HEX_SEED})..."
-mkdir -p "${THEME_DIR}"/{wallpapers,pets,fetch,icons,shaders}
+if [[ "${PIXEL_ART}" -eq 0 && -f "${THEME_DIR}/manifest.json" ]]; then
+    if grep -qi '"pixel_art"' "${THEME_DIR}/manifest.json"; then
+        PIXEL_ART=1
+    fi
+fi
+
+MAGICK_FILTER_ARGS=()
+FFMPEG_SCALE_FLAGS=""
+if [[ "${PIXEL_ART}" -eq 1 ]]; then
+    MAGICK_FILTER_ARGS=(-filter Point)
+    FFMPEG_SCALE_FLAGS=":flags=neighbor"
+fi
+
+echo "[aether] Assembling theme v2 '${THEME_ID}' (${THEME_NAME}, ${THEME_MODE}, ${HEX_SEED}, pixel_art=${PIXEL_ART})..."
+mkdir -p "${THEME_DIR}"/{wallpapers,animated,pets,fetch,icons,shaders}
 
 DEFAULT_WALLPAPER=""
 DEFAULT_PET=""
 FETCH_ASSET=""
 wp_index=1
+anim_index=1
 
-shopt -s nullglob nocaseglob
-
-# 1. Classify and process all files in SOURCE_DIR deterministically.
 while IFS= read -r -d '' src; do
     fname="$(basename "${src}")"
-    lower="$(echo "${fname}" | tr '[:upper:]' '[:lower:]')"
+    lower="$(printf '%s' "${fname}" | tr '[:upper:]' '[:lower:]')"
     ext="${lower##*.}"
     stem="${fname%.*}"
 
-    # A. Fetch logo candidate (*fetch* or *logo*)
     if [[ "${lower}" == *fetch* || "${lower}" == *logo* ]]; then
-        echo "  [fetch] ${fname} -> fetch/logo.webp (400x400)"
-        magick "${src}" -coalesce -background none -resize 400x400 -gravity center -extent 400x400 \
-            -define webp:lossless=false -quality 82 -loop 0 "${THEME_DIR}/fetch/logo.webp"
-        FETCH_ASSET="fetch/logo.webp"
+        echo "  [fetch] ${fname} -> fetch/${THEME_ID}_fetch.webp (400x400)"
+        magick "${src}" -coalesce -background none "${MAGICK_FILTER_ARGS[@]}" \
+            -resize 400x400 -gravity center -extent 400x400 \
+            -define webp:lossless=false -quality 82 -loop 0 "${THEME_DIR}/fetch/${THEME_ID}_fetch.webp"
+        FETCH_ASSET="fetch/${THEME_ID}_fetch.webp"
         continue
     fi
 
-    # B. Desktop pet candidate (*pet* or *mascota*)
     if [[ "${lower}" == *pet* || "${lower}" == *mascota* ]]; then
         out_pet="pets/${THEME_ID}_pet.webp"
         size_bytes="$(stat -c%s "${src}")"
@@ -98,53 +165,65 @@ while IFS= read -r -d '' src; do
             cp "${src}" "${THEME_DIR}/${out_pet}"
         else
             echo "  [pet]   ${fname} -> ${out_pet} (optimized transparent WebP)"
-            magick "${src}" -coalesce -background none -resize 384x512\> \
-                -define webp:lossless=false -quality 78 -loop 0 "${THEME_DIR}/${out_pet}"
+            magick "${src}" -coalesce -background none "${MAGICK_FILTER_ARGS[@]}" \
+                -resize 384x512\> -define webp:lossless=false -quality 78 -loop 0 \
+                "${THEME_DIR}/${out_pet}"
         fi
         DEFAULT_PET="${out_pet}"
         continue
     fi
 
-    # C. Video clips -> 1920x1080 24fps animated WebP wallpaper
     if [[ "${ext}" == "mp4" || "${ext}" == "mkv" || "${ext}" == "webm" ]]; then
-        out_name="$(printf '%02d_%s.webp' "${wp_index}" "${stem#??_}")"
-        wp_index=$((wp_index + 1))
-        echo "  [anim]  ${fname} -> wallpapers/${out_name} (1920x1080 24fps WebP)"
-        ffmpeg -y -loglevel error -i "${src}" \
-            -vf "fps=24,scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080" \
-            -c:v libwebp_anim -lossless 0 -compression_level 4 -q:v 74 -loop 0 \
-            "${THEME_DIR}/wallpapers/${out_name}"
+        out_name="$(printf '%02d_%s.webm' "${anim_index}" "${stem#??_}")"
+        anim_index=$((anim_index + 1))
+        echo "  [vp9]   ${fname} -> animated/${out_name} (1080p30 VP9)"
+        ffmpeg -y -loglevel error -i "${src}" -an \
+            -vf "fps=30,scale=1920:1080:force_original_aspect_ratio=increase${FFMPEG_SCALE_FLAGS},crop=1920:1080" \
+            -c:v libvpx-vp9 -crf 30 -b:v 0 -row-mt 1 -deadline good -cpu-used 2 -pix_fmt yuv420p \
+            "${THEME_DIR}/animated/${out_name}"
         continue
     fi
 
-    # D. Animated WebP / GIF panoramic wallpapers
     if [[ "${ext}" == "webp" || "${ext}" == "gif" ]]; then
         frames="$(identify -format '%n\n' "${src}" 2>/dev/null | head -n 1 || echo 1)"
-        out_name="${stem}.webp"
         if [[ "${frames}" -gt 1 ]]; then
-            echo "  [anim]  ${fname} (${frames}f) -> wallpapers/${out_name} (1920x1080 24fps WebP)"
             tmpd="$(mktemp -d)"
+            trap 'rm -rf "${tmpd}"' EXIT
             magick "${src}" -coalesce "${tmpd}/frame_%04d.png"
-            ffmpeg -y -loglevel error -framerate 24 -i "${tmpd}/frame_%04d.png" \
-                -vf "scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080" \
-                -c:v libwebp_anim -lossless 0 -compression_level 4 -q:v 74 -loop 0 \
-                "${THEME_DIR}/wallpapers/${out_name}"
+            if [[ "${PIXEL_ART}" -eq 1 ]]; then
+                out_name="$(printf '%02d_%s.webp' "${anim_index}" "${stem#??_}")"
+                anim_index=$((anim_index + 1))
+                echo "  [pxl]   ${fname} (${frames}f) -> animated/${out_name} (1080p neighbor WebP)"
+                ffmpeg -y -loglevel error -framerate 24 -i "${tmpd}/frame_%04d.png" \
+                    -vf "scale=1920:1080:force_original_aspect_ratio=increase:flags=neighbor,crop=1920:1080" \
+                    -c:v libwebp_anim -lossless 0 -compression_level 4 -q:v 80 -loop 0 \
+                    "${THEME_DIR}/animated/${out_name}"
+            else
+                out_name="$(printf '%02d_%s.webm' "${anim_index}" "${stem#??_}")"
+                anim_index=$((anim_index + 1))
+                echo "  [vp9]   ${fname} (${frames}f) -> animated/${out_name} (1080p30 VP9)"
+                ffmpeg -y -loglevel error -framerate 30 -i "${tmpd}/frame_%04d.png" -an \
+                    -vf "scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080" \
+                    -c:v libvpx-vp9 -crf 30 -b:v 0 -row-mt 1 -deadline good -cpu-used 2 -pix_fmt yuv420p \
+                    "${THEME_DIR}/animated/${out_name}"
+            fi
             rm -rf "${tmpd}"
+            trap - EXIT
             continue
         fi
     fi
 
-    # E. Static panoramic wallpapers -> 3840x2160 progressive JPG (q=92)
     if [[ "${ext}" == "jpg" || "${ext}" == "jpeg" || "${ext}" == "png" || "${ext}" == "webp" ]]; then
         if [[ "${stem}" =~ ^[0-9]{2}_ ]]; then
-            out_name="${stem}.jpg"
+            out_name="${stem}.webp"
         else
-            out_name="$(printf '%02d_%s.jpg' "${wp_index}" "${stem}")"
+            out_name="$(printf '%02d_%s.webp' "${wp_index}" "${stem}")"
         fi
         wp_index=$((wp_index + 1))
-        echo "  [4K]    ${fname} -> wallpapers/${out_name} (3840x2160 JPG q=92)"
-        magick "${src}" -auto-orient -resize 3840x2160^ -gravity center -extent 3840x2160 \
-            -strip -interlace Plane -quality 92 "${THEME_DIR}/wallpapers/${out_name}"
+        echo "  [wp]    ${fname} -> wallpapers/${out_name} (2560x1440 WebP)"
+        magick "${src}" -auto-orient "${MAGICK_FILTER_ARGS[@]}" \
+            -resize 2560x1440^ -gravity center -extent 2560x1440 \
+            -strip -quality 88 "${THEME_DIR}/wallpapers/${out_name}"
         if [[ -z "${DEFAULT_WALLPAPER}" ]]; then
             DEFAULT_WALLPAPER="wallpapers/${out_name}"
         fi
@@ -154,13 +233,86 @@ done < <(find "${SOURCE_DIR}" -maxdepth 1 -type f -print0 | sort -z)
 if [[ -z "${DEFAULT_WALLPAPER}" ]]; then
     first_wp="$(find "${THEME_DIR}/wallpapers" -maxdepth 1 -type f | sort | head -n 1 || true)"
     if [[ -z "${first_wp}" ]]; then
-        echo "Error: no wallpaper assets were produced in ${THEME_DIR}/wallpapers/" >&2
-        exit 1
+        first_anim="$(find "${THEME_DIR}/animated" -maxdepth 1 -type f | sort | head -n 1 || true)"
+        if [[ -z "${first_anim}" ]]; then
+            echo "Error: no wallpaper or animated assets were produced in ${THEME_DIR}" >&2
+            exit 1
+        fi
+        DEFAULT_WALLPAPER="animated/$(basename "${first_anim}")"
+    else
+        DEFAULT_WALLPAPER="wallpapers/$(basename "${first_wp}")"
     fi
-    DEFAULT_WALLPAPER="wallpapers/$(basename "${first_wp}")"
 fi
 
-# 2. Generate parameterized folder icon template if missing.
+if [[ ! -f "${THEME_DIR}/preview.webp" && -f "${THEME_DIR}/${DEFAULT_WALLPAPER}" ]]; then
+    cover_ext="$(printf '%s' "${DEFAULT_WALLPAPER##*.}" | tr '[:upper:]' '[:lower:]')"
+    echo "  [prev]  ${DEFAULT_WALLPAPER} -> preview.webp (1600x900)"
+    if [[ "${cover_ext}" == "webm" || "${cover_ext}" == "mp4" || "${cover_ext}" == "mkv" ]]; then
+        ffmpeg -y -loglevel error -i "${THEME_DIR}/${DEFAULT_WALLPAPER}" -frames:v 1 \
+            -vf "scale=1600:900:force_original_aspect_ratio=increase${FFMPEG_SCALE_FLAGS},crop=1600:900" \
+            -c:v libwebp -quality 82 "${THEME_DIR}/preview.webp"
+    else
+        magick "${THEME_DIR}/${DEFAULT_WALLPAPER}[0]" "${MAGICK_FILTER_ARGS[@]}" \
+            -resize 1600x900^ -gravity center -extent 1600x900 \
+            -strip -quality 82 "${THEME_DIR}/preview.webp"
+    fi
+fi
+
+compile_dual_cursors() {
+    local cursor_dir="${THEME_DIR}/cursor"
+    if [[ -d "${SOURCE_DIR}/cursor" && ! -d "${cursor_dir}" ]]; then
+        cp -R "${SOURCE_DIR}/cursor" "${cursor_dir}"
+    fi
+    if [[ ! -d "${cursor_dir}" ]]; then
+        return 0
+    fi
+
+    if [[ -f "${cursor_dir}/src/manifest.hl" ]]; then
+        if command -v hyprcursor-util >/dev/null 2>&1; then
+            echo "  [cur]   Compiling Hyprcursor .hlc bundle..."
+            local tmp_hlc
+            tmp_hlc="$(mktemp -d)"
+            hyprcursor-util --create "${cursor_dir}/src" --output "${tmp_hlc}"
+            mkdir -p "${cursor_dir}/hyprcursors"
+            find "${tmp_hlc}" -type f -name '*.hlc' -exec cp {} "${cursor_dir}/hyprcursors/" \;
+            find "${tmp_hlc}" -maxdepth 2 -type f -name 'manifest.hl' -exec cp {} "${cursor_dir}/manifest.hl" \;
+            rm -rf "${tmp_hlc}"
+        else
+            echo "  [warn]  hyprcursor-util not found; skipping Hyprcursor .hlc build" >&2
+        fi
+    fi
+
+    local svg_count
+    svg_count="$(find "${cursor_dir}" -maxdepth 2 -type f -name '*.svg' | wc -l)"
+    if [[ "${svg_count}" -gt 0 && ! -d "${cursor_dir}/cursors" ]]; then
+        if command -v xcursorgen >/dev/null 2>&1 && (command -v rsvg-convert >/dev/null 2>&1 || command -v magick >/dev/null 2>&1); then
+            echo "  [cur]   Compiling XCursor fallback bundle..."
+            mkdir -p "${cursor_dir}/cursors"
+            local tmp_xcur
+            tmp_xcur="$(mktemp -d)"
+            while IFS= read -r -d '' svg; do
+                local base
+                base="$(basename "${svg}" .svg)"
+                if command -v rsvg-convert >/dev/null 2>&1; then
+                    rsvg-convert -w 24 -h 24 -o "${tmp_xcur}/${base}.png" "${svg}"
+                else
+                    magick -background none "${svg}" -resize 24x24 "${tmp_xcur}/${base}.png"
+                fi
+                printf '24 2 2 %s\n' "${tmp_xcur}/${base}.png" > "${tmp_xcur}/${base}.cfg"
+                xcursorgen "${tmp_xcur}/${base}.cfg" "${cursor_dir}/cursors/${base}"
+            done < <(find "${cursor_dir}" -maxdepth 2 -type f -name '*.svg' -print0 | sort -z)
+            if [[ ! -f "${cursor_dir}/index.theme" ]]; then
+                printf '[Icon Theme]\nName=%s\nComment=Aether Engine dual-compiled cursor\n' "${THEME_ID}" > "${cursor_dir}/index.theme"
+            fi
+            rm -rf "${tmp_xcur}"
+        else
+            echo "  [warn]  xcursorgen or SVG rasterizer unavailable; skipping static XCursor compilation" >&2
+        fi
+    fi
+}
+
+compile_dual_cursors
+
 if [[ ! -f "${THEME_DIR}/icons/folder.svg.tpl" ]]; then
     cat > "${THEME_DIR}/icons/folder.svg.tpl" <<'EOF'
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
@@ -181,7 +333,17 @@ if [[ ! -f "${THEME_DIR}/icons/folder.svg.tpl" ]]; then
 EOF
 fi
 
-# 3. Generate strict schema v2 manifest.json.
+PALETTE_EXTRAS=""
+if [[ -n "${SECONDARY_HEX}" ]]; then
+    PALETTE_EXTRAS="${PALETTE_EXTRAS},\n    \"secondary\": \"${SECONDARY_HEX}\""
+fi
+if [[ -n "${TERTIARY_HEX}" ]]; then
+    PALETTE_EXTRAS="${PALETTE_EXTRAS},\n    \"tertiary\": \"${TERTIARY_HEX}\""
+fi
+if [[ -n "${HARMONY}" ]]; then
+    PALETTE_EXTRAS="${PALETTE_EXTRAS},\n    \"harmony\": \"${HARMONY}\""
+fi
+
 SHADER_FIELD=""
 first_frag="$(find "${THEME_DIR}/shaders" -maxdepth 1 -type f -name '*.frag' | sort | head -n 1 || true)"
 if [[ -n "${first_frag}" ]]; then
@@ -198,27 +360,35 @@ if [[ -n "${DEFAULT_PET}" ]]; then
     PET_BLOCK=",\n  \"default_pet\": \"${DEFAULT_PET}\""
 fi
 
-printf '{\n  "schema_version": 2,\n  "id": "%s",\n  "name": "%s",\n  "author": "cesarsoriano-dev",\n  "version": "1.0.0",\n  "mode": "%s",\n  "color_strategy": "oklch_apca",\n  "default_wallpaper": "%s",\n  "palette_overrides": {\n    "seed": "%s",\n    "primary": "%s"\n  },\n  "geometry": {\n    "rounding": 16,\n    "border_size": 2,\n    "gaps_in": 6,\n    "gaps_out": 12\n  },\n  "physics": {\n    "bezier": [0.05, 0.9, 0.1, 1.05],\n    "duration_ms": 350\n  },\n  "effects": {\n    "blur_enabled": true,\n    "blur_size": 8,\n    "blur_passes": 3%b\n  }%b%b,\n  "widgets": {\n    "surface_style": "luminous_glass",\n    "gauge_style": "radial_arc",\n    "default_quote": "%s",\n    "accent_glow": "subtle"\n  }\n}\n' \
+CURSOR_BLOCK=""
+if [[ -d "${THEME_DIR}/cursor" ]]; then
+    CURSOR_BLOCK=",\n  \"default_cursor\": \"${THEME_ID}\""
+fi
+
+printf '{\n  "schema_version": 2,\n  "id": "%s",\n  "name": "%s",\n  "author": "cesarsoriano-dev",\n  "version": "1.0.0",\n  "mode": "%s",\n  "color_strategy": "oklch_apca",\n  "default_wallpaper": "%s",\n  "palette_overrides": {\n    "seed": "%s",\n    "primary": "%s"%b\n  },\n  "geometry": {\n    "rounding": 16,\n    "border_size": 2,\n    "gaps_in": 6,\n    "gaps_out": 12\n  },\n  "physics": {\n    "bezier": [0.05, 0.9, 0.1, 1.05],\n    "duration_ms": 350\n  },\n  "effects": {\n    "blur_enabled": true,\n    "blur_size": 8,\n    "blur_passes": 3%b\n  }%b%b%b,\n  "widgets": {\n    "surface_style": "luminous_glass",\n    "gauge_style": "radial_arc",\n    "default_quote": "%s",\n    "accent_glow": "subtle"\n  }\n}\n' \
     "${THEME_ID}" "${THEME_NAME}" "${THEME_MODE}" "${DEFAULT_WALLPAPER}" \
-    "${HEX_SEED}" "${HEX_SEED}" "${SHADER_FIELD}" "${FETCH_BLOCK}" "${PET_BLOCK}" \
-    "${DEFAULT_QUOTE}" \
+    "${HEX_SEED}" "${HEX_SEED}" "${PALETTE_EXTRAS}" "${SHADER_FIELD}" \
+    "${FETCH_BLOCK}" "${PET_BLOCK}" "${CURSOR_BLOCK}" "${DEFAULT_QUOTE}" \
     > "${THEME_DIR}/manifest.json"
 
-# 4. Enforce supply-chain quotas (< 45 MiB uncompressed, < 50 files) before build.
 TOTAL_BYTES="$(du -sb "${THEME_DIR}" | cut -f1)"
 TOTAL_MB="$((TOTAL_BYTES / 1024 / 1024))"
-FILE_COUNT="$(find "${THEME_DIR}" -type f ! -name '*.aether.tar.zst' ! -name '*.sha256' | wc -l)"
+FILE_COUNT="$(find "${THEME_DIR}" -type f ! -name '*.aether.tar.zst' ! -name '*.sha256' ! -name '*.sig' ! -path '*/cursor/src/*' ! -path '*/cursor/xcursor-src/*' | wc -l)"
 echo "[aether] Quota check: ${TOTAL_MB} MB (${TOTAL_BYTES} bytes) across ${FILE_COUNT} files (limit: 50 MiB / 50 files)"
-if [[ "${TOTAL_BYTES}" -gt $((45 * 1024 * 1024)) || "${FILE_COUNT}" -ge 50 ]]; then
-    echo "Error: theme exceeds recommended assembly budget (< 45 MiB and < 50 files)" >&2
+if [[ "${TOTAL_BYTES}" -gt $((50 * 1024 * 1024)) || "${FILE_COUNT}" -gt 50 ]]; then
+    echo "Error: theme exceeds supply-chain quota (<= 50 MiB and <= 50 files)" >&2
     exit 1
 fi
 
-# 5. Validate manifest and compile .aether.tar.zst package.
-echo "[aether] Validating manifest..."
+echo "[aether] Validating manifest and auditing APCA / symlinks / quotas..."
 "${AETHERCTL_BIN}" validate "${THEME_DIR}/manifest.json"
+"${AETHERCTL_BIN}" theme audit "${THEME_DIR}"
 
 echo "[aether] Building verified bundle..."
-"${AETHERCTL_BIN}" theme build "${THEME_DIR}"
+BUILD_ARGS=("${THEME_DIR}")
+if [[ -n "${SIGN_KEY_PATH}" ]]; then
+    BUILD_ARGS+=(--sign-key "${SIGN_KEY_PATH}")
+fi
+"${AETHERCTL_BIN}" theme build "${BUILD_ARGS[@]}"
 
 echo "[aether] Done! Theme '${THEME_ID}' assembled and packaged cleanly."

@@ -5,6 +5,7 @@ mod commands_session;
 mod commands_system;
 mod commands_theme;
 mod commands_widgets;
+mod cursor_build;
 mod dev_commands;
 mod fetch;
 mod screenshot;

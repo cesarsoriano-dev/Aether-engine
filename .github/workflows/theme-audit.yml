@@ -1,0 +1,89 @@
+name: Aether Theme Audit & Supply-Chain Gate
+
+on:
+  pull_request:
+    paths:
+      - "themes/**"
+      - "shell/shaders/**"
+      - "scripts/assemble-theme.sh"
+      - "crates/aether-core/src/supply_chain.rs"
+      - "crates/aether-core/src/signing.rs"
+      - ".github/workflows/theme-audit.yml"
+  push:
+    branches: [main]
+    paths:
+      - "themes/**"
+      - "shell/shaders/**"
+      - "scripts/assemble-theme.sh"
+      - "crates/aether-core/src/supply_chain.rs"
+      - "crates/aether-core/src/signing.rs"
+      - ".github/workflows/theme-audit.yml"
+  workflow_dispatch:
+
+jobs:
+  theme-security-and-apca-audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: taiki-e/install-action@nextest
+
+      - name: Verify assemble-theme.sh syntax
+        run: bash -n scripts/assemble-theme.sh
+
+      - name: Verify zero symlinks inside themes/
+        run: |
+          SYMLINKS="$(find themes -type l)"
+          if [[ -n "${SYMLINKS}" ]]; then
+            echo "Disallowed symlinks found under themes/:"
+            echo "${SYMLINKS}"
+            exit 1
+          fi
+
+      - name: Run Ed25519 and supply-chain security test suite
+        run: cargo nextest run --test supply_chain_security
+
+      - name: Build aetherctl release binary
+        run: cargo build --release -p aetherctl
+
+      - name: Validate every theme manifest (Schema v2, quotas, APCA, 0 symlinks)
+        run: |
+          set -euo pipefail
+          count=0
+          for manifest in themes/*/manifest.json; do
+            theme_dir="$(dirname "${manifest}")"
+            ./target/release/aetherctl validate "${manifest}"
+            ./target/release/aetherctl theme audit "${theme_dir}"
+            count=$((count + 1))
+          done
+          echo "Audited ${count} theme directories successfully."
+
+  shader-qsb-verification:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Qt6 shader tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y qt6-shadertools-dev
+
+      - name: Compile and verify all .frag shaders produce valid .qsb outputs
+        run: |
+          set -euo pipefail
+          tmp_qsb="$(mktemp -d)"
+          trap 'rm -rf "${tmp_qsb}"' EXIT
+          checked=0
+          while IFS= read -r -d '' frag; do
+            out_qsb="${tmp_qsb}/$(basename "${frag%.frag}.qsb")"
+            /usr/lib/qt6/bin/qsb --qt6 -o "${out_qsb}" "${frag}"
+            test -s "${out_qsb}"
+            committed_qsb="${frag%.frag}.qsb"
+            if [[ -f "${committed_qsb}" ]]; then
+              test -s "${committed_qsb}"
+            fi
+            checked=$((checked + 1))
+          done < <(find shell/shaders themes -type f -name '*.frag' -print0 | sort -z)
+          echo "Verified ${checked} GLSL fragment shaders with Qt6 qsb."

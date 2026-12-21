@@ -1,9 +1,16 @@
+use std::fs;
 use std::io::{Cursor, Read};
 use std::path::Path;
 
-use aether_protocol::{SafeRelativePath, ThemeId, ThemeManifest};
+use aether_protocol::{HexColor, SafeRelativePath, ThemeId, ThemeManifest, ThemeMode};
+use serde::Serialize;
 
+use crate::color::{
+    ApcaContrast, MIN_APCA_BASE_TEXT, MIN_APCA_SYNTAX_TOKEN, OklchColor, RgbColor,
+    derive_palette_with_overrides,
+};
 use crate::error::CoreError;
+use crate::signing::{SignaturePolicy, verify_detached_signature};
 use crate::storage::write_atomic;
 use crate::studio::sha256_hex;
 
@@ -48,6 +55,43 @@ pub fn verify_sha256_digest(
         });
     }
     Ok(())
+}
+
+pub fn verify_and_unpack_signed_theme_archive(
+    archive_bytes: &[u8],
+    expected_sha256_hex: &str,
+    policy: SignaturePolicy<'_>,
+) -> Result<VerifiedThemePackage, CoreError> {
+    verify_and_unpack_signed_with_limits(
+        archive_bytes,
+        expected_sha256_hex,
+        policy,
+        MAX_ARCHIVE_UNCOMPRESSED_BYTES,
+        MAX_ARCHIVE_FILE_COUNT,
+    )
+}
+
+pub fn verify_and_unpack_signed_with_limits(
+    archive_bytes: &[u8],
+    expected_sha256_hex: &str,
+    policy: SignaturePolicy<'_>,
+    max_uncompressed_bytes: u64,
+    max_file_count: usize,
+) -> Result<VerifiedThemePackage, CoreError> {
+    if let SignaturePolicy::RequireValid {
+        public_key,
+        signature_text,
+    } = policy
+    {
+        verify_detached_signature(archive_bytes, signature_text, public_key)?;
+    }
+
+    verify_and_unpack_with_limits(
+        archive_bytes,
+        expected_sha256_hex,
+        max_uncompressed_bytes,
+        max_file_count,
+    )
 }
 
 pub fn verify_and_unpack_theme_archive(
@@ -175,4 +219,193 @@ fn extract_verified_tar_entries(
     })?;
 
     Ok(VerifiedThemePackage { manifest, files })
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct ThemeAuditReport {
+    pub theme_id: String,
+    pub mode: ThemeMode,
+    pub file_count: usize,
+    pub total_bytes: u64,
+    pub base_text_lc: f64,
+    pub min_syntax_lc: f64,
+    pub shader_count: usize,
+    pub passes_apca: bool,
+}
+
+pub fn audit_theme_directory(theme_dir: &Path) -> Result<ThemeAuditReport, CoreError> {
+    let manifest_path = theme_dir.join("manifest.json");
+    let raw_manifest = fs::read_to_string(&manifest_path).map_err(|source| CoreError::Io {
+        path: manifest_path,
+        source,
+    })?;
+    let manifest = ThemeManifest::from_json_str(&raw_manifest)?;
+
+    let mut file_count = 0usize;
+    let mut total_bytes = 0u64;
+    let mut shader_count = 0usize;
+    walk_audit_dir(
+        theme_dir,
+        theme_dir,
+        &mut file_count,
+        &mut total_bytes,
+        &mut shader_count,
+    )?;
+
+    if file_count > MAX_ARCHIVE_FILE_COUNT {
+        return Err(CoreError::ThemeAuditFailed(format!(
+            "theme '{}' has {file_count} files (limit: {MAX_ARCHIVE_FILE_COUNT})",
+            manifest.id
+        )));
+    }
+    if total_bytes > MAX_ARCHIVE_UNCOMPRESSED_BYTES {
+        return Err(CoreError::ThemeAuditFailed(format!(
+            "theme '{}' uses {total_bytes} bytes (limit: {MAX_ARCHIVE_UNCOMPRESSED_BYTES})",
+            manifest.id
+        )));
+    }
+
+    let (base_text_lc, min_syntax_lc, passes_apca) = evaluate_manifest_apca(&manifest)?;
+    if !passes_apca {
+        return Err(CoreError::ThemeAuditFailed(format!(
+            "theme '{}' failed APCA thresholds (base_text_lc={base_text_lc:.1} < {MIN_APCA_BASE_TEXT}, min_syntax_lc={min_syntax_lc:.1} < {MIN_APCA_SYNTAX_TOKEN})",
+            manifest.id
+        )));
+    }
+
+    Ok(ThemeAuditReport {
+        theme_id: manifest.id.as_str().to_owned(),
+        mode: manifest.mode,
+        file_count,
+        total_bytes,
+        base_text_lc,
+        min_syntax_lc,
+        shader_count,
+        passes_apca,
+    })
+}
+
+fn walk_audit_dir(
+    root: &Path,
+    current: &Path,
+    file_count: &mut usize,
+    total_bytes: &mut u64,
+    shader_count: &mut usize,
+) -> Result<(), CoreError> {
+    let entries = fs::read_dir(current).map_err(|source| CoreError::Io {
+        path: current.to_path_buf(),
+        source,
+    })?;
+
+    for item in entries {
+        let entry = item.map_err(|source| CoreError::Io {
+            path: current.to_path_buf(),
+            source,
+        })?;
+        let path = entry.path();
+        let meta = fs::symlink_metadata(&path).map_err(|source| CoreError::Io {
+            path: path.clone(),
+            source,
+        })?;
+
+        if meta.file_type().is_symlink() {
+            return Err(CoreError::ThemeAuditFailed(format!(
+                "disallowed symlink inside theme directory: {}",
+                path.display()
+            )));
+        }
+
+        if meta.file_type().is_dir() {
+            walk_audit_dir(root, &path, file_count, total_bytes, shader_count)?;
+            continue;
+        }
+        if !meta.file_type().is_file() {
+            return Err(CoreError::ThemeAuditFailed(format!(
+                "disallowed non-regular file inside theme directory: {}",
+                path.display()
+            )));
+        }
+
+        let rel = path
+            .strip_prefix(root)
+            .ok()
+            .and_then(Path::to_str)
+            .ok_or_else(|| {
+                CoreError::ThemeAuditFailed(format!("non-UTF-8 path: {}", path.display()))
+            })?;
+        let _ = SafeRelativePath::new(rel).map_err(|err| {
+            CoreError::ThemeAuditFailed(format!("unsafe relative path '{rel}': {err}"))
+        })?;
+
+        if rel.ends_with(".aether.tar.zst") || rel.ends_with(".sha256") || rel.ends_with(".sig") {
+            continue;
+        }
+
+        *file_count = file_count.saturating_add(1);
+        *total_bytes = total_bytes.saturating_add(meta.len());
+
+        if path.extension().and_then(|ext| ext.to_str()) == Some("frag") {
+            let shader_src = fs::read_to_string(&path).map_err(|source| CoreError::Io {
+                path: path.clone(),
+                source,
+            })?;
+            if shader_src.trim().is_empty() {
+                return Err(CoreError::ThemeAuditFailed(format!(
+                    "empty shader source: {rel}"
+                )));
+            }
+            *shader_count = shader_count.saturating_add(1);
+        }
+    }
+
+    Ok(())
+}
+
+fn evaluate_manifest_apca(manifest: &ThemeManifest) -> Result<(f64, f64, bool), CoreError> {
+    let palette = derive_palette_with_overrides(
+        OklchColor::new(0.58, 0.13, 150.0),
+        manifest.mode,
+        manifest.palette_overrides.as_ref(),
+    )?;
+    let bg = parse_hex_rgb(&palette.syntax.background)?;
+    let fg = parse_hex_rgb(&palette.syntax.foreground)?;
+
+    let base_contrast = ApcaContrast::calculate(fg, bg);
+    let syntax_tokens = [
+        parse_hex_rgb(&palette.syntax.keyword)?,
+        parse_hex_rgb(&palette.syntax.function)?,
+        parse_hex_rgb(&palette.syntax.string)?,
+        parse_hex_rgb(&palette.syntax.constant)?,
+        parse_hex_rgb(&palette.syntax.comment)?,
+        parse_hex_rgb(&palette.syntax.type_name)?,
+    ];
+
+    let mut min_syntax_lc = f64::INFINITY;
+    let mut syntax_ok = true;
+    for token in syntax_tokens {
+        let contrast = ApcaContrast::calculate(token, bg);
+        min_syntax_lc = min_syntax_lc.min(contrast.abs_lc());
+        if !contrast.meets_syntax_threshold() {
+            syntax_ok = false;
+        }
+    }
+
+    let passes = base_contrast.meets_base_text_threshold() && syntax_ok;
+    Ok((base_contrast.abs_lc(), min_syntax_lc, passes))
+}
+
+fn parse_hex_rgb(hex: &HexColor) -> Result<RgbColor, CoreError> {
+    let digits = hex.as_str().trim_start_matches('#');
+    if digits.len() != 6 {
+        return Err(
+            aether_protocol::ProtocolError::InvalidHexColor(hex.as_str().to_owned()).into(),
+        );
+    }
+    let red = u8::from_str_radix(&digits[0..2], 16)
+        .map_err(|_| aether_protocol::ProtocolError::InvalidHexColor(hex.as_str().to_owned()))?;
+    let green = u8::from_str_radix(&digits[2..4], 16)
+        .map_err(|_| aether_protocol::ProtocolError::InvalidHexColor(hex.as_str().to_owned()))?;
+    let blue = u8::from_str_radix(&digits[4..6], 16)
+        .map_err(|_| aether_protocol::ProtocolError::InvalidHexColor(hex.as_str().to_owned()))?;
+    Ok(RgbColor::new(red, green, blue))
 }
