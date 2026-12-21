@@ -13,9 +13,11 @@ Item {
     property bool active: false
     property bool showGlow: false
     property bool popoverSurface: false
+    property bool blockPointer: false
     property string surfaceVariant: "luminous_glass"
-    property string glowIntensity: "subtle" 
+    property string glowIntensity: "subtle"
     property bool hovered: hoverArea.containsMouse
+    property bool pressed: hoverArea.pressed
     property string ambientImageSource: ""
     property real ambientOpacity: 0.42
     property int cardRadius: Math.max(8, AetherBridge.geometryRounding - 2)
@@ -57,8 +59,11 @@ Item {
         return base
     }
     readonly property color crystalTopHighlight: AetherBridge.themeMode === "light"
-        ? Qt.rgba(1.0, 1.0, 1.0, 0.34)
-        : Qt.rgba(1.0, 1.0, 1.0, card.glowIntensity === "vivid" ? 0.18 : 0.14)
+        ? Qt.rgba(1.0, 1.0, 1.0, 0.56)
+        : Qt.rgba(1.0, 1.0, 1.0, card.glowIntensity === "vivid" ? 0.24 : 0.17)
+    readonly property color innerRimColor: AetherBridge.themeMode === "light"
+        ? Qt.rgba(0.08, 0.12, 0.20, 0.08)
+        : Qt.rgba(1.0, 1.0, 1.0, 0.07)
 
     RectangularShadow {
         visible: card.glowIntensity !== "none" && (card.showGlow || card.active || card.glowIntensity === "vivid")
@@ -150,11 +155,19 @@ Item {
         }
 
         Rectangle {
+            anchors.fill: parent
+            radius: glassFrame.radius
+            color: "transparent"
+            border.width: 1
+            border.color: card.innerRimColor
+        }
+
+        Rectangle {
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.top: parent.top
-            anchors.leftMargin: Math.max(6, card.effectiveRadius * 0.35)
-            anchors.rightMargin: Math.max(6, card.effectiveRadius * 0.35)
+            anchors.leftMargin: Math.max(8, card.effectiveRadius * 0.42)
+            anchors.rightMargin: Math.max(8, card.effectiveRadius * 0.42)
             height: 1
             color: card.crystalTopHighlight
         }
@@ -162,11 +175,20 @@ Item {
         Rectangle {
             anchors.fill: parent
             color: AetherBridge.primary
-            opacity: card.interactive && card.hovered ? 0.09 : 0.0
+            opacity: card.interactive
+                ? (card.pressed ? 0.15 : (card.hovered ? 0.09 : 0.0))
+                : 0.0
 
             Behavior on opacity {
                 NumberAnimation { duration: AetherBridge.effectiveMotionMs }
             }
+        }
+
+        MouseArea {
+            anchors.fill: parent
+            enabled: card.blockPointer && !card.interactive
+            acceptedButtons: Qt.AllButtons
+            onPressed: function (mouse) { mouse.accepted = true }
         }
 
         Item {

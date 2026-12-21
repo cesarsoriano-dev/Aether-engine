@@ -21,8 +21,8 @@ PanelWindow {
     }
 
     visible: (!AetherBridge.doNotDisturb && AetherBridge.activeToasts.length > 0) || AetherBridge.failedAuthAttempts > 0
-    implicitWidth: 356
-    implicitHeight: Math.min(480, Math.max(1, toastColumn.implicitHeight + 56))
+    implicitWidth: 364
+    implicitHeight: Math.min(500, Math.max(1, toastColumn.implicitHeight + 56))
     exclusionMode: ExclusionMode.Ignore
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.namespace: "aether:notifications"
@@ -72,23 +72,31 @@ PanelWindow {
         anchors.top: parent.top
         anchors.topMargin: AetherBridge.barPosition === "top" ? 56 : 16
         anchors.rightMargin: AetherBridge.barPosition === "right" ? 64 : 14
-        spacing: 8
+        spacing: 10
 
         AetherGlassCard {
             visible: AetherBridge.failedAuthAttempts > 0
             Layout.fillWidth: true
-            implicitHeight: authAlertRow.implicitHeight + 22
-            cardRadius: Math.max(10, AetherBridge.geometryRounding - 2)
+            implicitHeight: authAlertRow.implicitHeight + 24
+            cardRadius: Math.max(12, Math.min(18, AetherBridge.geometryRounding))
             popoverSurface: true
-            active: true
-            padding: 11
+            customBorderColor: AetherBridge.dangerColor
+            padding: 12
 
             RowLayout {
                 id: authAlertRow
                 anchors.left: parent.left
                 anchors.right: parent.right
                 anchors.top: parent.top
-                spacing: 8
+                spacing: 10
+
+                Rectangle {
+                    implicitWidth: 3
+                    Layout.fillHeight: true
+                    Layout.minimumHeight: 22
+                    radius: 2
+                    color: AetherBridge.dangerColor
+                }
 
                 Text {
                     text: "\uf071"
@@ -103,22 +111,23 @@ PanelWindow {
                         : (AetherBridge.failedAuthAttempts + " intento(s) fallido(s) de desbloqueo")
                     color: AetherBridge.onSurface
                     font.pixelSize: 12
-                    font.bold: true
+                    font.weight: Font.DemiBold
                     wrapMode: Text.WordWrap
                 }
 
                 Rectangle {
-                    implicitWidth: 22
-                    implicitHeight: 22
-                    radius: 11
-                    color: dismissAuthMa.containsMouse ? AetherBridge.primarySubtle : "transparent"
+                    implicitWidth: 24
+                    implicitHeight: 24
+                    radius: 12
+                    color: dismissAuthMa.containsMouse
+                        ? Qt.rgba(AetherBridge.dangerColor.r, AetherBridge.dangerColor.g, AetherBridge.dangerColor.b, 0.22)
+                        : "transparent"
 
                     Text {
                         anchors.centerIn: parent
-                        text: "×"
-                        color: AetherBridge.onSurfaceMuted
-                        font.pixelSize: 13
-                        font.bold: true
+                        text: "\uf00d"
+                        color: dismissAuthMa.containsMouse ? AetherBridge.dangerColor : AetherBridge.onSurfaceMuted
+                        font.pixelSize: 11
                     }
 
                     MouseArea {
@@ -138,70 +147,91 @@ PanelWindow {
             AetherGlassCard {
                 id: toastCard
                 required property var modelData
-                readonly property bool isCritical: String(toastCard.modelData.urgency || "") === "critical"
+                readonly property string urgencyStr: String(toastCard.modelData.urgency || "normal")
+                readonly property bool isCritical: toastCard.urgencyStr === "critical"
+                readonly property bool isLow: toastCard.urgencyStr === "low"
+                readonly property color urgencyTint: toastCard.isCritical
+                    ? AetherBridge.dangerColor
+                    : (toastCard.isLow ? AetherBridge.onSurfaceMuted : AetherBridge.primary)
 
                 Layout.fillWidth: true
-                implicitHeight: toastInner.implicitHeight + 22
-                cardRadius: Math.max(10, AetherBridge.geometryRounding - 2)
+                implicitHeight: toastOuter.implicitHeight + 24
+                cardRadius: Math.max(12, Math.min(18, AetherBridge.geometryRounding))
                 popoverSurface: true
                 active: toastCard.isCritical
-                padding: 11
+                customBorderColor: toastCard.isCritical ? AetherBridge.dangerColor : "transparent"
+                padding: 12
 
-                ColumnLayout {
-                    id: toastInner
+                RowLayout {
+                    id: toastOuter
                     anchors.left: parent.left
                     anchors.right: parent.right
                     anchors.top: parent.top
-                    spacing: 3
+                    spacing: 10
 
-                    RowLayout {
+                    Rectangle {
+                        implicitWidth: 3
+                        Layout.fillHeight: true
+                        Layout.minimumHeight: 28
+                        radius: 2
+                        color: toastCard.urgencyTint
+                    }
+
+                    ColumnLayout {
                         Layout.fillWidth: true
-                        spacing: 6
+                        spacing: 3
 
-                        Rectangle {
-                            implicitWidth: 6
-                            implicitHeight: 6
-                            radius: 3
-                            color: toastCard.isCritical ? AetherBridge.dangerColor : AetherBridge.primary
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: 6
+
+                            Rectangle {
+                                implicitWidth: appPillText.implicitWidth + 10
+                                implicitHeight: 17
+                                radius: 8
+                                color: Qt.rgba(toastCard.urgencyTint.r, toastCard.urgencyTint.g, toastCard.urgencyTint.b, 0.16)
+
+                                Text {
+                                    id: appPillText
+                                    anchors.centerIn: parent
+                                    text: String(toastCard.modelData.app_name || "System")
+                                    color: toastCard.urgencyTint
+                                    font.pixelSize: 10
+                                    font.weight: Font.Bold
+                                }
+                            }
+
+                            Item { Layout.fillWidth: true }
+
+                            AetherButton {
+                                icon: "\uf00d"
+                                variant: "ghost"
+                                implicitHeight: 22
+                                horizontalPadding: 6
+                                onClicked: AetherBridge.dismissActiveToast(toastCard.modelData.id)
+                            }
                         }
 
                         Text {
-                            text: String(toastCard.modelData.app_name || "System")
-                            color: toastCard.isCritical ? AetherBridge.dangerColor : AetherBridge.primary
-                            font.pixelSize: 10
-                            font.bold: true
+                            visible: String(toastCard.modelData.summary || "").length > 0
+                            text: String(toastCard.modelData.summary || "")
+                            color: AetherBridge.onSurface
+                            font.weight: Font.DemiBold
+                            font.pixelSize: 12
                             elide: Text.ElideRight
                             Layout.fillWidth: true
                         }
 
-                        AetherButton {
-                            icon: "\uf00d"
-                            variant: "ghost"
-                            implicitHeight: 20
-                            horizontalPadding: 5
-                            onClicked: AetherBridge.dismissActiveToast(toastCard.modelData.id)
+                        Text {
+                            visible: String(toastCard.modelData.body || "").length > 0
+                            text: String(toastCard.modelData.body || "")
+                            color: AetherBridge.onSurfaceMuted
+                            font.pixelSize: 11
+                            wrapMode: Text.WordWrap
+                            maximumLineCount: 3
+                            elide: Text.ElideRight
+                            Layout.fillWidth: true
                         }
-                    }
-
-                    Text {
-                        visible: String(toastCard.modelData.summary || "").length > 0
-                        text: String(toastCard.modelData.summary || "")
-                        color: AetherBridge.onSurface
-                        font.bold: true
-                        font.pixelSize: 12
-                        elide: Text.ElideRight
-                        Layout.fillWidth: true
-                    }
-
-                    Text {
-                        visible: String(toastCard.modelData.body || "").length > 0
-                        text: String(toastCard.modelData.body || "")
-                        color: AetherBridge.onSurfaceMuted
-                        font.pixelSize: 11
-                        wrapMode: Text.WordWrap
-                        maximumLineCount: 3
-                        elide: Text.ElideRight
-                        Layout.fillWidth: true
                     }
                 }
             }

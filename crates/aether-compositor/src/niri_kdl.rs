@@ -103,6 +103,7 @@ pub fn render_niri_kdl(state: &NiriKdlState) -> String {
     append_input_block(&mut out, state);
     append_layout_block(&mut out, state);
     append_global_rounding_rule(&mut out, state);
+    append_settings_hub_window_rule(&mut out);
     append_surgical_window_rules(&mut out, state);
     out
 }
@@ -238,6 +239,13 @@ fn append_global_rounding_rule(out: &mut String, state: &NiriKdlState) {
     out.push_str("window-rule {\n");
     let _ = writeln!(out, "    geometry-corner-radius {}", geometry.rounding);
     out.push_str("    clip-to-geometry true\n");
+    out.push_str("}\n");
+}
+
+fn append_settings_hub_window_rule(out: &mut String) {
+    out.push_str("window-rule {\n");
+    out.push_str("    match title=r#\"^Aether Settings Hub$\"#\n");
+    out.push_str("    open-floating true\n");
     out.push_str("}\n");
 }
 

@@ -4,7 +4,10 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use aether_compositor::{CompositorBackend, HyprlandBackend, NiriBackend};
+use aether_compositor::{
+    CompositorBackend, CompositorEvent, FeatureToggle, HyprlandBackend, HyprlandPaths, NiriBackend,
+    SurgicalWindowRule,
+};
 use aether_core::{
     DEFAULT_MEDIA_CACHE_QUOTA_BYTES, PreloadOutcome, XdgPaths,
     precompute_missing_default_theme_thumbnails, precompute_missing_thumbnails,
@@ -223,6 +226,38 @@ pub(super) async fn hydrate_initial_workspaces(
     }
 }
 
+const HYPR_LUA_SHELL_RULES_PAYLOAD: &str = "eval hl.window_rule({ name = \"aether_settings_hub\", match = { title = \"^Aether Settings Hub$\" }, float = true, center = true }); hl.layer_rule({ name = \"aether_layer_blur\", match = { namespace = \"^(aether:bar|aether:picker|aether:hub|aether:popover|aether:widget-popover|aether:osd|aether:launcher|aether:dock|aether:notifications|aether:clipboard|aether:welcome)$\" }, blur = true, ignore_alpha = 0.25 })";
+const HYPR_CLASSIC_HUB_RULES_PAYLOAD: &str = "[[BATCH]] keyword windowrule float on, match:title ^Aether Settings Hub$; keyword windowrule center on, match:title ^Aether Settings Hub$";
+
+pub(super) async fn register_compositor_shell_rules(compositor: &Arc<dyn CompositorBackend>) {
+    if compositor.name() != "hyprland" {
+        return;
+    }
+    let Ok(paths) = HyprlandPaths::from_env() else {
+        return;
+    };
+    register_hyprland_shell_rules_on_socket(&paths.command_socket).await;
+}
+
+async fn register_hyprland_shell_rules_on_socket(socket_path: &Path) {
+    let reply = send_hyprland_raw(socket_path, HYPR_LUA_SHELL_RULES_PAYLOAD).await;
+    let lua_failed = match reply {
+        Ok(text) => text.contains("unknown request") || text.contains("error"),
+        Err(_) => true,
+    };
+    if lua_failed {
+        let _ = send_hyprland_raw(socket_path, HYPR_CLASSIC_HUB_RULES_PAYLOAD).await;
+    }
+}
+
+async fn send_hyprland_raw(socket_path: &Path, payload: &str) -> std::io::Result<String> {
+    let mut stream = UnixStream::connect(socket_path).await?;
+    stream.write_all(payload.as_bytes()).await?;
+    let mut reply = String::new();
+    stream.read_to_string(&mut reply).await?;
+    Ok(reply)
+}
+
 pub(super) fn spawn_compositor_event_loop(
     state: Arc<Mutex<DaemonState>>,
     controllers: Arc<Mutex<RuntimeControllers>>,
@@ -231,6 +266,7 @@ pub(super) fn spawn_compositor_event_loop(
     mut shutdown: watch::Receiver<bool>,
 ) {
     const RECONNECT_BACKOFF: std::time::Duration = std::time::Duration::from_secs(2);
+    const SETTINGS_HUB_WINDOW_TITLE: &str = "Aether Settings Hub";
 
     tokio::spawn(async move {
         loop {
@@ -243,12 +279,25 @@ pub(super) fn spawn_compositor_event_loop(
                 next = listener.next_event() => {
                     match next {
                         Ok(Some(event)) => {
+                            let hub_window_id = match &event {
+                                CompositorEvent::WindowOpened {
+                                    window_id, title, ..
+                                } if title == SETTINGS_HUB_WINDOW_TITLE => Some(window_id.clone()),
+                                _ => None,
+                            };
                             let desired = {
                                 let mut guard = state.lock().await;
                                 guard.apply_compositor_event(event);
                                 guard.desired_audio_visualizer_state()
                             };
                             if live_reloads_enabled {
+                                if let Some(window_id) = hub_window_id {
+                                    let rule = SurgicalWindowRule::for_window(window_id)
+                                        .with_floating_centered(FeatureToggle::Enabled);
+                                    if let Err(err) = listener.apply_surgical_rule(&rule).await {
+                                        debug!(error = %err, "failed to float and center Aether Settings Hub");
+                                    }
+                                }
                                 controllers
                                     .lock()
                                     .await
@@ -355,4 +404,42 @@ pub(super) fn spawn_speculative_next_wallpaper_preload(
             debug!(wallpaper = %path_for_log.display(), "speculatively preloaded next wallpaper thumbnail");
         }
     });
+}
+
+#[cfg(test)]
+mod shell_rule_registration_tests {
+    use super::*;
+    use tempfile::TempDir;
+
+    #[tokio::test]
+    async fn registers_lua_window_and_layer_rules_and_falls_back_on_classic_hyprland()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let dir = TempDir::new()?;
+        let sock = dir.path().join("hypr.sock");
+        let listener = UnixListener::bind(&sock)?;
+
+        let server = tokio::spawn(async move {
+            let mut received = Vec::new();
+            for reply in ["unknown request", "ok"] {
+                if let Ok((mut stream, _)) = listener.accept().await {
+                    let mut buf = vec![0u8; 4096];
+                    if let Ok(n) = stream.read(&mut buf).await {
+                        received.push(String::from_utf8_lossy(&buf[..n]).into_owned());
+                    }
+                    let _ = stream.write_all(reply.as_bytes()).await;
+                }
+            }
+            received
+        });
+
+        register_hyprland_shell_rules_on_socket(&sock).await;
+        let received = server.await?;
+        assert_eq!(received.len(), 2);
+        assert!(received[0].starts_with("eval hl.window_rule"));
+        assert!(received[0].contains("^Aether Settings Hub$"));
+        assert!(
+            received[1].contains("keyword windowrule float on, match:title ^Aether Settings Hub$")
+        );
+        Ok(())
+    }
 }

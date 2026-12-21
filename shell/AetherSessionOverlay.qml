@@ -153,7 +153,11 @@ PanelWindow {
 
             MouseArea {
                 anchors.fill: parent
-                onClicked: sessionWindow.dismissOverlay()
+                acceptedButtons: Qt.AllButtons
+                onPressed: function (mouse) {
+                    mouse.accepted = true
+                    sessionWindow.dismissOverlay()
+                }
             }
         }
 

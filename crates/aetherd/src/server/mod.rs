@@ -23,8 +23,8 @@ use crate::state::DaemonState;
 
 use transport::{
     bind_hardened_listener, current_process_uid, detect_compositor_backend, handle_client,
-    hydrate_initial_workspaces, spawn_compositor_event_loop, spawn_metrics_publisher,
-    spawn_thumbnail_warmup, spawn_weather_refresher,
+    hydrate_initial_workspaces, register_compositor_shell_rules, spawn_compositor_event_loop,
+    spawn_metrics_publisher, spawn_thumbnail_warmup, spawn_weather_refresher,
 };
 
 #[derive(Clone)]
@@ -159,6 +159,9 @@ pub async fn run_server(
     };
     if let Some(backend) = compositor.as_ref() {
         hydrate_initial_workspaces(&state, backend).await;
+        if live_reloads_enabled {
+            register_compositor_shell_rules(backend).await;
+        }
         if let Some(listener_backend) = backend.clone_event_listener() {
             spawn_compositor_event_loop(
                 Arc::clone(&state),

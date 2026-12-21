@@ -244,9 +244,11 @@ pub fn render_compositor_tokens(state: &ActiveState) -> String {
          }}\n\
          \n\
          # Hyprland 0.57+ adaptive glassmorphism layer blur rules (0% QML shader cost)\n\
-         layerrule = blur on, match:namespace ^(aether:bar|aether:picker|aether:hub|aether:popover|aether:widget-popover|aether:osd|aether:launcher|aether:dock|aether:notifications|aether:clipboard)$\n\
-         layerrule = ignore_alpha 0.25, match:namespace ^(aether:bar|aether:picker|aether:hub|aether:popover|aether:widget-popover|aether:osd|aether:launcher|aether:dock|aether:notifications|aether:clipboard)$\n\
-         layerrule = blur_popups on, match:namespace ^(aether:bar|aether:picker|aether:hub|aether:launcher|aether:dock|aether:clipboard)$\n",
+         layerrule = blur on, match:namespace ^(aether:bar|aether:picker|aether:hub|aether:popover|aether:widget-popover|aether:osd|aether:launcher|aether:dock|aether:notifications|aether:clipboard|aether:welcome)$\n\
+         layerrule = ignore_alpha 0.25, match:namespace ^(aether:bar|aether:picker|aether:hub|aether:popover|aether:widget-popover|aether:osd|aether:launcher|aether:dock|aether:notifications|aether:clipboard|aether:welcome)$\n\
+         layerrule = blur_popups on, match:namespace ^(aether:bar|aether:picker|aether:hub|aether:launcher|aether:dock|aether:clipboard|aether:welcome)$\n\
+         windowrule = float on, match:title ^Aether Settings Hub$\n\
+         windowrule = center on, match:title ^Aether Settings Hub$\n",
         state.active_theme.as_str()
     )
 }
@@ -275,9 +277,15 @@ pub fn render_compositor_tokens_lua(state: &ActiveState) -> String {
          \n\
          hl.layer_rule({{\n\
              name = \"aether_layer_blur\",\n\
-             match = {{ namespace = \"^(aether:bar|aether:picker|aether:hub|aether:popover|aether:widget-popover|aether:osd|aether:launcher|aether:dock|aether:notifications|aether:clipboard)$\" }},\n\
+             match = {{ namespace = \"^(aether:bar|aether:picker|aether:hub|aether:popover|aether:widget-popover|aether:osd|aether:launcher|aether:dock|aether:notifications|aether:clipboard|aether:welcome)$\" }},\n\
              blur = true,\n\
              ignore_alpha = 0.25,\n\
+         }})\n\
+         hl.window_rule({{\n\
+             name = \"aether_settings_hub\",\n\
+             match = {{ title = \"^Aether Settings Hub$\" }},\n\
+             float = true,\n\
+             center = true,\n\
          }})\n"
     )
 }
@@ -1069,5 +1077,22 @@ mod monitor_manager_tests {
                 "hl.monitor({ output = \"eDP-1\", mode = \"1920x1080@144.00\", position = \"auto\", scale = 1.25, vrr = 1 })"
             )
         );
+    }
+
+    #[test]
+    fn compositor_tokens_include_floating_settings_hub_rules()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let state = crate::state::default_state_for_tests()?;
+        let conf = super::render_compositor_tokens(&state);
+        assert!(conf.contains("windowrule = float on, match:title ^Aether Settings Hub$"));
+        assert!(conf.contains("windowrule = center on, match:title ^Aether Settings Hub$"));
+        assert!(conf.contains("aether:welcome"));
+
+        let lua = super::render_compositor_tokens_lua(&state);
+        assert!(lua.contains("name = \"aether_settings_hub\""));
+        assert!(lua.contains("title = \"^Aether Settings Hub$\""));
+        assert!(lua.contains("float = true"));
+        assert!(lua.contains("center = true"));
+        Ok(())
     }
 }

@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls as Controls
 import QtQuick.Layouts
+import QtQuick.Window
 import Quickshell
 import Quickshell.Wayland
 import Quickshell.Widgets
@@ -28,7 +29,18 @@ PanelWindow {
     ]
 
     function closeGallery() {
+        const win = modalShell.Window.window
+        if (win) {
+            win.releaseResources()
+        }
         galleryWindow.closeRequested()
+    }
+
+    Component.onDestruction: {
+        const win = modalShell.Window.window
+        if (win) {
+            win.releaseResources()
+        }
     }
 
     exclusionMode: ExclusionMode.Ignore
@@ -50,7 +62,11 @@ PanelWindow {
 
         MouseArea {
             anchors.fill: parent
-            onClicked: galleryWindow.closeGallery()
+            acceptedButtons: Qt.AllButtons
+            onPressed: function (mouse) {
+                mouse.accepted = true
+                galleryWindow.closeGallery()
+            }
         }
     }
 
@@ -69,6 +85,8 @@ PanelWindow {
 
         MouseArea {
             anchors.fill: parent
+            acceptedButtons: Qt.AllButtons
+            onPressed: function (mouse) { mouse.accepted = true }
         }
 
         Rectangle {

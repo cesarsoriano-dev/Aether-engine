@@ -22,11 +22,11 @@ PanelWindow {
     readonly property bool isMinimalPill: AetherBridge.barStyle === "minimal_pill"
     readonly property bool isFloatingIslands: !isFullGlass && !isMinimalPill
     readonly property real barBorderOpacity: AetherBridge.resolvedGlowLevel === "vivid"
-        ? 0.68
-        : (AetherBridge.resolvedGlowLevel === "none" ? 0.22 : 0.42)
+        ? 0.70
+        : (AetherBridge.resolvedGlowLevel === "none" ? 0.26 : 0.46)
     readonly property color barCrystalHighlight: AetherBridge.themeMode === "light"
-        ? Qt.rgba(1.0, 1.0, 1.0, 0.34)
-        : Qt.rgba(1.0, 1.0, 1.0, AetherBridge.resolvedGlowLevel === "vivid" ? 0.18 : 0.14)
+        ? Qt.rgba(1.0, 1.0, 1.0, 0.56)
+        : Qt.rgba(1.0, 1.0, 1.0, AetherBridge.resolvedGlowLevel === "vivid" ? 0.24 : 0.18)
     readonly property bool hasBattery: UPower.displayDevice.ready && UPower.displayDevice.isLaptopBattery
     readonly property int batteryPercent: Math.round(UPower.displayDevice.percentage * 100)
     readonly property bool batteryCharging: UPower.displayDevice.state === UPowerDeviceState.Charging

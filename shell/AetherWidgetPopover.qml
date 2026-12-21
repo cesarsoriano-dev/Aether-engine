@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import QtQuick.Window
 import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
@@ -32,6 +33,11 @@ PanelWindow {
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
     WlrLayershell.namespace: "aether:widget-popover"
+    BackgroundEffect.blurRegion: Region {
+        item: cardContainer
+        radius: 18
+    }
+    exclusionMode: ExclusionMode.Ignore
     color: "transparent"
 
     anchors {
@@ -158,6 +164,13 @@ PanelWindow {
         rootScope.forceActiveFocus()
     }
 
+    Component.onDestruction: {
+        const win = rootScope.Window.window
+        if (win) {
+            win.releaseResources()
+        }
+    }
+
     onKindChanged: syncFromPayload()
 
     Process {
@@ -193,11 +206,17 @@ PanelWindow {
 
         Rectangle {
             anchors.fill: parent
-            color: Qt.rgba(0, 0, 0, 0.36)
+            color: AetherBridge.themeMode === "light"
+                ? Qt.rgba(0.06, 0.09, 0.14, 0.24)
+                : Qt.rgba(0.0, 0.0, 0.0, 0.38)
 
             MouseArea {
                 anchors.fill: parent
-                onClicked: popoverWindow.closeRequested()
+                acceptedButtons: Qt.AllButtons
+                onPressed: function (mouse) {
+                    mouse.accepted = true
+                    popoverWindow.closeRequested()
+                }
             }
         }
 
@@ -207,6 +226,7 @@ PanelWindow {
             width: Math.min(parent.width - 48, popoverWindow.kind === "calendar" || popoverWindow.kind === "quick_notes" ? 470 : 430)
             implicitHeight: contentColumn.implicitHeight + 36
             popoverSurface: true
+            blockPointer: true
             showGlow: true
             cardRadius: 18
             padding: 18
@@ -214,7 +234,8 @@ PanelWindow {
             MouseArea {
                 anchors.fill: parent
                 z: -1
-                onClicked: function (mouse) {
+                acceptedButtons: Qt.AllButtons
+                onPressed: function (mouse) {
                     mouse.accepted = true
                 }
             }

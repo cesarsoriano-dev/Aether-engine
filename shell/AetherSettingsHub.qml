@@ -2,7 +2,6 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import QtQuick.Controls as Controls
-import QtQuick.Effects
 import QtQuick.Layouts
 import QtQuick.Shapes
 import QtQuick.Window
@@ -13,7 +12,7 @@ import "bridge"
 import "components"
 import "hub/HubSearchIndex.js" as HubSearchIndex
 
-PanelWindow {
+FloatingWindow {
     id: hubWindow
 
     signal closeRequested()
@@ -23,6 +22,7 @@ PanelWindow {
     property string hubFocusZone: "sidebar"
     property string searchQuery: ""
     property bool entered: false
+    property bool closingDispatched: false
 
     readonly property var sections: HubSearchIndex.SECTIONS
     readonly property string activeTabSource: HubSearchIndex.sourceForSection(hubWindow.activeSection)
@@ -30,23 +30,22 @@ PanelWindow {
         hubWindow.searchQuery,
         function (key) { return AetherI18n.t(key) }
     )
+    readonly property int targetWidth: Math.min(1060, Math.max(820, (Screen.width > 0 ? Screen.width : 1280) - 96))
+    readonly property int targetHeight: Math.min(690, Math.max(560, (Screen.height > 0 ? Screen.height : 800) - 96))
 
-    WlrLayershell.layer: WlrLayer.Overlay
-    WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
-    WlrLayershell.namespace: "aether:hub"
+    title: "Aether Settings Hub"
+    implicitWidth: hubWindow.targetWidth
+    implicitHeight: hubWindow.targetHeight
+    minimumSize: Qt.size(780, 520)
+    visible: true
+    color: "transparent"
+
     BackgroundEffect.blurRegion: Region {
         item: modalCard
         radius: AetherBridge.geometryRounding
     }
-    exclusionMode: ExclusionMode.Ignore
-    color: "transparent"
 
-    anchors {
-        top: true
-        bottom: true
-        left: true
-        right: true
-    }
+    onClosed: hubWindow.closeHub()
 
     Component.onCompleted: {
         hubWindow.entered = true
@@ -84,6 +83,10 @@ PanelWindow {
     }
 
     function closeHub() {
+        if (hubWindow.closingDispatched) {
+            return
+        }
+        hubWindow.closingDispatched = true
         hubWindow.releaseGpuResources()
         hubWindow.closeRequested()
     }
@@ -159,10 +162,9 @@ PanelWindow {
         return false
     }
 
-    Rectangle {
+    FocusScope {
         id: backdrop
         anchors.fill: parent
-        color: Qt.rgba(0, 0, 0, 0.48)
         focus: true
 
         Keys.onEscapePressed: hubWindow.closeHub()
@@ -201,31 +203,11 @@ PanelWindow {
             }
         }
 
-        MouseArea {
-            anchors.fill: parent
-            onClicked: hubWindow.closeHub()
-        }
-
-        RectangularShadow {
-            anchors.fill: modalCard
-            radius: AetherBridge.geometryRounding
-            blur: 28
-            spread: 2
-            color: AetherBridge.luminousHalo
-            opacity: hubWindow.entered ? 0.9 : 0.0
-
-            Behavior on opacity {
-                NumberAnimation { duration: AetherBridge.effectiveMotionMs; easing.type: Easing.OutCubic }
-            }
-        }
-
         Item {
             id: modalCard
-            anchors.centerIn: parent
-            width: Math.min(parent.width - 56, 1020)
-            height: Math.min(parent.height - 56, 668)
+            anchors.fill: parent
             opacity: hubWindow.entered ? 1.0 : 0.0
-            scale: hubWindow.entered ? 1.0 : 0.96
+            scale: hubWindow.entered ? 1.0 : 0.98
 
             Behavior on opacity {
                 NumberAnimation { duration: AetherBridge.effectiveMotionMs; easing.type: Easing.OutCubic }
@@ -237,7 +219,7 @@ PanelWindow {
             Rectangle {
                 anchors.fill: parent
                 radius: AetherBridge.geometryRounding
-                opacity: AetherBridge.resolvedGlowLevel === "vivid" ? 0.62 : 0.42
+                opacity: AetherBridge.resolvedGlowLevel === "vivid" ? 0.68 : 0.48
                 gradient: Gradient {
                     orientation: Gradient.Horizontal
                     GradientStop { position: 0.0; color: AetherBridge.primary }
@@ -278,19 +260,31 @@ PanelWindow {
                     anchors.left: parent.left
                     anchors.right: parent.right
                     anchors.top: parent.top
+                    height: 68
+                    gradient: Gradient {
+                        GradientStop {
+                            position: 0.0
+                            color: Qt.rgba(
+                                AetherBridge.primary.r,
+                                AetherBridge.primary.g,
+                                AetherBridge.primary.b,
+                                AetherBridge.themeMode === "light" ? 0.08 : 0.11
+                            )
+                        }
+                        GradientStop { position: 1.0; color: "transparent" }
+                    }
+                }
+
+                Rectangle {
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.top: parent.top
                     anchors.leftMargin: 18
                     anchors.rightMargin: 18
                     height: 1
                     color: AetherBridge.themeMode === "light"
-                        ? Qt.rgba(1.0, 1.0, 1.0, 0.35)
-                        : Qt.rgba(1.0, 1.0, 1.0, 0.15)
-                }
-
-                MouseArea {
-                    anchors.fill: parent
-                    onClicked: function (mouse) {
-                        mouse.accepted = true
-                    }
+                        ? Qt.rgba(1.0, 1.0, 1.0, 0.52)
+                        : Qt.rgba(1.0, 1.0, 1.0, 0.20)
                 }
 
             ColumnLayout {
@@ -298,68 +292,122 @@ PanelWindow {
                 anchors.margins: 18
                 spacing: 14
 
-                RowLayout {
+                Item {
+                    id: headerDragRegion
                     Layout.fillWidth: true
-                    spacing: 12
+                    implicitHeight: headerRow.implicitHeight
 
-                    AetherLogo {
-                        size: 34
+                    MouseArea {
+                        anchors.fill: parent
+                        acceptedButtons: Qt.LeftButton
+                        cursorShape: Qt.OpenHandCursor
+                        onPressed: hubWindow.startSystemMove()
                     }
 
-                    ColumnLayout {
-                        spacing: 1
+                    RowLayout {
+                        id: headerRow
+                        anchors.fill: parent
+                        spacing: 12
 
-                        Text {
-                            text: AetherI18n.t("hub_title")
-                            color: AetherBridge.onSurface
-                            font.pixelSize: 16
-                            font.bold: true
+                        AetherLogo {
+                            size: 36
                         }
 
-                        Text {
-                            text: AetherBridge.activeTheme
-                                + "  ·  " + AetherBridge.keyboardLayout.toUpperCase()
-                                + "  ·  " + AetherBridge.performanceProfile
-                            color: AetherBridge.primary
-                            font.pixelSize: 11
-                        }
-                    }
+                        ColumnLayout {
+                            spacing: 2
 
-                    Item {
-                        Layout.fillWidth: true
-                    }
+                            RowLayout {
+                                spacing: 8
 
-                    AetherSearchField {
-                        id: searchField
-                        Layout.preferredWidth: 330
-                        text: hubWindow.searchQuery
-                        placeholderText: AetherI18n.t("search_placeholder")
-                        onQueryEdited: function (newText) {
-                            hubWindow.searchQuery = newText
-                        }
-                        onEscapePressed: hubWindow.closeHub()
-                        onShiftNavigationKeyPressed: function (key) {
-                            hubWindow.handleHubShiftKey(key)
-                        }
-                        onAccepted: {
-                            if (hubWindow.filteredSearchResults.length > 0) {
-                                hubWindow.selectSection(hubWindow.filteredSearchResults[0].section)
+                                Text {
+                                    text: AetherI18n.t("hub_title")
+                                    color: AetherBridge.onSurface
+                                    font.pixelSize: 16
+                                    font.bold: true
+                                    font.letterSpacing: 0.2
+                                }
+
+                                Rectangle {
+                                    implicitWidth: gripRow.implicitWidth + 12
+                                    implicitHeight: 20
+                                    radius: 10
+                                    color: AetherBridge.glassPillBg
+                                    border.width: 1
+                                    border.color: AetherBridge.outline
+
+                                    RowLayout {
+                                        id: gripRow
+                                        anchors.centerIn: parent
+                                        spacing: 4
+
+                                        Text {
+                                            text: "\uf58e"
+                                            color: AetherBridge.primary
+                                            font.pixelSize: 9
+                                        }
+
+                                        Text {
+                                            text: "Super"
+                                            color: AetherBridge.onSurfaceMuted
+                                            font.pixelSize: 9
+                                            font.weight: Font.DemiBold
+                                        }
+                                    }
+                                }
+                            }
+
+                            RowLayout {
+                                spacing: 6
+
+                                Text {
+                                    text: AetherBridge.activeTheme
+                                        + "  ·  " + AetherBridge.keyboardLayout.toUpperCase()
+                                        + "  ·  " + AetherBridge.performanceProfile
+                                    color: AetherBridge.primary
+                                    font.pixelSize: 11
+                                    font.weight: Font.Medium
+                                }
                             }
                         }
-                    }
 
-                    AetherButton {
-                        text: "Esc"
-                        variant: "secondary"
-                        horizontalPadding: 10
-                        onClicked: hubWindow.closeHub()
-                    }
+                        Item {
+                            Layout.fillWidth: true
+                        }
 
-                    AetherButton {
-                        icon: "\uf00d"
-                        variant: "ghost"
-                        horizontalPadding: 10
-                        onClicked: hubWindow.closeHub()
+                        AetherSearchField {
+                            id: searchField
+                            Layout.preferredWidth: 320
+                            text: hubWindow.searchQuery
+                            placeholderText: AetherI18n.t("search_placeholder")
+                            onQueryEdited: function (newText) {
+                                hubWindow.searchQuery = newText
+                            }
+                            onEscapePressed: hubWindow.closeHub()
+                            onShiftNavigationKeyPressed: function (key) {
+                                hubWindow.handleHubShiftKey(key)
+                            }
+                            onAccepted: {
+                                if (hubWindow.filteredSearchResults.length > 0) {
+                                    hubWindow.selectSection(hubWindow.filteredSearchResults[0].section)
+                                }
+                            }
+                        }
+
+                        AetherButton {
+                            text: "Esc"
+                            variant: "secondary"
+                            implicitHeight: 32
+                            horizontalPadding: 10
+                            onClicked: hubWindow.closeHub()
+                        }
+
+                        AetherButton {
+                            icon: "\uf00d"
+                            variant: "ghost"
+                            implicitHeight: 32
+                            horizontalPadding: 10
+                            onClicked: hubWindow.closeHub()
+                        }
                     }
                 }
 
@@ -449,8 +497,10 @@ PanelWindow {
 
                                     Layout.fillWidth: true
                                     implicitHeight: 46
-                                    radius: Math.max(6, AetherBridge.geometryRounding - 6)
+                                    radius: Math.max(8, Math.min(12, AetherBridge.geometryRounding - 4))
                                     color: "transparent"
+                                    border.width: navItem.selected ? 1 : 0
+                                    border.color: Qt.rgba(AetherBridge.primary.r, AetherBridge.primary.g, AetherBridge.primary.b, 0.38)
 
                                     Rectangle {
                                         anchors.fill: parent

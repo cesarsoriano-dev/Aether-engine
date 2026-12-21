@@ -2,49 +2,25 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import QtQuick.Layouts
-import Quickshell
 import Quickshell.Io
-import Quickshell.Wayland
 import "../bridge"
 import "../components"
 
-PopupWindow {
+AetherPopoverHost {
     id: controlPopup
 
-    signal closeRequested()
-
-    property var parentBar: null
     property var wifiNetworks: []
     property bool wifiScanning: false
     property var btDevices: []
     property bool bluetoothPowered: false
     property real audioVolume: 65
     property real screenBrightness: 80
-    property bool entered: false
 
-    anchor.window: parentBar
-    anchor.rect.x: {
-        const gap = Math.max(8, AetherBridge.geometryGapsOut)
-        if (!parentBar) return gap
-        if (AetherBridge.barPosition === "left") return parentBar.width + 6
-        if (AetherBridge.barPosition === "right") return -implicitWidth - 6
-        return Math.max(gap, parentBar.width - implicitWidth - gap)
-    }
-    anchor.rect.y: {
-        const gap = Math.max(8, AetherBridge.geometryGapsOut)
-        if (!parentBar) return 48
-        if (AetherBridge.barPosition === "top") return parentBar.height + 6
-        return Math.max(gap, parentBar.height - implicitHeight - gap)
-    }
-    implicitWidth: 394
-    implicitHeight: Math.min(620, Math.max(360, mainLayout.implicitHeight + 36))
-    visible: parentBar !== null
-    color: "transparent"
-
-    BackgroundEffect.blurRegion: Region {
-        item: cardRoot
-        radius: AetherBridge.geometryRounding
-    }
+    horizontalAlign: "end"
+    verticalAlign: "end"
+    cardWidth: 404
+    cardHeight: Math.min(640, Math.max(400, mainLayout.implicitHeight + 36))
+    cardPadding: 16
 
     function refreshWifiScan() {
         if (wifiScanProc.running) {
@@ -63,7 +39,6 @@ PopupWindow {
     }
 
     Component.onCompleted: {
-        controlPopup.entered = true
         AetherBridge.requestFullSnapshot()
         if (AetherBridge.unreadNotifications > 0) {
             AetherBridge.requestMarkNotificationsRead()
@@ -189,50 +164,104 @@ PopupWindow {
         }
     }
 
-    AetherGlassCard {
-        id: cardRoot
-        anchors.fill: parent
-        cardRadius: AetherBridge.geometryRounding
-        popoverSurface: true
-        padding: 16
-        opacity: controlPopup.entered ? 1.0 : 0.0
-        scale: controlPopup.entered ? 1.0 : 0.96
+    component QuickTile: AetherGlassCard {
+        id: tileRoot
+        property string iconGlyph: ""
+        property string labelText: ""
+        property string statusText: ""
 
-        Behavior on opacity {
-            NumberAnimation { duration: AetherBridge.effectiveMotionMs; easing.type: Easing.OutCubic }
-        }
-        Behavior on scale {
-            NumberAnimation { duration: AetherBridge.effectiveMotionMs; easing.type: Easing.OutCubic }
-        }
+        Layout.fillWidth: true
+        implicitHeight: 54
+        cardRadius: 12
+        interactive: true
+        padding: 10
 
-        Flickable {
+        RowLayout {
             anchors.fill: parent
-            clip: true
-            boundsBehavior: Flickable.StopAtBounds
-            flickableDirection: Flickable.VerticalFlick
-            contentWidth: width
-            contentHeight: mainLayout.implicitHeight + 8
+            spacing: 10
+
+            Rectangle {
+                implicitWidth: 30
+                implicitHeight: 30
+                radius: 15
+                color: tileRoot.active ? AetherBridge.primary : AetherBridge.glassPillBg
+                border.width: 1
+                border.color: tileRoot.active ? AetherBridge.primary : AetherBridge.outline
+
+                Text {
+                    anchors.centerIn: parent
+                    text: tileRoot.iconGlyph
+                    color: tileRoot.active ? AetherBridge.surfaceColor : AetherBridge.primary
+                    font.pixelSize: 12
+                }
+            }
 
             ColumnLayout {
-                id: mainLayout
-                width: parent.width
-                spacing: 12
+                Layout.fillWidth: true
+                spacing: 1
+
+                Text {
+                    Layout.fillWidth: true
+                    text: tileRoot.labelText
+                    color: AetherBridge.onSurface
+                    font.pixelSize: 11
+                    font.weight: Font.DemiBold
+                    elide: Text.ElideRight
+                }
+
+                Text {
+                    Layout.fillWidth: true
+                    visible: tileRoot.statusText.length > 0
+                    text: tileRoot.statusText
+                    color: tileRoot.active ? AetherBridge.primary : AetherBridge.onSurfaceMuted
+                    font.pixelSize: 10
+                    elide: Text.ElideRight
+                }
+            }
+        }
+    }
+
+    Flickable {
+        anchors.fill: parent
+        clip: true
+        boundsBehavior: Flickable.StopAtBounds
+        flickableDirection: Flickable.VerticalFlick
+        contentWidth: width
+        contentHeight: mainLayout.implicitHeight + 6
+
+        ColumnLayout {
+            id: mainLayout
+            width: parent.width
+            spacing: 12
 
             RowLayout {
                 Layout.fillWidth: true
+                spacing: 8
 
-                AetherIconLabel {
-                    icon: "\uf1de"
-                    text: AetherI18n.t("control_center")
-                    iconColor: AetherBridge.primary
-                    textColor: AetherBridge.onSurface
-                    iconSize: 15
-                    fontSize: 15
-                    bold: true
-                    gap: 8
+                Rectangle {
+                    implicitWidth: 28
+                    implicitHeight: 28
+                    radius: 9
+                    color: AetherBridge.primarySubtle
+                    border.width: 1
+                    border.color: AetherBridge.outline
+
+                    Text {
+                        anchors.centerIn: parent
+                        text: "\uf1de"
+                        color: AetherBridge.primary
+                        font.pixelSize: 13
+                    }
                 }
 
-                Item { Layout.fillWidth: true }
+                Text {
+                    Layout.fillWidth: true
+                    text: AetherI18n.t("control_center")
+                    color: AetherBridge.onSurface
+                    font.pixelSize: 14
+                    font.weight: Font.Bold
+                    elide: Text.ElideRight
+                }
 
                 AetherButton {
                     icon: "\uf00d"
@@ -243,79 +272,130 @@ PopupWindow {
                 }
             }
 
-            RowLayout {
-                Layout.fillWidth: true
-
-                AetherIconLabel {
-                    icon: "\uf06c"
-                    text: AetherI18n.t("eco_mode")
-                    iconColor: AetherBridge.primary
-                    textColor: AetherBridge.onSurface
-                    iconSize: 13
-                    fontSize: 12
-                    gap: 8
-                }
-
-                Item { Layout.fillWidth: true }
-
-                AetherSwitch {
-                    checked: AetherBridge.ecoMode
-                    onToggled: function (checked) { AetherBridge.requestSetEcoMode(checked) }
-                }
-            }
-
             GridLayout {
                 Layout.fillWidth: true
                 columns: 2
-                columnSpacing: 12
+                columnSpacing: 8
                 rowSpacing: 8
 
-                AetherIconLabel {
-                    icon: controlPopup.audioVolume <= 0 ? "\uf026" : "\uf028"
-                    text: Math.round(controlPopup.audioVolume) + "%"
-                    iconColor: AetherBridge.primary
-                    textColor: AetherBridge.onSurface
-                    iconSize: 13
-                    fontSize: 12
-                    gap: 8
-                }
-                AetherSlider {
-                    Layout.fillWidth: true
-                    from: 0
-                    to: 100
-                    stepSize: 5
-                    value: controlPopup.audioVolume
-                    onMoved: function (newValue) {
-                        controlPopup.audioVolume = newValue
-                        const rounded = Math.round(newValue)
-                        audioProc.command = ["wpctl", "set-volume", "@DEFAULT_AUDIO_SINK@", rounded + "%"]
-                        audioProc.running = true
-                        AetherBridge.triggerOsd("volume", rounded)
-                        AetherBridge.requestPlaySound("volume_tick")
-                    }
+                QuickTile {
+                    iconGlyph: "\uf06c"
+                    labelText: AetherI18n.t("eco_mode")
+                    statusText: AetherBridge.performanceProfile
+                    active: AetherBridge.ecoMode
+                    onClicked: AetherBridge.requestSetEcoMode(!AetherBridge.ecoMode)
                 }
 
-                AetherIconLabel {
-                    icon: "\uf185"
-                    text: Math.round(controlPopup.screenBrightness) + "%"
-                    iconColor: AetherBridge.primary
-                    textColor: AetherBridge.onSurface
-                    iconSize: 13
-                    fontSize: 12
-                    gap: 8
+                QuickTile {
+                    iconGlyph: AetherBridge.doNotDisturb ? "\uf1f6" : "\uf0f3"
+                    labelText: AetherI18n.t("dnd")
+                    statusText: AetherBridge.doNotDisturb ? AetherI18n.t("dnd_on") : AetherI18n.t("dnd_off")
+                    active: AetherBridge.doNotDisturb
+                    onClicked: AetherBridge.requestSetNotificationMode(!AetherBridge.doNotDisturb)
                 }
-                AetherSlider {
-                    Layout.fillWidth: true
-                    from: 10
-                    to: 100
-                    stepSize: 5
-                    value: controlPopup.screenBrightness
-                    onMoved: function (newValue) {
-                        controlPopup.screenBrightness = newValue
-                        const rounded = Math.round(newValue)
-                        brightnessProc.command = ["brightnessctl", "set", rounded + "%"]
-                        brightnessProc.running = true
-                        AetherBridge.triggerOsd("brightness", rounded)
+
+                QuickTile {
+                    iconGlyph: "\uf186"
+                    labelText: AetherI18n.t("night_light")
+                    statusText: AetherBridge.nightLightEnabled
+                        ? (AetherBridge.nightLightKelvin + "K")
+                        : AetherI18n.t("night_light_off")
+                    active: AetherBridge.nightLightEnabled
+                    onClicked: AetherBridge.requestSetNightLight(
+                        !AetherBridge.nightLightEnabled,
+                        AetherBridge.nightLightKelvin
+                    )
+                }
+
+                QuickTile {
+                    iconGlyph: "\uf0f4"
+                    labelText: AetherI18n.t("caffeine")
+                    statusText: AetherBridge.caffeineActive ? AetherI18n.t("caffeine_on") : AetherI18n.t("caffeine_off")
+                    active: AetherBridge.caffeineActive
+                    onClicked: AetherBridge.requestSetCaffeineMode(!AetherBridge.caffeineActive)
+                }
+            }
+
+            AetherGlassCard {
+                Layout.fillWidth: true
+                implicitHeight: slidersGrid.implicitHeight + 24
+                cardRadius: 12
+                padding: 12
+
+                GridLayout {
+                    id: slidersGrid
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.top: parent.top
+                    columns: 3
+                    columnSpacing: 10
+                    rowSpacing: 10
+
+                    Text {
+                        text: controlPopup.audioVolume <= 0 ? "\uf026" : "\uf028"
+                        color: AetherBridge.primary
+                        font.pixelSize: 13
+                        Layout.preferredWidth: 18
+                        horizontalAlignment: Text.AlignHCenter
+                    }
+
+                    AetherSlider {
+                        Layout.fillWidth: true
+                        from: 0
+                        to: 100
+                        stepSize: 5
+                        value: controlPopup.audioVolume
+                        onMoved: function (newValue) {
+                            controlPopup.audioVolume = newValue
+                            const rounded = Math.round(newValue)
+                            audioProc.command = ["wpctl", "set-volume", "@DEFAULT_AUDIO_SINK@", rounded + "%"]
+                            audioProc.running = true
+                            AetherBridge.triggerOsd("volume", rounded)
+                            AetherBridge.requestPlaySound("volume_tick")
+                        }
+                    }
+
+                    Text {
+                        text: Math.round(controlPopup.audioVolume) + "%"
+                        color: AetherBridge.onSurface
+                        font.pixelSize: 11
+                        font.weight: Font.DemiBold
+                        font.features: ({ "tnum": 1 })
+                        Layout.preferredWidth: 36
+                        horizontalAlignment: Text.AlignRight
+                    }
+
+                    Text {
+                        text: "\uf185"
+                        color: AetherBridge.primary
+                        font.pixelSize: 13
+                        Layout.preferredWidth: 18
+                        horizontalAlignment: Text.AlignHCenter
+                    }
+
+                    AetherSlider {
+                        Layout.fillWidth: true
+                        from: 10
+                        to: 100
+                        stepSize: 5
+                        value: controlPopup.screenBrightness
+                        onMoved: function (newValue) {
+                            controlPopup.screenBrightness = newValue
+                            const rounded = Math.round(newValue)
+                            brightnessProc.command = ["brightnessctl", "set", rounded + "%"]
+                            brightnessProc.running = true
+                            AetherBridge.triggerOsd("brightness", rounded)
+                        }
+                    }
+
+                    Text {
+                        text: Math.round(controlPopup.screenBrightness) + "%"
+                        color: AetherBridge.onSurface
+                        font.pixelSize: 11
+                        font.weight: Font.DemiBold
+                        font.features: ({ "tnum": 1 })
+                        Layout.preferredWidth: 36
+                        horizontalAlignment: Text.AlignRight
                     }
                 }
             }
@@ -328,8 +408,8 @@ PopupWindow {
                     text: AetherI18n.t("wifi_networks")
                     iconColor: AetherBridge.primary
                     textColor: AetherBridge.primary
-                    iconSize: 13
-                    fontSize: 12
+                    iconSize: 12
+                    fontSize: 11
                     bold: true
                     gap: 8
                 }
@@ -348,12 +428,13 @@ PopupWindow {
 
             ColumnLayout {
                 Layout.fillWidth: true
-                spacing: 5
+                spacing: 6
 
                 AetherGlassCard {
                     visible: controlPopup.wifiScanning
                     Layout.fillWidth: true
                     implicitHeight: 34
+                    cardRadius: 10
                     padding: 8
 
                     AetherIconLabel {
@@ -373,6 +454,7 @@ PopupWindow {
                     visible: !controlPopup.wifiScanning && controlPopup.wifiNetworks.length === 0
                     Layout.fillWidth: true
                     implicitHeight: 34
+                    cardRadius: 10
                     padding: 8
 
                     AetherIconLabel {
@@ -395,10 +477,11 @@ PopupWindow {
                         id: wifiItem
                         required property var modelData
                         Layout.fillWidth: true
-                        implicitHeight: 34
+                        implicitHeight: 36
+                        cardRadius: 10
                         interactive: true
                         active: Boolean(wifiItem.modelData.active)
-                        padding: 6
+                        padding: 8
                         onClicked: controlPopup.connectWifi(String(wifiItem.modelData.ssid))
 
                         RowLayout {
@@ -422,7 +505,8 @@ PopupWindow {
                                 text: String(wifiItem.modelData.signal) + "%"
                                 color: AetherBridge.primary
                                 font.pixelSize: 11
-                                font.bold: true
+                                font.weight: Font.DemiBold
+                                font.features: ({ "tnum": 1 })
                             }
                         }
                     }
@@ -437,8 +521,8 @@ PopupWindow {
                     text: AetherI18n.t("bluetooth_paired")
                     iconColor: AetherBridge.primary
                     textColor: AetherBridge.primary
-                    iconSize: 13
-                    fontSize: 12
+                    iconSize: 12
+                    fontSize: 11
                     bold: true
                     gap: 8
                 }
@@ -453,7 +537,7 @@ PopupWindow {
 
             ColumnLayout {
                 Layout.fillWidth: true
-                spacing: 5
+                spacing: 6
 
                 Text {
                     visible: controlPopup.btDevices.length === 0
@@ -470,9 +554,10 @@ PopupWindow {
                         id: btItem
                         required property var modelData
                         Layout.fillWidth: true
-                        implicitHeight: 32
+                        implicitHeight: 34
+                        cardRadius: 10
                         interactive: true
-                        padding: 6
+                        padding: 8
                         onClicked: controlPopup.toggleBluetoothDevice(
                             String(btItem.modelData.mac),
                             Boolean(btItem.modelData.connected)
@@ -482,9 +567,11 @@ PopupWindow {
                             anchors.verticalCenter: parent.verticalCenter
                             anchors.left: parent.left
                             anchors.leftMargin: 4
+                            anchors.right: parent.right
                             text: String(btItem.modelData.name)
                             color: AetherBridge.onSurface
                             font.pixelSize: 11
+                            elide: Text.ElideRight
                         }
                     }
                 }
@@ -508,8 +595,8 @@ PopupWindow {
                             : "")
                     iconColor: AetherBridge.primary
                     textColor: AetherBridge.primary
-                    iconSize: 13
-                    fontSize: 12
+                    iconSize: 12
+                    fontSize: 11
                     bold: true
                     gap: 8
                 }
@@ -560,9 +647,11 @@ PopupWindow {
                             readonly property bool isCritical: String(notifCard.modelData.urgency || "") === "critical"
 
                             Layout.fillWidth: true
-                            implicitHeight: notifCardCol.implicitHeight + 16
+                            implicitHeight: notifCardCol.implicitHeight + 18
+                            cardRadius: 11
                             active: notifCard.isCritical
-                            padding: 8
+                            customBorderColor: notifCard.isCritical ? AetherBridge.dangerColor : "transparent"
+                            padding: 9
 
                             ColumnLayout {
                                 id: notifCardCol
@@ -574,6 +663,13 @@ PopupWindow {
                                 RowLayout {
                                     Layout.fillWidth: true
                                     spacing: 6
+
+                                    Rectangle {
+                                        implicitWidth: 6
+                                        implicitHeight: 6
+                                        radius: 3
+                                        color: notifCard.isCritical ? AetherBridge.dangerColor : AetherBridge.primary
+                                    }
 
                                     Text {
                                         text: String(notifCard.modelData.app_name || "System")
@@ -607,7 +703,7 @@ PopupWindow {
                                     text: String(notifCard.modelData.summary || "")
                                     color: AetherBridge.onSurface
                                     font.pixelSize: 11
-                                    font.bold: true
+                                    font.weight: Font.DemiBold
                                     elide: Text.ElideRight
                                     Layout.fillWidth: true
                                 }
@@ -626,7 +722,6 @@ PopupWindow {
                         }
                     }
                 }
-            }
             }
         }
     }

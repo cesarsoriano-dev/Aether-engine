@@ -72,7 +72,11 @@ PanelWindow {
 
         MouseArea {
             anchors.fill: parent
-            onClicked: welcomeWindow.requestDismiss()
+            acceptedButtons: Qt.AllButtons
+            onPressed: function (mouse) {
+                mouse.accepted = true
+                welcomeWindow.requestDismiss()
+            }
         }
     }
 
@@ -87,8 +91,10 @@ PanelWindow {
             anchors.centerIn: parent
             width: Math.min(820, Math.max(540, parent.width - 80))
             height: Math.min(600, Math.max(460, parent.height - 80))
-            cardRadius: Math.max(12, AetherBridge.geometryRounding + 4)
+            cardRadius: Math.max(16, Math.min(22, AetherBridge.geometryRounding + 2))
             padding: 24
+            popoverSurface: true
+            blockPointer: true
             showGlow: true
             glowIntensity: "vivid"
 

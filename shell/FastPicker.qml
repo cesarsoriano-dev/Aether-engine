@@ -320,7 +320,11 @@ PanelWindow {
 
         MouseArea {
             anchors.fill: parent
-            onClicked: pickerWindow.closeRequested()
+            acceptedButtons: Qt.AllButtons
+            onPressed: function (mouse) {
+                mouse.accepted = true
+                pickerWindow.closeRequested()
+            }
             onWheel: function (wheel) {
                 const delta = wheel.angleDelta.x !== 0 ? wheel.angleDelta.x : wheel.angleDelta.y
                 const step = (wheel.modifiers & Qt.ShiftModifier) ? 2 : 1

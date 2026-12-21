@@ -211,7 +211,11 @@ PanelWindow {
 
         MouseArea {
             anchors.fill: parent
-            onClicked: clipboardWindow.closeModal()
+            acceptedButtons: Qt.AllButtons
+            onPressed: function (mouse) {
+                mouse.accepted = true
+                clipboardWindow.closeModal()
+            }
         }
 
         RectangularShadow {
@@ -268,7 +272,8 @@ PanelWindow {
 
             MouseArea {
                 anchors.fill: parent
-                onClicked: function (mouse) { mouse.accepted = true }
+                acceptedButtons: Qt.AllButtons
+                onPressed: function (mouse) { mouse.accepted = true }
             }
 
             ColumnLayout {

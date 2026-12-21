@@ -2,45 +2,18 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import QtQuick.Layouts
-import Quickshell
 import Quickshell.Io
-import Quickshell.Wayland
 import "../bridge"
 import "../components"
 
-PopupWindow {
+AetherPopoverHost {
     id: powerPopup
 
-    signal closeRequested()
-
-    property var parentBar: null
-    property bool entered: false
-
-    anchor.window: parentBar
-    anchor.rect.x: {
-        const gap = Math.max(8, AetherBridge.geometryGapsOut)
-        if (!parentBar) return gap
-        if (AetherBridge.barPosition === "left") return parentBar.width + 6
-        if (AetherBridge.barPosition === "right") return -implicitWidth - 6
-        return Math.max(gap, parentBar.width - implicitWidth - gap)
-    }
-    anchor.rect.y: {
-        const gap = Math.max(8, AetherBridge.geometryGapsOut)
-        if (!parentBar) return 48
-        if (AetherBridge.barPosition === "top") return parentBar.height + 6
-        return Math.max(gap, parentBar.height - implicitHeight - gap)
-    }
-    implicitWidth: 254
-    implicitHeight: Math.max(232, powerCol.implicitHeight + 28)
-    visible: parentBar !== null
-    color: "transparent"
-
-    BackgroundEffect.blurRegion: Region {
-        item: cardRoot
-        radius: AetherBridge.geometryRounding
-    }
-
-    Component.onCompleted: powerPopup.entered = true
+    horizontalAlign: "end"
+    verticalAlign: "end"
+    cardWidth: 264
+    cardHeight: Math.max(248, powerCol.implicitHeight + 32)
+    cardPadding: 14
 
     function runSystemctl(verb) {
         powerActionProc.command = ["systemctl", verb]
@@ -54,76 +27,97 @@ PopupWindow {
         command: ["true"]
     }
 
-    AetherGlassCard {
-        id: cardRoot
-        anchors.fill: parent
-        cardRadius: AetherBridge.geometryRounding
-        popoverSurface: true
-        padding: 14
-        opacity: powerPopup.entered ? 1.0 : 0.0
-        scale: powerPopup.entered ? 1.0 : 0.96
+    ColumnLayout {
+        id: powerCol
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.top: parent.top
+        spacing: 8
 
-        Behavior on opacity {
-            NumberAnimation { duration: AetherBridge.effectiveMotionMs; easing.type: Easing.OutCubic }
-        }
-        Behavior on scale {
-            NumberAnimation { duration: AetherBridge.effectiveMotionMs; easing.type: Easing.OutCubic }
-        }
-
-        ColumnLayout {
-            id: powerCol
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.top: parent.top
+        RowLayout {
+            Layout.fillWidth: true
             spacing: 8
 
-            AetherIconLabel {
-                icon: "\uf011"
+            Rectangle {
+                implicitWidth: 26
+                implicitHeight: 26
+                radius: 8
+                color: AetherBridge.primarySubtle
+                border.width: 1
+                border.color: AetherBridge.outline
+
+                Text {
+                    anchors.centerIn: parent
+                    text: "\uf011"
+                    color: AetherBridge.primary
+                    font.pixelSize: 12
+                }
+            }
+
+            Text {
+                Layout.fillWidth: true
                 text: AetherI18n.t("session_actions")
-                iconColor: AetherBridge.primary
-                textColor: AetherBridge.onSurface
-                iconSize: 13
-                fontSize: 13
-                bold: true
-                gap: 8
+                color: AetherBridge.onSurface
+                font.pixelSize: 13
+                font.weight: Font.Bold
+                elide: Text.ElideRight
             }
 
             AetherButton {
-                Layout.fillWidth: true
-                icon: "\uf023"
-                text: AetherI18n.t("lock_session")
-                variant: "primary"
-                onClicked: {
-                    AetherBridge.requestLockSession()
-                    powerPopup.closeRequested()
-                }
+                icon: "\uf00d"
+                variant: "ghost"
+                implicitHeight: 26
+                horizontalPadding: 7
+                onClicked: powerPopup.closeRequested()
             }
+        }
 
-            AetherButton {
-                Layout.fillWidth: true
-                icon: "\uf186"
-                text: AetherI18n.t("suspend")
-                onClicked: {
-                    powerPopup.closeRequested()
-                    AetherBridge.requestToggleSessionOverlay()
-                }
-            }
+        Rectangle {
+            Layout.fillWidth: true
+            implicitHeight: 1
+            color: AetherBridge.outline
+            opacity: 0.65
+        }
 
-            AetherButton {
-                Layout.fillWidth: true
-                icon: "\uf01e"
-                text: AetherI18n.t("reboot")
-                variant: "danger"
-                onClicked: powerPopup.runSystemctl("reboot")
+        AetherButton {
+            Layout.fillWidth: true
+            icon: "\uf023"
+            text: AetherI18n.t("lock_session")
+            variant: "primary"
+            implicitHeight: 36
+            onClicked: {
+                AetherBridge.requestLockSession()
+                powerPopup.closeRequested()
             }
+        }
 
-            AetherButton {
-                Layout.fillWidth: true
-                icon: "\uf011"
-                text: AetherI18n.t("poweroff")
-                variant: "danger"
-                onClicked: powerPopup.runSystemctl("poweroff")
+        AetherButton {
+            Layout.fillWidth: true
+            icon: "\uf186"
+            text: AetherI18n.t("suspend")
+            implicitHeight: 36
+            onClicked: {
+                powerPopup.closeRequested()
+                AetherBridge.requestToggleSessionOverlay()
             }
+        }
+
+        AetherButton {
+            Layout.fillWidth: true
+            icon: "\uf01e"
+            text: AetherI18n.t("reboot")
+            variant: "danger"
+            implicitHeight: 36
+            onClicked: powerPopup.runSystemctl("reboot")
+        }
+
+        AetherButton {
+            Layout.fillWidth: true
+            icon: "\uf011"
+            text: AetherI18n.t("poweroff")
+            variant: "danger"
+            implicitHeight: 36
+            onClicked: powerPopup.runSystemctl("poweroff")
         }
     }
 }
