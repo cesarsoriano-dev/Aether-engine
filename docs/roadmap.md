@@ -1,0 +1,218 @@
+# Roadmap Vivo — Plan Maestro Supernova v3.0 (Aether Engine)
+
+> **Fuente de verdad viva** del progreso real de **Aether Engine v3.0 (Supernova Edition)** en `/home/lesorius/aether-engine/`.
+> Todo ítem marcado `[x]` o `[~]` está estrictamente verificado contra el repositorio actual (Serena MCP + Git) y la memoria persistente (Memory MCP).
+> Ideas o tareas técnicas surgidas fuera del PDF maestro se registran en [docs/backlog.md](./backlog.md).
+
+**Leyenda de estado:**
+- `[x]` Completo y verificado en código/repositorio/telemetría.
+- `[~]` En progreso / base parcial verificada en el repositorio.
+- `[ ]` Pendiente.
+
+**Prioridades:** `[P0]` Pre-Release v1.0 · `[P1]` Alto Impacto v2.0 · `[P2]` Supernova v3.0
+
+**Resumen de las 100 mejoras (`#1`–`#100`):** `0` `[x]` completadas · `8` `[~]` parciales · `92` `[ ]` pendientes *(actualizado: 2026-12-20)*.
+
+---
+
+## Foco Activo (Próximos 3 bloques `[P0]`)
+
+Orden ejecutable inmediato para desbloquear v1.0 sin perder disciplina Zero-Idle ni calidad:
+
+1. **Bloque 1 — Optimización QML + Limpieza UI (`B-01` / `B-02` + `#1` + borrar `TopBar.qml`)**
+   - `[x]` `B-01 [P0]`: Refactorizado `shell/DesktopWidgetsLayer.qml` a `Loader` perezoso por widget + overlay de Edit Mode lazy y `theme_pet` montado únicamente en el monitor primario.
+   - `[x]` `B-02 [P0]`: Ajustada nitidez `sourceSize` con `Math.ceil(dim * Math.max(1, Screen.devicePixelRatio))` + `smooth`/`mipmap` (respetando `false` en temas Pixel Art) en `shell/components/WallpaperLayer.qml`.
+   - `[x]` Limpieza de `#2 [P0]`: Eliminado el archivo huérfano `shell/components/TopBar.qml` (0 referencias en todo el workspace).
+   - `[ ]` `#1 [P0]`: Descomponer `shell/AetherSettingsHub.qml` en 6 módulos bajo `shell/hub/` con `Loader` asíncrono (`< 40 ms` apertura, `-60 %` pico RAM) *(siguiente commit — Bloque 1B)*.
+2. **Bloque 2 — Refactorización Vertical Slice de Monolitos Rust (`#2`)**
+   - `#2 [P0]`: Modularizar `crates/aetherd/src/state.rs`, `crates/aether-protocol/src/settings.rs`, `crates/aetherd/src/server.rs` y `crates/aetherctl/src/main.rs` en Vertical Slices cohesivos de 200–400 LOC manteniendo 0 warnings de `clippy`, `unsafe_code = "forbid"` y 100 % de tests en `cargo nextest`.
+3. **Bloque 3 — Migración Masiva VP9 + Pipeline de Ingesta (`B-03` + `#3` / `#66`)**
+   - `B-03 [P0]`: Migrar los 49 temas restantes (piloto `evergreen` ya validado con 4 `.webm`) a `.webm` VP9 `1080p30` dentro de cuota `<= 50 MiB` (excepción Pixel Art preservando nitidez con `flags=neighbor` / WebP).
+   - `#3 [P0]`: Evolucionar `scripts/assemble-theme.sh` a v2 (automatización de `wallpapers/`, `animated/` VP9, `preview.webp` y compilación dual Hyprcursor `.hlc` + XCursor).
+   - `#66 [P0]`: Crear `scripts/sync-drive-themes.sh` (Google Drive / `rclone` → compilación `.aether.tar.zst` → firma Ed25519 `#46` → actualización de `themes/registry.json` y publicación en Releases/R2).
+
+---
+
+## Oleada 0 — Blindaje Git + Drive (Higiene Operativa)
+
+*Hitos operativos previos a las 100 mejoras:*
+- [x] Repositorio Git inicializado en `main` (`06411ab`) con `.gitignore` limpio excluyendo activos pesados (`target/`, `*.aether.tar.zst`, `wallpapers/`, `animated/`).
+- [x] Bucle de calidad verificado en verde (`cargo fmt --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo nextest run`, `/usr/lib/qt6/bin/qmllint`, `cargo build --release --workspace`).
+- [x] `AGENTS.md` presente en raíz con reglas Zero-Idle, cero `unwrap()/expect()/panic!`, escrituras atómicas, `SO_PEERCRED` y uso de MCPs (`unsafe_code = "forbid"` en `Cargo.toml` y límite IPC 64 KiB en `crates/aether-protocol/src/ipc.rs`).
+- [ ] Activar y verificar respaldo semanal automatizado de Google Drive con `rclone sync` hacia `~/aether-assets-master/`.
+
+---
+
+## Oleada 1 — Producción de los 50 Temas + Cimientos Técnicos Verificados
+
+*Hitos de catálogo y auditoría verificados en Memory MCP + Serena MCP (2026-12-19):*
+- [x] Catálogo completo de **50/50 temas oficiales** (33 oscuros / 17 claros) integrado en `themes/` (7 actualizados + 43 nuevos, cero duplicados) y `themes/registry.json` con 50 entradas.
+- [x] **50/50 cursores `.hlc`** compilados vía `hyprcursor-util` (`598` archivos `.hlc`: 49 temas con 12 `.hlc`, `aquascape` con 10 `.hlc`), UTF-8 BOM eliminado y empaquetado verificado (`50/50` PASS en `aetherctl validate` + `aetherctl theme build`, `<= 50 MiB` y `<= 50` archivos).
+- [x] **Auto-cursor `follow_theme`** (`CursorThemeSource::ThemeDefault` en `crates/aetherd/src/cursor_runtime.rs`) con generación runtime de XCursor + alias en `~/.local/share/icons/<manifest_name>/` manteniendo `.aether.tar.zst` sin symlinks.
+- [x] **Piloto `.webm` VP9 `1080p30`** validado en `evergreen` (4 archivos `.webm` en `themes/evergreen/animated/`, `WallpaperKind::Video`, thumbnailing `ffmpeg` BLAKE3 en `gallery.rs`, `VideoWallpaperSurface.qml` lazy).
+- [x] **Auditoría y optimización Zero-Idle / RAM**: `ContentHash::from_file` streaming BLAKE3 (`media.rs`, `gallery.rs`), `worker_threads=2` en `aetherd` (`RssAnon` `129.5 -> 1.35 MiB`, `-99 %`), ruteo estático `.webp` en `WallpaperLayer.qml` (`quickshell` `RssAnon` `472.0 -> 214.6 MiB`, `-54.5 %`) y gating `SmartPauseEngine` en `DesktopWidgetsLayer.qml`.
+- [~] Migración de live wallpapers de los 49 temas restantes a `.webm` VP9 `1080p30` (`1/50` completo en `evergreen`; seguimiento detallado en `B-03` de [docs/backlog.md](./backlog.md)).
+
+---
+
+## Oleada 2 — Ingesta y Empaquetado Masivo (`[P0]`)
+
+- [~] **#3 `[P0]`** *(Pilar 1)* Pipeline `assemble-theme.sh` v2 + Compilación Dual Hyprcursor/XCursor *(verificado: `scripts/assemble-theme.sh` base existe, 50/50 `.hlc` compilados y `cursor_runtime.rs` genera XCursor en runtime con `follow_theme`; falta automatización v2 de `wallpapers/`, `animated/` VP9, `preview.webp` y compilación dual)*.
+- [ ] **#46 `[P0]`** *(Pilar 8)* Firmas Criptográficas Ed25519 para `registry.json` y Paquetes *(actualmente `crates/aether-core/src/supply_chain.rs` verifica SHA-256 + cuotas anti Zip-Bomb, sin Ed25519)*.
+- [ ] **#66 `[P0]`** *(Pilar 10)* Pipeline `sync-drive-themes.sh` (Google Drive / `rclone` → Releases) *(no existe aún en `scripts/`)*.
+
+---
+
+## Oleada 3 (v1.0) — Lanzamiento Wayland: Hyprland + Niri (`[P0]`)
+
+- [ ] **#1 `[P0]`** *(Pilar 1)* Descomposición Lazy de `AetherSettingsHub.qml` en 6 módulos bajo `shell/hub/` con `Loader` asíncrono (`< 40 ms` apertura, `-60 %` pico RAM).
+- [~] **#2 `[P0]`** *(Pilar 1)* Refactorización Vertical Slice de Monolitos Rust (`state.rs`, `settings.rs`, `server.rs`, `aetherctl/main.rs` a 200–400 LOC) + borrar huérfano `shell/components/TopBar.qml` *(verificado: `shell/components/TopBar.qml` eliminado; falta modularización Vertical Slice de los monolitos Rust)*.
+- [~] **#8 `[P0]`** *(Pilar 2)* Unificación y Aislamiento Real bajo `LockscreenSupervisor` *(verificado: `crates/aetherd/src/lockscreen.rs` con `LockscreenSupervisor` y `shell/lockscreen/{Lockscreen,FailSafeLockscreen}.qml` existen; falta unificar/retirar `shell/AetherLockScreen.qml` y validar failover `< 500 ms`)*.
+- [~] **#14 `[P0]`** *(Pilar 2)* Telemetría de Intentos Fallidos y Endurecimiento PAM (`zeroize`) *(verificado: `PamSecretBuffer` existe en `lockscreen.rs`; falta telemetría de intentos fallidos y backoff anti-fuerza bruta)*.
+- [ ] **#16 `[P0]`** *(Pilar 3)* Modularización de `shell/bridge/i18n/locales.js` en `lang/<code>.json` bajo demanda + Validador de Claves en CI (`cargo nextest`).
+- [ ] **#45 `[P0]`** *(Pilar 8)* `AetherWelcome` — Asistente Efímero de Primer Arranque (idioma, vitrina, barra/dock y respaldo `.aether.bak`).
+- [ ] **#47 `[P0]`** *(Pilar 8)* CI Auditor Automático de PRs de Temas Comunitarios (`.github/workflows/theme-audit.yml`: JSON v2, cuotas `<= 50 MiB`, APCA, cero symlinks, QSB).
+- [ ] **#49 `[P0]`** *(Pilar 8)* Suite de Benchmarks Reproducibles (`bench --report`) + CI Gate (latencia IPC p99, ruta caliente `< 15 ms`, RSS real, failover `< 500 ms`).
+- [~] **#50 `[P0]`** *(Pilar 8)* Instalador Universal (`aether-setup`), Flake NixOS y Docs `mdBook` *(verificado: existen recetas base en `packaging/{arch/PKGBUILD,fedora,opensuse,nixos/home-manager-module.nix,desktop}`; faltan `aether-setup`, `flake.nix` y docs `mdBook`)*.
+- [ ] **#61 `[P0]`** *(Pilar 10)* Instalador Interactivo Selectivo de los 50 Temas (TUI + GUI) con packs y cálculo de disco en vivo.
+- [ ] **#62 `[P0]`** *(Pilar 10)* Descarga Paralela Resumible por Chunks (`HTTP Range`) con Verificación BLAKE3/Ed25519.
+
+---
+
+## Oleada 4 (v2.0) — Sway/SwayFX + Apps Nativas + Factor BOOM (`[P1]`)
+
+### Pilar 1 — Optimización Extrema
+- [~] **#4 `[P1]`** Caché BLAKE3 con Evicción LRU (512 MiB configurable) y Precarga Especulativa (`< 5 ms`) *(verificado: `ContentHash::from_file` streaming BLAKE3 implementado en `media.rs`/`gallery.rs`; falta evicción LRU y precarga especulativa)*.
+- [~] **#5 `[P1]`** Paridad Total del Backend Niri (`crates/aether-compositor/src/niri.rs`) + Suite de Contrato *(verificado: `NiriBackend` base implementado; falta reemplazar los 9 métodos no-op por reglas KDL, bordes, XKB, puntero y suite de contrato)*.
+- [ ] **#6 `[P1]`** Desacoplamiento Reactivo de `shell/bridge/AetherBridge.qml` en Sub-Stores (`ThemeStore`, `WidgetsStore`, `SystemStore`, `OverlayStore`).
+
+### Pilar 2 — Lockscreen de Próxima Generación y Seguridad de Sesión
+- [ ] **#9 `[P1]`** Autenticación Biométrica Paralela (`fprintd` + FIDO2/YubiKey + PAM sin esperas secuenciales).
+- [ ] **#10 `[P1]`** Controles MPRIS, Clima Open-Meteo y Batería en Lockscreen Zero-Idle (0 FPS sin interacción).
+- [ ] **#11 `[P1]`** Indicador XKB, Aviso CapsLock/NumLock y Teclado Táctil bajo demanda.
+- [ ] **#12 `[P1]`** Modo Privacidad de Notificaciones en Sesión Bloqueada (solo contadores hasta autenticarse).
+
+### Pilar 3 — Internacionalización (i18n) Global y Accesibilidad
+- [ ] **#15 `[P1]`** Expansión a 15 Idiomas Oficiales (`ja`, `zh-CN`, `ko`, `ru`, `pl`, `tr`, `ar`) + Soporte RTL (`LayoutMirroring.enabled`).
+- [ ] **#17 `[P1]`** Localización Nativa del CLI `aetherctl` y Mensajes de `aetherd` (`UiLanguage`/`$LC_ALL`).
+- [ ] **#18 `[P1]`** Formateo Regional Inteligente (12h/24h, primer día de semana y °C/°F).
+
+### Pilar 4 — Aplicaciones Nativas Adaptive Glassmorphism
+- [ ] **#20 `[P1]`** `AetherFiles` — Gestor de Archivos Zero-Idle (`files.rs` con `inotify`, miniaturas BLAKE3, papelera XDG) + QuickLook.
+- [ ] **#21 `[P1]`** `AetherPalette` — Command Palette Universal (`Super+K`: apps, `>`, `@`, `=`, HEX ↔ OKLCH).
+- [ ] **#24 `[P1]`** `AetherAudioMixer` — Consola PipeWire por Aplicación (sliders por app, entrada/salida, RNNoise sin polling).
+- [ ] **#25 `[P1]`** `AetherClipboard` v2 — Pines, Auto-Expiración de Secretos (`30 s` `x-kde-passwordManagerHint`) y OCR local (`tesseract`).
+- [ ] **#26 `[P1]`** Centro de Red y Bluetooth v2 (QR Wi-Fi, conmutador WireGuard/Tailscale D-Bus y batería periféricos vía UPower).
+
+### Pilar 5 — Widgets
+- [ ] **#27 `[P1]`** SDK Público `aether-ipc` + Widgets Externos Declarativos (NDJSON seguro: `Metric`, `Sparkline`, `ActionButton`).
+- [ ] **#28 `[P1]`** Dev HUD Unificado como 11.° Widget Nativo (puertos TCP, Docker/Podman, rama Git y `aetherctl watch` OSC 133).
+- [ ] **#32 `[P1]`** Centro de Notificaciones v2 (agrupación por app, reglas/silenciamiento por palabra clave, acciones nativas y Snooze).
+
+### Pilar 6 — Modo Juego Quirúrgico v2
+- [ ] **#34 `[P1]`** Perfiles Gaming por `SteamAppId` (VRR, tearing, Performance) + Game Keyboard Lock (restauración `< 20 ms`).
+- [ ] **#36 `[P1]`** Adaptadores de Apps Capa 3 (Firefox/Zen `userChrome.css`, Spotify/Spicetify, Discord/Vesktop, Obsidian, Zellij/tmux, Starship).
+- [ ] **#38 `[P1]`** Perfiles Automáticos de Monitores por EDID + Modo Presentación (espejo/extender).
+
+### Pilar 7 — Motor Visual
+- [ ] **#41 `[P1]`** Modo Pixel Art Nativo en el Motor Visual (`"rendering_style": "pixel_art"` en `manifest.json`: `smooth: false`, bordes nítidos, fuente retro opcional).
+
+### Pilar 9 — Soporte Multi-Compositor Total: Sway / SwayFX
+- [ ] **#51 `[P1]`** Núcleo Compartido `i3ipc_common.rs` en `crates/aether-compositor` (cliente binario `i3-ipc` Tokio compartido entre Sway e i3).
+- [ ] **#52 `[P1]`** Backend Nativo Sway y SwayFX (`sway.rs`: gaps, bordes, XKB, XCursor y auto-detección de SwayFX para blur/corners).
+- [ ] **#58 `[P1]`** Migrador Automático de Dotfiles (`aetherctl migrate` desde Hyprland, Sway o i3 con respaldos `.aether.bak`).
+- [ ] **#59 `[P1]`** Matriz de Pruebas Headless Multi-Compositor en CI (`wlroots headless` y `Xvfb` para Hyprland, Niri, Sway e i3).
+- [ ] **#60 `[P1]`** Glassmorphism Adaptativo por Capacidades GPU/Compositor (blur real vs. degradación con contraste APCA).
+
+### Pilar 10 — Instalador Selectivo y Tienda de los 50 Temas
+- [ ] **#63 `[P1]`** Tienda In-App (`AetherStore.qml`) con miniaturas ligeras (~40 KB) e Instalación/Borrado en 1 clic sin reiniciar shell.
+- [ ] **#64 `[P1]`** Perfiles de Calidad de Activos (*Lite 1080p* ~8 MB vs. *Ultra 4K* ~26 MB).
+- [ ] **#65 `[P1]`** Gestor de Cuota de Disco y Purga Inteligente (`aetherctl theme prune`).
+
+### Pilar 11 — Factor BOOM Viral
+- [ ] **#71 `[P1]`** `AetherChameleon` — Tema Instantáneo desde Cualquier Imagen (`< 100 ms` paleta OKLCH/APCA + Material 3).
+- [ ] **#73 `[P1]`** `AetherSync` — Respaldo Cifrado de Dotfiles en Git Privado (`Age`/`SSH`, `aetherctl sync push/pull`).
+- [ ] **#74 `[P1]`** Modo Showcase Automático (`aetherctl demo`) para `r/unixporn` y video.
+- [ ] **#76 `[P1]`** Gestor de Tipografías Curadas y Descarga de Nerd Fonts (`aetherctl font`).
+- [ ] **#77 `[P1]`** Control de Brillo Real por Hardware DDC/CI para Monitores Externos en `ControlCenterPopover` y OSD.
+- [ ] **#80 `[P1]`** Scratchpads Temáticos y Ventana Picture-in-Picture Inteligente (Hyprland, Niri, Sway e i3).
+- [ ] **#82 `[P1]`** Modo Streamer / Presentador Seguro (privacidad en 1 clic: IPs, notificaciones, portapapeles, Guardia SSH, Docker).
+- [ ] **#84 `[P1]`** `aetherctl doctor --fix` (autoreparación guiada interactiva y atómica).
+
+### Pilar 12 — Ecosistema, Seguridad y Calidad Comunitaria
+- [ ] **#88 `[P1]`** `aether-icon-forge` — Generador de 60+ Iconos de Sistema por Tema desde `folder.svg.tpl`.
+- [ ] **#91 `[P1]`** Integración Automática de Temas con Flatpak y Snap (overrides seguros `gtk-3.0`/`gtk-4.0` y cursores).
+- [ ] **#94 `[P1]`** Bot de Preview Visual Automático en Pull Requests de GitHub (collage OKLCH, APCA y peso verificado).
+- [ ] **#96 `[P1]`** Fuzzing (`cargo-fuzz`) y Pruebas de Mutación (`cargo-mutants`) sobre NDJSON, `manifest.json` y extractor `.tar.zst`.
+- [ ] **#97 `[P1]`** Compilación Reproducible y Atestación SLSA en Releases (GitHub Actions).
+- [ ] **#99 `[P1]`** Kits de Diseño para Creadores (Figma/Krita/Aseprite: 4K, 1080p, sprites y cursores).
+
+---
+
+## Oleada 5 (v3.0) — Supernova: i3 X11 + Viralidad Total (`[P2]` + `#100`)
+
+### Pilar 1 — Optimización Extrema
+- [ ] **#7 `[P2]`** Compilación AOT QML (`qmlcachegen`) y Auditoría Automática de Wakeups (`0 FrameAnimation`, `0 wakeups/s` en reposo).
+
+### Pilar 2 — Seguridad de Sesión
+- [ ] **#13 `[P2]`** Período de Gracia (3–10 s) y Bloqueo por Proximidad Bluetooth/USB.
+
+### Pilar 3 — Accesibilidad Visual
+- [ ] **#19 `[P2]`** Perfiles de Accesibilidad Visual en `color.rs` (daltonismo Deuteranopía/Protanopía/Tritanopía, Alto Contraste APCA `|Lc| >= 90`, escala tipográfica 90–140 %).
+
+### Pilar 4 — Aplicaciones Nativas Avanzadas
+- [ ] **#22 `[P2]`** `AetherRecorder` — Grabador GPU (`VAAPI`/`NVENC`) y Creador de Live Wallpapers (MP4/WebP/WebM).
+- [ ] **#23 `[P2]`** `AetherVault` — Perfiles de Workspace y Restauración en 1 clic (*Rust Dev*, *Gaming*, *Diseño*).
+
+### Pilar 5 — Widgets Avanzados
+- [ ] **#29 `[P2]`** Mascota Interactiva v2 (reacción contextual IPC: builds `exit 0`, Guardia SSH `root/prod`, modo Eco, música).
+- [ ] **#30 `[P2]`** Sincronización Markdown/ICS en Notas (Obsidian/Logseq) y Calendario (`.ics`/CalDAV local).
+- [ ] **#31 `[P2]`** Widget de Telemetría Avanzada (top 5 CPU/RAM con `SIGTERM`, I/O de disco y NVMe S.M.A.R.T. bajo demanda).
+- [ ] **#33 `[P2]`** `AetherFetch` v2 — Escalado Pixel-Perfect, plantillas `user.toml` y respaldo Sixel / Unicode half-block.
+
+### Pilar 6 — Gaming y Audio Temático
+- [ ] **#35 `[P2]`** Telemetría FPS/Frametime (MangoHud/Gamescope), indicador HDR/VRR e inyección de paleta OKLCH a MangoHud.
+- [ ] **#37 `[P2]`** Perfiles Acústicos Temáticos en `sound.rs` (PCM puro: chiptune 8-bit, campanas, madera zen, tubos analógicos, clicks).
+
+### Pilar 7 — Motor Visual Avanzado
+- [~] **#39 `[P2]`** Biblioteca de 6 Shaders QSB de Firma Zero-Idle (`crossfade_organic`, `radial_mist`, `prismatic_wipe`, `glacial_fracture`, `pixel_dissolve`, `eclipse_iris`) *(verificado: `1/6` presente en `shell/shaders/crossfade_organic.{frag,qsb}`; faltan 5 shaders)*.
+- [ ] **#40 `[P2]`** Motor de Automatización Solar Claro/Oscuro (astronomía local con `tokio::time::sleep_until`, cero polling).
+- [ ] **#42 `[P2]`** `ThemeStudio` v2 — Multi-Acento (2–12 acentos), previsualización de cursor y prueba de lockscreen.
+- [ ] **#43 `[P2]`** Interpolación Perceptual OKLCH en Transiciones de Color.
+- [ ] **#44 `[P2]`** Fondos Dinámicos por Franja Horaria (`dawn`/`day`/`dusk`/`night`) dentro del Mismo Tema.
+
+### Pilar 8 — Portal Web
+- [ ] **#48 `[P2]`** Portal Web Interactivo de los 50 Temas (`aether://` Store en GitHub Pages autogenerado desde `registry.json`).
+
+### Pilar 9 — Soporte Multi-Compositor X11 (i3)
+- [ ] **#53 `[P2]`** Backend i3 X11 (`i3.rs`) + Generador atómico de `i3/aether-theme.conf` y `picom.conf`.
+- [ ] **#54 `[P2]`** Abstracción `DisplayBackend` (Wayland vs. X11) en `aetherd` (capturas, portapapeles, inhibidor, puntero).
+- [ ] **#55 `[P2]`** Host Gráfico `aether-x11-shell` (Qt6/QML sobre `xcb` + átomos EWMH `_NET_WM_WINDOW_TYPE_DOCK` / `_NET_WM_STRUT_PARTIAL`).
+- [ ] **#56 `[P2]`** Lockscreen Dual: `ext-session-lock-v1` + `i3lock-color` Aislado (`fail-safe < 500 ms` en X11).
+- [ ] **#57 `[P2]`** Wallpaper Animado X11 Zero-Idle en ventana raíz EGL con `SmartPauseEngine`.
+
+### Pilar 10 — Distribución Resiliente
+- [ ] **#67 `[P2]`** Compresión Adaptativa AVIF/WebP y Deduplicación de Recursos (reducción hasta 35 % respetando anti Zip-Bomb).
+- [ ] **#68 `[P2]`** Paquetes Offline / Air-Gapped (`aetherctl bundle export/import`).
+- [ ] **#69 `[P2]`** Actualizaciones Delta de Temas (`aetherctl theme update` verificado por hash).
+- [ ] **#70 `[P2]`** Espejos Multi-CDN con Conmutación Automática (GitHub Releases, Cloudflare R2 y espejos comunitarios).
+
+### Pilar 11 — Factor BOOM Avanzado
+- [ ] **#72 `[P2]`** Sincronización Hardware RGB (OpenRGB / QMK / Keyboard Backlight por evento IPC, cero polling).
+- [ ] **#75 `[P2]`** Share-My-Rice (clonación de escritorio por código QR o enlace compacto).
+- [ ] **#78 `[P2]`** Modo Enfoque Zen (Pomodoro + ruido marrón/lluvia PCM puro en `sound.rs`).
+- [ ] **#79 `[P2]`** Perfiles de Tabletas Gráficas por App (Wacom/Huion/OpenTabletDriver para Krita/Blender/Inkscape).
+- [ ] **#81 `[P2]`** Control de Energía Avanzado y Límite de Carga de Batería (80 % vía `sysfs` + perfiles TDP).
+- [ ] **#83 `[P2]`** Traductor y Diccionario Técnico Local en `AetherPalette` (prefijo `tr:`).
+- [ ] **#85 `[P2]`** Benchmark Comparativo Reproducible vs. GNOME/KDE/Waybar (RAM, CPU idle y latencia).
+
+### Pilar 12 — Extensibilidad WASM y Lanzamiento Supernova
+- [ ] **#86 `[P2]`** Sandbox de Plugins WebAssembly (`wasmtime`) para Widgets con aislamiento estricto y permisos declarativos.
+- [ ] **#87 `[P2]`** API Local REST/WebSocket Opcional (solo `localhost` con token para Stream Deck / Home Assistant).
+- [ ] **#89 `[P2]`** Editor Visual de Curvas Bézier y Resortes en `ThemeStudio` v3.
+- [ ] **#90 `[P2]`** Soporte Multi-Usuario y Sesión Invitado Efímera (aislamiento por UID `SO_PEERCRED` y limpieza automática).
+- [ ] **#92 `[P2]`** Modo Dinámico MPRIS Album-Art (coloración OKLCH por carátula musical).
+- [ ] **#93 `[P2]`** Sistema Opcional PetXP para las 50 Mascotas (100 % local, desactivable).
+- [ ] **#95 `[P2]`** Registros Comunitarios Múltiples Firmados con Ed25519.
+- [ ] **#98 `[P2]`** Live ISO / Imagen VM Demo de Prueba en 2 Minutos (Arch/NixOS o script QEMU).
+- [ ] **#100 `[P1]`** Estrategia de Lanzamiento Supernova (press kit técnico, tráiler 60s, vitrina de 50 temas, publicación coordinada `r/unixporn`, Hacker News y Discord).
