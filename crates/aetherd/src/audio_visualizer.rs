@@ -1,7 +1,8 @@
 use std::fs;
 use std::path::PathBuf;
 use std::process::Stdio;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex as StdMutex, MutexGuard};
+use std::time::{Duration, Instant};
 
 use aether_protocol::{AUDIO_SPECTRUM_BANDS, AudioSpectrumState, IpcEvent, IpcEventPayload};
 use tokio::io::{AsyncBufReadExt, AsyncReadExt, BufReader};
@@ -12,18 +13,75 @@ use tracing::{debug, info};
 
 use crate::state::DaemonState;
 
-#[derive(Default)]
-pub struct AudioVisualizerController {
-    active_task: Option<JoinHandle<()>>,
+pub const DEFAULT_STOP_HOLDOFF: Duration = Duration::from_secs(4);
+pub const DEFAULT_RESTART_COOLDOWN: Duration = Duration::from_secs(3);
+
+type ReaderSpawner = Arc<dyn Fn(Arc<Mutex<DaemonState>>) -> JoinHandle<()> + Send + Sync>;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct AudioVisualizerTimings {
+    pub stop_holdoff: Duration,
+    pub restart_cooldown: Duration,
+}
+
+impl Default for AudioVisualizerTimings {
+    fn default() -> Self {
+        Self {
+            stop_holdoff: DEFAULT_STOP_HOLDOFF,
+            restart_cooldown: DEFAULT_RESTART_COOLDOWN,
+        }
+    }
+}
+
+struct VisualizerInner {
+    desired: AudioSpectrumState,
     state: AudioSpectrumState,
+    active_task: Option<JoinHandle<()>>,
+    pending_stop: Option<JoinHandle<()>>,
+    pending_start: Option<JoinHandle<()>>,
+    last_stopped_at: Option<Instant>,
+}
+
+impl VisualizerInner {
+    const fn new() -> Self {
+        Self {
+            desired: AudioSpectrumState::Idle,
+            state: AudioSpectrumState::Idle,
+            active_task: None,
+            pending_stop: None,
+            pending_start: None,
+            last_stopped_at: None,
+        }
+    }
+}
+
+pub struct AudioVisualizerController {
+    inner: Arc<StdMutex<VisualizerInner>>,
+    timings: AudioVisualizerTimings,
+    spawner: ReaderSpawner,
+}
+
+impl Default for AudioVisualizerController {
+    fn default() -> Self {
+        Self::new()
+    }
 }
 
 impl AudioVisualizerController {
     #[must_use]
-    pub const fn new() -> Self {
+    pub fn new() -> Self {
+        Self::with_spawner_and_timings(
+            Arc::new(spawn_default_reader),
+            AudioVisualizerTimings::default(),
+        )
+    }
+
+    #[must_use]
+    fn with_spawner_and_timings(spawner: ReaderSpawner, timings: AudioVisualizerTimings) -> Self {
         Self {
-            active_task: None,
-            state: AudioSpectrumState::Idle,
+            inner: Arc::new(StdMutex::new(VisualizerInner::new())),
+            timings,
+            spawner,
         }
     }
 
@@ -33,54 +91,185 @@ impl AudioVisualizerController {
         daemon: Arc<Mutex<DaemonState>>,
     ) {
         if matches!(desired, AudioSpectrumState::Idle) {
-            if let Some(handle) = self.active_task.take() {
+            self.schedule_idle(daemon).await;
+        } else {
+            self.schedule_active(daemon);
+        }
+    }
+
+    async fn schedule_idle(&mut self, daemon: Arc<Mutex<DaemonState>>) {
+        let emit_idle = {
+            let mut guard = lock_inner(&self.inner);
+            guard.desired = AudioSpectrumState::Idle;
+            if let Some(handle) = guard.pending_start.take() {
                 handle.abort();
-                info!("stopped Zero-Idle audio spectrum reader");
             }
-            if !matches!(self.state, AudioSpectrumState::Idle) {
-                self.state = AudioSpectrumState::Idle;
-                let mut guard = daemon.lock().await;
-                let event = IpcEvent::new(
-                    guard.state_revision(),
-                    IpcEventPayload::AudioSpectrumUpdated {
-                        bands: vec![0; AUDIO_SPECTRUM_BANDS],
-                        state: AudioSpectrumState::Idle,
-                    },
-                );
-                guard.broadcast(&event);
-            }
-            return;
-        }
 
-        if let Some(handle) = &self.active_task
-            && !handle.is_finished()
+            let reader_running = guard
+                .active_task
+                .as_ref()
+                .is_some_and(|handle| !handle.is_finished());
+
+            if !reader_running {
+                guard.active_task = None;
+                if let Some(handle) = guard.pending_stop.take() {
+                    handle.abort();
+                }
+                let was_active = !matches!(guard.state, AudioSpectrumState::Idle);
+                guard.state = AudioSpectrumState::Idle;
+                was_active
+            } else if self.timings.stop_holdoff.is_zero() {
+                stop_reader_now(&mut guard)
+            } else {
+                let already_stopping = guard
+                    .pending_stop
+                    .as_ref()
+                    .is_some_and(|handle| !handle.is_finished());
+                if !already_stopping {
+                    let inner = Arc::clone(&self.inner);
+                    let holdoff = self.timings.stop_holdoff;
+                    let daemon_for_stop = Arc::clone(&daemon);
+                    guard.pending_stop = Some(tokio::spawn(async move {
+                        tokio::time::sleep(holdoff).await;
+                        let should_emit = {
+                            let mut inner_guard = lock_inner(&inner);
+                            inner_guard.pending_stop = None;
+                            if matches!(inner_guard.desired, AudioSpectrumState::Idle) {
+                                stop_reader_now(&mut inner_guard)
+                            } else {
+                                false
+                            }
+                        };
+                        if should_emit {
+                            emit_idle_event(&daemon_for_stop).await;
+                        }
+                    }));
+                }
+                false
+            }
+        };
+
+        if emit_idle {
+            emit_idle_event(&daemon).await;
+        }
+    }
+
+    fn schedule_active(&mut self, daemon: Arc<Mutex<DaemonState>>) {
+        let mut guard = lock_inner(&self.inner);
+        guard.desired = AudioSpectrumState::Active;
+        if let Some(handle) = guard.pending_stop.take() {
+            handle.abort();
+        }
+        if guard
+            .active_task
+            .as_ref()
+            .is_some_and(|handle| !handle.is_finished())
         {
-            self.state = AudioSpectrumState::Active;
+            guard.state = AudioSpectrumState::Active;
+            return;
+        }
+        if guard
+            .pending_start
+            .as_ref()
+            .is_some_and(|handle| !handle.is_finished())
+        {
             return;
         }
 
-        self.state = AudioSpectrumState::Active;
-        let handle = tokio::spawn(async move {
-            if run_cava_stream(&daemon).await {
+        let remaining_cooldown = guard
+            .last_stopped_at
+            .and_then(|stopped| self.timings.restart_cooldown.checked_sub(stopped.elapsed()))
+            .unwrap_or(Duration::ZERO);
+
+        if remaining_cooldown.is_zero() {
+            guard.state = AudioSpectrumState::Active;
+            guard.active_task = Some((self.spawner)(daemon));
+            return;
+        }
+
+        let inner = Arc::clone(&self.inner);
+        let spawner = Arc::clone(&self.spawner);
+        guard.pending_start = Some(tokio::spawn(async move {
+            tokio::time::sleep(remaining_cooldown).await;
+            let mut inner_guard = lock_inner(&inner);
+            inner_guard.pending_start = None;
+            if !matches!(inner_guard.desired, AudioSpectrumState::Active) {
                 return;
             }
-            run_pw_cat_fallback(&daemon).await;
-        });
-        self.active_task = Some(handle);
+            if inner_guard
+                .active_task
+                .as_ref()
+                .is_some_and(|handle| !handle.is_finished())
+            {
+                inner_guard.state = AudioSpectrumState::Active;
+                return;
+            }
+            inner_guard.state = AudioSpectrumState::Active;
+            inner_guard.active_task = Some((spawner)(daemon));
+        }));
     }
 
     #[must_use]
-    pub const fn state(&self) -> AudioSpectrumState {
-        self.state
+    pub fn state(&self) -> AudioSpectrumState {
+        lock_inner(&self.inner).state
     }
 }
 
 impl Drop for AudioVisualizerController {
     fn drop(&mut self) {
-        if let Some(handle) = self.active_task.take() {
+        let mut guard = lock_inner(&self.inner);
+        if let Some(handle) = guard.pending_start.take() {
+            handle.abort();
+        }
+        if let Some(handle) = guard.pending_stop.take() {
+            handle.abort();
+        }
+        if let Some(handle) = guard.active_task.take() {
             handle.abort();
         }
     }
+}
+
+fn lock_inner(inner: &StdMutex<VisualizerInner>) -> MutexGuard<'_, VisualizerInner> {
+    match inner.lock() {
+        Ok(guard) => guard,
+        Err(poisoned) => poisoned.into_inner(),
+    }
+}
+
+fn stop_reader_now(guard: &mut VisualizerInner) -> bool {
+    if let Some(handle) = guard.pending_stop.take() {
+        handle.abort();
+    }
+    if let Some(handle) = guard.active_task.take() {
+        handle.abort();
+        guard.last_stopped_at = Some(Instant::now());
+        info!("stopped Zero-Idle audio spectrum reader");
+    }
+    let was_active = !matches!(guard.state, AudioSpectrumState::Idle);
+    guard.state = AudioSpectrumState::Idle;
+    was_active
+}
+
+async fn emit_idle_event(daemon: &Arc<Mutex<DaemonState>>) {
+    let mut guard = daemon.lock().await;
+    let event = IpcEvent::new(
+        guard.state_revision(),
+        IpcEventPayload::AudioSpectrumUpdated {
+            bands: vec![0; AUDIO_SPECTRUM_BANDS],
+            state: AudioSpectrumState::Idle,
+        },
+    );
+    guard.broadcast(&event);
+}
+
+fn spawn_default_reader(daemon: Arc<Mutex<DaemonState>>) -> JoinHandle<()> {
+    tokio::spawn(async move {
+        if run_cava_stream(&daemon).await {
+            return;
+        }
+        run_pw_cat_fallback(&daemon).await;
+    })
 }
 
 #[must_use]
@@ -213,7 +402,34 @@ async fn run_pw_cat_fallback(daemon: &Arc<Mutex<DaemonState>>) {
 
 #[cfg(test)]
 mod tests {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    use aether_core::XdgPaths;
+    use tempfile::tempdir;
+
     use super::*;
+
+    type TestDaemonFixture = (tempfile::TempDir, Arc<Mutex<DaemonState>>);
+
+    fn build_test_daemon() -> Result<TestDaemonFixture, Box<dyn std::error::Error>> {
+        let dir = tempdir()?;
+        let xdg = XdgPaths::from_roots(dir.path().join("state"), dir.path().join("cache"));
+        let daemon = DaemonState::load_or_default(
+            xdg,
+            dir.path().join("themes"),
+            dir.path().join("config"),
+        )?;
+        Ok((dir, Arc::new(Mutex::new(daemon))))
+    }
+
+    fn counting_spawner(spawns: Arc<AtomicUsize>) -> ReaderSpawner {
+        Arc::new(move |_daemon| {
+            spawns.fetch_add(1, Ordering::SeqCst);
+            tokio::spawn(async {
+                std::future::pending::<()>().await;
+            })
+        })
+    }
 
     #[test]
     fn parses_and_clamps_cava_ascii_frame_to_18_bands() {
@@ -225,5 +441,154 @@ mod tests {
                 0, 15, 42, 100, 88, 64, 50, 30, 20, 10, 5, 0, 99, 100, 77, 33, 22, 11
             ]
         );
+    }
+
+    #[tokio::test]
+    async fn rapid_idle_active_flapping_keeps_single_reader_without_restarting()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let (_dir, daemon) = build_test_daemon()?;
+        let spawns = Arc::new(AtomicUsize::new(0));
+        let mut controller = AudioVisualizerController::with_spawner_and_timings(
+            counting_spawner(Arc::clone(&spawns)),
+            AudioVisualizerTimings {
+                stop_holdoff: Duration::from_millis(80),
+                restart_cooldown: Duration::from_millis(80),
+            },
+        );
+
+        controller
+            .sync_state(AudioSpectrumState::Active, Arc::clone(&daemon))
+            .await;
+        assert_eq!(spawns.load(Ordering::SeqCst), 1);
+        assert_eq!(controller.state(), AudioSpectrumState::Active);
+
+        for _ in 0..3 {
+            controller
+                .sync_state(AudioSpectrumState::Idle, Arc::clone(&daemon))
+                .await;
+            tokio::time::sleep(Duration::from_millis(20)).await;
+            controller
+                .sync_state(AudioSpectrumState::Active, Arc::clone(&daemon))
+                .await;
+        }
+
+        tokio::time::sleep(Duration::from_millis(100)).await;
+        assert_eq!(spawns.load(Ordering::SeqCst), 1);
+        assert_eq!(controller.state(), AudioSpectrumState::Active);
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn cleanly_stops_reader_after_holdoff_and_emits_idle_event()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let (_dir, daemon) = build_test_daemon()?;
+        let mut rx = {
+            let mut guard = daemon.lock().await;
+            guard.subscribe().1
+        };
+        let initial_rev = daemon.lock().await.state_revision();
+        let spawns = Arc::new(AtomicUsize::new(0));
+        let mut controller = AudioVisualizerController::with_spawner_and_timings(
+            counting_spawner(Arc::clone(&spawns)),
+            AudioVisualizerTimings {
+                stop_holdoff: Duration::from_millis(50),
+                restart_cooldown: Duration::from_millis(60),
+            },
+        );
+
+        controller
+            .sync_state(AudioSpectrumState::Active, Arc::clone(&daemon))
+            .await;
+        controller
+            .sync_state(AudioSpectrumState::Idle, Arc::clone(&daemon))
+            .await;
+        assert_eq!(controller.state(), AudioSpectrumState::Active);
+
+        let raw = tokio::time::timeout(Duration::from_millis(250), rx.recv())
+            .await?
+            .ok_or("expected idle spectrum event")?;
+        let event: IpcEvent = serde_json::from_str(&raw)?;
+        assert_eq!(controller.state(), AudioSpectrumState::Idle);
+        assert_eq!(event.state_revision, initial_rev);
+        assert_eq!(daemon.lock().await.state_revision(), initial_rev);
+        assert!(matches!(
+            event.payload,
+            IpcEventPayload::AudioSpectrumUpdated {
+                state: AudioSpectrumState::Idle,
+                ..
+            }
+        ));
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn restart_cooldown_delays_respawn_and_cancels_if_returned_to_idle()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let (_dir, daemon) = build_test_daemon()?;
+        let spawns = Arc::new(AtomicUsize::new(0));
+        let mut controller = AudioVisualizerController::with_spawner_and_timings(
+            counting_spawner(Arc::clone(&spawns)),
+            AudioVisualizerTimings {
+                stop_holdoff: Duration::from_millis(30),
+                restart_cooldown: Duration::from_millis(90),
+            },
+        );
+
+        controller
+            .sync_state(AudioSpectrumState::Active, Arc::clone(&daemon))
+            .await;
+        controller
+            .sync_state(AudioSpectrumState::Idle, Arc::clone(&daemon))
+            .await;
+        tokio::time::sleep(Duration::from_millis(55)).await;
+        assert_eq!(controller.state(), AudioSpectrumState::Idle);
+
+        controller
+            .sync_state(AudioSpectrumState::Active, Arc::clone(&daemon))
+            .await;
+        assert_eq!(spawns.load(Ordering::SeqCst), 1);
+
+        tokio::time::sleep(Duration::from_millis(25)).await;
+        controller
+            .sync_state(AudioSpectrumState::Idle, Arc::clone(&daemon))
+            .await;
+        tokio::time::sleep(Duration::from_millis(90)).await;
+
+        assert_eq!(spawns.load(Ordering::SeqCst), 1);
+        assert_eq!(controller.state(), AudioSpectrumState::Idle);
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn restart_after_cooldown_spawns_new_reader_cleanly()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let (_dir, daemon) = build_test_daemon()?;
+        let spawns = Arc::new(AtomicUsize::new(0));
+        let mut controller = AudioVisualizerController::with_spawner_and_timings(
+            counting_spawner(Arc::clone(&spawns)),
+            AudioVisualizerTimings {
+                stop_holdoff: Duration::from_millis(30),
+                restart_cooldown: Duration::from_millis(60),
+            },
+        );
+
+        controller
+            .sync_state(AudioSpectrumState::Active, Arc::clone(&daemon))
+            .await;
+        controller
+            .sync_state(AudioSpectrumState::Idle, Arc::clone(&daemon))
+            .await;
+        tokio::time::sleep(Duration::from_millis(50)).await;
+        assert_eq!(controller.state(), AudioSpectrumState::Idle);
+
+        controller
+            .sync_state(AudioSpectrumState::Active, Arc::clone(&daemon))
+            .await;
+        assert_eq!(spawns.load(Ordering::SeqCst), 1);
+
+        tokio::time::sleep(Duration::from_millis(90)).await;
+        assert_eq!(spawns.load(Ordering::SeqCst), 2);
+        assert_eq!(controller.state(), AudioSpectrumState::Active);
+        Ok(())
     }
 }

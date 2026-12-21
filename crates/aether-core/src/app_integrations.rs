@@ -415,14 +415,16 @@ fn ensure_atomic_symlink(link_path: &Path, generated_target: &Path) -> Result<()
         source,
     })?;
 
-    if let Ok(meta) = fs::symlink_metadata(link_path)
-        && !meta.file_type().is_symlink()
-    {
+    if let Ok(meta) = fs::symlink_metadata(link_path) {
         let backup_path = build_backup_path(link_path);
-        fs::rename(link_path, &backup_path).map_err(|source| CoreError::Io {
-            path: link_path.to_path_buf(),
-            source,
-        })?;
+        let should_backup =
+            !meta.file_type().is_symlink() || fs::symlink_metadata(&backup_path).is_err();
+        if should_backup {
+            fs::rename(link_path, &backup_path).map_err(|source| CoreError::Io {
+                path: link_path.to_path_buf(),
+                source,
+            })?;
+        }
     }
 
     let tmp_link = build_temp_symlink_path(parent, link_path);

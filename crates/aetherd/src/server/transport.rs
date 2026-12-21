@@ -4,7 +4,9 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use aether_compositor::{CompositorBackend, HyprlandBackend, NiriBackend};
-use aether_core::{XdgPaths, precompute_missing_thumbnails};
+use aether_core::{
+    XdgPaths, precompute_missing_default_theme_thumbnails, precompute_missing_thumbnails,
+};
 use aether_protocol::{
     IpcEvent, IpcRequest, MAX_IPC_FRAME_BYTES, ThemeId, WeatherLocation, decode_ndjson,
     encode_ndjson,
@@ -298,11 +300,15 @@ pub(super) fn spawn_thumbnail_warmup(
     tokio::spawn(async move {
         let warmup_theme = theme_id.clone();
         let generated = tokio::task::spawn_blocking(move || {
-            precompute_missing_thumbnails(&themes_root, &warmup_theme, &xdg)
+            let active_count =
+                precompute_missing_thumbnails(&themes_root, &warmup_theme, &xdg).unwrap_or(0);
+            let default_count =
+                precompute_missing_default_theme_thumbnails(&themes_root, &xdg).unwrap_or(0);
+            active_count.saturating_add(default_count)
         })
         .await;
 
-        if let Ok(Ok(count)) = generated
+        if let Ok(count) = generated
             && count > 0
         {
             debug!(theme = %theme_id, count, "precomputed missing wallpaper thumbnails");

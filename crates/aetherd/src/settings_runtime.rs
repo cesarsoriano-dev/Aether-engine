@@ -119,7 +119,7 @@ pub struct RuntimeControllers {
 
 impl RuntimeControllers {
     #[must_use]
-    pub const fn new() -> Self {
+    pub fn new() -> Self {
         Self {
             night_light: NightLightController::new(),
             caffeine: CaffeineController::new(),

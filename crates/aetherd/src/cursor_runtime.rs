@@ -186,10 +186,109 @@ pub fn install_theme_cursor_into(
         let installed_name = parse_manifest_cursor_name(&cursor_dir.join("manifest.hl"))
             .unwrap_or_else(|| theme_id.as_str().to_owned());
         let dest_root = icons_root.join(&installed_name);
-        return install_native_bundle(&cursor_dir, &dest_root, &installed_name);
+        let installed = install_native_bundle(&cursor_dir, &dest_root, &installed_name);
+        if installed.is_some() {
+            let canonical_src =
+                fs::canonicalize(&cursor_dir).unwrap_or_else(|_| cursor_dir.clone());
+            let _ = ensure_cursor_alias(
+                &dest_root,
+                &canonical_src,
+                theme_id,
+                &installed_name,
+                icons_root,
+            );
+        }
+        return installed;
     }
 
     install_tinted_svg_cursors(&cursor_dir, theme_id, accent_hex, icons_root)
+}
+
+fn ensure_cursor_alias(
+    dest_root: &Path,
+    canonical_src: &Path,
+    theme_id: &ThemeId,
+    installed_name: &str,
+    icons_root: &Path,
+) -> bool {
+    let alias_name = format!("aether-{}", theme_id.as_str());
+    if installed_name == alias_name {
+        return false;
+    }
+    let alias_path = icons_root.join(&alias_name);
+    let target = if dest_root.is_dir() {
+        dest_root
+    } else {
+        canonical_src
+    };
+
+    if let Ok(meta) = alias_path.symlink_metadata() {
+        if !meta.file_type().is_symlink() {
+            return false;
+        }
+        if fs::read_link(&alias_path).ok().as_deref() == Some(target) && alias_path.is_dir() {
+            return false;
+        }
+    }
+
+    replace_symlink(target, &alias_path).is_some()
+}
+
+pub fn sync_theme_cursor_aliases_into(themes_root: &Path, icons_root: &Path) -> usize {
+    if !themes_root.is_dir() || fs::create_dir_all(icons_root).is_err() {
+        return 0;
+    }
+    let Ok(entries) = fs::read_dir(themes_root) else {
+        return 0;
+    };
+
+    let mut synced = 0usize;
+    for entry in entries.flatten() {
+        let theme_dir = entry.path();
+        if !theme_dir.is_dir() {
+            continue;
+        }
+        let Some(dir_name) = entry.file_name().to_str().map(str::to_owned) else {
+            continue;
+        };
+        let Ok(theme_id) = ThemeId::new(&dir_name) else {
+            continue;
+        };
+        let cursor_dir = theme_dir.join("cursor");
+        let has_native_bundle = cursor_dir.join("manifest.hl").is_file()
+            || cursor_dir.join("hyprcursors").is_dir()
+            || cursor_dir.join("cursors").is_dir();
+        if !has_native_bundle {
+            continue;
+        }
+
+        let canonical_src = fs::canonicalize(&cursor_dir).unwrap_or_else(|_| cursor_dir.clone());
+        let installed_name = parse_manifest_cursor_name(&cursor_dir.join("manifest.hl"))
+            .unwrap_or_else(|| theme_id.as_str().to_owned());
+        let dest_root = icons_root.join(&installed_name);
+
+        if dest_root.symlink_metadata().is_err() {
+            let _ = replace_symlink(&canonical_src, &dest_root);
+        }
+        if ensure_cursor_alias(
+            &dest_root,
+            &canonical_src,
+            &theme_id,
+            &installed_name,
+            icons_root,
+        ) {
+            synced += 1;
+        }
+    }
+    synced
+}
+
+pub fn sync_theme_cursor_aliases(themes_root: &Path) -> usize {
+    let Ok(home) = std::env::var("HOME") else {
+        return 0;
+    };
+    let icons_root = PathBuf::from(home).join(".local/share/icons");
+    sync_theme_cursor_aliases_into(themes_root, &icons_root)
 }
 
 fn install_native_bundle(
@@ -661,6 +760,48 @@ mod tests {
         assert_eq!(installed.as_deref(), Some("Aquascape-Cursor"));
         assert!(icons_dir.join("Aquascape-Cursor/manifest.hl").is_symlink());
         assert!(icons_dir.join("Aquascape-Cursor/hyprcursors").is_symlink());
+        assert!(icons_dir.join("aether-aquascape").is_symlink());
+        Ok(())
+    }
+
+    #[test]
+    fn sync_theme_cursor_aliases_recovers_missing_aliases_and_skips_invalid_entries()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let dir = tempdir()?;
+        let themes_root = dir.path().join("themes");
+        let icons_root = dir.path().join("icons");
+
+        fs::create_dir_all(themes_root.join("INVALID NAME/cursor/hyprcursors"))?;
+        fs::create_dir_all(themes_root.join("kernel-dev/cursor/hyprcursors"))?;
+        fs::write(
+            themes_root.join("kernel-dev/cursor/manifest.hl"),
+            "name = kernel-dev
+cursors_directory = hyprcursors
+",
+        )?;
+        fs::create_dir_all(themes_root.join("lilac-dream/cursor/hyprcursors"))?;
+        fs::write(
+            themes_root.join("lilac-dream/cursor/manifest.hl"),
+            "name = lilac-dream
+cursors_directory = hyprcursors
+",
+        )?;
+        fs::create_dir_all(icons_root.join("lilac-dream/cursors"))?;
+
+        let first = sync_theme_cursor_aliases_into(&themes_root, &icons_root);
+        assert_eq!(first, 2);
+        assert!(icons_root.join("kernel-dev").is_symlink());
+        assert!(icons_root.join("aether-kernel-dev").is_symlink());
+        assert!(icons_root.join("aether-lilac-dream").is_symlink());
+
+        let discovered = discover_cursor_themes_in_roots(std::slice::from_ref(&icons_root));
+        assert!(discovered.contains(&"kernel-dev".to_owned()));
+        assert!(discovered.contains(&"aether-kernel-dev".to_owned()));
+        assert!(discovered.contains(&"lilac-dream".to_owned()));
+        assert!(discovered.contains(&"aether-lilac-dream".to_owned()));
+
+        let second = sync_theme_cursor_aliases_into(&themes_root, &icons_root);
+        assert_eq!(second, 0);
         Ok(())
     }
 

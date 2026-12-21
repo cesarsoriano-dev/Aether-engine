@@ -41,7 +41,8 @@ pub use dev_hud::{
 pub use error::CoreError;
 pub use gallery::{
     classify_wallpaper_extension, classify_wallpaper_file, detect_serial_ports_in,
-    discover_installed_themes, discover_theme_wallpapers, precompute_missing_thumbnails,
+    discover_installed_themes, discover_theme_wallpapers,
+    precompute_missing_default_theme_thumbnails, precompute_missing_thumbnails,
     select_next_wallpaper_variant,
 };
 pub use media::{
@@ -637,6 +638,88 @@ Inter-|   Receive                                                |  Transmit
         let _ = sync_app_integrations_in(&config_home, &xdg, "")?;
         let backup = config_home.join("gtk-3.0").join("gtk.css.aether.bak");
         assert!(backup.is_file());
+        Ok(())
+    }
+
+    #[test]
+    fn sync_app_integrations_backs_up_preexisting_foreign_symlink() -> Result<(), CoreError> {
+        let dir = tempdir().map_err(|source| CoreError::Io {
+            path: std::path::PathBuf::from("tempdir"),
+            source,
+        })?;
+        let config_home = dir.path().join("config");
+        let xdg = XdgPaths::from_roots(dir.path().join("state"), dir.path().join("cache"));
+        let foreign_target = dir.path().join("foreign-gtk4.css");
+        write_atomic(&foreign_target, b"/* external theme */")?;
+        let gtk4_dir = config_home.join("gtk-4.0");
+        std::fs::create_dir_all(&gtk4_dir).map_err(|source| CoreError::Io {
+            path: gtk4_dir.clone(),
+            source,
+        })?;
+        let gtk4_css = gtk4_dir.join("gtk.css");
+        std::os::unix::fs::symlink(&foreign_target, &gtk4_css).map_err(|source| CoreError::Io {
+            path: gtk4_css.clone(),
+            source,
+        })?;
+
+        let entries = sync_app_integrations_in(&config_home, &xdg, "")?;
+        let gtk4 = entries
+            .iter()
+            .find(|e| e.target == aether_protocol::AppIntegrationTarget::Gtk4);
+        assert_eq!(
+            gtk4.map(|e| e.presence),
+            Some(aether_protocol::IntegrationPresence::InstalledAndLinked)
+        );
+        let backup = gtk4_dir.join("gtk.css.aether.bak");
+        assert!(std::fs::symlink_metadata(&backup).is_ok());
+        assert_eq!(
+            std::fs::read_link(&backup).ok().as_deref(),
+            Some(foreign_target.as_path())
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn precompute_missing_default_theme_thumbnails_warms_inactive_themes() -> Result<(), CoreError>
+    {
+        let dir = tempdir().map_err(|source| CoreError::Io {
+            path: std::path::PathBuf::from("tempdir"),
+            source,
+        })?;
+        let themes_root = dir.path().join("themes");
+        let xdg = XdgPaths::from_roots(dir.path().join("state"), dir.path().join("cache"));
+        let theme_dir = themes_root.join("kernel-dev");
+        let wp_path = theme_dir.join("wallpapers/01_kernel_core.png");
+        let rgb = RgbImage::new(Dimensions::new(8, 8)?, vec![34; 8 * 8 * 3])?;
+        let png_bytes = encode_png(&rgb)?;
+        write_atomic(&wp_path, &png_bytes)?;
+        let manifest = r#"{
+            "schema_version": 2,
+            "id": "kernel-dev",
+            "name": "Kernel Dev",
+            "author": "test",
+            "version": "1.0.0",
+            "mode": "dark",
+            "color_strategy": "oklch_apca",
+            "default_wallpaper": "wallpapers/01_kernel_core.png",
+            "geometry": { "rounding": 16, "border_size": 2, "gaps_in": 6, "gaps_out": 12 },
+            "physics": { "bezier": [0.05, 0.9, 0.1, 1.05], "duration_ms": 350 },
+            "effects": { "blur_enabled": true, "blur_size": 8, "blur_passes": 3 }
+        }"#;
+        write_atomic(&theme_dir.join("manifest.json"), manifest.as_bytes())?;
+
+        let before = discover_installed_themes(&themes_root, &xdg)?;
+        assert_eq!(before.len(), 1);
+        assert!(before[0].default_wallpaper_thumb.is_none());
+
+        let generated = precompute_missing_default_theme_thumbnails(&themes_root, &xdg)?;
+        assert_eq!(generated, 1);
+
+        let second = precompute_missing_default_theme_thumbnails(&themes_root, &xdg)?;
+        assert_eq!(second, 0);
+
+        let after = discover_installed_themes(&themes_root, &xdg)?;
+        assert!(after[0].default_wallpaper_thumb.is_some());
         Ok(())
     }
 

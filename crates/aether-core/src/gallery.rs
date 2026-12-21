@@ -120,6 +120,47 @@ pub fn precompute_missing_thumbnails(
     Ok(generated)
 }
 
+pub fn precompute_missing_default_theme_thumbnails(
+    themes_root: &Path,
+    xdg: &XdgPaths,
+) -> Result<usize, CoreError> {
+    if !themes_root.exists() {
+        return Ok(0);
+    }
+
+    let entries = fs::read_dir(themes_root).map_err(|source| CoreError::Io {
+        path: themes_root.to_path_buf(),
+        source,
+    })?;
+
+    let mut generated = 0usize;
+    for item in entries {
+        let entry = item.map_err(|source| CoreError::Io {
+            path: themes_root.to_path_buf(),
+            source,
+        })?;
+        let Ok(file_type) = entry.file_type() else {
+            continue;
+        };
+        if !file_type.is_dir() || file_type.is_symlink() {
+            continue;
+        }
+        let theme_dir = entry.path();
+        let Ok(manifest_raw) = fs::read_to_string(theme_dir.join("manifest.json")) else {
+            continue;
+        };
+        let Ok(manifest) = ThemeManifest::from_json_str(&manifest_raw) else {
+            continue;
+        };
+        let default_wp_path = theme_dir.join(manifest.default_wallpaper.as_str());
+        if precompute_thumbnail_for_file(&default_wp_path, xdg) {
+            generated += 1;
+        }
+    }
+
+    Ok(generated)
+}
+
 #[must_use]
 pub fn select_next_wallpaper_variant<'a>(
     variants: &'a [WallpaperVariant],
@@ -256,8 +297,24 @@ fn precompute_single_thumbnail(entry: &fs::DirEntry, xdg: &XdgPaths) -> bool {
         return false;
     }
 
-    let path = entry.path();
-    let Ok(hash) = ContentHash::from_file(&path) else {
+    precompute_thumbnail_for_file(&entry.path(), xdg)
+}
+
+fn precompute_thumbnail_for_file(path: &Path, xdg: &XdgPaths) -> bool {
+    let Ok(meta) = fs::symlink_metadata(path) else {
+        return false;
+    };
+    if !meta.file_type().is_file() || meta.file_type().is_symlink() {
+        return false;
+    }
+    let Some(file_name) = path.file_name().and_then(|name| name.to_str()) else {
+        return false;
+    };
+    if file_name.starts_with('.') || !has_supported_wallpaper_ext(file_name) {
+        return false;
+    }
+
+    let Ok(hash) = ContentHash::from_file(path) else {
         return false;
     };
     let thumb_path = xdg.cached_thumb_path(&hash);
@@ -265,13 +322,13 @@ fn precompute_single_thumbnail(entry: &fs::DirEntry, xdg: &XdgPaths) -> bool {
         return false;
     }
 
-    let source_image_bytes = if classify_wallpaper_file(&path) == WallpaperKind::Video {
-        let Some(frame_png) = extract_video_first_frame_png(&path) else {
+    let source_image_bytes = if classify_wallpaper_file(path) == WallpaperKind::Video {
+        let Some(frame_png) = extract_video_first_frame_png(path) else {
             return false;
         };
         frame_png
     } else {
-        let Ok(bytes) = fs::read(&path) else {
+        let Ok(bytes) = fs::read(path) else {
             return false;
         };
         bytes

@@ -21,6 +21,7 @@ use aether_protocol::{
 
 use crate::cursor_runtime::{
     discover_installed_cursor_themes, resolve_effective_cursor_theme, sync_theme_bundled_cursor,
+    sync_theme_cursor_aliases,
 };
 use crate::error::DaemonError;
 
@@ -136,6 +137,7 @@ pub(super) fn refresh_cursor_metadata(themes_root: &Path, active: &mut ActiveSta
         &active.active_theme,
         active.accent_color.as_str(),
     );
+    let _ = sync_theme_cursor_aliases(effective_base);
     let mut installed = discover_installed_cursor_themes();
     if let Some(ref tinted_name) = tinted
         && !installed.iter().any(|item| item == tinted_name)
