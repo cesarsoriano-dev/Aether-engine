@@ -2,6 +2,7 @@ pub mod app_integrations;
 pub mod color;
 pub mod desktop_widgets;
 pub mod dev_hud;
+pub mod downloader;
 pub mod error;
 pub mod gallery;
 pub mod media;
@@ -17,6 +18,7 @@ pub mod studio;
 pub mod supply_chain;
 pub mod telemetry;
 pub mod templates;
+pub mod theme_catalog;
 
 pub use app_integrations::{
     AppAdapter, inspect_app_integrations, inspect_app_integrations_in, resolve_config_home,
@@ -40,6 +42,14 @@ pub use desktop_widgets::{
 pub use dev_hud::{
     ContainerSocketInfo, DevHudSnapshot, ListeningPort, collect_dev_hud_snapshot,
     detect_container_sockets, parse_proc_net_tcp,
+};
+pub use downloader::{
+    ChunkPlan, ChunkProgressRecord, ChunkSpec, DEFAULT_CHUNK_SIZE_BYTES,
+    DEFAULT_DOWNLOAD_CONCURRENCY, DEFAULT_DOWNLOAD_RETRIES, DownloadResumeState,
+    DownloadedArchiveVerification, MAX_DOWNLOAD_CONCURRENCY, MIN_CHUNK_SIZE_BYTES,
+    VerifiedDownloadedArchive, blake3_bytes_hex, blake3_file_hex,
+    finalize_and_verify_downloaded_archive, meta_file_path, part_file_path, preallocate_part_file,
+    retry_backoff_ms, verify_blake3_digest, write_chunk_at,
 };
 pub use error::CoreError;
 pub use gallery::{
@@ -102,6 +112,11 @@ pub use telemetry::{
 };
 pub use templates::{
     RenderedTemplates, TemplateContext, render_all_templates, write_rendered_templates,
+};
+pub use theme_catalog::{
+    DEFAULT_ESTIMATED_THEME_BYTES, DiskEstimate, RegistryThemeEntry, ThemePackSpec, ThemeRegistry,
+    build_theme_packs, detect_installed_theme_ids, estimate_selection_disk_usage,
+    format_bytes_human, load_theme_registry, parse_theme_registry_str, resolve_pack_theme_ids,
 };
 
 #[cfg(test)]

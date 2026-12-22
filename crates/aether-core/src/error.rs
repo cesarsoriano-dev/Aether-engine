@@ -37,6 +37,15 @@ pub enum CoreError {
     #[error("SHA-256 mismatch: expected {expected}, got {actual}")]
     ChecksumMismatch { expected: String, actual: String },
 
+    #[error("BLAKE3 mismatch: expected {expected}, got {actual}")]
+    Blake3Mismatch { expected: String, actual: String },
+
+    #[error("download failed: {0}")]
+    DownloadFailed(String),
+
+    #[error("theme catalog error: {0}")]
+    CatalogError(String),
+
     #[error("blocked unsafe theme archive: {0}")]
     UnsafeThemeArchive(String),
 

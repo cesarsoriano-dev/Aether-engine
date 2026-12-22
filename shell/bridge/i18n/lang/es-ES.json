@@ -439,6 +439,26 @@
     "wp_transition_pixel": "Disolución Pixel",
     "wp_transition_preview": "Vista previa",
     "wp_transition_prismatic": "Barrido Prismático",
-    "wp_transition_title": "Transición de Wallpaper"
+    "wp_transition_title": "Transición de Wallpaper",
+    "catalog_toggle_open": "Catálogo selectivo",
+    "catalog_toggle_close": "Ocultar catálogo",
+    "catalog_title": "Instalador selectivo de temas",
+    "catalog_subtitle": "Elige paquetes curados o temas individuales con cálculo de disco en vivo.",
+    "catalog_pack_essentials": "Esenciales (5)",
+    "catalog_pack_dark": "Oscuros editoriales",
+    "catalog_pack_light": "Claros y papel",
+    "catalog_pack_pixel": "Pixel Art (6)",
+    "catalog_pack_cyber": "Cyber y Synth",
+    "catalog_pack_all": "Los 50",
+    "catalog_status_installed": "Instalado",
+    "catalog_status_available": "Catálogo",
+    "catalog_disk_summary": "Seleccionados: {selected} · Pendientes: {pending} · Descarga: {download} · Disco: ~{unpacked}",
+    "catalog_install_selected": "Instalar seleccionados",
+    "catalog_preview_plan": "Previsualizar plan",
+    "catalog_clear_selection": "Limpiar",
+    "catalog_running": "Ejecutando instalador selectivo verificado...",
+    "catalog_done": "Instalador selectivo completado correctamente.",
+    "catalog_failed": "El instalador selectivo devolvió un error (revisa download_url o firma).",
+    "catalog_open_from_welcome": "Paquetes de temas"
   }
 }

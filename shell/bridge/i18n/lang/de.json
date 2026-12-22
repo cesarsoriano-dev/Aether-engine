@@ -439,6 +439,26 @@
     "wp_transition_pixel": "Pixel-Auflösung",
     "wp_transition_preview": "Vorschau",
     "wp_transition_prismatic": "Prisma-Wisch",
-    "wp_transition_title": "Hintergrund-Übergang"
+    "wp_transition_title": "Hintergrund-Übergang",
+    "catalog_toggle_open": "Auswahlkatalog",
+    "catalog_toggle_close": "Katalog ausblenden",
+    "catalog_title": "Selektiver Theme-Installer",
+    "catalog_subtitle": "Kuratierte Pakete oder einzelne Themes mit Live-Speicherberechnung wählen.",
+    "catalog_pack_essentials": "Basis (5)",
+    "catalog_pack_dark": "Dunkel Editorial",
+    "catalog_pack_light": "Hell & Papier",
+    "catalog_pack_pixel": "Pixel Art (6)",
+    "catalog_pack_cyber": "Cyber & Synth",
+    "catalog_pack_all": "Alle 50",
+    "catalog_status_installed": "Installiert",
+    "catalog_status_available": "Katalog",
+    "catalog_disk_summary": "Gewählt: {selected} · Offen: {pending} · Download: {download} · Speicher: ~{unpacked}",
+    "catalog_install_selected": "Auswahl installieren",
+    "catalog_preview_plan": "Plan prüfen",
+    "catalog_clear_selection": "Leeren",
+    "catalog_running": "Verifizierter selektiver Installer läuft...",
+    "catalog_done": "Selektiver Installer sauber abgeschlossen.",
+    "catalog_failed": "Selektiver Installer meldete einen Fehler (download_url oder Signatur prüfen).",
+    "catalog_open_from_welcome": "Theme-Pakete"
   }
 }

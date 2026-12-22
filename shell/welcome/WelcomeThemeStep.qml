@@ -68,6 +68,12 @@ ColumnLayout {
             active: themeStep.modeFilter === "light"
             onClicked: themeStep.modeFilter = "light"
         }
+
+        AetherButton {
+            variant: "secondary"
+            text: AetherI18n.t("catalog_open_from_welcome")
+            onClicked: AetherBridge.requestOpenSettingsSection("appearance")
+        }
     }
 
     GridView {

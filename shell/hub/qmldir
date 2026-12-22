@@ -5,4 +5,5 @@ HubDisplayTab 1.0 HubDisplayTab.qml
 HubGamingTab 1.0 HubGamingTab.qml
 HubInputDevTab 1.0 HubInputDevTab.qml
 HubPowerTab 1.0 HubPowerTab.qml
+HubThemeCatalogSection 1.0 HubThemeCatalogSection.qml
 HubWidgetsTab 1.0 HubWidgetsTab.qml

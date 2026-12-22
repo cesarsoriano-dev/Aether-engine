@@ -15,6 +15,7 @@ ColumnLayout {
     spacing: 12
 
     property bool showUninstalledApps: false
+    property bool showThemeCatalog: false
     property string themeSearchQuery: ""
     property string themeModeFilter: "all"
 
@@ -210,6 +211,19 @@ ColumnLayout {
 
                 Item { Layout.fillWidth: true }
 
+                AetherButton {
+                    icon: "\uf019"
+                    text: appearanceTab.showThemeCatalog
+                        ? AetherI18n.t("catalog_toggle_close")
+                        : AetherI18n.t("catalog_toggle_open")
+                    variant: "secondary"
+                    implicitHeight: 26
+                    horizontalPadding: 10
+                    fontSize: 11
+                    active: appearanceTab.showThemeCatalog
+                    onClicked: appearanceTab.showThemeCatalog = !appearanceTab.showThemeCatalog
+                }
+
                 AetherSearchField {
                     Layout.preferredWidth: 230
                     text: appearanceTab.themeSearchQuery
@@ -281,6 +295,15 @@ ColumnLayout {
                     enabledState: themesGrid.contentX < Math.max(0, themesGrid.contentWidth - themesGrid.width - 2)
                     onClicked: appearanceTab.stepThemePage(1)
                 }
+            }
+
+            Loader {
+                id: catalogSectionLoader
+                Layout.fillWidth: true
+                visible: appearanceTab.showThemeCatalog
+                active: appearanceTab.showThemeCatalog
+                asynchronous: true
+                source: appearanceTab.showThemeCatalog ? Qt.resolvedUrl("HubThemeCatalogSection.qml") : ""
             }
 
             Text {

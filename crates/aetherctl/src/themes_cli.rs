@@ -5,10 +5,10 @@ use std::process::Command;
 
 use aether_core::{
     CoreError, Ed25519SecretSeed, SIGNING_KEY_ENV, SignaturePolicy, ThemeBundleEntry,
-    TrustedPublicKey, XdgPaths, audit_theme_directory, build_verified_theme_bundle,
-    find_latest_snapshot, install_verified_theme_package, parse_aether_install_uri,
-    resolve_trusted_public_key, restore_state_snapshot, sign_file_detached,
-    verify_and_unpack_signed_theme_archive, verify_detached_signature,
+    TrustedPublicKey, XdgPaths, audit_theme_directory, blake3_bytes_hex,
+    build_verified_theme_bundle, find_latest_snapshot, install_verified_theme_package,
+    parse_aether_install_uri, resolve_trusted_public_key, restore_state_snapshot,
+    sign_file_detached, verify_and_unpack_signed_theme_archive, verify_detached_signature,
     verify_signed_registry_bytes, write_atomic, write_verified_theme_bundle,
 };
 use aether_protocol::{
@@ -124,21 +124,33 @@ pub fn run_theme_build(
         None => theme_dir.join(format!("{}.aether.tar.zst", manifest.id.as_str())),
     };
     write_verified_theme_bundle(&archive_path, &bundle)?;
+    let blake3_hex = blake3_bytes_hex(&bundle.archive_bytes);
+    let blake3_path = PathBuf::from(format!("{}.blake3", archive_path.display()));
+    let archive_name = archive_path
+        .file_name()
+        .and_then(|n| n.to_str())
+        .unwrap_or("theme.aether.tar.zst");
+    write_atomic(
+        &blake3_path,
+        format!("{blake3_hex}  {archive_name}\n").as_bytes(),
+    )?;
 
     if let Some(seed) = resolve_optional_signing_seed(sign_key_path)? {
         let sig_path = default_sig_path(&archive_path);
         let _ = sign_file_detached(&archive_path, &sig_path, &seed)?;
         println!(
-            "built {} (sha256={}, sig={})",
+            "built {} (sha256={}, blake3={}, sig={})",
             archive_path.display(),
             bundle.sha256_hex,
+            blake3_hex,
             sig_path.display()
         );
     } else {
         println!(
-            "built {} (sha256={})",
+            "built {} (sha256={}, blake3={})",
             archive_path.display(),
-            bundle.sha256_hex
+            bundle.sha256_hex,
+            blake3_hex
         );
     }
     Ok(())

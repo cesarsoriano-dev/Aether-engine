@@ -1,3 +1,4 @@
+use aether_core::{install_verified_theme_package, theme_audit_limits};
 use aether_protocol::{
     IpcCommand, IpcRequest, MonitorName, SafeRelativePath, SoundEffectsMode, SystemSoundEvent,
     ThemeId, WallpaperTransition,
@@ -5,7 +6,11 @@ use aether_protocol::{
 
 use crate::cli::{SoundCommand, SoundEventArg, SoundModeArg, ThemeCommand, WallpaperCommand};
 use crate::client::{CliError, send_ipc_request};
+use crate::downloader_http::{
+    DownloadRequest, download_and_verify_theme_archive, is_remote_http_url,
+};
 use crate::print_json;
+use crate::theme_selector_tui::{ThemeSelectOptions, run_theme_select};
 use crate::themes_cli::{
     InstallConfirmation, ThemeInstallOptions, ThemeVerifyOptions, run_theme_audit, run_theme_build,
     run_theme_install, run_theme_keygen, run_theme_new, run_theme_sign, run_theme_verify,
@@ -61,33 +66,6 @@ pub(crate) async fn execute_theme_command(
         } => {
             run_theme_build(&theme_dir, output.as_deref(), sign_key.as_deref())?;
         }
-        ThemeCommand::Install {
-            source,
-            sha256,
-            target_dir,
-            confirm_install,
-            signature,
-            pubkey,
-            pubkey_file,
-            allow_unsigned,
-        } => {
-            let confirmation = if confirm_install {
-                InstallConfirmation::Preconfirmed
-            } else {
-                InstallConfirmation::PromptUser
-            };
-            let options = ThemeInstallOptions {
-                source: &source,
-                expected_sha256: &sha256,
-                target_themes_dir: &target_dir,
-                confirmation,
-                signature_path: signature.as_deref(),
-                pubkey_inline: pubkey.as_deref(),
-                pubkey_file: pubkey_file.as_deref(),
-                allow_unsigned,
-            };
-            run_theme_install(&options)?;
-        }
         ThemeCommand::Keygen {
             secret_out,
             public_out,
@@ -116,7 +94,162 @@ pub(crate) async fn execute_theme_command(
         ThemeCommand::Audit { theme_dir } => {
             run_theme_audit(&theme_dir)?;
         }
+        action @ ThemeCommand::Select { .. } => execute_theme_select_command(action).await?,
+        other => execute_theme_distribution_command(other).await?,
     }
+    Ok(())
+}
+
+async fn execute_theme_select_command(action: ThemeCommand) -> Result<(), CliError> {
+    if let ThemeCommand::Select {
+        registry,
+        target_dir,
+        pack,
+        themes,
+        list_packs,
+        json,
+        dry_run,
+        pubkey,
+        pubkey_file,
+        allow_unsigned,
+        concurrency,
+        chunk_size_kib,
+    } = action
+    {
+        run_theme_select(&ThemeSelectOptions {
+            registry_path: registry,
+            target_dir,
+            pack,
+            themes,
+            list_packs,
+            json_output: json,
+            dry_run,
+            pubkey_inline: pubkey,
+            pubkey_file,
+            allow_unsigned,
+            concurrency,
+            chunk_size_kib,
+        })
+        .await?;
+    }
+    Ok(())
+}
+
+async fn execute_theme_distribution_command(action: ThemeCommand) -> Result<(), CliError> {
+    match action {
+        ThemeCommand::Install {
+            source,
+            sha256,
+            target_dir,
+            confirm_install,
+            signature,
+            pubkey,
+            pubkey_file,
+            allow_unsigned,
+        } => {
+            if is_remote_http_url(&source) {
+                let stage_dir = target_dir.join(".aether-downloads");
+                let dest = stage_dir.join("remote-install.aether.tar.zst");
+                let (max_bytes, _) = theme_audit_limits("");
+                let mut req = DownloadRequest::with_defaults(source, dest, max_bytes);
+                req.expected_sha256 = (!sha256.trim().is_empty()).then_some(sha256);
+                req.signature_path = signature;
+                req.pubkey_inline = pubkey;
+                req.pubkey_file = pubkey_file;
+                req.allow_unsigned = allow_unsigned;
+                return execute_remote_theme_install(&req, &target_dir).await;
+            }
+            let confirmation = if confirm_install {
+                InstallConfirmation::Preconfirmed
+            } else {
+                InstallConfirmation::PromptUser
+            };
+            run_theme_install(&ThemeInstallOptions {
+                source: &source,
+                expected_sha256: &sha256,
+                target_themes_dir: &target_dir,
+                confirmation,
+                signature_path: signature.as_deref(),
+                pubkey_inline: pubkey.as_deref(),
+                pubkey_file: pubkey_file.as_deref(),
+                allow_unsigned,
+            })?;
+        }
+        ThemeCommand::Fetch {
+            url,
+            out,
+            theme_id,
+            blake3,
+            sha256,
+            signature_url,
+            signature,
+            pubkey,
+            pubkey_file,
+            allow_unsigned,
+            concurrency,
+            chunk_size_kib,
+            install_dir,
+        } => {
+            let (max_bytes, _) = theme_audit_limits(theme_id.as_deref().unwrap_or(""));
+            let req = DownloadRequest {
+                url,
+                dest_path: out,
+                max_bytes,
+                chunk_size: chunk_size_kib.saturating_mul(1024),
+                concurrency,
+                max_retries: aether_core::DEFAULT_DOWNLOAD_RETRIES,
+                expected_blake3: blake3,
+                expected_sha256: sha256,
+                signature_url,
+                signature_path: signature,
+                pubkey_inline: pubkey,
+                pubkey_file,
+                allow_unsigned,
+            };
+            execute_theme_fetch(&req, install_dir.as_deref()).await?;
+        }
+        _ => {}
+    }
+    Ok(())
+}
+
+async fn execute_remote_theme_install(
+    req: &DownloadRequest,
+    target_dir: &std::path::Path,
+) -> Result<(), CliError> {
+    let outcome = download_and_verify_theme_archive(req).await?;
+    install_verified_theme_package(target_dir, &outcome.package)?;
+    println!(
+        "installed remote verified theme '{}' into {} (blake3={})",
+        outcome.package.manifest.id,
+        target_dir.display(),
+        outcome.blake3_hex
+    );
+    Ok(())
+}
+
+async fn execute_theme_fetch(
+    req: &DownloadRequest,
+    install_dir: Option<&std::path::Path>,
+) -> Result<(), CliError> {
+    let outcome = download_and_verify_theme_archive(req).await?;
+    if let Some(target_dir) = install_dir {
+        install_verified_theme_package(target_dir, &outcome.package)?;
+    }
+    let report = serde_json::json!({
+        "theme_id": outcome.package.manifest.id.as_str(),
+        "dest_path": outcome.dest_path.display().to_string(),
+        "bytes_len": outcome.bytes_len,
+        "chunks_total": outcome.chunks_total,
+        "chunks_reused": outcome.chunks_reused,
+        "used_range": outcome.used_range,
+        "blake3": outcome.blake3_hex,
+        "sha256": outcome.sha256_hex,
+        "installed": install_dir.is_some(),
+    });
+    let rendered =
+        serde_json::to_string_pretty(&report).map_err(aether_protocol::ProtocolError::from)?;
+    println!("{rendered}");
     Ok(())
 }
 
@@ -321,6 +454,52 @@ mod tests {
                 command: Command::Theme {
                     action: ThemeCommand::Install {
                         allow_unsigned: true,
+                        ..
+                    }
+                },
+                ..
+            })
+        ));
+    }
+
+    #[test]
+    fn parses_theme_fetch_and_select_subcommands() {
+        let fetch_cmd = Cli::try_parse_from([
+            "aetherctl",
+            "theme",
+            "fetch",
+            "https://example.invalid/evergreen.aether.tar.zst",
+            "--out",
+            "/tmp/evergreen.aether.tar.zst",
+            "--concurrency",
+            "4",
+        ]);
+        assert!(matches!(
+            fetch_cmd,
+            Ok(Cli {
+                command: Command::Theme {
+                    action: ThemeCommand::Fetch { concurrency: 4, .. }
+                },
+                ..
+            })
+        ));
+
+        let select_cmd = Cli::try_parse_from([
+            "aetherctl",
+            "theme",
+            "select",
+            "--pack",
+            "essentials",
+            "--dry-run",
+            "--json",
+        ]);
+        assert!(matches!(
+            select_cmd,
+            Ok(Cli {
+                command: Command::Theme {
+                    action: ThemeCommand::Select {
+                        dry_run: true,
+                        json: true,
                         ..
                     }
                 },

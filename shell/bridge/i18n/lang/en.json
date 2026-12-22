@@ -439,6 +439,26 @@
     "wp_transition_pixel": "Pixel Dissolve",
     "wp_transition_preview": "Preview",
     "wp_transition_prismatic": "Prismatic Wipe",
-    "wp_transition_title": "Wallpaper Transition"
+    "wp_transition_title": "Wallpaper Transition",
+    "catalog_toggle_open": "Selective Catalog",
+    "catalog_toggle_close": "Hide Catalog",
+    "catalog_title": "Selective Theme Installer",
+    "catalog_subtitle": "Choose curated packs or individual themes with live disk footprint calculation.",
+    "catalog_pack_essentials": "Essentials (5)",
+    "catalog_pack_dark": "Dark Editorial",
+    "catalog_pack_light": "Light & Paper",
+    "catalog_pack_pixel": "Pixel Art (6)",
+    "catalog_pack_cyber": "Cyber & Synth",
+    "catalog_pack_all": "All 50",
+    "catalog_status_installed": "Installed",
+    "catalog_status_available": "Catalog",
+    "catalog_disk_summary": "Selected: {selected} · Pending: {pending} · Download: {download} · Disk: ~{unpacked}",
+    "catalog_install_selected": "Install Selected",
+    "catalog_preview_plan": "Preview Plan",
+    "catalog_clear_selection": "Clear",
+    "catalog_running": "Running verified selective installer...",
+    "catalog_done": "Selective installer completed cleanly.",
+    "catalog_failed": "Selective installer reported an error (check registry download_url or signature).",
+    "catalog_open_from_welcome": "Theme Packs"
   }
 }

@@ -439,6 +439,26 @@
     "wp_transition_pixel": "Pixel Chulluy",
     "wp_transition_preview": "Ñawpaq Rikuy",
     "wp_transition_prismatic": "K'uychi P'ichay",
-    "wp_transition_title": "Wallpaper Tikray"
+    "wp_transition_title": "Wallpaper Tikray",
+    "catalog_toggle_open": "Akllasqa catálogo",
+    "catalog_toggle_close": "Catálogo pakay",
+    "catalog_title": "Akllasqa temakuna churaq",
+    "catalog_subtitle": "Akllasqa qutukunata utaq sapanka temakunata disco yupaywan akllay.",
+    "catalog_pack_essentials": "Qhapaq (5)",
+    "catalog_pack_dark": "Tutayaq",
+    "catalog_pack_light": "K'anchaq qillqa",
+    "catalog_pack_pixel": "Pixel Art (6)",
+    "catalog_pack_cyber": "Cyber & Synth",
+    "catalog_pack_all": "Llapan 50",
+    "catalog_status_installed": "Churasqa",
+    "catalog_status_available": "Catálogo",
+    "catalog_disk_summary": "Akllasqa: {selected} · Suyaq: {pending} · Urquy: {download} · Disco: ~{unpacked}",
+    "catalog_install_selected": "Akllasqakunata churay",
+    "catalog_preview_plan": "Planta qhaway",
+    "catalog_clear_selection": "Pichay",
+    "catalog_running": "Chiqapchasqa akllasqa churaq purichkan...",
+    "catalog_done": "Akllasqa churaq allinta tukukun.",
+    "catalog_failed": "Akllasqa churaq pantayta rikuchin (download_url utaq firma qhaway).",
+    "catalog_open_from_welcome": "Tema qutukuna"
   }
 }

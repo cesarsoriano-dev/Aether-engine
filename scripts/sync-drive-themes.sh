@@ -276,9 +276,12 @@ for manifest_path in sorted(themes_dir.glob("*/manifest.json")):
 
     archive_file = dist_dir / f"{theme_id}.aether.tar.zst"
     sha_file = dist_dir / f"{theme_id}.aether.tar.zst.sha256"
+    b3_file = dist_dir / f"{theme_id}.aether.tar.zst.blake3"
     if release_base_url and archive_file.is_file() and sha_file.is_file():
         sha_hex = sha_file.read_text(encoding="utf-8").strip().split()[0]
         entry["bundle_sha256"] = sha_hex
+        if b3_file.is_file():
+            entry["bundle_blake3"] = b3_file.read_text(encoding="utf-8").strip().split()[0]
         entry["bundle_bytes"] = archive_file.stat().st_size
         entry["download_url"] = f"{release_base_url}/{archive_file.name}"
 
@@ -402,6 +405,10 @@ main() {
             build_cmd+=(--sign-key "${SIGN_KEY}")
         fi
         "${build_cmd[@]}"
+
+        if command -v b3sum >/dev/null 2>&1; then
+            b3sum --no-names "${archive_out}" > "${archive_out}.blake3"
+        fi
 
         sha_file="${archive_out}.sha256"
         [[ -f "${sha_file}" ]] || die "Expected checksum sidecar missing: ${sha_file}"

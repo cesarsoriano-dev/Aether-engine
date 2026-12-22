@@ -439,6 +439,26 @@
     "wp_transition_pixel": "Dissolução Pixel",
     "wp_transition_preview": "Prévia",
     "wp_transition_prismatic": "Varredura Prismática",
-    "wp_transition_title": "Transição de Papel de Parede"
+    "wp_transition_title": "Transição de Papel de Parede",
+    "catalog_toggle_open": "Catálogo seletivo",
+    "catalog_toggle_close": "Ocultar catálogo",
+    "catalog_title": "Instalador seletivo de temas",
+    "catalog_subtitle": "Escolha pacotes curados ou temas individuais com cálculo de disco ao vivo.",
+    "catalog_pack_essentials": "Essenciais (5)",
+    "catalog_pack_dark": "Escuros editoriais",
+    "catalog_pack_light": "Claros e papel",
+    "catalog_pack_pixel": "Pixel Art (6)",
+    "catalog_pack_cyber": "Cyber e Synth",
+    "catalog_pack_all": "Todos os 50",
+    "catalog_status_installed": "Instalado",
+    "catalog_status_available": "Catálogo",
+    "catalog_disk_summary": "Selecionados: {selected} · Pendentes: {pending} · Download: {download} · Disco: ~{unpacked}",
+    "catalog_install_selected": "Instalar selecionados",
+    "catalog_preview_plan": "Pré-visualizar plano",
+    "catalog_clear_selection": "Limpar",
+    "catalog_running": "Executando instalador seletivo verificado...",
+    "catalog_done": "Instalador seletivo concluído com sucesso.",
+    "catalog_failed": "O instalador seletivo reportou erro (verifique download_url ou assinatura).",
+    "catalog_open_from_welcome": "Pacotes de temas"
   }
 }

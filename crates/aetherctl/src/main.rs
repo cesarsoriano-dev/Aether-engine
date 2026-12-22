@@ -8,8 +8,10 @@ mod commands_theme;
 mod commands_widgets;
 mod cursor_build;
 mod dev_commands;
+mod downloader_http;
 mod fetch;
 mod screenshot;
+mod theme_selector_tui;
 mod themes_cli;
 
 use std::process::ExitCode;

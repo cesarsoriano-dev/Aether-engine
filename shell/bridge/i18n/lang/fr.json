@@ -439,6 +439,26 @@
     "wp_transition_pixel": "Dissolution Pixel",
     "wp_transition_preview": "Aperçu",
     "wp_transition_prismatic": "Balayage Prismatique",
-    "wp_transition_title": "Transition de Fond d'Écran"
+    "wp_transition_title": "Transition de Fond d'Écran",
+    "catalog_toggle_open": "Catalogue sélectif",
+    "catalog_toggle_close": "Masquer le catalogue",
+    "catalog_title": "Installateur sélectif de thèmes",
+    "catalog_subtitle": "Choisissez des packs curatés ou des thèmes individuels avec estimation disque en direct.",
+    "catalog_pack_essentials": "Essentiels (5)",
+    "catalog_pack_dark": "Sombres éditoriaux",
+    "catalog_pack_light": "Clairs et papier",
+    "catalog_pack_pixel": "Pixel Art (6)",
+    "catalog_pack_cyber": "Cyber et Synth",
+    "catalog_pack_all": "Les 50",
+    "catalog_status_installed": "Installé",
+    "catalog_status_available": "Catalogue",
+    "catalog_disk_summary": "Sélectionnés : {selected} · En attente : {pending} · Téléchargement : {download} · Disque : ~{unpacked}",
+    "catalog_install_selected": "Installer la sélection",
+    "catalog_preview_plan": "Aperçu du plan",
+    "catalog_clear_selection": "Effacer",
+    "catalog_running": "Exécution de l'installateur sélectif vérifié...",
+    "catalog_done": "Installateur sélectif terminé avec succès.",
+    "catalog_failed": "L'installateur sélectif a renvoyé une erreur (vérifiez download_url ou la signature).",
+    "catalog_open_from_welcome": "Packs de thèmes"
   }
 }

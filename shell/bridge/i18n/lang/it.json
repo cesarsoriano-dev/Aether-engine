@@ -439,6 +439,26 @@
     "wp_transition_pixel": "Dissolvenza Pixel",
     "wp_transition_preview": "Anteprima",
     "wp_transition_prismatic": "Scorrimento Prismatico",
-    "wp_transition_title": "Transizione Sfondo"
+    "wp_transition_title": "Transizione Sfondo",
+    "catalog_toggle_open": "Catalogo selettivo",
+    "catalog_toggle_close": "Nascondi catalogo",
+    "catalog_title": "Installatore selettivo di temi",
+    "catalog_subtitle": "Scegli pacchetti curati o singoli temi con calcolo spazio disco in tempo reale.",
+    "catalog_pack_essentials": "Essenziali (5)",
+    "catalog_pack_dark": "Scuri editoriali",
+    "catalog_pack_light": "Chiari e carta",
+    "catalog_pack_pixel": "Pixel Art (6)",
+    "catalog_pack_cyber": "Cyber e Synth",
+    "catalog_pack_all": "Tutti i 50",
+    "catalog_status_installed": "Installato",
+    "catalog_status_available": "Catalogo",
+    "catalog_disk_summary": "Selezionati: {selected} · In attesa: {pending} · Download: {download} · Disco: ~{unpacked}",
+    "catalog_install_selected": "Installa selezionati",
+    "catalog_preview_plan": "Anteprima piano",
+    "catalog_clear_selection": "Pulisci",
+    "catalog_running": "Esecuzione installatore selettivo verificato...",
+    "catalog_done": "Installatore selettivo completato correttamente.",
+    "catalog_failed": "L'installatore selettivo ha segnalato un errore (controlla download_url o firma).",
+    "catalog_open_from_welcome": "Pacchetti temi"
   }
 }

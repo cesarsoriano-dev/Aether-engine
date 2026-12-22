@@ -590,6 +590,86 @@ pub enum ThemeCommand {
     },
     /// Audit a theme directory (Schema v2, <=50 MiB, <=50 files, 0 symlinks, APCA contrast, shaders).
     Audit { theme_dir: PathBuf },
+    /// Download and verify a remote `.aether.tar.zst` bundle using parallel resumable HTTP Range chunks, BLAKE3, and Ed25519.
+    Fetch {
+        /// Remote `http://` or `https://` URL to a `.aether.tar.zst` bundle.
+        url: String,
+        /// Destination file path for the verified archive.
+        #[arg(long)]
+        out: PathBuf,
+        /// Optional theme ID for quota resolution (defaults to standard 50 MiB, or 64 MiB for `prog-prism`).
+        #[arg(long)]
+        theme_id: Option<String>,
+        /// Optional expected BLAKE3 hex digest.
+        #[arg(long)]
+        blake3: Option<String>,
+        /// Optional expected SHA-256 hex digest.
+        #[arg(long)]
+        sha256: Option<String>,
+        /// Optional URL for detached `.sig` signature (defaults to `<url>.sig`).
+        #[arg(long)]
+        signature_url: Option<String>,
+        /// Optional local path to detached `.sig` signature file.
+        #[arg(long)]
+        signature: Option<PathBuf>,
+        /// Optional trusted Ed25519 public key (hex or base64).
+        #[arg(long)]
+        pubkey: Option<String>,
+        /// Optional path to trusted Ed25519 public key file.
+        #[arg(long)]
+        pubkey_file: Option<PathBuf>,
+        /// Explicit opt-in for local development without Ed25519 signature verification.
+        #[arg(long)]
+        allow_unsigned: bool,
+        /// Parallel chunk concurrency (`1..=8`, default `4`).
+        #[arg(long, default_value_t = 4)]
+        concurrency: usize,
+        /// Chunk size in KiB (`>= 4`, default `2048`).
+        #[arg(long, default_value_t = 2048)]
+        chunk_size_kib: u64,
+        /// Optional target themes directory to install immediately after verification.
+        #[arg(long)]
+        install_dir: Option<PathBuf>,
+    },
+    /// Interactive TUI and scriptable selective installer for the 50-theme catalog with packs and live disk estimation.
+    Select {
+        /// Path to `registry.json` (defaults to `themes/registry.json`).
+        #[arg(long, default_value = "themes/registry.json")]
+        registry: PathBuf,
+        /// Target themes directory (defaults to `themes`).
+        #[arg(long, default_value = "themes")]
+        target_dir: PathBuf,
+        /// Curated pack ID (`essentials`, `dark-editorial`, `light-paper`, `pixel-art`, `cyber-synth`, `all-50`).
+        #[arg(long)]
+        pack: Option<String>,
+        /// Comma-separated or repeatable theme IDs to select non-interactively.
+        #[arg(long = "themes")]
+        themes: Vec<String>,
+        /// List available curated packs with theme counts and disk estimates.
+        #[arg(long)]
+        list_packs: bool,
+        /// Output pack list or selection plan as JSON.
+        #[arg(long)]
+        json: bool,
+        /// Preview selection and live disk footprint without downloading or installing.
+        #[arg(long)]
+        dry_run: bool,
+        /// Optional trusted Ed25519 public key (hex or base64).
+        #[arg(long)]
+        pubkey: Option<String>,
+        /// Optional path to trusted Ed25519 public key file.
+        #[arg(long)]
+        pubkey_file: Option<PathBuf>,
+        /// Explicit opt-in for local development without Ed25519 signature verification.
+        #[arg(long)]
+        allow_unsigned: bool,
+        /// Parallel chunk concurrency (`1..=8`, default `4`).
+        #[arg(long, default_value_t = 4)]
+        concurrency: usize,
+        /// Chunk size in KiB (`>= 4`, default `2048`).
+        #[arg(long, default_value_t = 2048)]
+        chunk_size_kib: u64,
+    },
 }
 
 #[derive(Debug, Subcommand)]
