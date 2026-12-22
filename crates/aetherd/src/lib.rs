@@ -1307,13 +1307,16 @@ mod tests {
         let temp_file = dir.path().join("aether-capture-99.png");
         aether_core::write_atomic(&temp_file, b"fake-png")?;
         let session_id = state.allocate_screenshot_session_id();
-        let _ = state.open_screenshot_session(
+        let _ = state.open_screenshot_session(crate::state::OpenScreenshotSessionParams {
             session_id,
-            temp_file.to_string_lossy().into_owned(),
-            1920,
-            1080,
-            aether_protocol::ScreenshotCaptureMode::RegionEditor,
-        );
+            image_path: temp_file.to_string_lossy().into_owned(),
+            image_width: 1920,
+            image_height: 1080,
+            mode: aether_protocol::ScreenshotCaptureMode::RegionEditor,
+            initial_crop: None,
+            ocr_available: false,
+            external_editor: None,
+        });
         let _ = state.cancel_screenshot_session(session_id);
         assert!(!temp_file.exists());
         Ok(())

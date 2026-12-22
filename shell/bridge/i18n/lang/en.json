@@ -459,6 +459,24 @@
     "catalog_running": "Running verified selective installer...",
     "catalog_done": "Selective installer completed cleanly.",
     "catalog_failed": "Selective installer reported an error (check registry download_url or signature).",
-    "catalog_open_from_welcome": "Theme Packs"
+    "catalog_open_from_welcome": "Theme Packs",
+    "tray_expand": "Show more tray icons",
+    "tray_collapse": "Collapse tray icons",
+    "shot_mode_region": "Region",
+    "shot_mode_window": "Window",
+    "shot_mode_full": "Screen",
+    "shot_mode_last": "Last",
+    "shot_recapture": "Recapture",
+    "shot_pin": "Pin",
+    "shot_ocr": "OCR",
+    "shot_ocr_missing": "OCR unavailable (install tesseract)",
+    "shot_open_editor": "Editor",
+    "shot_editor_missing": "No external editor (install satty or swappy)",
+    "shot_countdown_title": "Capturing in...",
+    "shot_countdown_cancel": "Cancel",
+    "shot_pin_opacity": "Opacity",
+    "shot_pin_close": "Unpin",
+    "shot_capture": "Capture",
+    "shot_close": "Close"
   }
 }

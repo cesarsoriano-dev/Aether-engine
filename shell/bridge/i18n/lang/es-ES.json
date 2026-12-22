@@ -459,6 +459,24 @@
     "catalog_running": "Ejecutando instalador selectivo verificado...",
     "catalog_done": "Instalador selectivo completado correctamente.",
     "catalog_failed": "El instalador selectivo devolvió un error (revisa download_url o firma).",
-    "catalog_open_from_welcome": "Paquetes de temas"
+    "catalog_open_from_welcome": "Paquetes de temas",
+    "tray_expand": "Mostrar más iconos de bandeja",
+    "tray_collapse": "Contraer bandeja",
+    "shot_mode_region": "Región",
+    "shot_mode_window": "Ventana",
+    "shot_mode_full": "Pantalla",
+    "shot_mode_last": "Última",
+    "shot_recapture": "Recapturar",
+    "shot_pin": "Fijar",
+    "shot_ocr": "OCR",
+    "shot_ocr_missing": "OCR no disponible (instala tesseract)",
+    "shot_open_editor": "Editor",
+    "shot_editor_missing": "Sin editor externo (instala satty o swappy)",
+    "shot_countdown_title": "Capturando en...",
+    "shot_countdown_cancel": "Cancelar",
+    "shot_pin_opacity": "Opacidad",
+    "shot_pin_close": "Desfijar",
+    "shot_capture": "Capturar",
+    "shot_close": "Cerrar"
   }
 }

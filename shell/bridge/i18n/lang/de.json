@@ -459,6 +459,24 @@
     "catalog_running": "Verifizierter selektiver Installer läuft...",
     "catalog_done": "Selektiver Installer sauber abgeschlossen.",
     "catalog_failed": "Selektiver Installer meldete einen Fehler (download_url oder Signatur prüfen).",
-    "catalog_open_from_welcome": "Theme-Pakete"
+    "catalog_open_from_welcome": "Theme-Pakete",
+    "tray_expand": "Weitere Tray-Symbole anzeigen",
+    "tray_collapse": "Tray einklappen",
+    "shot_mode_region": "Bereich",
+    "shot_mode_window": "Fenster",
+    "shot_mode_full": "Bildschirm",
+    "shot_mode_last": "Letzter",
+    "shot_recapture": "Neu",
+    "shot_pin": "Anheften",
+    "shot_ocr": "OCR",
+    "shot_ocr_missing": "OCR nicht verfügbar (tesseract installieren)",
+    "shot_open_editor": "Editor",
+    "shot_editor_missing": "Kein externer Editor (satty oder swappy installieren)",
+    "shot_countdown_title": "Aufnahme in...",
+    "shot_countdown_cancel": "Abbrechen",
+    "shot_pin_opacity": "Deckkraft",
+    "shot_pin_close": "Lösen",
+    "shot_capture": "Aufnehmen",
+    "shot_close": "Schließen"
   }
 }

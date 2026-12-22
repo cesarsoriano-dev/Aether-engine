@@ -459,6 +459,24 @@
     "catalog_running": "Chiqapchasqa akllasqa churaq purichkan...",
     "catalog_done": "Akllasqa churaq allinta tukukun.",
     "catalog_failed": "Akllasqa churaq pantayta rikuchin (download_url utaq firma qhaway).",
-    "catalog_open_from_welcome": "Tema qutukuna"
+    "catalog_open_from_welcome": "Tema qutukuna",
+    "tray_expand": "Astawan tray unanchakunata rikuchiy",
+    "tray_collapse": "Trayta wisqay",
+    "shot_mode_region": "Kiti",
+    "shot_mode_window": "Tuqu",
+    "shot_mode_full": "Llapallan",
+    "shot_mode_last": "Qhipaq",
+    "shot_recapture": "Wakmanta hapiy",
+    "shot_pin": "Takyachiy",
+    "shot_ocr": "OCR",
+    "shot_ocr_missing": "OCR mana kanchu (tesseract churay)",
+    "shot_open_editor": "Allichaq",
+    "shot_editor_missing": "Mana hawa allichaq kanchu (satty utaq swappy churay)",
+    "shot_countdown_title": "Hapispa kaypi...",
+    "shot_countdown_cancel": "Sayachiy",
+    "shot_pin_opacity": "Llimpiy",
+    "shot_pin_close": "Kachariy",
+    "shot_capture": "Hapiy",
+    "shot_close": "Wisqay"
   }
 }

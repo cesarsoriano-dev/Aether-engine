@@ -29,7 +29,8 @@ pub use manifest::{
 };
 pub use screenshot::{
     AnnotationColor, AnnotationOp, AnnotationStrokeWidth, CropRect, ImagePoint,
-    ScreenshotCaptureMode, ScreenshotExportAction, ScreenshotSessionInfo,
+    MAX_SCREENSHOT_DELAY_SECS, PinnedScreenshotInfo, ScreenshotCaptureMode, ScreenshotExportAction,
+    ScreenshotSessionInfo,
 };
 pub use settings::{
     AUDIO_SPECTRUM_BANDS, AppIntegrationEntry, AppIntegrationTarget, AudioPlaybackState,

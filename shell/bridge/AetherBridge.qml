@@ -206,12 +206,21 @@ Singleton {
     property alias clipboardVisible: overlayStore.clipboardVisible
     property alias wallpaperPickerVisible: overlayStore.wallpaperPickerVisible
     property alias sessionOverlayVisible: overlayStore.sessionOverlayVisible
+    property alias screenshotBarOpen: overlayStore.screenshotBarOpen
+    property alias screenshotBarMode: overlayStore.screenshotBarMode
     property alias screenshotSessionActive: overlayStore.screenshotSessionActive
     property alias screenshotSessionId: overlayStore.screenshotSessionId
     property alias screenshotImagePath: overlayStore.screenshotImagePath
     property alias screenshotImageWidth: overlayStore.screenshotImageWidth
     property alias screenshotImageHeight: overlayStore.screenshotImageHeight
     property alias screenshotMode: overlayStore.screenshotMode
+    property alias screenshotInitialCrop: overlayStore.screenshotInitialCrop
+    property alias screenshotOcrAvailable: overlayStore.screenshotOcrAvailable
+    property alias screenshotExternalEditor: overlayStore.screenshotExternalEditor
+    property alias screenshotDelaySecs: overlayStore.screenshotDelaySecs
+    property alias screenshotCountdownRemaining: overlayStore.screenshotCountdownRemaining
+    property alias screenshotCountdownMode: overlayStore.screenshotCountdownMode
+    property alias pinnedScreenshots: overlayStore.pinnedScreenshots
     property alias widgetGalleryVisible: overlayStore.widgetGalleryVisible
     property alias widgetEditModeActive: overlayStore.widgetEditModeActive
     property alias welcomeOverlayVisible: overlayStore.welcomeOverlayVisible
@@ -322,10 +331,17 @@ Singleton {
     function requestToggleWidgetGallery() { overlayStore.requestToggleWidgetGallery() }
     function requestCloseWidgetGallery() { overlayStore.requestCloseWidgetGallery() }
     function requestSetWidgetEditMode(active) { overlayStore.requestSetWidgetEditMode(active) }
-    function requestStartScreenshot(mode) { overlayStore.requestStartScreenshot(mode) }
+    function requestOpenScreenshotBar(mode, delaySecs) { overlayStore.requestOpenScreenshotBar(mode, delaySecs) }
+    function requestCloseScreenshotBar() { overlayStore.requestCloseScreenshotBar() }
+    function setScreenshotBarMode(mode) { overlayStore.setScreenshotBarMode(mode) }
+    function requestStartScreenshot(mode, delaySecs) { overlayStore.requestStartScreenshot(mode, delaySecs) }
+    function setScreenshotDelaySecs(secs) { overlayStore.setScreenshotDelaySecs(secs) }
     function switchScreenshotToRegionEditor() { overlayStore.switchScreenshotToRegionEditor() }
+    function switchScreenshotToPreview() { overlayStore.switchScreenshotToPreview() }
     function requestCommitScreenshot(sessionId, crop, annotations, action) { overlayStore.requestCommitScreenshot(sessionId, crop, annotations, action) }
     function requestCancelScreenshot(sessionId) { overlayStore.requestCancelScreenshot(sessionId) }
+    function requestUnpinScreenshot(pinId) { overlayStore.requestUnpinScreenshot(pinId) }
+    function requestCopyPinnedScreenshot(pinId) { overlayStore.requestCopyPinnedScreenshot(pinId) }
     function requestOpenWelcome() { overlayStore.requestOpenWelcome() }
     function requestCloseWelcome() { overlayStore.requestCloseWelcome() }
     function requestCompleteOnboarding() { overlayStore.requestCompleteOnboarding() }

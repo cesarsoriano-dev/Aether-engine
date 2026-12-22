@@ -75,6 +75,11 @@ impl XdgPaths {
     pub fn cached_sound_path(&self, filename: &str) -> PathBuf {
         self.cache_dir.join("sounds").join(filename)
     }
+
+    #[must_use]
+    pub fn last_screenshot_region_path(&self) -> PathBuf {
+        self.state_generated_dir.join("last_screenshot_region.json")
+    }
 }
 
 pub fn write_atomic(target: &Path, bytes: &[u8]) -> Result<(), CoreError> {

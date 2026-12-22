@@ -5,16 +5,22 @@ use aether_compositor::{CompositorBackend, SurgicalWindowRule};
 use aether_core::validate_pet_asset_file;
 use aether_protocol::{
     AnnotationOp, AudioPlaybackState, CropRect, CursorSize, CursorThemeSource,
-    DesktopWidgetsConfig, EditModeState, IpcEvent, IpcEventPayload, MotionPreference,
-    NotificationUrgency, PetAssetSource, ScreenshotCaptureMode, ScreenshotExportAction,
-    SoundEffectsMode, SystemSoundEvent, ThemeId, WidgetKind, WidgetLayoutPreset, WidgetPlacement,
+    DesktopWidgetsConfig, EditModeState, IpcEvent, IpcEventPayload, MAX_SCREENSHOT_DELAY_SECS,
+    MotionPreference, NotificationUrgency, PetAssetSource, ScreenshotCaptureMode,
+    ScreenshotExportAction, SoundEffectsMode, SystemSoundEvent, ThemeId, WidgetKind,
+    WidgetLayoutPreset, WidgetPlacement,
 };
-use tokio::sync::Mutex;
+use tokio::sync::{Mutex, watch};
 
 use crate::cursor_runtime::apply_cursor_live;
 use crate::portals::reload_live_theme_apps;
-use crate::screenshot_runtime::{capture_active_screen_to_temp, export_annotated_screenshot};
-use crate::state::DaemonState;
+use crate::screenshot_runtime::{
+    CAPTURE_OVERLAY_HIDE_MS, ExportScreenshotRequest, ScreenshotExportOutcome,
+    capture_active_screen_to_temp, copy_png_file_to_clipboard, crop_png_file_in_place,
+    detect_active_window_crop, detect_screenshot_capabilities, export_annotated_screenshot,
+    load_last_region, save_last_region,
+};
+use crate::state::{DaemonState, OpenScreenshotSessionParams};
 
 use super::transport::{spawn_oneshot_weather_fetch, spawn_thumbnail_warmup};
 use super::{ServerContext, error_event, map_mutation_error};
@@ -225,25 +231,99 @@ pub(super) async fn handle_set_widget_edit_mode(
     None
 }
 
-pub(super) async fn handle_start_screenshot_session(
+fn cancel_pending_screenshot_countdown(ctx: &ServerContext) -> bool {
+    let mut slot = ctx
+        .screenshot_countdown_cancel
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    if let Some(sender) = slot.take() {
+        let _ = sender.send(true);
+        return true;
+    }
+    false
+}
+
+pub(super) async fn handle_open_screenshot_bar(
+    ctx: &ServerContext,
+    mode: ScreenshotCaptureMode,
+    delay_secs: u8,
+) -> Option<IpcEvent> {
+    let was_counting = cancel_pending_screenshot_countdown(ctx);
+    let mut guard = ctx.state.lock().await;
+    if was_counting {
+        guard.broadcast_ephemeral(IpcEventPayload::ScreenshotCountdownUpdated {
+            remaining_secs: 0,
+            mode,
+        });
+    }
+    if guard.has_active_screenshot_session() {
+        let _ = guard.cancel_screenshot_session(0);
+    }
+    guard.broadcast_ephemeral(IpcEventPayload::ScreenshotBarOpened {
+        mode,
+        delay_secs: delay_secs.min(MAX_SCREENSHOT_DELAY_SECS),
+    });
+    None
+}
+
+pub(super) async fn handle_close_screenshot_bar(ctx: &ServerContext) -> Option<IpcEvent> {
+    let was_counting = cancel_pending_screenshot_countdown(ctx);
+    let mut guard = ctx.state.lock().await;
+    if was_counting {
+        guard.broadcast_ephemeral(IpcEventPayload::ScreenshotCountdownUpdated {
+            remaining_secs: 0,
+            mode: ScreenshotCaptureMode::RegionEditor,
+        });
+    }
+    guard.broadcast_ephemeral(IpcEventPayload::ScreenshotBarClosed);
+    None
+}
+
+async fn capture_and_open_screenshot_session(
     ctx: &ServerContext,
     mode: ScreenshotCaptureMode,
 ) -> Option<IpcEvent> {
-    let (session_id, rev) = {
+    let (session_id, rev, xdg) = {
         let mut guard = ctx.state.lock().await;
         (
             guard.allocate_screenshot_session_id(),
             guard.state_revision(),
+            guard.xdg_paths(),
         )
     };
     match capture_active_screen_to_temp(session_id).await {
-        Ok((temp_path, width, height)) => {
+        Ok((temp_path, mut width, mut height)) => {
+            let initial_crop = match mode {
+                ScreenshotCaptureMode::ActiveWindow => {
+                    if let Some(win_crop) = detect_active_window_crop(width, height).await
+                        && let Ok((cw, ch)) = crop_png_file_in_place(&temp_path, win_crop).await
+                    {
+                        width = cw;
+                        height = ch;
+                    }
+                    None
+                }
+                ScreenshotCaptureMode::LastRegion => load_last_region(&xdg, width, height),
+                ScreenshotCaptureMode::RegionEditor | ScreenshotCaptureMode::FullScreenPreview => {
+                    None
+                }
+            };
+            let caps = detect_screenshot_capabilities();
             let path_str = temp_path.to_string_lossy().into_owned();
             let _ = ctx
                 .state
                 .lock()
                 .await
-                .open_screenshot_session(session_id, path_str, width, height, mode);
+                .open_screenshot_session(OpenScreenshotSessionParams {
+                    session_id,
+                    image_path: path_str,
+                    image_width: width,
+                    image_height: height,
+                    mode,
+                    initial_crop,
+                    ocr_available: caps.ocr_available,
+                    external_editor: caps.external_editor,
+                });
             None
         }
         Err(err) => Some(error_event(
@@ -254,6 +334,200 @@ pub(super) async fn handle_start_screenshot_session(
     }
 }
 
+pub(super) async fn handle_start_screenshot_session(
+    ctx: &ServerContext,
+    mode: ScreenshotCaptureMode,
+    delay_secs: u8,
+) -> Option<IpcEvent> {
+    let _ = cancel_pending_screenshot_countdown(ctx);
+    {
+        let mut guard = ctx.state.lock().await;
+        if guard.has_active_screenshot_session() {
+            let _ = guard.cancel_screenshot_session(0);
+        }
+    }
+
+    let capped_delay = delay_secs.min(MAX_SCREENSHOT_DELAY_SECS);
+    if capped_delay == 0 {
+        ctx.state
+            .lock()
+            .await
+            .broadcast_ephemeral(IpcEventPayload::ScreenshotBarClosed);
+        tokio::time::sleep(std::time::Duration::from_millis(CAPTURE_OVERLAY_HIDE_MS)).await;
+        return capture_and_open_screenshot_session(ctx, mode).await;
+    }
+
+    let (cancel_tx, mut cancel_rx) = watch::channel(false);
+    {
+        let mut slot = ctx
+            .screenshot_countdown_cancel
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        *slot = Some(cancel_tx);
+    }
+
+    let task_ctx = ctx.clone();
+    tokio::spawn(async move {
+        let mut remaining = capped_delay;
+        while remaining > 0 {
+            task_ctx.state.lock().await.broadcast_ephemeral(
+                IpcEventPayload::ScreenshotCountdownUpdated {
+                    remaining_secs: remaining,
+                    mode,
+                },
+            );
+            tokio::select! {
+                changed = cancel_rx.changed() => {
+                    if changed.is_err() || *cancel_rx.borrow() {
+                        return;
+                    }
+                }
+                () = tokio::time::sleep(std::time::Duration::from_secs(1)) => {}
+            }
+            remaining = remaining.saturating_sub(1);
+        }
+
+        {
+            let mut slot = task_ctx
+                .screenshot_countdown_cancel
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            *slot = None;
+        }
+        {
+            let mut guard = task_ctx.state.lock().await;
+            guard.broadcast_ephemeral(IpcEventPayload::ScreenshotCountdownUpdated {
+                remaining_secs: 0,
+                mode,
+            });
+            guard.broadcast_ephemeral(IpcEventPayload::ScreenshotBarClosed);
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(CAPTURE_OVERLAY_HIDE_MS)).await;
+        if let Some(err_event) = capture_and_open_screenshot_session(&task_ctx, mode).await {
+            let mut guard = task_ctx.state.lock().await;
+            guard.broadcast(&err_event);
+        }
+    });
+    None
+}
+
+pub(super) async fn handle_cancel_screenshot(
+    ctx: &ServerContext,
+    session_id: u64,
+) -> Option<IpcEvent> {
+    let was_counting = cancel_pending_screenshot_countdown(ctx);
+    let mut guard = ctx.state.lock().await;
+    if was_counting {
+        guard.broadcast_ephemeral(IpcEventPayload::ScreenshotCountdownUpdated {
+            remaining_secs: 0,
+            mode: ScreenshotCaptureMode::RegionEditor,
+        });
+    }
+    guard.broadcast_ephemeral(IpcEventPayload::ScreenshotBarClosed);
+    let _ = guard.cancel_screenshot_session(session_id);
+    None
+}
+
+pub(super) async fn handle_unpin_screenshot(ctx: &ServerContext, pin_id: u64) -> Option<IpcEvent> {
+    let _ = ctx.state.lock().await.remove_pinned_screenshot(pin_id);
+    None
+}
+
+pub(super) async fn handle_copy_pinned_screenshot(
+    ctx: &ServerContext,
+    pin_id: u64,
+) -> Option<IpcEvent> {
+    let path_opt = ctx.state.lock().await.pinned_screenshot_path(pin_id);
+    let path = path_opt?;
+    if copy_png_file_to_clipboard(&path).await {
+        let _ = ctx.state.lock().await.record_notification(
+            "Aether",
+            "Screenshot ready",
+            "Copied to clipboard",
+            NotificationUrgency::Normal,
+        );
+    }
+    None
+}
+
+async fn notify_screenshot_outcome(ctx: &ServerContext, outcome: ScreenshotExportOutcome) {
+    match outcome {
+        ScreenshotExportOutcome::Saved(path) => {
+            let body = path.to_string_lossy().into_owned();
+            let _ = ctx.state.lock().await.record_notification(
+                "Aether",
+                "Screenshot ready",
+                &body,
+                NotificationUrgency::Normal,
+            );
+        }
+        ScreenshotExportOutcome::Copied => {
+            let _ = ctx.state.lock().await.record_notification(
+                "Aether",
+                "Screenshot ready",
+                "Copied to clipboard",
+                NotificationUrgency::Normal,
+            );
+        }
+        ScreenshotExportOutcome::Pinned {
+            pin_path,
+            width,
+            height,
+        } => {
+            let _ = ctx
+                .state
+                .lock()
+                .await
+                .register_pinned_screenshot(pin_path, width, height);
+        }
+        ScreenshotExportOutcome::OcrCopied {
+            char_count,
+            preview,
+        } => {
+            let body = format!("{char_count} chars: {preview}");
+            let _ = ctx.state.lock().await.record_notification(
+                "Aether OCR",
+                "Text copied to clipboard",
+                &body,
+                NotificationUrgency::Normal,
+            );
+        }
+        ScreenshotExportOutcome::OcrUnavailable => {
+            let _ = ctx.state.lock().await.record_notification(
+                "Aether OCR",
+                "OCR unavailable",
+                "Install tesseract to enable local OCR",
+                NotificationUrgency::Normal,
+            );
+        }
+        ScreenshotExportOutcome::OcrEmpty => {
+            let _ = ctx.state.lock().await.record_notification(
+                "Aether OCR",
+                "No text detected",
+                "Try selecting a sharper region with text",
+                NotificationUrgency::Normal,
+            );
+        }
+        ScreenshotExportOutcome::EditorOpened { editor } => {
+            let body = format!("Opened capture in {editor}");
+            let _ = ctx.state.lock().await.record_notification(
+                "Aether",
+                "External editor",
+                &body,
+                NotificationUrgency::Normal,
+            );
+        }
+        ScreenshotExportOutcome::EditorUnavailable => {
+            let _ = ctx.state.lock().await.record_notification(
+                "Aether",
+                "External editor unavailable",
+                "Install satty, swappy, or flameshot",
+                NotificationUrgency::Normal,
+            );
+        }
+    }
+}
+
 pub(super) async fn handle_commit_screenshot(
     ctx: &ServerContext,
     session_id: u64,
@@ -261,13 +535,14 @@ pub(super) async fn handle_commit_screenshot(
     annotations: Vec<AnnotationOp>,
     action: ScreenshotExportAction,
 ) -> Option<IpcEvent> {
-    let (temp_path_opt, rev, xdg, gating) = {
+    let (temp_path_opt, rev, xdg, gating, ui_lang) = {
         let guard = ctx.state.lock().await;
         (
             guard.screenshot_session_temp_path(session_id),
             guard.state_revision(),
             guard.xdg_paths(),
             guard.sound_gating_state(),
+            guard.ui_language(),
         )
     };
 
@@ -279,7 +554,15 @@ pub(super) async fn handle_commit_screenshot(
         ));
     };
 
-    let export_result = export_annotated_screenshot(temp_path, crop, annotations, action).await;
+    let export_result = export_annotated_screenshot(ExportScreenshotRequest {
+        session_id,
+        temp_path,
+        crop,
+        annotations,
+        action,
+        ui_lang,
+    })
+    .await;
 
     {
         let mut guard = ctx.state.lock().await;
@@ -287,7 +570,8 @@ pub(super) async fn handle_commit_screenshot(
     }
 
     match export_result {
-        Ok(saved_path) => {
+        Ok(outcome) => {
+            save_last_region(&xdg, crop);
             if ctx.live_reloads_enabled {
                 ctx.controllers.lock().await.sound.play_if_allowed(
                     &xdg,
@@ -297,16 +581,7 @@ pub(super) async fn handle_commit_screenshot(
                     gating.2,
                 );
             }
-            let body = match saved_path {
-                Some(path) => path.to_string_lossy().into_owned(),
-                None => "Copied to clipboard".to_owned(),
-            };
-            let _ = ctx.state.lock().await.record_notification(
-                "Aether",
-                "Screenshot ready",
-                &body,
-                NotificationUrgency::Normal,
-            );
+            notify_screenshot_outcome(ctx, outcome).await;
             None
         }
         Err(err) => Some(error_event(

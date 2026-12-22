@@ -1,6 +1,6 @@
 use std::path::Path;
 
-use aether_protocol::{IpcCommand, IpcRequest, ScreenshotCaptureMode};
+use aether_protocol::{IpcCommand, IpcRequest, MAX_SCREENSHOT_DELAY_SECS, ScreenshotCaptureMode};
 
 use crate::client::{CliError, send_ipc_request};
 
@@ -8,6 +8,8 @@ use crate::client::{CliError, send_ipc_request};
 pub enum ScreenshotMode {
     Full,
     Region,
+    Window,
+    Last,
 }
 
 impl ScreenshotMode {
@@ -16,13 +18,55 @@ impl ScreenshotMode {
         match self {
             Self::Full => ScreenshotCaptureMode::FullScreenPreview,
             Self::Region => ScreenshotCaptureMode::RegionEditor,
+            Self::Window => ScreenshotCaptureMode::ActiveWindow,
+            Self::Last => ScreenshotCaptureMode::LastRegion,
+        }
+    }
+
+    #[must_use]
+    pub fn parse_token(raw: &str) -> Self {
+        match raw.trim().to_ascii_lowercase().as_str() {
+            "full" | "screen" | "full_screen_preview" => Self::Full,
+            "window" | "active_window" => Self::Window,
+            "last" | "last_region" => Self::Last,
+            _ => Self::Region,
         }
     }
 }
 
-pub async fn run_screenshot(socket_path: &Path, mode: ScreenshotMode) -> Result<(), CliError> {
+pub async fn run_open_screenshot_bar(
+    socket_path: &Path,
+    mode: ScreenshotMode,
+    delay_secs: u8,
+) -> Result<(), CliError> {
+    let request = IpcRequest::new(IpcCommand::OpenScreenshotBar {
+        mode: mode.into_capture_mode(),
+        delay_secs: delay_secs.min(MAX_SCREENSHOT_DELAY_SECS),
+    });
+    let reply = send_ipc_request(socket_path, &request).await?;
+    let pretty =
+        serde_json::to_string_pretty(&reply).map_err(aether_protocol::ProtocolError::from)?;
+    println!("{pretty}");
+    Ok(())
+}
+
+pub async fn run_cancel_screenshot(socket_path: &Path) -> Result<(), CliError> {
+    let request = IpcRequest::new(IpcCommand::CancelScreenshot { session_id: 0 });
+    let reply = send_ipc_request(socket_path, &request).await?;
+    let pretty =
+        serde_json::to_string_pretty(&reply).map_err(aether_protocol::ProtocolError::from)?;
+    println!("{pretty}");
+    Ok(())
+}
+
+pub async fn run_screenshot(
+    socket_path: &Path,
+    mode: ScreenshotMode,
+    delay_secs: u8,
+) -> Result<(), CliError> {
     let request = IpcRequest::new(IpcCommand::StartScreenshotSession {
         mode: mode.into_capture_mode(),
+        delay_secs: delay_secs.min(MAX_SCREENSHOT_DELAY_SECS),
     });
     let reply = send_ipc_request(socket_path, &request).await?;
     let pretty =
@@ -48,6 +92,32 @@ mod tests {
         assert_eq!(
             ScreenshotMode::Full.into_capture_mode(),
             ScreenshotCaptureMode::FullScreenPreview
+        );
+    }
+
+    #[test]
+    fn maps_window_and_last_cli_modes() {
+        assert_eq!(
+            ScreenshotMode::Window.into_capture_mode(),
+            ScreenshotCaptureMode::ActiveWindow
+        );
+        assert_eq!(
+            ScreenshotMode::Last.into_capture_mode(),
+            ScreenshotCaptureMode::LastRegion
+        );
+    }
+
+    #[test]
+    fn parses_screenshot_bar_mode_tokens() {
+        assert_eq!(ScreenshotMode::parse_token("full"), ScreenshotMode::Full);
+        assert_eq!(
+            ScreenshotMode::parse_token("window"),
+            ScreenshotMode::Window
+        );
+        assert_eq!(ScreenshotMode::parse_token("last"), ScreenshotMode::Last);
+        assert_eq!(
+            ScreenshotMode::parse_token("region"),
+            ScreenshotMode::Region
         );
     }
 }

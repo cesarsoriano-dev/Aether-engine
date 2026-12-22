@@ -10,11 +10,13 @@ use super::lockscreen_handlers::{
 };
 use super::media_widget_handlers::{
     handle_add_desktop_widget, handle_apply_theme, handle_apply_widget_layout_preset,
-    handle_commit_screenshot, handle_play_system_sound, handle_remove_desktop_widget,
-    handle_set_audio_playback_state, handle_set_cursor_size, handle_set_cursor_theme,
-    handle_set_desktop_pet_asset, handle_set_motion_preference, handle_set_sound_effects_mode,
-    handle_set_widget_edit_mode, handle_set_widget_placement, handle_set_window_border,
-    handle_start_screenshot_session, handle_update_desktop_widgets_config, sync_audio_visualizer,
+    handle_cancel_screenshot, handle_close_screenshot_bar, handle_commit_screenshot,
+    handle_copy_pinned_screenshot, handle_open_screenshot_bar, handle_play_system_sound,
+    handle_remove_desktop_widget, handle_set_audio_playback_state, handle_set_cursor_size,
+    handle_set_cursor_theme, handle_set_desktop_pet_asset, handle_set_motion_preference,
+    handle_set_sound_effects_mode, handle_set_widget_edit_mode, handle_set_widget_placement,
+    handle_set_window_border, handle_start_screenshot_session, handle_unpin_screenshot,
+    handle_update_desktop_widgets_config, sync_audio_visualizer,
 };
 use super::shell_handlers::{
     handle_add_quick_note, handle_get_system_details, handle_move_window_to_workspace,
@@ -278,8 +280,12 @@ async fn dispatch_studio_and_widget_layout_command(
             let _ = ctx.state.lock().await.toggle_session_overlay();
             None
         }
-        IpcCommand::StartScreenshotSession { mode } => {
-            handle_start_screenshot_session(ctx, mode).await
+        IpcCommand::OpenScreenshotBar { mode, delay_secs } => {
+            handle_open_screenshot_bar(ctx, mode, delay_secs).await
+        }
+        IpcCommand::CloseScreenshotBar => handle_close_screenshot_bar(ctx).await,
+        IpcCommand::StartScreenshotSession { mode, delay_secs } => {
+            handle_start_screenshot_session(ctx, mode, delay_secs).await
         }
         IpcCommand::CommitScreenshot {
             session_id,
@@ -288,8 +294,11 @@ async fn dispatch_studio_and_widget_layout_command(
             action,
         } => handle_commit_screenshot(ctx, session_id, crop, annotations, action).await,
         IpcCommand::CancelScreenshot { session_id } => {
-            let _ = ctx.state.lock().await.cancel_screenshot_session(session_id);
-            None
+            handle_cancel_screenshot(ctx, session_id).await
+        }
+        IpcCommand::UnpinScreenshot { pin_id } => handle_unpin_screenshot(ctx, pin_id).await,
+        IpcCommand::CopyPinnedScreenshot { pin_id } => {
+            handle_copy_pinned_screenshot(ctx, pin_id).await
         }
         IpcCommand::SetWelcomeOverlay { state } => {
             Some(ctx.state.lock().await.set_welcome_overlay(state))

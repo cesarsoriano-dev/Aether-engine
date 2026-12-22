@@ -459,6 +459,24 @@
     "catalog_running": "Executando instalador seletivo verificado...",
     "catalog_done": "Instalador seletivo concluído com sucesso.",
     "catalog_failed": "O instalador seletivo reportou erro (verifique download_url ou assinatura).",
-    "catalog_open_from_welcome": "Pacotes de temas"
+    "catalog_open_from_welcome": "Pacotes de temas",
+    "tray_expand": "Mostrar mais ícones da bandeja",
+    "tray_collapse": "Recolher bandeja",
+    "shot_mode_region": "Região",
+    "shot_mode_window": "Janela",
+    "shot_mode_full": "Tela",
+    "shot_mode_last": "Última",
+    "shot_recapture": "Recapturar",
+    "shot_pin": "Fixar",
+    "shot_ocr": "OCR",
+    "shot_ocr_missing": "OCR indisponível (instale tesseract)",
+    "shot_open_editor": "Editor",
+    "shot_editor_missing": "Sem editor externo (instale satty ou swappy)",
+    "shot_countdown_title": "Capturando em...",
+    "shot_countdown_cancel": "Cancelar",
+    "shot_pin_opacity": "Opacidade",
+    "shot_pin_close": "Desafixar",
+    "shot_capture": "Capturar",
+    "shot_close": "Fechar"
   }
 }

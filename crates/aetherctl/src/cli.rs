@@ -237,10 +237,41 @@ pub enum SessionTargetArg {
 
 #[derive(Debug, Subcommand)]
 pub enum ScreenshotCommand {
+    /// Open the non-blocking floating capture bar over the live interactive desktop.
+    Bar {
+        /// Initial mode (`region`, `window`, `full`, or `last`).
+        #[arg(long, default_value = "region")]
+        mode: String,
+        /// Initial countdown delay in seconds (`0..=60`).
+        #[arg(long, default_value_t = 0)]
+        delay: u8,
+    },
+    /// Cancel any open capture bar, active countdown, or frozen screenshot session.
+    Cancel,
     /// Capture the full Wayland display, save PNG, copy to clipboard, and notify.
-    Full,
-    /// Select a region with theme-colored `slurp`, save PNG, copy to clipboard, and notify.
-    Region,
+    Full {
+        /// Optional countdown delay in seconds (`0..=60`).
+        #[arg(long, default_value_t = 0)]
+        delay: u8,
+    },
+    /// Select a region with the interactive editor, annotate, pin, OCR, save, or copy.
+    Region {
+        /// Optional countdown delay in seconds (`0..=60`).
+        #[arg(long, default_value_t = 0)]
+        delay: u8,
+    },
+    /// Capture and pre-select the currently focused compositor window.
+    Window {
+        /// Optional countdown delay in seconds (`0..=60`).
+        #[arg(long, default_value_t = 0)]
+        delay: u8,
+    },
+    /// Capture and pre-select the last committed screenshot region.
+    Last {
+        /// Optional countdown delay in seconds (`0..=60`).
+        #[arg(long, default_value_t = 0)]
+        delay: u8,
+    },
 }
 
 #[derive(Debug, Subcommand)]

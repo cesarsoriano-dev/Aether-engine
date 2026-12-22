@@ -459,6 +459,24 @@
     "catalog_running": "Exécution de l'installateur sélectif vérifié...",
     "catalog_done": "Installateur sélectif terminé avec succès.",
     "catalog_failed": "L'installateur sélectif a renvoyé une erreur (vérifiez download_url ou la signature).",
-    "catalog_open_from_welcome": "Packs de thèmes"
+    "catalog_open_from_welcome": "Packs de thèmes",
+    "tray_expand": "Afficher plus d'icônes",
+    "tray_collapse": "Réduire la zone",
+    "shot_mode_region": "Zone",
+    "shot_mode_window": "Fenêtre",
+    "shot_mode_full": "Écran",
+    "shot_mode_last": "Dernière",
+    "shot_recapture": "Recapturer",
+    "shot_pin": "Épingler",
+    "shot_ocr": "OCR",
+    "shot_ocr_missing": "OCR indisponible (installez tesseract)",
+    "shot_open_editor": "Éditeur",
+    "shot_editor_missing": "Aucun éditeur externe (installez satty ou swappy)",
+    "shot_countdown_title": "Capture dans...",
+    "shot_countdown_cancel": "Annuler",
+    "shot_pin_opacity": "Opacité",
+    "shot_pin_close": "Détacher",
+    "shot_capture": "Capturer",
+    "shot_close": "Fermer"
   }
 }

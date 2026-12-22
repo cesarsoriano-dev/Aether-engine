@@ -732,8 +732,17 @@ pub enum IpcCommand {
     },
     ToggleWidgetGallery,
     ToggleSessionOverlay,
+    OpenScreenshotBar {
+        #[serde(default)]
+        mode: ScreenshotCaptureMode,
+        #[serde(default)]
+        delay_secs: u8,
+    },
+    CloseScreenshotBar,
     StartScreenshotSession {
         mode: ScreenshotCaptureMode,
+        #[serde(default)]
+        delay_secs: u8,
     },
     CommitScreenshot {
         session_id: u64,
@@ -745,6 +754,12 @@ pub enum IpcCommand {
     },
     CancelScreenshot {
         session_id: u64,
+    },
+    UnpinScreenshot {
+        pin_id: u64,
+    },
+    CopyPinnedScreenshot {
+        pin_id: u64,
     },
     RefreshMonitors,
     ApplyMonitorConfig {
@@ -961,15 +976,39 @@ pub enum IpcEventPayload {
     SessionOverlayToggled {
         state: OverlayVisibility,
     },
+    ScreenshotBarOpened {
+        mode: ScreenshotCaptureMode,
+        delay_secs: u8,
+    },
+    ScreenshotBarClosed,
     ScreenshotSessionOpened {
         session_id: u64,
         image_path: String,
         image_width: u32,
         image_height: u32,
         mode: ScreenshotCaptureMode,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        initial_crop: Option<CropRect>,
+        #[serde(default)]
+        ocr_available: bool,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        external_editor: Option<String>,
     },
     ScreenshotSessionClosed {
         session_id: u64,
+    },
+    ScreenshotCountdownUpdated {
+        remaining_secs: u8,
+        mode: ScreenshotCaptureMode,
+    },
+    ScreenshotPinned {
+        pin_id: u64,
+        image_path: String,
+        width: u32,
+        height: u32,
+    },
+    ScreenshotUnpinned {
+        pin_id: u64,
     },
     MonitorsRefreshed {
         monitors: Vec<MonitorInfo>,

@@ -11,7 +11,9 @@ use crate::cli::{
 };
 use crate::client::{CliError, send_ipc_request};
 use crate::print_json;
-use crate::screenshot::{ScreenshotMode, run_screenshot};
+use crate::screenshot::{
+    ScreenshotMode, run_cancel_screenshot, run_open_screenshot_bar, run_screenshot,
+};
 
 pub(crate) async fn execute_session_command(
     socket_path: &std::path::Path,
@@ -157,11 +159,25 @@ pub(crate) async fn execute_screenshot_command(
     socket_path: &std::path::Path,
     action: ScreenshotCommand,
 ) -> Result<(), CliError> {
-    let mode = match action {
-        ScreenshotCommand::Full => ScreenshotMode::Full,
-        ScreenshotCommand::Region => ScreenshotMode::Region,
-    };
-    run_screenshot(socket_path, mode).await
+    match action {
+        ScreenshotCommand::Bar { mode, delay } => {
+            let parsed = ScreenshotMode::parse_token(&mode);
+            run_open_screenshot_bar(socket_path, parsed, delay).await
+        }
+        ScreenshotCommand::Cancel => run_cancel_screenshot(socket_path).await,
+        ScreenshotCommand::Full { delay } => {
+            run_screenshot(socket_path, ScreenshotMode::Full, delay).await
+        }
+        ScreenshotCommand::Region { delay } => {
+            run_screenshot(socket_path, ScreenshotMode::Region, delay).await
+        }
+        ScreenshotCommand::Window { delay } => {
+            run_screenshot(socket_path, ScreenshotMode::Window, delay).await
+        }
+        ScreenshotCommand::Last { delay } => {
+            run_screenshot(socket_path, ScreenshotMode::Last, delay).await
+        }
+    }
 }
 
 pub(crate) async fn execute_apps_command(

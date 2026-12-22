@@ -36,6 +36,7 @@ struct ServerContext {
     auth_backoff: Arc<Mutex<AuthBackoffGuard>>,
     lockscreen_ready: Arc<Notify>,
     preload_cancel: Arc<std::sync::Mutex<Option<Arc<AtomicBool>>>>,
+    screenshot_countdown_cancel: Arc<std::sync::Mutex<Option<watch::Sender<bool>>>>,
     owner_uid: u32,
     live_reloads_enabled: bool,
 }
@@ -180,6 +181,7 @@ pub async fn run_server(
         auth_backoff: Arc::new(Mutex::new(AuthBackoffGuard::new())),
         lockscreen_ready: Arc::new(Notify::new()),
         preload_cancel: Arc::new(std::sync::Mutex::new(None)),
+        screenshot_countdown_cancel: Arc::new(std::sync::Mutex::new(None)),
         owner_uid: expected_uid,
         live_reloads_enabled,
     };

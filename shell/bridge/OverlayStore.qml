@@ -20,12 +20,21 @@ QtObject {
     property bool welcomeOverlayVisible: false
     property bool onboardingCompleted: true
 
+    property bool screenshotBarOpen: false
+    property string screenshotBarMode: "region_editor"
     property bool screenshotSessionActive: false
     property int screenshotSessionId: 0
     property string screenshotImagePath: ""
     property int screenshotImageWidth: 0
     property int screenshotImageHeight: 0
     property string screenshotMode: "region_editor"
+    property var screenshotInitialCrop: null
+    property bool screenshotOcrAvailable: false
+    property string screenshotExternalEditor: ""
+    property int screenshotDelaySecs: 0
+    property int screenshotCountdownRemaining: 0
+    property string screenshotCountdownMode: "region_editor"
+    property var pinnedScreenshots: []
 
     property string activeWidgetPopoverKind: ""
     property var activeWidgetPopoverData: ({})
@@ -281,15 +290,66 @@ QtObject {
         })
     }
 
-    function requestStartScreenshot(mode) {
-        const safeMode = String(mode) === "full_screen_preview"
-            ? "full_screen_preview"
-            : "region_editor"
-        store.emitCommand({ type: "start_screenshot_session", mode: safeMode })
+    function normalizeScreenshotMode(mode) {
+        const rawMode = String(mode || "region_editor")
+        if (rawMode === "full_screen_preview" || rawMode === "active_window" || rawMode === "last_region") {
+            return rawMode
+        }
+        return "region_editor"
+    }
+
+    function requestOpenScreenshotBar(mode, delaySecs) {
+        const safeMode = store.normalizeScreenshotMode(mode)
+        const safeDelay = delaySecs === undefined
+            ? store.screenshotDelaySecs
+            : Math.max(0, Math.min(60, Math.round(Number(delaySecs || 0))))
+        StateDiff.setScalar(store, "screenshotBarMode", safeMode)
+        StateDiff.setScalar(store, "screenshotDelaySecs", safeDelay)
+        StateDiff.setScalar(store, "screenshotBarOpen", true)
+        StateDiff.setScalar(store, "screenshotSessionActive", false)
+        store.emitCommand({
+            type: "open_screenshot_bar",
+            mode: safeMode,
+            delay_secs: safeDelay
+        })
+    }
+
+    function requestCloseScreenshotBar() {
+        StateDiff.setScalar(store, "screenshotBarOpen", false)
+        StateDiff.setScalar(store, "screenshotCountdownRemaining", 0)
+        store.emitCommand({ type: "close_screenshot_bar" })
+    }
+
+    function setScreenshotBarMode(mode) {
+        StateDiff.setScalar(store, "screenshotBarMode", store.normalizeScreenshotMode(mode))
+    }
+
+    function requestStartScreenshot(mode, delaySecs) {
+        const safeMode = store.normalizeScreenshotMode(mode)
+        const safeDelay = Math.max(0, Math.min(60, Math.round(Number(delaySecs || 0))))
+        StateDiff.setScalar(store, "screenshotBarMode", safeMode)
+        StateDiff.setScalar(store, "screenshotDelaySecs", safeDelay)
+        if (safeDelay === 0) {
+            StateDiff.setScalar(store, "screenshotBarOpen", false)
+        }
+        store.emitCommand({
+            type: "start_screenshot_session",
+            mode: safeMode,
+            delay_secs: safeDelay
+        })
+    }
+
+    function setScreenshotDelaySecs(secs) {
+        const clamped = Math.max(0, Math.min(60, Math.round(Number(secs || 0))))
+        StateDiff.setScalar(store, "screenshotDelaySecs", clamped)
     }
 
     function switchScreenshotToRegionEditor() {
         StateDiff.setScalar(store, "screenshotMode", "region_editor")
+    }
+
+    function switchScreenshotToPreview() {
+        StateDiff.setScalar(store, "screenshotMode", "full_screen_preview")
     }
 
     function requestCommitScreenshot(sessionId, crop, annotations, action) {
@@ -304,9 +364,34 @@ QtObject {
 
     function requestCancelScreenshot(sessionId) {
         const sid = Number(sessionId || store.screenshotSessionId)
+        StateDiff.setScalar(store, "screenshotBarOpen", false)
         StateDiff.setScalar(store, "screenshotSessionActive", false)
         StateDiff.setScalar(store, "screenshotImagePath", "")
+        StateDiff.setScalar(store, "screenshotInitialCrop", null)
+        StateDiff.setScalar(store, "screenshotCountdownRemaining", 0)
         store.emitCommand({ type: "cancel_screenshot", session_id: sid })
+    }
+
+    function requestUnpinScreenshot(pinId) {
+        const pid = Number(pinId || 0)
+        const next = []
+        for (let i = 0; i < store.pinnedScreenshots.length; i++) {
+            const item = store.pinnedScreenshots[i]
+            if (item && Number(item.pin_id) !== pid) {
+                next.push(item)
+            }
+        }
+        store.pinnedScreenshots = next
+        if (pid > 0) {
+            store.emitCommand({ type: "unpin_screenshot", pin_id: pid })
+        }
+    }
+
+    function requestCopyPinnedScreenshot(pinId) {
+        const pid = Number(pinId || 0)
+        if (pid > 0) {
+            store.emitCommand({ type: "copy_pinned_screenshot", pin_id: pid })
+        }
     }
 
     function hydrate(state) {
@@ -332,10 +417,14 @@ QtObject {
             changed += StateDiff.setInt(store, "screenshotImageWidth", state.screenshot_session.image_width, 1, 1)
             changed += StateDiff.setInt(store, "screenshotImageHeight", state.screenshot_session.image_height, 1, 1)
             changed += StateDiff.setString(store, "screenshotMode", state.screenshot_session.mode, "region_editor")
+            changed += StateDiff.setDeep(store, "screenshotInitialCrop", state.screenshot_session.initial_crop || null)
+            changed += StateDiff.setBool(store, "screenshotOcrAvailable", Boolean(state.screenshot_session.ocr_available))
+            changed += StateDiff.setString(store, "screenshotExternalEditor", state.screenshot_session.external_editor || "", "")
             changed += StateDiff.setScalar(store, "screenshotSessionActive", true)
         } else {
             changed += StateDiff.setScalar(store, "screenshotSessionActive", false)
             changed += StateDiff.setScalar(store, "screenshotImagePath", "")
+            changed += StateDiff.setDeep(store, "screenshotInitialCrop", null)
         }
         if (state.widget_gallery) {
             changed += StateDiff.setBool(store, "widgetGalleryVisible", state.widget_gallery === "visible")
@@ -375,12 +464,29 @@ QtObject {
         if (payload.type === "session_locked") {
             return { handled: true, mutations: store.closeAllForLock() }
         }
+        if (payload.type === "screenshot_bar_opened") {
+            let changed = StateDiff.setString(store, "screenshotBarMode", payload.mode, "region_editor")
+            if (payload.delay_secs !== undefined) {
+                changed += StateDiff.setInt(store, "screenshotDelaySecs", payload.delay_secs, 0, 0, 60)
+            }
+            changed += StateDiff.setScalar(store, "screenshotBarOpen", true)
+            changed += StateDiff.setScalar(store, "screenshotSessionActive", false)
+            return { handled: true, mutations: changed }
+        }
+        if (payload.type === "screenshot_bar_closed") {
+            return { handled: true, mutations: StateDiff.setScalar(store, "screenshotBarOpen", false) }
+        }
         if (payload.type === "screenshot_session_opened") {
             let changed = StateDiff.setInt(store, "screenshotSessionId", payload.session_id, 0)
             changed += StateDiff.setString(store, "screenshotImagePath", payload.image_path, "")
             changed += StateDiff.setInt(store, "screenshotImageWidth", payload.image_width, 1, 1)
             changed += StateDiff.setInt(store, "screenshotImageHeight", payload.image_height, 1, 1)
             changed += StateDiff.setString(store, "screenshotMode", payload.mode, "region_editor")
+            changed += StateDiff.setDeep(store, "screenshotInitialCrop", payload.initial_crop || null)
+            changed += StateDiff.setBool(store, "screenshotOcrAvailable", Boolean(payload.ocr_available))
+            changed += StateDiff.setString(store, "screenshotExternalEditor", payload.external_editor || "", "")
+            changed += StateDiff.setScalar(store, "screenshotCountdownRemaining", 0)
+            changed += StateDiff.setScalar(store, "screenshotBarOpen", false)
             changed += StateDiff.setBool(store, "screenshotSessionActive", store.screenshotImagePath.length > 0)
             return { handled: true, mutations: changed }
         }
@@ -388,7 +494,43 @@ QtObject {
             let changed = StateDiff.setScalar(store, "screenshotSessionActive", false)
             changed += StateDiff.setScalar(store, "screenshotImagePath", "")
             changed += StateDiff.setScalar(store, "screenshotSessionId", 0)
+            changed += StateDiff.setDeep(store, "screenshotInitialCrop", null)
             return { handled: true, mutations: changed }
+        }
+        if (payload.type === "screenshot_countdown_updated") {
+            let changed = StateDiff.setInt(store, "screenshotCountdownRemaining", payload.remaining_secs, 0, 0, 60)
+            changed += StateDiff.setString(store, "screenshotCountdownMode", payload.mode, "region_editor")
+            return { handled: true, mutations: changed }
+        }
+        if (payload.type === "screenshot_pinned") {
+            const next = []
+            const pid = Number(payload.pin_id || 0)
+            for (let i = 0; i < store.pinnedScreenshots.length; i++) {
+                const item = store.pinnedScreenshots[i]
+                if (item && Number(item.pin_id) !== pid) {
+                    next.push(item)
+                }
+            }
+            next.push({
+                pin_id: pid,
+                image_path: String(payload.image_path || ""),
+                width: Number(payload.width || 320),
+                height: Number(payload.height || 200)
+            })
+            store.pinnedScreenshots = next
+            return { handled: true, mutations: 1 }
+        }
+        if (payload.type === "screenshot_unpinned") {
+            const pid = Number(payload.pin_id || 0)
+            const next = []
+            for (let i = 0; i < store.pinnedScreenshots.length; i++) {
+                const item = store.pinnedScreenshots[i]
+                if (item && Number(item.pin_id) !== pid) {
+                    next.push(item)
+                }
+            }
+            store.pinnedScreenshots = next
+            return { handled: true, mutations: 1 }
         }
         if (payload.type === "widget_gallery_toggled") {
             return { handled: true, mutations: StateDiff.setBool(store, "widgetGalleryVisible", payload.state === "visible") }

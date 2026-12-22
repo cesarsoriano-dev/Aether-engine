@@ -226,8 +226,8 @@ pub(super) async fn hydrate_initial_workspaces(
     }
 }
 
-const HYPR_LUA_SHELL_RULES_PAYLOAD: &str = "eval hl.window_rule({ name = \"aether_settings_hub\", match = { title = \"^Aether Settings Hub$\" }, float = true, center = true, border_size = 0 }); hl.layer_rule({ name = \"aether_layer_blur\", match = { namespace = \"^(aether:bar|aether:picker|aether:hub|aether:popover|aether:widget-popover|aether:osd|aether:launcher|aether:dock|aether:notifications|aether:clipboard|aether:welcome)$\" }, blur = true, ignore_alpha = 0.25 })";
-const HYPR_CLASSIC_HUB_RULES_PAYLOAD: &str = "[[BATCH]] keyword windowrule float on, match:title ^Aether Settings Hub$; keyword windowrule center on, match:title ^Aether Settings Hub$; keyword windowrule border_size 0, match:title ^Aether Settings Hub$";
+const HYPR_LUA_SHELL_RULES_PAYLOAD: &str = "eval hl.window_rule({ name = \"aether_settings_hub\", match = { title = \"^Aether Settings Hub$\" }, float = true, center = true, border_size = 0 }); hl.window_rule({ name = \"aether_screenshot_pin\", match = { title = \"^Aether Screenshot Pin$\" }, float = true, pin = true, border_size = 0 }); hl.layer_rule({ name = \"aether_layer_blur\", match = { namespace = \"^(aether:bar|aether:picker|aether:hub|aether:popover|aether:widget-popover|aether:osd|aether:launcher|aether:dock|aether:notifications|aether:clipboard|aether:welcome|aether:screenshot-bar)$\" }, blur = true, ignore_alpha = 0.25 })";
+const HYPR_CLASSIC_HUB_RULES_PAYLOAD: &str = "[[BATCH]] keyword windowrule float on, match:title ^Aether Settings Hub$; keyword windowrule center on, match:title ^Aether Settings Hub$; keyword windowrule border_size 0, match:title ^Aether Settings Hub$; keyword windowrule float on, match:title ^Aether Screenshot Pin$; keyword windowrule pin on, match:title ^Aether Screenshot Pin$; keyword windowrule border_size 0, match:title ^Aether Screenshot Pin$";
 
 pub(super) async fn register_compositor_shell_rules(compositor: &Arc<dyn CompositorBackend>) {
     if compositor.name() != "hyprland" {

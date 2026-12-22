@@ -4,13 +4,13 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use aether_core::{XdgPaths, write_atomic};
 use aether_protocol::{
-    IpcEvent, IpcEventPayload, NotificationUrgency, OverlayVisibility, ScreenshotCaptureMode,
-    ScreenshotSessionInfo, SettingsHubState, StoredNotification,
+    CropRect, IpcEvent, IpcEventPayload, NotificationUrgency, OverlayVisibility,
+    ScreenshotCaptureMode, ScreenshotSessionInfo, SettingsHubState, StoredNotification,
 };
 
 use crate::error::DaemonError;
 use crate::notifications::HistoryMutation;
-use crate::screenshot_runtime::cleanup_temp_capture;
+use crate::screenshot_runtime::{MAX_ACTIVE_PINS, cleanup_temp_capture};
 
 use super::DaemonState;
 use super::theme_assets::refresh_theme_metadata;
@@ -31,6 +31,17 @@ pub(super) fn read_onboarding_completed(xdg: &XdgPaths) -> bool {
         .ok()
         .and_then(|val| val.get("completed").and_then(serde_json::Value::as_bool))
         .unwrap_or(false)
+}
+
+pub struct OpenScreenshotSessionParams {
+    pub session_id: u64,
+    pub image_path: String,
+    pub image_width: u32,
+    pub image_height: u32,
+    pub mode: ScreenshotCaptureMode,
+    pub initial_crop: Option<CropRect>,
+    pub ocr_available: bool,
+    pub external_editor: Option<String>,
 }
 
 impl DaemonState {
@@ -302,14 +313,7 @@ impl DaemonState {
         id
     }
 
-    pub fn open_screenshot_session(
-        &mut self,
-        session_id: u64,
-        image_path: String,
-        image_width: u32,
-        image_height: u32,
-        mode: ScreenshotCaptureMode,
-    ) -> IpcEvent {
+    pub fn open_screenshot_session(&mut self, params: OpenScreenshotSessionParams) -> IpcEvent {
         if let Some(prev) = self.active.screenshot_session.take() {
             cleanup_temp_capture(Path::new(&prev.image_path));
         }
@@ -321,22 +325,81 @@ impl DaemonState {
         self.exit_widget_edit_mode_if_active();
 
         self.active.screenshot_session = Some(ScreenshotSessionInfo {
-            session_id,
-            image_path: image_path.clone(),
-            image_width,
-            image_height,
-            mode,
+            session_id: params.session_id,
+            image_path: params.image_path.clone(),
+            image_width: params.image_width,
+            image_height: params.image_height,
+            mode: params.mode,
+            initial_crop: params.initial_crop,
+            ocr_available: params.ocr_available,
+            external_editor: params.external_editor.clone(),
         });
         self.active.state_revision = self.active.state_revision.saturating_add(1);
         let event = IpcEvent::new(
             self.active.state_revision,
             IpcEventPayload::ScreenshotSessionOpened {
-                session_id,
-                image_path,
-                image_width,
-                image_height,
-                mode,
+                session_id: params.session_id,
+                image_path: params.image_path,
+                image_width: params.image_width,
+                image_height: params.image_height,
+                mode: params.mode,
+                initial_crop: params.initial_crop,
+                ocr_available: params.ocr_available,
+                external_editor: params.external_editor,
             },
+        );
+        self.broadcast(&event);
+        event
+    }
+
+    #[must_use]
+    pub const fn has_active_screenshot_session(&self) -> bool {
+        self.active.screenshot_session.is_some()
+    }
+
+    pub fn register_pinned_screenshot(
+        &mut self,
+        image_path: PathBuf,
+        width: u32,
+        height: u32,
+    ) -> (u64, IpcEvent) {
+        while self.active_pins.len() >= MAX_ACTIVE_PINS {
+            let Some((&oldest_id, _)) = self.active_pins.iter().next() else {
+                break;
+            };
+            let _ = self.remove_pinned_screenshot(oldest_id);
+        }
+        let pin_id = self.next_pin_id;
+        self.next_pin_id = self.next_pin_id.saturating_add(1);
+        let path_str = image_path.to_string_lossy().into_owned();
+        self.active_pins.insert(pin_id, image_path);
+        self.active.state_revision = self.active.state_revision.saturating_add(1);
+        let event = IpcEvent::new(
+            self.active.state_revision,
+            IpcEventPayload::ScreenshotPinned {
+                pin_id,
+                image_path: path_str,
+                width,
+                height,
+            },
+        );
+        self.broadcast(&event);
+        (pin_id, event)
+    }
+
+    #[must_use]
+    pub fn pinned_screenshot_path(&self, pin_id: u64) -> Option<PathBuf> {
+        self.active_pins.get(&pin_id).cloned()
+    }
+
+    pub fn remove_pinned_screenshot(&mut self, pin_id: u64) -> IpcEvent {
+        if let Some(path) = self.active_pins.remove(&pin_id) {
+            cleanup_temp_capture(&path);
+        }
+        self.active.state_revision = self.active.state_revision.saturating_add(1);
+        let event = IpcEvent::new(
+            self.active.state_revision,
+            IpcEventPayload::ScreenshotUnpinned { pin_id },
         );
         self.broadcast(&event);
         event

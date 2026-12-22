@@ -193,6 +193,8 @@ const fn default_pixelate_block() -> u8 {
     14
 }
 
+pub const MAX_SCREENSHOT_DELAY_SECS: u8 = 60;
+
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum ScreenshotExportAction {
@@ -200,6 +202,9 @@ pub enum ScreenshotExportAction {
     SaveOnly,
     #[default]
     SaveAndCopy,
+    Pin,
+    Ocr,
+    OpenExternalEditor,
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -208,6 +213,8 @@ pub enum ScreenshotCaptureMode {
     #[default]
     RegionEditor,
     FullScreenPreview,
+    ActiveWindow,
+    LastRegion,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -218,6 +225,21 @@ pub struct ScreenshotSessionInfo {
     pub image_width: u32,
     pub image_height: u32,
     pub mode: ScreenshotCaptureMode,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub initial_crop: Option<CropRect>,
+    #[serde(default)]
+    pub ocr_available: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub external_editor: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct PinnedScreenshotInfo {
+    pub pin_id: u64,
+    pub image_path: String,
+    pub width: u32,
+    pub height: u32,
 }
 
 #[cfg(test)]

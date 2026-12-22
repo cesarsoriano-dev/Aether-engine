@@ -8,6 +8,7 @@ mod theme;
 mod theme_assets;
 mod widgets;
 
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use aether_core::{
@@ -16,8 +17,8 @@ use aether_core::{
 };
 use aether_protocol::{
     ActiveState, AudioPlaybackState, EditModeState, GameModeState, IpcEvent, IpcEventPayload,
-    MonitorName, OverlayVisibility, SettingsHubState, SystemMetrics, ThemeId, WidgetToggle,
-    encode_ndjson,
+    MonitorName, OverlayVisibility, SettingsHubState, SystemMetrics, ThemeId, UiLanguage,
+    WidgetToggle, encode_ndjson,
 };
 use tokio::sync::mpsc;
 
@@ -29,6 +30,7 @@ use crate::settings_runtime::{
     render_compositor_tokens_lua, render_hyprlock_conf,
 };
 
+pub use overlays::OpenScreenshotSessionParams;
 pub use theme_assets::resolve_theme_root;
 
 #[cfg(test)]
@@ -54,6 +56,8 @@ pub struct DaemonState {
     notification_history: NotificationHistory,
     audio_playback: AudioPlaybackState,
     next_screenshot_session_id: u64,
+    active_pins: BTreeMap<u64, PathBuf>,
+    next_pin_id: u64,
     pending_monitor: Option<(u64, PendingMonitorConfig)>,
     next_monitor_token: u64,
     subscribers: Vec<mpsc::Sender<String>>,
@@ -175,6 +179,8 @@ impl DaemonState {
             notification_history,
             audio_playback: AudioPlaybackState::Stopped,
             next_screenshot_session_id: 1,
+            active_pins: BTreeMap::new(),
+            next_pin_id: 1,
             pending_monitor: None,
             next_monitor_token: 1,
             subscribers: Vec::new(),
@@ -215,6 +221,11 @@ impl DaemonState {
     #[must_use]
     pub fn themes_root(&self) -> PathBuf {
         self.themes_root.clone()
+    }
+
+    #[must_use]
+    pub const fn ui_language(&self) -> UiLanguage {
+        self.active.ui_language
     }
 
     #[must_use]

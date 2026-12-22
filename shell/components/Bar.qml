@@ -109,11 +109,10 @@ PanelWindow {
         return clean
     }
 
-    function triggerScreenshot(mode) {
+    function triggerScreenshot(mode, delaySecs) {
         barWindow.closeAllPopovers()
-        AetherBridge.requestStartScreenshot(
-            mode === "region" ? "region_editor" : "full_screen_preview"
-        )
+        const safeMode = mode === "region" ? "region_editor" : "full_screen_preview"
+        AetherBridge.requestOpenScreenshotBar(safeMode, Number(delaySecs || 0))
     }
 
     component ScreenshotPill: Rectangle {
@@ -153,8 +152,11 @@ PanelWindow {
                     id: fullShotMouse
                     anchors.fill: parent
                     hoverEnabled: true
+                    acceptedButtons: Qt.LeftButton | Qt.RightButton
                     cursorShape: Qt.PointingHandCursor
-                    onClicked: barWindow.triggerScreenshot("full")
+                    onClicked: function (mouse) {
+                        barWindow.triggerScreenshot("full", mouse.button === Qt.RightButton ? 3 : 0)
+                    }
                 }
 
                 Controls.ToolTip.visible: fullShotMouse.containsMouse
@@ -187,8 +189,11 @@ PanelWindow {
                     id: regionShotMouse
                     anchors.fill: parent
                     hoverEnabled: true
+                    acceptedButtons: Qt.LeftButton | Qt.RightButton
                     cursorShape: Qt.PointingHandCursor
-                    onClicked: barWindow.triggerScreenshot("region")
+                    onClicked: function (mouse) {
+                        barWindow.triggerScreenshot("region", mouse.button === Qt.RightButton ? 3 : 0)
+                    }
                 }
 
                 Controls.ToolTip.visible: regionShotMouse.containsMouse
@@ -366,6 +371,11 @@ PanelWindow {
                             barWindow.togglePopover("control")
                         }
                     }
+                }
+
+                BarSystemTray {
+                    parentWindow: barWindow
+                    compact: true
                 }
 
                 ScreenshotPill {
@@ -1002,6 +1012,10 @@ PanelWindow {
                         }
                     }
 
+                    BarSystemTray {
+                        parentWindow: barWindow
+                    }
+
                     ScreenshotPill {}
 
                     Rectangle {
@@ -1170,6 +1184,13 @@ PanelWindow {
                         cursorShape: Qt.PointingHandCursor
                         onClicked: { barWindow.closeAllPopovers(); AetherBridge.requestToggleSettingsHub() }
                     }
+                }
+
+                BarSystemTray {
+                    Layout.alignment: Qt.AlignHCenter
+                    parentWindow: barWindow
+                    vertical: true
+                    compact: true
                 }
 
                 ScreenshotPill {
@@ -1477,6 +1498,12 @@ PanelWindow {
                                 barWindow.togglePopover("control")
                             }
                         }
+                    }
+
+                    BarSystemTray {
+                        Layout.alignment: Qt.AlignHCenter
+                        parentWindow: barWindow
+                        vertical: true
                     }
 
                     ScreenshotPill {

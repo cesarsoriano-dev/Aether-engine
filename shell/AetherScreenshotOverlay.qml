@@ -15,6 +15,7 @@ PanelWindow {
     id: studioWindow
 
     readonly property bool isPreviewMode: AetherBridge.screenshotMode === "full_screen_preview"
+        || AetherBridge.screenshotMode === "active_window"
     readonly property string imageFileUrl: AetherBridge.screenshotImagePath.length > 0
         ? ("file://" + AetherBridge.screenshotImagePath)
         : ""
@@ -22,6 +23,7 @@ PanelWindow {
     readonly property real scaleY: AetherBridge.screenshotImageHeight / Math.max(1, studioWindow.height)
 
     property bool hasSelection: false
+    property bool initialCropApplied: false
     property real selX: 0
     property real selY: 0
     property real selW: 0
@@ -166,6 +168,66 @@ PanelWindow {
         AetherBridge.switchScreenshotToRegionEditor()
     }
 
+    function applyInitialCropIfPresent() {
+        if (studioWindow.initialCropApplied || studioWindow.isPreviewMode) {
+            return
+        }
+        if (studioWindow.width <= 0 || studioWindow.height <= 0) {
+            return
+        }
+        const crop = AetherBridge.screenshotInitialCrop
+        if (!crop || Number(crop.width || 0) <= 0 || Number(crop.height || 0) <= 0) {
+            return
+        }
+        const sx = Math.max(0.001, studioWindow.scaleX)
+        const sy = Math.max(0.001, studioWindow.scaleY)
+        const lx = Math.max(0, Math.min(studioWindow.width - 8, Number(crop.x || 0) / sx))
+        const ly = Math.max(0, Math.min(studioWindow.height - 8, Number(crop.y || 0) / sy))
+        const lw = Math.max(16, Math.min(studioWindow.width - lx, Number(crop.width) / sx))
+        const lh = Math.max(16, Math.min(studioWindow.height - ly, Number(crop.height) / sy))
+        studioWindow.selX = lx
+        studioWindow.selY = ly
+        studioWindow.selW = lw
+        studioWindow.selH = lh
+        studioWindow.hasSelection = true
+        studioWindow.initialCropApplied = true
+    }
+
+    function selectCaptureMode(modeKey) {
+        if (modeKey === "full_screen_preview") {
+            AetherBridge.switchScreenshotToPreview()
+            return
+        }
+        if (modeKey === "region_editor") {
+            AetherBridge.switchScreenshotToRegionEditor()
+            return
+        }
+        AetherBridge.requestStartScreenshot(modeKey, AetherBridge.screenshotDelaySecs)
+    }
+
+    function recaptureCurrentMode() {
+        const target = String(AetherBridge.screenshotMode || "region_editor")
+        AetherBridge.requestOpenScreenshotBar(target, AetherBridge.screenshotDelaySecs)
+    }
+
+    onWidthChanged: studioWindow.applyInitialCropIfPresent()
+    onHeightChanged: studioWindow.applyInitialCropIfPresent()
+
+    Connections {
+        target: AetherBridge
+        function onScreenshotSessionIdChanged() {
+            studioWindow.initialCropApplied = false
+            studioWindow.annotations = []
+            studioWindow.draftAnnotation = null
+            studioWindow.hasSelection = false
+            studioWindow.applyInitialCropIfPresent()
+        }
+        function onScreenshotInitialCropChanged() {
+            studioWindow.initialCropApplied = false
+            studioWindow.applyInitialCropIfPresent()
+        }
+    }
+
     function buildArrowSvg(x1, y1, x2, y2) {
         const dx = x2 - x1
         const dy = y2 - y1
@@ -212,6 +274,7 @@ PanelWindow {
     Region {
         id: previewMask
         Region { item: previewCard.visible ? previewCard : null }
+        Region { item: topHudToolbar.visible ? topHudToolbar : null }
     }
 
     anchors {
@@ -219,6 +282,11 @@ PanelWindow {
         bottom: true
         left: true
         right: true
+    }
+
+    Component.onCompleted: {
+        studioRoot.forceActiveFocus()
+        studioWindow.applyInitialCropIfPresent()
     }
 
     Component.onDestruction: {
@@ -261,6 +329,41 @@ PanelWindow {
             }
             if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_S) {
                 studioWindow.commitExport("save_only")
+                event.accepted = true
+                return
+            }
+            if (event.key === Qt.Key_1) {
+                studioWindow.selectCaptureMode("region_editor")
+                event.accepted = true
+                return
+            }
+            if (event.key === Qt.Key_2) {
+                studioWindow.selectCaptureMode("active_window")
+                event.accepted = true
+                return
+            }
+            if (event.key === Qt.Key_3) {
+                studioWindow.selectCaptureMode("full_screen_preview")
+                event.accepted = true
+                return
+            }
+            if (event.key === Qt.Key_4) {
+                studioWindow.selectCaptureMode("last_region")
+                event.accepted = true
+                return
+            }
+            if (event.key === Qt.Key_P && (studioWindow.isPreviewMode || studioWindow.hasSelection)) {
+                studioWindow.commitExport("pin")
+                event.accepted = true
+                return
+            }
+            if (event.key === Qt.Key_O && (studioWindow.isPreviewMode || studioWindow.hasSelection)) {
+                studioWindow.commitExport("ocr")
+                event.accepted = true
+                return
+            }
+            if (event.key === Qt.Key_E && (studioWindow.isPreviewMode || studioWindow.hasSelection)) {
+                studioWindow.commitExport("open_external_editor")
                 event.accepted = true
                 return
             }
@@ -787,6 +890,28 @@ PanelWindow {
 
                     Rectangle { implicitWidth: 1; implicitHeight: 18; color: AetherBridge.outline }
 
+                    ToolIconBtn {
+                        iconGlyph: "\uf08d"
+                        tipText: AetherI18n.t("shot_pin") + " (P)"
+                        onTriggered: studioWindow.commitExport("pin")
+                    }
+                    ToolIconBtn {
+                        iconGlyph: "\uf031"
+                        opacity: AetherBridge.screenshotOcrAvailable ? 1.0 : 0.45
+                        tipText: (AetherBridge.screenshotOcrAvailable ? AetherI18n.t("shot_ocr") : AetherI18n.t("shot_ocr_missing")) + " (O)"
+                        onTriggered: studioWindow.commitExport("ocr")
+                    }
+                    ToolIconBtn {
+                        iconGlyph: "\uf35d"
+                        opacity: AetherBridge.screenshotExternalEditor.length > 0 ? 1.0 : 0.45
+                        tipText: (AetherBridge.screenshotExternalEditor.length > 0
+                            ? (AetherI18n.t("shot_open_editor") + " (" + AetherBridge.screenshotExternalEditor + ")")
+                            : AetherI18n.t("shot_editor_missing")) + " (E)"
+                        onTriggered: studioWindow.commitExport("open_external_editor")
+                    }
+
+                    Rectangle { implicitWidth: 1; implicitHeight: 18; color: AetherBridge.outline }
+
                     AetherButton {
                         icon: "\uf0c5"
                         text: AetherI18n.t("shot_copy")
@@ -815,6 +940,20 @@ PanelWindow {
             }
         }
 
+        ScreenshotHudToolbar {
+            id: topHudToolbar
+            visible: !studioWindow.isPreviewMode
+            z: 30
+            anchors.top: parent.top
+            anchors.topMargin: 18
+            anchors.horizontalCenter: parent.horizontalCenter
+            currentMode: AetherBridge.screenshotMode
+            onModeSelected: function (modeKey) {
+                studioWindow.selectCaptureMode(modeKey)
+            }
+            onRecaptureRequested: studioWindow.recaptureCurrentMode()
+        }
+
         AetherGlassCard {
             id: previewCard
             visible: studioWindow.isPreviewMode
@@ -822,7 +961,7 @@ PanelWindow {
             anchors.bottom: parent.bottom
             anchors.rightMargin: 24
             anchors.bottomMargin: 28
-            implicitWidth: 340
+            implicitWidth: 360
             implicitHeight: previewCol.implicitHeight + 28
             padding: 14
             popoverSurface: true
@@ -902,6 +1041,36 @@ PanelWindow {
                         icon: "\uf304"
                         text: AetherI18n.t("shot_edit")
                         onClicked: studioWindow.openRegionEditorWithFullSelection()
+                    }
+
+                    AetherButton {
+                        Layout.fillWidth: true
+                        icon: "\uf08d"
+                        text: AetherI18n.t("shot_pin")
+                        onClicked: studioWindow.commitExport("pin")
+                    }
+
+                    AetherButton {
+                        Layout.fillWidth: true
+                        icon: "\uf031"
+                        enabledState: AetherBridge.screenshotOcrAvailable
+                        text: AetherI18n.t("shot_ocr")
+                        onClicked: studioWindow.commitExport("ocr")
+                    }
+
+                    AetherButton {
+                        Layout.fillWidth: true
+                        icon: "\uf35d"
+                        enabledState: AetherBridge.screenshotExternalEditor.length > 0
+                        text: AetherI18n.t("shot_open_editor")
+                        onClicked: studioWindow.commitExport("open_external_editor")
+                    }
+
+                    AetherButton {
+                        Layout.fillWidth: true
+                        icon: "\uf030"
+                        text: AetherI18n.t("shot_recapture")
+                        onClicked: studioWindow.recaptureCurrentMode()
                     }
 
                     AetherButton {

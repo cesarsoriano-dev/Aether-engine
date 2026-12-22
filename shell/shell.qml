@@ -86,6 +86,22 @@ ShellRoot {
     }
 
     Loader {
+        id: screenshotBarLoader
+        active: AetherBridge.screenshotBarOpen || AetherBridge.screenshotCountdownRemaining > 0
+        asynchronous: false
+        sourceComponent: AetherScreenshotBar {}
+    }
+
+    Variants {
+        model: AetherBridge.pinnedScreenshots
+
+        AetherScreenshotPin {
+            required property var modelData
+            pinData: modelData
+        }
+    }
+
+    Loader {
         id: sessionOverlayLoader
         active: AetherBridge.sessionOverlayVisible
         asynchronous: true

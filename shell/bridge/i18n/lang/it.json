@@ -459,6 +459,24 @@
     "catalog_running": "Esecuzione installatore selettivo verificato...",
     "catalog_done": "Installatore selettivo completato correttamente.",
     "catalog_failed": "L'installatore selettivo ha segnalato un errore (controlla download_url o firma).",
-    "catalog_open_from_welcome": "Pacchetti temi"
+    "catalog_open_from_welcome": "Pacchetti temi",
+    "tray_expand": "Mostra altre icone",
+    "tray_collapse": "Comprimi area",
+    "shot_mode_region": "Area",
+    "shot_mode_window": "Finestra",
+    "shot_mode_full": "Schermo",
+    "shot_mode_last": "Ultima",
+    "shot_recapture": "Ricattura",
+    "shot_pin": "Fissa",
+    "shot_ocr": "OCR",
+    "shot_ocr_missing": "OCR non disponibile (installa tesseract)",
+    "shot_open_editor": "Editor",
+    "shot_editor_missing": "Nessun editor esterno (installa satty o swappy)",
+    "shot_countdown_title": "Acquisizione tra...",
+    "shot_countdown_cancel": "Annulla",
+    "shot_pin_opacity": "Opacità",
+    "shot_pin_close": "Rimuovi",
+    "shot_capture": "Cattura",
+    "shot_close": "Chiudi"
   }
 }
