@@ -9,6 +9,7 @@ pub mod gallery;
 pub mod media;
 pub mod media_cache;
 pub mod monitors;
+pub mod net_bt;
 pub mod rollback;
 pub mod rules;
 pub mod screenshot_editor;
@@ -77,6 +78,15 @@ pub use monitors::{
     MONITOR_CONFIRM_TIMEOUT, MonitorLayoutEntry, MonitorProfile, MonitorTransactionSnapshot,
     VrrMode, XWaylandScaling, apply_monitor_profile_atomic, render_hyprland_monitors_conf,
     render_niri_outputs_kdl,
+};
+pub use net_bt::{
+    BluetoothAdapterSummary, BluetoothDevice, BluetoothDeviceDetails, BluetoothDeviceEntry,
+    BluetoothDeviceKind, BluetoothState, ExternalManagerKind, MAX_BLUETOOTH_DEVICES,
+    MAX_WIFI_NETWORKS, NetBtError, NetworkState, NmcliDeviceSummary, WifiNetwork,
+    parse_bluetoothctl_devices, parse_bluetoothctl_info, parse_bluetoothctl_show,
+    parse_nmcli_general_and_device, parse_nmcli_saved_wifi_connections, parse_nmcli_wifi_list,
+    sort_and_truncate_bluetooth_state, split_nmcli_terse_fields, truncate_network_state_for_ipc,
+    validate_iface_or_ssid, validate_mac_address, validate_ssid,
 };
 pub use rollback::{create_state_snapshot, find_latest_snapshot, restore_state_snapshot};
 pub use rules::{

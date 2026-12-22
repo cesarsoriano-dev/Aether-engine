@@ -199,6 +199,32 @@ Singleton {
     property alias netRxHistory: systemStore.netRxHistory
     property alias netTxHistory: systemStore.netTxHistory
     property alias activeBuild: systemStore.activeBuild
+    property alias btAvailable: systemStore.btAvailable
+    property alias btPowered: systemStore.btPowered
+    property alias btScanning: systemStore.btScanning
+    property alias btAdapterName: systemStore.btAdapterName
+    property alias btDevices: systemStore.btDevices
+    property alias btError: systemStore.btError
+    property alias btLoading: systemStore.btLoading
+    property alias btBusyMac: systemStore.btBusyMac
+    property alias btDeviceErrorMac: systemStore.btDeviceErrorMac
+    property alias btDeviceErrorMessage: systemStore.btDeviceErrorMessage
+    property alias btConnectedCount: systemStore.btConnectedCount
+    property alias netAvailable: systemStore.netAvailable
+    property alias wifiEnabled: systemStore.wifiEnabled
+    property alias wifiActiveSsid: systemStore.wifiActiveSsid
+    property alias netActiveIface: systemStore.netActiveIface
+    property alias ethernetConnected: systemStore.ethernetConnected
+    property alias netIpv4: systemStore.netIpv4
+    property alias wifiNetworks: systemStore.wifiNetworks
+    property alias netError: systemStore.netError
+    property alias wifiLoading: systemStore.wifiLoading
+    property alias wifiConnectingSsid: systemStore.wifiConnectingSsid
+    property alias wifiAuthErrorSsid: systemStore.wifiAuthErrorSsid
+    property alias wifiAuthErrorMessage: systemStore.wifiAuthErrorMessage
+    property alias wifiActionRevision: systemStore.wifiActionRevision
+    property alias wifiLastActionOk: systemStore.wifiLastActionOk
+    property alias wifiActiveSignal: systemStore.wifiActiveSignal
 
     property alias settingsHubVisible: overlayStore.settingsHubVisible
     property alias requestedHubSection: overlayStore.requestedHubSection
@@ -311,6 +337,19 @@ Singleton {
     function requestApplyMonitorConfig(monitorName, width, height, refreshHz, scaleFactor, vrrMode) { systemStore.requestApplyMonitorConfig(monitorName, width, height, refreshHz, scaleFactor, vrrMode) }
     function requestConfirmMonitorConfig() { systemStore.requestConfirmMonitorConfig() }
     function requestRevertMonitorConfig() { systemStore.requestRevertMonitorConfig() }
+    function requestBluetoothState() { systemStore.requestBluetoothState() }
+    function requestToggleBluetoothPower(powered) { systemStore.requestToggleBluetoothPower(powered) }
+    function requestBluetoothScan(enable) { systemStore.requestBluetoothScan(enable) }
+    function requestBluetoothConnect(mac) { systemStore.requestBluetoothConnect(mac) }
+    function requestBluetoothDisconnect(mac) { systemStore.requestBluetoothDisconnect(mac) }
+    function requestBluetoothPair(mac) { systemStore.requestBluetoothPair(mac) }
+    function requestBluetoothRemove(mac) { systemStore.requestBluetoothRemove(mac) }
+    function requestNetworkState(rescan) { systemStore.requestNetworkState(rescan) }
+    function requestToggleWifiPower(enabled) { systemStore.requestToggleWifiPower(enabled) }
+    function requestWifiConnect(ssid, password) { systemStore.requestWifiConnect(ssid, password) }
+    function requestWifiDisconnect(target) { systemStore.requestWifiDisconnect(target) }
+    function clearWifiAuthError() { systemStore.clearWifiAuthError() }
+    function requestOpenExternalManager(kind) { systemStore.requestOpenExternalManager(kind) }
 
     function triggerOsd(kind, percent) { overlayStore.triggerOsd(kind, percent) }
     function dismissOsd() { overlayStore.dismissOsd() }

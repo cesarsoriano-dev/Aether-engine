@@ -30,6 +30,8 @@ QtObject {
     function requestFullSnapshot() {
         transport.sendCommand({ type: "get_state" })
         transport.sendCommand({ type: "get_system_metrics" })
+        transport.sendCommand({ type: "get_bluetooth_state" })
+        transport.sendCommand({ type: "get_network_state", rescan: false })
     }
 
     function parseIncomingFrame(rawLine) {

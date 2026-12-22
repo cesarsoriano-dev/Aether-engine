@@ -9,6 +9,7 @@ use crate::manifest::{
     AccentMode, BarMaterial, BarMaterialIntensity, GeometryConfig, PaletteHarmony, RenderingStyle,
     ThemeMode,
 };
+use crate::net_bt::{BluetoothState, ExternalManagerKind, NetworkState};
 use crate::screenshot::{
     AnnotationOp, CropRect, ScreenshotCaptureMode, ScreenshotExportAction, ScreenshotSessionInfo,
 };
@@ -784,6 +785,43 @@ pub enum IpcCommand {
         state: OverlayVisibility,
     },
     CompleteOnboarding,
+    GetBluetoothState,
+    ToggleBluetoothPower {
+        powered: bool,
+    },
+    BluetoothScan {
+        enable: bool,
+    },
+    BluetoothConnect {
+        mac: String,
+    },
+    BluetoothDisconnect {
+        mac: String,
+    },
+    BluetoothPair {
+        mac: String,
+    },
+    BluetoothRemove {
+        mac: String,
+    },
+    GetNetworkState {
+        #[serde(default)]
+        rescan: bool,
+    },
+    ToggleWifiPower {
+        enabled: bool,
+    },
+    WifiConnect {
+        ssid: String,
+        #[serde(default)]
+        password: Option<String>,
+    },
+    WifiDisconnect {
+        iface_or_ssid: String,
+    },
+    OpenExternalManager {
+        manager: ExternalManagerKind,
+    },
     Ping,
 }
 
@@ -1043,6 +1081,27 @@ pub enum IpcEventPayload {
     WelcomeOverlayChanged {
         state: OverlayVisibility,
         onboarding_completed: bool,
+    },
+    BluetoothStateUpdated {
+        state: BluetoothState,
+    },
+    BluetoothActionResult {
+        mac: String,
+        action: String,
+        ok: bool,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        error: Option<String>,
+    },
+    NetworkStateUpdated {
+        state: NetworkState,
+    },
+    WifiActionResult {
+        ssid: String,
+        ok: bool,
+        #[serde(default)]
+        auth_failed: bool,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        error: Option<String>,
     },
     Pong,
     Error {

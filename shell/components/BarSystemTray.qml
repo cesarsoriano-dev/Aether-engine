@@ -17,15 +17,57 @@ Rectangle {
     property var parentWindow: null
     property int maxVisibleItems: 6
     property bool expanded: false
+    property bool hideNativeNetBtDuplicates: true
 
-    readonly property var trayItems: SystemTray.items.values
-    readonly property int itemCount: trayItems ? trayItems.length : 0
+    function isNativeNetBtDuplicate(item) {
+        if (!trayRoot.hideNativeNetBtDuplicates || !item) {
+            return false
+        }
+        const raw = [
+            String(item.id || ""),
+            String(item.title || ""),
+            String(item.tooltipTitle || "")
+        ].join(" ").toLowerCase()
+        return raw.indexOf("nm-applet") !== -1
+            || raw.indexOf("nm_applet") !== -1
+            || raw.indexOf("blueman") !== -1
+    }
+
+    readonly property var rawTrayItems: SystemTray.items.values
+    readonly property var visibleTrayItems: {
+        const raw = trayRoot.rawTrayItems
+        const out = []
+        if (!raw) {
+            return out
+        }
+        for (let i = 0; i < raw.length; i++) {
+            const it = raw[i]
+            if (it && !trayRoot.isNativeNetBtDuplicate(it)) {
+                out.push(it)
+            }
+        }
+        return out
+    }
+    readonly property int itemCount: visibleTrayItems.length
     readonly property bool hasOverflow: trayRoot.itemCount > trayRoot.maxVisibleItems
     readonly property int visibleSlotCount: trayRoot.hasOverflow && !trayRoot.expanded
         ? Math.max(1, trayRoot.maxVisibleItems - 1)
         : trayRoot.itemCount
     readonly property int hiddenCount: Math.max(0, trayRoot.itemCount - trayRoot.visibleSlotCount)
     readonly property int slotSize: trayRoot.compact ? 20 : 22
+
+    function visibleSlotIndex(item) {
+        if (!item) {
+            return -1
+        }
+        const list = trayRoot.visibleTrayItems
+        for (let i = 0; i < list.length; i++) {
+            if (list[i] === item) {
+                return i
+            }
+        }
+        return -1
+    }
 
     visible: trayRoot.itemCount > 0
     implicitWidth: trayRoot.itemCount === 0
@@ -58,8 +100,8 @@ Rectangle {
     GridLayout {
         id: trayGrid
         anchors.centerIn: parent
-        columns: trayRoot.vertical ? 1 : (trayRoot.itemCount + (trayRoot.hasOverflow ? 1 : 0))
-        rows: trayRoot.vertical ? (trayRoot.itemCount + (trayRoot.hasOverflow ? 1 : 0)) : 1
+        columns: trayRoot.vertical ? 1 : (Math.max(1, trayRoot.rawTrayItems ? trayRoot.rawTrayItems.length : 1) + 1)
+        rows: trayRoot.vertical ? (Math.max(1, trayRoot.rawTrayItems ? trayRoot.rawTrayItems.length : 1) + 1) : 1
         columnSpacing: trayRoot.compact ? 2 : 4
         rowSpacing: trayRoot.compact ? 2 : 4
 
@@ -72,13 +114,16 @@ Rectangle {
                 required property int index
                 required property SystemTrayItem modelData
 
+                readonly property int filteredIdx: trayRoot.visibleSlotIndex(traySlot.modelData)
                 readonly property bool isPassive: modelData !== null && modelData.status === Status.Passive
                 readonly property bool needsAttention: modelData !== null && modelData.status === Status.NeedsAttention
                 readonly property bool collapsedByOverflow: trayRoot.hasOverflow
                     && !trayRoot.expanded
-                    && traySlot.index >= trayRoot.visibleSlotCount
+                    && traySlot.filteredIdx >= trayRoot.visibleSlotCount
 
-                visible: !traySlot.collapsedByOverflow && traySlot.modelData !== null
+                visible: traySlot.filteredIdx >= 0
+                    && !traySlot.collapsedByOverflow
+                    && traySlot.modelData !== null
                 implicitWidth: visible ? trayRoot.slotSize : 0
                 implicitHeight: visible ? trayRoot.slotSize : 0
 

@@ -62,6 +62,56 @@ QtObject {
     property var netTxHistory: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
     property var activeBuild: null
 
+    property bool btAvailable: true
+    property bool btPowered: false
+    property bool btScanning: false
+    property string btAdapterName: ""
+    property var btDevices: []
+    property string btError: ""
+    property bool btLoading: false
+    property string btBusyMac: ""
+    property string btDeviceErrorMac: ""
+    property string btDeviceErrorMessage: ""
+    readonly property int btConnectedCount: {
+        if (!Array.isArray(store.btDevices)) {
+            return 0
+        }
+        let n = 0
+        for (let i = 0; i < store.btDevices.length; i++) {
+            if (store.btDevices[i] && store.btDevices[i].connected) {
+                n += 1
+            }
+        }
+        return n
+    }
+
+    property bool netAvailable: true
+    property bool wifiEnabled: true
+    property string wifiActiveSsid: ""
+    property string netActiveIface: ""
+    property bool ethernetConnected: false
+    property string netIpv4: ""
+    property var wifiNetworks: []
+    property string netError: ""
+    property bool wifiLoading: false
+    property string wifiConnectingSsid: ""
+    property string wifiAuthErrorSsid: ""
+    property string wifiAuthErrorMessage: ""
+    property int wifiActionRevision: 0
+    property bool wifiLastActionOk: false
+    readonly property int wifiActiveSignal: {
+        if (!Array.isArray(store.wifiNetworks)) {
+            return -1
+        }
+        for (let i = 0; i < store.wifiNetworks.length; i++) {
+            const net = store.wifiNetworks[i]
+            if (net && net.in_use) {
+                return Number(net.signal || 0)
+            }
+        }
+        return -1
+    }
+
     function emitCommand(cmd) {
         if (store.sendCommandFn) {
             store.sendCommandFn(cmd)
@@ -376,6 +426,104 @@ QtObject {
         store.emitCommand({ type: "revert_monitor_config" })
     }
 
+    function requestBluetoothState() {
+        StateDiff.setScalar(store, "btLoading", true)
+        store.emitCommand({ type: "get_bluetooth_state" })
+    }
+
+    function requestToggleBluetoothPower(powered) {
+        const nextVal = Boolean(powered)
+        StateDiff.setScalar(store, "btLoading", true)
+        StateDiff.setScalar(store, "btError", "")
+        if (!nextVal) {
+            StateDiff.setScalar(store, "btScanning", false)
+        }
+        store.emitCommand({ type: "toggle_bluetooth_power", powered: nextVal })
+    }
+
+    function requestBluetoothScan(enable) {
+        const nextVal = Boolean(enable)
+        StateDiff.setScalar(store, "btScanning", nextVal)
+        store.emitCommand({ type: "bluetooth_scan", enable: nextVal })
+    }
+
+    function requestBluetoothConnect(mac) {
+        const clean = String(mac || "").trim()
+        if (clean.length === 0) return
+        StateDiff.setScalar(store, "btBusyMac", clean)
+        StateDiff.setScalar(store, "btDeviceErrorMac", "")
+        StateDiff.setScalar(store, "btDeviceErrorMessage", "")
+        store.emitCommand({ type: "bluetooth_connect", mac: clean })
+    }
+
+    function requestBluetoothDisconnect(mac) {
+        const clean = String(mac || "").trim()
+        if (clean.length === 0) return
+        StateDiff.setScalar(store, "btBusyMac", clean)
+        StateDiff.setScalar(store, "btDeviceErrorMac", "")
+        StateDiff.setScalar(store, "btDeviceErrorMessage", "")
+        store.emitCommand({ type: "bluetooth_disconnect", mac: clean })
+    }
+
+    function requestBluetoothPair(mac) {
+        const clean = String(mac || "").trim()
+        if (clean.length === 0) return
+        StateDiff.setScalar(store, "btBusyMac", clean)
+        StateDiff.setScalar(store, "btDeviceErrorMac", "")
+        StateDiff.setScalar(store, "btDeviceErrorMessage", "")
+        store.emitCommand({ type: "bluetooth_pair", mac: clean })
+    }
+
+    function requestBluetoothRemove(mac) {
+        const clean = String(mac || "").trim()
+        if (clean.length === 0) return
+        StateDiff.setScalar(store, "btBusyMac", clean)
+        StateDiff.setScalar(store, "btDeviceErrorMac", "")
+        StateDiff.setScalar(store, "btDeviceErrorMessage", "")
+        store.emitCommand({ type: "bluetooth_remove", mac: clean })
+    }
+
+    function requestNetworkState(rescan) {
+        StateDiff.setScalar(store, "wifiLoading", true)
+        store.emitCommand({ type: "get_network_state", rescan: Boolean(rescan) })
+    }
+
+    function requestToggleWifiPower(enabled) {
+        StateDiff.setScalar(store, "wifiLoading", true)
+        StateDiff.setScalar(store, "netError", "")
+        store.emitCommand({ type: "toggle_wifi_power", enabled: Boolean(enabled) })
+    }
+
+    function requestWifiConnect(ssid, password) {
+        const clean = String(ssid || "")
+        if (clean.length === 0) return
+        StateDiff.setScalar(store, "wifiConnectingSsid", clean)
+        StateDiff.setScalar(store, "wifiAuthErrorSsid", "")
+        StateDiff.setScalar(store, "wifiAuthErrorMessage", "")
+        const cmd = { type: "wifi_connect", ssid: clean }
+        if (password !== undefined && password !== null && String(password).length > 0) {
+            cmd.password = String(password)
+        }
+        store.emitCommand(cmd)
+    }
+
+    function requestWifiDisconnect(target) {
+        const clean = String(target || "").trim()
+        if (clean.length === 0) return
+        StateDiff.setScalar(store, "wifiConnectingSsid", clean)
+        store.emitCommand({ type: "wifi_disconnect", iface_or_ssid: clean })
+    }
+
+    function clearWifiAuthError() {
+        StateDiff.setScalar(store, "wifiAuthErrorSsid", "")
+        StateDiff.setScalar(store, "wifiAuthErrorMessage", "")
+    }
+
+    function requestOpenExternalManager(kind) {
+        const safe = String(kind || "") === "bluetooth" ? "bluetooth" : "network"
+        store.emitCommand({ type: "open_external_manager", manager: safe })
+    }
+
     function applyMetrics(metrics) {
         let changed = 0
         changed += StateDiff.setInt(store, "cpuPercent", metrics.cpu_percent, 0)
@@ -631,6 +779,54 @@ QtObject {
             let changed = StateDiff.setDeep(store, "topProcesses", Array.isArray(payload.top_processes) ? payload.top_processes : [])
             changed += StateDiff.setDeep(store, "networkDetails", payload.network || null)
             return { handled: true, mutations: changed }
+        }
+        if (payload.type === "bluetooth_state_updated" && payload.state) {
+            const st = payload.state
+            let changed = StateDiff.setBool(store, "btAvailable", st.available)
+            changed += StateDiff.setBool(store, "btPowered", st.powered)
+            changed += StateDiff.setBool(store, "btScanning", st.scanning)
+            changed += StateDiff.setString(store, "btAdapterName", st.adapter_name, "")
+            changed += StateDiff.setDeep(store, "btDevices", Array.isArray(st.devices) ? st.devices : [])
+            changed += StateDiff.setString(store, "btError", st.error, "")
+            changed += StateDiff.setScalar(store, "btLoading", false)
+            return { handled: true, mutations: changed }
+        }
+        if (payload.type === "bluetooth_action_result") {
+            let changed = StateDiff.setScalar(store, "btBusyMac", "")
+            if (payload.ok) {
+                changed += StateDiff.setScalar(store, "btDeviceErrorMac", "")
+                changed += StateDiff.setScalar(store, "btDeviceErrorMessage", "")
+            } else {
+                changed += StateDiff.setString(store, "btDeviceErrorMac", payload.mac, "")
+                changed += StateDiff.setString(store, "btDeviceErrorMessage", payload.error, "Bluetooth error")
+            }
+            return { handled: true, mutations: changed }
+        }
+        if (payload.type === "network_state_updated" && payload.state) {
+            const st = payload.state
+            let changed = StateDiff.setBool(store, "netAvailable", st.available)
+            changed += StateDiff.setBool(store, "wifiEnabled", st.wifi_enabled)
+            changed += StateDiff.setString(store, "wifiActiveSsid", st.active_ssid, "")
+            changed += StateDiff.setString(store, "netActiveIface", st.active_iface, "")
+            changed += StateDiff.setBool(store, "ethernetConnected", st.ethernet_connected)
+            changed += StateDiff.setString(store, "netIpv4", st.ipv4, "")
+            changed += StateDiff.setDeep(store, "wifiNetworks", Array.isArray(st.networks) ? st.networks : [])
+            changed += StateDiff.setString(store, "netError", st.error, "")
+            changed += StateDiff.setScalar(store, "wifiLoading", false)
+            return { handled: true, mutations: changed }
+        }
+        if (payload.type === "wifi_action_result") {
+            let changed = StateDiff.setScalar(store, "wifiConnectingSsid", "")
+            changed += StateDiff.setBool(store, "wifiLastActionOk", Boolean(payload.ok))
+            if (payload.ok) {
+                changed += StateDiff.setScalar(store, "wifiAuthErrorSsid", "")
+                changed += StateDiff.setScalar(store, "wifiAuthErrorMessage", "")
+            } else {
+                changed += StateDiff.setString(store, "wifiAuthErrorSsid", payload.ssid, "")
+                changed += StateDiff.setString(store, "wifiAuthErrorMessage", payload.error, "Connection failed")
+            }
+            store.wifiActionRevision = store.wifiActionRevision + 1
+            return { handled: true, mutations: changed + 1 }
         }
         if (payload.type === "error") {
             return {

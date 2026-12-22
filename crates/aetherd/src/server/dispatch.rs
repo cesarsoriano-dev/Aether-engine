@@ -1,6 +1,7 @@
 use std::sync::Arc;
 
 use aether_protocol::{IpcCommand, IpcEvent, IpcEventPayload};
+use zeroize::Zeroizing;
 
 use crate::settings_runtime::dispatch_monitor_command;
 
@@ -17,6 +18,11 @@ use super::media_widget_handlers::{
     handle_set_sound_effects_mode, handle_set_widget_edit_mode, handle_set_widget_placement,
     handle_set_window_border, handle_start_screenshot_session, handle_unpin_screenshot,
     handle_update_desktop_widgets_config, sync_audio_visualizer,
+};
+use super::net_bt_handlers::{
+    handle_bluetooth_device_action, handle_bluetooth_scan, handle_get_bluetooth_state,
+    handle_get_network_state, handle_open_external_manager, handle_toggle_bluetooth_power,
+    handle_toggle_wifi_power, handle_wifi_connect, handle_wifi_disconnect,
 };
 use super::shell_handlers::{
     handle_add_quick_note, handle_get_system_details, handle_move_window_to_workspace,
@@ -316,6 +322,38 @@ async fn dispatch_studio_and_widget_layout_command(
         | IpcCommand::ConfirmMonitorConfig
         | IpcCommand::RevertMonitorConfig) => {
             dispatch_monitor_command(cmd, Arc::clone(&ctx.state)).await
+        }
+        other => dispatch_net_bt_command(other, ctx).await,
+    }
+}
+
+async fn dispatch_net_bt_command(command: IpcCommand, ctx: &ServerContext) -> Option<IpcEvent> {
+    match command {
+        IpcCommand::GetBluetoothState => handle_get_bluetooth_state(ctx).await,
+        IpcCommand::ToggleBluetoothPower { powered } => {
+            handle_toggle_bluetooth_power(ctx, powered).await
+        }
+        IpcCommand::BluetoothScan { enable } => handle_bluetooth_scan(ctx, enable).await,
+        IpcCommand::BluetoothConnect { mac } => {
+            handle_bluetooth_device_action(ctx, mac, "connect").await
+        }
+        IpcCommand::BluetoothDisconnect { mac } => {
+            handle_bluetooth_device_action(ctx, mac, "disconnect").await
+        }
+        IpcCommand::BluetoothPair { mac } => handle_bluetooth_device_action(ctx, mac, "pair").await,
+        IpcCommand::BluetoothRemove { mac } => {
+            handle_bluetooth_device_action(ctx, mac, "remove").await
+        }
+        IpcCommand::GetNetworkState { rescan } => handle_get_network_state(ctx, rescan).await,
+        IpcCommand::ToggleWifiPower { enabled } => handle_toggle_wifi_power(ctx, enabled).await,
+        IpcCommand::WifiConnect { ssid, password } => {
+            handle_wifi_connect(ctx, ssid, password.map(Zeroizing::new)).await
+        }
+        IpcCommand::WifiDisconnect { iface_or_ssid } => {
+            handle_wifi_disconnect(ctx, iface_or_ssid).await
+        }
+        IpcCommand::OpenExternalManager { manager } => {
+            handle_open_external_manager(ctx, manager).await
         }
         _ => None,
     }

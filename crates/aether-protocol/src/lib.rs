@@ -2,6 +2,7 @@ pub mod bar_surface;
 pub mod error;
 pub mod ipc;
 pub mod manifest;
+pub mod net_bt;
 pub mod screenshot;
 pub mod settings;
 pub mod types;
@@ -26,6 +27,10 @@ pub use manifest::{
     FetchConfig, FetchLoopMode, GeometryConfig, MANIFEST_SCHEMA_VERSION, MAX_PALETTE_ACCENTS,
     PaletteHarmony, PaletteOverrides, PhysicsConfig, RenderingStyle, ThemeManifest, ThemeMode,
     is_retro_pixel_art_theme_id, resolve_effective_bar_material, resolve_runtime_bar_material,
+};
+pub use net_bt::{
+    BluetoothDevice, BluetoothDeviceKind, BluetoothState, ExternalManagerKind, NetworkState,
+    WifiNetwork,
 };
 pub use screenshot::{
     AnnotationColor, AnnotationOp, AnnotationStrokeWidth, CropRect, ImagePoint,

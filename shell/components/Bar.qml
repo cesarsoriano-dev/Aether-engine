@@ -85,8 +85,20 @@ PanelWindow {
         right: AetherBridge.barPosition === "top" || AetherBridge.barPosition === "right"
     }
 
+    function stopBtScanIfNeeded() {
+        if (AetherBridge.btScanning) {
+            AetherBridge.requestBluetoothScan(false)
+        }
+    }
+
     function togglePopover(name) {
+        if (barWindow.activePopover === "bluetooth" && name !== "bluetooth") {
+            barWindow.stopBtScanIfNeeded()
+        }
         if (barWindow.activePopover === name) {
+            if (name === "bluetooth") {
+                barWindow.stopBtScanIfNeeded()
+            }
             barWindow.activePopover = ""
         } else {
             barWindow.activePopover = name
@@ -94,6 +106,7 @@ PanelWindow {
     }
 
     function closeAllPopovers() {
+        barWindow.stopBtScanIfNeeded()
         barWindow.activePopover = ""
     }
 
@@ -199,6 +212,137 @@ PanelWindow {
                 Controls.ToolTip.visible: regionShotMouse.containsMouse
                 Controls.ToolTip.delay: 350
                 Controls.ToolTip.text: AetherI18n.t("screenshot_region_tooltip")
+            }
+        }
+    }
+
+    component NetBtPill: Rectangle {
+        id: netBtPill
+        property bool vertical: false
+        property bool compact: false
+
+        readonly property bool netOpen: barWindow.activePopover === "network"
+        readonly property bool btOpen: barWindow.activePopover === "bluetooth"
+        readonly property bool netConnected: AetherBridge.wifiActiveSsid.length > 0 || AetherBridge.ethernetConnected
+        readonly property string netStatusText: {
+            if (!AetherBridge.netAvailable) return AetherI18n.t("net_unavailable")
+            if (AetherBridge.wifiActiveSsid.length > 0) {
+                return AetherBridge.wifiActiveSignal >= 0
+                    ? (AetherBridge.wifiActiveSsid + " (" + AetherBridge.wifiActiveSignal + "%)")
+                    : AetherBridge.wifiActiveSsid
+            }
+            if (AetherBridge.ethernetConnected) return AetherI18n.t("net_ethernet_connected")
+            return AetherBridge.wifiEnabled ? AetherI18n.t("net_disconnected") : AetherI18n.t("net_wifi_off")
+        }
+        readonly property string btStatusText: {
+            if (!AetherBridge.btAvailable) return AetherI18n.t("bt_unavailable")
+            if (!AetherBridge.btPowered) return AetherI18n.t("bt_status_off")
+            if (AetherBridge.btConnectedCount > 0) {
+                return AetherI18n.t("bt_connected") + " (" + AetherBridge.btConnectedCount + ")"
+            }
+            return AetherI18n.t("bt_status_on")
+        }
+
+        implicitWidth: vertical ? 30 : (compact ? 48 : 54)
+        implicitHeight: vertical ? 50 : (compact ? 22 : 26)
+        radius: vertical ? 8 : Math.max(6, barWindow.islandRadius - 5)
+        color: compact ? "transparent" : AetherBridge.glassPillBg
+        border.width: compact ? 0 : 1
+        border.color: (netBtPill.netOpen || netBtPill.btOpen) ? AetherBridge.primary : AetherBridge.outline
+
+        GridLayout {
+            anchors.fill: parent
+            anchors.margins: 2
+            columns: netBtPill.vertical ? 1 : 3
+            rows: netBtPill.vertical ? 3 : 1
+            columnSpacing: 1
+            rowSpacing: 1
+
+            Rectangle {
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                radius: 5
+                color: netBtPill.netOpen
+                    ? AetherBridge.primary
+                    : (netMouse.containsMouse ? AetherBridge.primarySubtle : "transparent")
+
+                Text {
+                    anchors.centerIn: parent
+                    text: (AetherBridge.ethernetConnected && AetherBridge.wifiActiveSsid.length === 0)
+                        ? "\uf796"
+                        : "\uf1eb"
+                    color: netBtPill.netOpen
+                        ? AetherBridge.surfaceColor
+                        : (netBtPill.netConnected
+                            ? AetherBridge.primary
+                            : (AetherBridge.wifiEnabled ? AetherBridge.onSurface : AetherBridge.onSurfaceMuted))
+                    opacity: (!AetherBridge.wifiEnabled && !AetherBridge.ethernetConnected && !netBtPill.netOpen) ? 0.52 : 1.0
+                    font.pixelSize: netBtPill.compact ? 10 : 11
+                }
+
+                MouseArea {
+                    id: netMouse
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: barWindow.togglePopover("network")
+                }
+
+                Controls.ToolTip.visible: netMouse.containsMouse
+                Controls.ToolTip.delay: 350
+                Controls.ToolTip.text: AetherI18n.t("net_tooltip") + " · " + netBtPill.netStatusText
+            }
+
+            Rectangle {
+                Layout.alignment: Qt.AlignCenter
+                implicitWidth: netBtPill.vertical ? 14 : 1
+                implicitHeight: netBtPill.vertical ? 1 : 12
+                color: AetherBridge.outline
+                opacity: 0.7
+            }
+
+            Rectangle {
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                radius: 5
+                color: netBtPill.btOpen
+                    ? AetherBridge.primary
+                    : (btMouse.containsMouse ? AetherBridge.primarySubtle : "transparent")
+
+                Text {
+                    anchors.centerIn: parent
+                    text: "\uf293"
+                    color: netBtPill.btOpen
+                        ? AetherBridge.surfaceColor
+                        : (AetherBridge.btConnectedCount > 0
+                            ? AetherBridge.primary
+                            : (AetherBridge.btPowered ? AetherBridge.onSurface : AetherBridge.onSurfaceMuted))
+                    opacity: (!AetherBridge.btPowered && !netBtPill.btOpen) ? 0.52 : 1.0
+                    font.pixelSize: netBtPill.compact ? 10 : 11
+                }
+
+                Rectangle {
+                    visible: AetherBridge.btConnectedCount > 0 && !netBtPill.btOpen
+                    width: 4
+                    height: 4
+                    radius: 2
+                    anchors.right: parent.right
+                    anchors.top: parent.top
+                    anchors.margins: 2
+                    color: AetherBridge.primary
+                }
+
+                MouseArea {
+                    id: btMouse
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: barWindow.togglePopover("bluetooth")
+                }
+
+                Controls.ToolTip.visible: btMouse.containsMouse
+                Controls.ToolTip.delay: 350
+                Controls.ToolTip.text: AetherI18n.t("bt_tooltip") + " · " + netBtPill.btStatusText
             }
         }
     }
@@ -375,6 +519,10 @@ PanelWindow {
 
                 BarSystemTray {
                     parentWindow: barWindow
+                    compact: true
+                }
+
+                NetBtPill {
                     compact: true
                 }
 
@@ -1016,6 +1164,8 @@ PanelWindow {
                         parentWindow: barWindow
                     }
 
+                    NetBtPill {}
+
                     ScreenshotPill {}
 
                     Rectangle {
@@ -1189,6 +1339,12 @@ PanelWindow {
                 BarSystemTray {
                     Layout.alignment: Qt.AlignHCenter
                     parentWindow: barWindow
+                    vertical: true
+                    compact: true
+                }
+
+                NetBtPill {
+                    Layout.alignment: Qt.AlignHCenter
                     vertical: true
                     compact: true
                 }
@@ -1506,6 +1662,11 @@ PanelWindow {
                         vertical: true
                     }
 
+                    NetBtPill {
+                        Layout.alignment: Qt.AlignHCenter
+                        vertical: true
+                    }
+
                     ScreenshotPill {
                         Layout.alignment: Qt.AlignHCenter
                         vertical: true
@@ -1593,6 +1754,26 @@ PanelWindow {
         active: barWindow.activePopover === "power"
         asynchronous: true
         sourceComponent: PowerMenuPopover {
+            parentBar: barWindow
+            onCloseRequested: barWindow.closeAllPopovers()
+        }
+    }
+
+    Loader {
+        id: networkPopoverLoader
+        active: barWindow.activePopover === "network"
+        asynchronous: true
+        sourceComponent: NetworkPopover {
+            parentBar: barWindow
+            onCloseRequested: barWindow.closeAllPopovers()
+        }
+    }
+
+    Loader {
+        id: bluetoothPopoverLoader
+        active: barWindow.activePopover === "bluetooth"
+        asynchronous: true
+        sourceComponent: BluetoothPopover {
             parentBar: barWindow
             onCloseRequested: barWindow.closeAllPopovers()
         }

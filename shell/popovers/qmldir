@@ -1,0 +1,7 @@
+module popovers
+BluetoothPopover 1.0 BluetoothPopover.qml
+ControlCenterPopover 1.0 ControlCenterPopover.qml
+NetworkPopover 1.0 NetworkPopover.qml
+PowerMenuPopover 1.0 PowerMenuPopover.qml
+ThemePickerPopover 1.0 ThemePickerPopover.qml
+WallpaperPickerPopover 1.0 WallpaperPickerPopover.qml

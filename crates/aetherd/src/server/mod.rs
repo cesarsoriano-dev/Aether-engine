@@ -1,6 +1,7 @@
 mod dispatch;
 mod lockscreen_handlers;
 mod media_widget_handlers;
+mod net_bt_handlers;
 mod shell_handlers;
 mod transport;
 
@@ -37,6 +38,8 @@ struct ServerContext {
     lockscreen_ready: Arc<Notify>,
     preload_cancel: Arc<std::sync::Mutex<Option<Arc<AtomicBool>>>>,
     screenshot_countdown_cancel: Arc<std::sync::Mutex<Option<watch::Sender<bool>>>>,
+    bt_scan_cancel: Arc<std::sync::Mutex<Option<watch::Sender<bool>>>>,
+    bt_scanning: Arc<AtomicBool>,
     owner_uid: u32,
     live_reloads_enabled: bool,
 }
@@ -182,6 +185,8 @@ pub async fn run_server(
         lockscreen_ready: Arc::new(Notify::new()),
         preload_cancel: Arc::new(std::sync::Mutex::new(None)),
         screenshot_countdown_cancel: Arc::new(std::sync::Mutex::new(None)),
+        bt_scan_cancel: Arc::new(std::sync::Mutex::new(None)),
+        bt_scanning: Arc::new(AtomicBool::new(false)),
         owner_uid: expected_uid,
         live_reloads_enabled,
     };
@@ -222,10 +227,28 @@ pub async fn run_server(
         }
     }
 
+    shutdown_net_bt(&ctx).await;
     ctx.controllers.lock().await.night_light.stop();
     let _ = fs::remove_file(&config.socket_path);
     info!("aetherd IPC server shut down cleanly");
     Ok(())
+}
+
+async fn shutdown_net_bt(ctx: &ServerContext) {
+    if ctx
+        .bt_scanning
+        .swap(false, std::sync::atomic::Ordering::SeqCst)
+    {
+        if let Some(tx) = ctx
+            .bt_scan_cancel
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .take()
+        {
+            let _ = tx.send(true);
+        }
+        crate::net_bt_runtime::stop_bluetooth_scan_command().await;
+    }
 }
 
 async fn broadcast_ephemeral_event(
