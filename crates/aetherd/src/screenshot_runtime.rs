@@ -18,14 +18,20 @@ pub const MAX_ACTIVE_PINS: usize = 8;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ScreenshotCapabilities {
+    pub grim_available: bool,
+    pub slurp_available: bool,
+    pub clipboard_available: bool,
     pub ocr_available: bool,
     pub external_editor: Option<String>,
+    pub external_editors: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ScreenshotExportOutcome {
     Saved(PathBuf),
+    SavedCopyFailed(PathBuf),
     Copied,
+    ClipboardUnavailable,
     Pinned {
         pin_path: PathBuf,
         width: u32,
@@ -33,6 +39,9 @@ pub enum ScreenshotExportOutcome {
     },
     OcrCopied {
         char_count: usize,
+        preview: String,
+    },
+    OcrClipboardUnavailable {
         preview: String,
     },
     OcrUnavailable,
@@ -49,14 +58,23 @@ pub fn detect_screenshot_capabilities() -> ScreenshotCapabilities {
 }
 
 pub fn detect_screenshot_capabilities_in_path(path_var: &str) -> ScreenshotCapabilities {
+    let grim_available = find_executable_in_path("grim", path_var).is_some();
+    let slurp_available = find_executable_in_path("slurp", path_var).is_some();
+    let clipboard_available = find_executable_in_path("wl-copy", path_var).is_some();
     let ocr_available = find_executable_in_path("tesseract", path_var).is_some();
-    let external_editor = ["satty", "swappy", "flameshot"]
+    let external_editors: Vec<String> = ["satty", "swappy", "flameshot"]
         .into_iter()
-        .find(|bin| find_executable_in_path(bin, path_var).is_some())
-        .map(str::to_owned);
+        .filter(|bin| find_executable_in_path(bin, path_var).is_some())
+        .map(str::to_owned)
+        .collect();
+    let external_editor = external_editors.first().cloned();
     ScreenshotCapabilities {
+        grim_available,
+        slurp_available,
+        clipboard_available,
         ocr_available,
         external_editor,
+        external_editors,
     }
 }
 
@@ -86,6 +104,23 @@ pub fn load_last_region(xdg: &XdgPaths, img_w: u32, img_h: u32) -> Option<CropRe
     let raw = fs::read_to_string(xdg.last_screenshot_region_path()).ok()?;
     let crop: CropRect = serde_json::from_str(&raw).ok()?;
     clamp_crop_to_bounds(crop, img_w, img_h)
+}
+
+pub fn save_last_region_if_meaningful(xdg: &XdgPaths, crop: CropRect, img_w: u32, img_h: u32) {
+    let has_existing = xdg.last_screenshot_region_path().is_file();
+    if should_update_last_region(crop, img_w, img_h, has_existing) {
+        save_last_region(xdg, crop);
+    }
+}
+
+pub const fn should_update_last_region(
+    crop: CropRect,
+    img_w: u32,
+    img_h: u32,
+    has_existing: bool,
+) -> bool {
+    let is_subregion = crop.x > 0 || crop.y > 0 || crop.width < img_w || crop.height < img_h;
+    is_subregion || !has_existing
 }
 
 pub fn save_last_region(xdg: &XdgPaths, crop: CropRect) {
@@ -160,47 +195,171 @@ pub async fn capture_active_screen_to_temp(
     session_id: u64,
 ) -> Result<(PathBuf, u32, u32), DaemonError> {
     let temp_path = PathBuf::from(format!("/tmp/aether-capture-{session_id}.png"));
-    let focused_output = detect_focused_hyprland_output().await;
+    let focused_output = detect_focused_output().await;
 
-    let mut grim = Command::new("grim");
-    if let Some(ref output_name) = focused_output {
-        grim.args(["-o", output_name]);
-    }
-    let status = grim
-        .arg(&temp_path)
-        .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .status()
-        .await
-        .map_err(|source| DaemonError::Io {
-            path: PathBuf::from("grim"),
-            source,
-        })?;
-
-    if !status.success() {
-        let fallback_status = Command::new("grim")
-            .arg(&temp_path)
-            .stdin(Stdio::null())
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .status()
-            .await
-            .map_err(|source| DaemonError::Io {
-                path: PathBuf::from("grim"),
-                source,
-            })?;
-        if !fallback_status.success() {
+    let grim_ok = try_capture_with_grim(&temp_path, focused_output.as_deref()).await;
+    if !grim_ok {
+        let portal_ok = try_capture_with_xdg_portal(&temp_path, session_id).await;
+        if !portal_ok {
             cleanup_temp_capture(&temp_path);
             return Err(DaemonError::Io {
                 path: temp_path,
-                source: std::io::Error::other("grim failed to capture Wayland output"),
+                source: std::io::Error::other(
+                    "capture unavailable: install grim (or enable xdg-desktop-portal)",
+                ),
             });
         }
     }
 
     let (width, height) = read_png_dimensions(&temp_path)?;
     Ok((temp_path, width, height))
+}
+
+async fn try_capture_with_grim(temp_path: &Path, output_name: Option<&str>) -> bool {
+    if let Some(name) = output_name
+        && let Ok(status) = Command::new("grim")
+            .args(["-o", name])
+            .arg(temp_path)
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .status()
+            .await
+        && status.success()
+        && temp_path.is_file()
+    {
+        return true;
+    }
+
+    matches!(
+        Command::new("grim")
+            .arg(temp_path)
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .status()
+            .await,
+        Ok(status) if status.success() && temp_path.is_file()
+    )
+}
+
+pub fn parse_portal_screenshot_uri(monitor_output: &str) -> Option<PathBuf> {
+    let idx = monitor_output.find("file://")?;
+    let tail = &monitor_output[idx + "file://".len()..];
+    let end = tail
+        .find(['\'', '"', ',', ')', '}', '\n', '\r'])
+        .unwrap_or(tail.len());
+    let encoded = &tail[..end];
+    if encoded.is_empty() {
+        return None;
+    }
+    let decoded = percent_decode_path(encoded);
+    Some(PathBuf::from(decoded))
+}
+
+fn percent_decode_path(input: &str) -> String {
+    let bytes = input.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut i = 0usize;
+    while i < bytes.len() {
+        if bytes[i] == b'%'
+            && i + 2 < bytes.len()
+            && let (Some(hi), Some(lo)) = (hex_nibble(bytes[i + 1]), hex_nibble(bytes[i + 2]))
+        {
+            out.push((hi << 4) | lo);
+            i += 3;
+            continue;
+        }
+        out.push(bytes[i]);
+        i += 1;
+    }
+    String::from_utf8_lossy(&out).into_owned()
+}
+
+const fn hex_nibble(ch: u8) -> Option<u8> {
+    match ch {
+        b'0'..=b'9' => Some(ch - b'0'),
+        b'a'..=b'f' => Some(ch - b'a' + 10),
+        b'A'..=b'F' => Some(ch - b'A' + 10),
+        _ => None,
+    }
+}
+
+async fn try_capture_with_xdg_portal(temp_path: &Path, session_id: u64) -> bool {
+    let token = format!("aether_shot_{session_id}");
+    let mut monitor = match Command::new("gdbus")
+        .args([
+            "monitor",
+            "--session",
+            "--dest",
+            "org.freedesktop.portal.Desktop",
+        ])
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .kill_on_drop(true)
+        .spawn()
+    {
+        Ok(child) => child,
+        Err(_) => return false,
+    };
+
+    tokio::time::sleep(std::time::Duration::from_millis(80)).await;
+    let options = format!("{{'handle_token': <'{token}'>, 'interactive': <false>}}");
+    let call_ok = matches!(
+        Command::new("gdbus")
+            .args([
+                "call",
+                "--session",
+                "--dest",
+                "org.freedesktop.portal.Desktop",
+                "--object-path",
+                "/org/freedesktop/portal/desktop",
+                "--method",
+                "org.freedesktop.portal.Screenshot.Screenshot",
+                "",
+                &options,
+            ])
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .status()
+            .await,
+        Ok(status) if status.success()
+    );
+    if !call_ok {
+        let _ = monitor.kill().await;
+        return false;
+    }
+
+    let Some(stdout) = monitor.stdout.take() else {
+        let _ = monitor.kill().await;
+        return false;
+    };
+
+    let wait_result = tokio::time::timeout(std::time::Duration::from_secs(12), async move {
+        use tokio::io::{AsyncBufReadExt, BufReader};
+        let mut lines = BufReader::new(stdout).lines();
+        while let Ok(Some(line)) = lines.next_line().await {
+            if line.contains("file://")
+                && let Some(src_path) = parse_portal_screenshot_uri(&line)
+            {
+                return Some(src_path);
+            }
+        }
+        None
+    })
+    .await;
+
+    let _ = monitor.kill().await;
+    let Ok(Some(src_path)) = wait_result else {
+        return false;
+    };
+    let copied = fs::copy(&src_path, temp_path).is_ok();
+    if src_path.starts_with("/tmp") || src_path.to_string_lossy().contains("Screenshot") {
+        let _ = fs::remove_file(&src_path);
+    }
+    copied && temp_path.is_file()
 }
 
 pub async fn detect_active_window_crop(img_w: u32, img_h: u32) -> Option<CropRect> {
@@ -299,8 +458,11 @@ pub async fn export_annotated_screenshot(
 
     match req.action {
         ScreenshotExportAction::CopyOnly => {
-            copy_png_to_clipboard(&png_bytes).await;
-            Ok(ScreenshotExportOutcome::Copied)
+            if copy_png_to_clipboard(&png_bytes).await {
+                Ok(ScreenshotExportOutcome::Copied)
+            } else {
+                Ok(ScreenshotExportOutcome::ClipboardUnavailable)
+            }
         }
         ScreenshotExportAction::SaveOnly => {
             let saved = save_screenshot_png(&png_bytes).await?;
@@ -308,8 +470,11 @@ pub async fn export_annotated_screenshot(
         }
         ScreenshotExportAction::SaveAndCopy => {
             let saved = save_screenshot_png(&png_bytes).await?;
-            copy_png_to_clipboard(&png_bytes).await;
-            Ok(ScreenshotExportOutcome::Saved(saved))
+            if copy_png_to_clipboard(&png_bytes).await {
+                Ok(ScreenshotExportOutcome::Saved(saved))
+            } else {
+                Ok(ScreenshotExportOutcome::SavedCopyFailed(saved))
+            }
         }
         ScreenshotExportAction::Pin => {
             let pin_path = PathBuf::from(format!("/tmp/aether-pin-{}.png", req.session_id));
@@ -345,8 +510,7 @@ pub async fn copy_png_file_to_clipboard(path: &Path) -> bool {
     let Ok(bytes) = fs::read(path) else {
         return false;
     };
-    copy_png_to_clipboard(&bytes).await;
-    true
+    copy_png_to_clipboard(&bytes).await
 }
 
 async fn run_ocr_tesseract(
@@ -384,12 +548,15 @@ async fn run_ocr_tesseract(
     if text.is_empty() {
         return ScreenshotExportOutcome::OcrEmpty;
     }
-    copy_text_to_clipboard(&text).await;
     let preview: String = text.chars().take(90).collect();
     let char_count = text.chars().count();
-    ScreenshotExportOutcome::OcrCopied {
-        char_count,
-        preview,
+    if copy_text_to_clipboard(&text).await {
+        ScreenshotExportOutcome::OcrCopied {
+            char_count,
+            preview,
+        }
+    } else {
+        ScreenshotExportOutcome::OcrClipboardUnavailable { preview }
     }
 }
 
@@ -504,6 +671,32 @@ pub fn cleanup_temp_capture(path: &Path) {
     }
 }
 
+async fn detect_focused_output() -> Option<String> {
+    if let Some(hypr_out) = detect_focused_hyprland_output().await {
+        return Some(hypr_out);
+    }
+    detect_focused_niri_output().await
+}
+
+async fn detect_focused_niri_output() -> Option<String> {
+    let output = Command::new("niri")
+        .args(["msg", "-j", "focused-output"])
+        .stdin(Stdio::null())
+        .stderr(Stdio::null())
+        .output()
+        .await
+        .ok()?;
+    if !output.status.success() {
+        return None;
+    }
+    let parsed: Value = serde_json::from_slice(&output.stdout).ok()?;
+    parsed
+        .get("name")
+        .and_then(Value::as_str)
+        .filter(|s| !s.is_empty())
+        .map(ToOwned::to_owned)
+}
+
 async fn detect_focused_hyprland_output() -> Option<String> {
     let output = Command::new("hyprctl")
         .args(["-j", "monitors"])
@@ -576,7 +769,7 @@ async fn build_timestamp_filename() -> String {
     format!("aether_{epoch}.png")
 }
 
-async fn copy_png_to_clipboard(png_bytes: &[u8]) {
+async fn copy_png_to_clipboard(png_bytes: &[u8]) -> bool {
     let Ok(mut child) = Command::new("wl-copy")
         .args(["--type", "image/png"])
         .stdin(Stdio::piped())
@@ -584,16 +777,18 @@ async fn copy_png_to_clipboard(png_bytes: &[u8]) {
         .stderr(Stdio::null())
         .spawn()
     else {
-        return;
+        return false;
     };
 
     if let Some(mut stdin) = child.stdin.take() {
-        let _ = stdin.write_all(png_bytes).await;
+        if stdin.write_all(png_bytes).await.is_err() {
+            return false;
+        }
     }
-    let _ = child.wait().await;
+    matches!(child.wait().await, Ok(status) if status.success())
 }
 
-async fn copy_text_to_clipboard(text: &str) {
+async fn copy_text_to_clipboard(text: &str) -> bool {
     let Ok(mut child) = Command::new("wl-copy")
         .args(["--type", "text/plain;charset=utf-8"])
         .stdin(Stdio::piped())
@@ -601,13 +796,15 @@ async fn copy_text_to_clipboard(text: &str) {
         .stderr(Stdio::null())
         .spawn()
     else {
-        return;
+        return false;
     };
 
     if let Some(mut stdin) = child.stdin.take() {
-        let _ = stdin.write_all(text.as_bytes()).await;
+        if stdin.write_all(text.as_bytes()).await.is_err() {
+            return false;
+        }
     }
-    let _ = child.wait().await;
+    matches!(child.wait().await, Ok(status) if status.success())
 }
 
 #[cfg(test)]
@@ -663,7 +860,30 @@ mod tests {
         fs::set_permissions(&swappy, fs::Permissions::from_mode(0o755))?;
         let caps = detect_screenshot_capabilities_in_path(&bin.to_string_lossy());
         assert!(!caps.ocr_available);
+        assert!(!caps.grim_available);
+        assert!(!caps.clipboard_available);
         assert_eq!(caps.external_editor.as_deref(), Some("swappy"));
+        assert_eq!(caps.external_editors, vec!["swappy".to_owned()]);
+        Ok(())
+    }
+
+    #[test]
+    fn parses_portal_screenshot_file_uri_and_decodes_spaces() {
+        let raw = "('/org/freedesktop/portal/desktop/request/1_2/t', {'response': <uint32 0>, 'results': <{'uri': <'file:///tmp/My%20Shot.png'>}>})";
+        assert_eq!(
+            parse_portal_screenshot_uri(raw),
+            Some(PathBuf::from("/tmp/My Shot.png"))
+        );
+    }
+
+    #[test]
+    fn last_region_never_clobbered_by_full_screen_when_subregion_exists()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let full = CropRect::new(0, 0, 1920, 1080)?;
+        let sub = CropRect::new(100, 100, 400, 300)?;
+        assert!(should_update_last_region(full, 1920, 1080, false));
+        assert!(!should_update_last_region(full, 1920, 1080, true));
+        assert!(should_update_last_region(sub, 1920, 1080, true));
         Ok(())
     }
 }

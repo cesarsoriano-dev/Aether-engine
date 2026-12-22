@@ -248,6 +248,8 @@ pub enum ScreenshotCommand {
     },
     /// Cancel any open capture bar, active countdown, or frozen screenshot session.
     Cancel,
+    /// Print detected optional screenshot/OCR/editor/portal tools in JSON format.
+    Check,
     /// Capture the full Wayland display, save PNG, copy to clipboard, and notify.
     Full {
         /// Optional countdown delay in seconds (`0..=60`).

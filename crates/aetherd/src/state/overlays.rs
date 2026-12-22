@@ -414,6 +414,15 @@ impl DaemonState {
         None
     }
 
+    #[must_use]
+    pub fn screenshot_session_dimensions(&self, session_id: u64) -> Option<(u32, u32)> {
+        let current = self.active.screenshot_session.as_ref()?;
+        if session_id == 0 || current.session_id == session_id {
+            return Some((current.image_width, current.image_height));
+        }
+        None
+    }
+
     pub fn cancel_screenshot_session(&mut self, session_id: u64) -> IpcEvent {
         let closed_id = if let Some(active_session) = self.active.screenshot_session.take() {
             cleanup_temp_capture(Path::new(&active_session.image_path));

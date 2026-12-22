@@ -12,7 +12,8 @@ use crate::cli::{
 use crate::client::{CliError, send_ipc_request};
 use crate::print_json;
 use crate::screenshot::{
-    ScreenshotMode, run_cancel_screenshot, run_open_screenshot_bar, run_screenshot,
+    ScreenshotMode, run_cancel_screenshot, run_check_screenshot_tools, run_open_screenshot_bar,
+    run_screenshot,
 };
 
 pub(crate) async fn execute_session_command(
@@ -165,6 +166,10 @@ pub(crate) async fn execute_screenshot_command(
             run_open_screenshot_bar(socket_path, parsed, delay).await
         }
         ScreenshotCommand::Cancel => run_cancel_screenshot(socket_path).await,
+        ScreenshotCommand::Check => {
+            run_check_screenshot_tools();
+            Ok(())
+        }
         ScreenshotCommand::Full { delay } => {
             run_screenshot(socket_path, ScreenshotMode::Full, delay).await
         }

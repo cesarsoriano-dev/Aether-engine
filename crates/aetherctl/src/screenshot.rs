@@ -59,6 +59,38 @@ pub async fn run_cancel_screenshot(socket_path: &Path) -> Result<(), CliError> {
     Ok(())
 }
 
+pub fn run_check_screenshot_tools() {
+    let path_var = std::env::var("PATH").unwrap_or_default();
+    let has = |bin: &str| {
+        std::env::split_paths(&path_var).any(|dir| {
+            let p = dir.join(bin);
+            p.is_file()
+        })
+    };
+    let editors: Vec<&str> = ["satty", "swappy", "flameshot"]
+        .into_iter()
+        .filter(|b| has(b))
+        .collect();
+    let report = serde_json::json!({
+        "grim": has("grim"),
+        "slurp": has("slurp"),
+        "wl_copy": has("wl-copy"),
+        "wl_paste": has("wl-paste"),
+        "satty": has("satty"),
+        "swappy": has("swappy"),
+        "flameshot": has("flameshot"),
+        "tesseract": has("tesseract"),
+        "gdbus": has("gdbus"),
+        "hyprctl": has("hyprctl"),
+        "niri": has("niri"),
+        "preferred_editor": editors.first().copied(),
+        "external_editors": editors,
+    });
+    if let Ok(pretty) = serde_json::to_string_pretty(&report) {
+        println!("{pretty}");
+    }
+}
+
 pub async fn run_screenshot(
     socket_path: &Path,
     mode: ScreenshotMode,

@@ -18,7 +18,7 @@ use crate::screenshot_runtime::{
     CAPTURE_OVERLAY_HIDE_MS, ExportScreenshotRequest, ScreenshotExportOutcome,
     capture_active_screen_to_temp, copy_png_file_to_clipboard, crop_png_file_in_place,
     detect_active_window_crop, detect_screenshot_capabilities, export_annotated_screenshot,
-    load_last_region, save_last_region,
+    load_last_region, save_last_region_if_meaningful,
 };
 use crate::state::{DaemonState, OpenScreenshotSessionParams};
 
@@ -326,11 +326,19 @@ async fn capture_and_open_screenshot_session(
                 });
             None
         }
-        Err(err) => Some(error_event(
-            rev,
-            "screenshot_capture_failed",
-            err.to_string(),
-        )),
+        Err(err) => {
+            let _ = ctx.state.lock().await.record_notification(
+                "Aether",
+                "Capture unavailable",
+                "Install grim (or enable xdg-desktop-portal)",
+                NotificationUrgency::Normal,
+            );
+            Some(error_event(
+                rev,
+                "screenshot_capture_failed",
+                err.to_string(),
+            ))
+        }
     }
 }
 
@@ -446,85 +454,100 @@ pub(super) async fn handle_copy_pinned_screenshot(
             "Copied to clipboard",
             NotificationUrgency::Normal,
         );
+    } else {
+        let _ = ctx.state.lock().await.record_notification(
+            "Aether",
+            "Clipboard unavailable",
+            "Install wl-copy to copy screenshots",
+            NotificationUrgency::Normal,
+        );
     }
     None
 }
 
-async fn notify_screenshot_outcome(ctx: &ServerContext, outcome: ScreenshotExportOutcome) {
-    match outcome {
-        ScreenshotExportOutcome::Saved(path) => {
-            let body = path.to_string_lossy().into_owned();
-            let _ = ctx.state.lock().await.record_notification(
-                "Aether",
-                "Screenshot ready",
-                &body,
-                NotificationUrgency::Normal,
-            );
-        }
-        ScreenshotExportOutcome::Copied => {
-            let _ = ctx.state.lock().await.record_notification(
-                "Aether",
-                "Screenshot ready",
-                "Copied to clipboard",
-                NotificationUrgency::Normal,
-            );
-        }
-        ScreenshotExportOutcome::Pinned {
-            pin_path,
-            width,
-            height,
-        } => {
-            let _ = ctx
-                .state
-                .lock()
-                .await
-                .register_pinned_screenshot(pin_path, width, height);
-        }
+fn format_screenshot_notification(
+    outcome: &ScreenshotExportOutcome,
+) -> Option<(&'static str, &'static str, String)> {
+    let msg = match outcome {
+        ScreenshotExportOutcome::Saved(path) => (
+            "Aether",
+            "Screenshot ready",
+            path.to_string_lossy().into_owned(),
+        ),
+        ScreenshotExportOutcome::SavedCopyFailed(path) => (
+            "Aether",
+            "Screenshot saved (copy skipped)",
+            format!("Saved {} (install wl-copy for clipboard)", path.display()),
+        ),
+        ScreenshotExportOutcome::Copied => (
+            "Aether",
+            "Screenshot ready",
+            "Copied to clipboard".to_owned(),
+        ),
+        ScreenshotExportOutcome::ClipboardUnavailable => (
+            "Aether",
+            "Clipboard unavailable",
+            "Install wl-copy to copy screenshots".to_owned(),
+        ),
         ScreenshotExportOutcome::OcrCopied {
             char_count,
             preview,
-        } => {
-            let body = format!("{char_count} chars: {preview}");
-            let _ = ctx.state.lock().await.record_notification(
-                "Aether OCR",
-                "Text copied to clipboard",
-                &body,
-                NotificationUrgency::Normal,
-            );
-        }
-        ScreenshotExportOutcome::OcrUnavailable => {
-            let _ = ctx.state.lock().await.record_notification(
-                "Aether OCR",
-                "OCR unavailable",
-                "Install tesseract to enable local OCR",
-                NotificationUrgency::Normal,
-            );
-        }
-        ScreenshotExportOutcome::OcrEmpty => {
-            let _ = ctx.state.lock().await.record_notification(
-                "Aether OCR",
-                "No text detected",
-                "Try selecting a sharper region with text",
-                NotificationUrgency::Normal,
-            );
-        }
-        ScreenshotExportOutcome::EditorOpened { editor } => {
-            let body = format!("Opened capture in {editor}");
-            let _ = ctx.state.lock().await.record_notification(
-                "Aether",
-                "External editor",
-                &body,
-                NotificationUrgency::Normal,
-            );
-        }
-        ScreenshotExportOutcome::EditorUnavailable => {
-            let _ = ctx.state.lock().await.record_notification(
-                "Aether",
-                "External editor unavailable",
-                "Install satty, swappy, or flameshot",
-                NotificationUrgency::Normal,
-            );
-        }
+        } => (
+            "Aether OCR",
+            "Text copied to clipboard",
+            format!("{char_count} chars: {preview}"),
+        ),
+        ScreenshotExportOutcome::OcrClipboardUnavailable { preview } => (
+            "Aether OCR",
+            "Text detected (copy skipped)",
+            format!("Install wl-copy to copy text: {preview}"),
+        ),
+        ScreenshotExportOutcome::OcrUnavailable => (
+            "Aether OCR",
+            "OCR unavailable",
+            "Install tesseract to enable local OCR".to_owned(),
+        ),
+        ScreenshotExportOutcome::OcrEmpty => (
+            "Aether OCR",
+            "No text detected",
+            "Try selecting a sharper region with text".to_owned(),
+        ),
+        ScreenshotExportOutcome::EditorOpened { editor } => (
+            "Aether",
+            "External editor",
+            format!("Opened capture in {editor}"),
+        ),
+        ScreenshotExportOutcome::EditorUnavailable => (
+            "Aether",
+            "External editor unavailable",
+            "Install satty, swappy, or flameshot".to_owned(),
+        ),
+        ScreenshotExportOutcome::Pinned { .. } => return None,
+    };
+    Some(msg)
+}
+
+async fn notify_screenshot_outcome(ctx: &ServerContext, outcome: ScreenshotExportOutcome) {
+    if let ScreenshotExportOutcome::Pinned {
+        pin_path,
+        width,
+        height,
+    } = outcome
+    {
+        let _ = ctx
+            .state
+            .lock()
+            .await
+            .register_pinned_screenshot(pin_path, width, height);
+        return;
+    }
+    if let Some((app, summary, body)) = format_screenshot_notification(&outcome) {
+        let _ = ctx.state.lock().await.record_notification(
+            app,
+            summary,
+            &body,
+            NotificationUrgency::Normal,
+        );
     }
 }
 
@@ -535,9 +558,10 @@ pub(super) async fn handle_commit_screenshot(
     annotations: Vec<AnnotationOp>,
     action: ScreenshotExportAction,
 ) -> Option<IpcEvent> {
-    let (temp_path_opt, rev, xdg, gating, ui_lang) = {
+    let (session_dims, temp_path_opt, rev, xdg, gating, ui_lang) = {
         let guard = ctx.state.lock().await;
         (
+            guard.screenshot_session_dimensions(session_id),
             guard.screenshot_session_temp_path(session_id),
             guard.state_revision(),
             guard.xdg_paths(),
@@ -571,7 +595,9 @@ pub(super) async fn handle_commit_screenshot(
 
     match export_result {
         Ok(outcome) => {
-            save_last_region(&xdg, crop);
+            if let Some((img_w, img_h)) = session_dims {
+                save_last_region_if_meaningful(&xdg, crop, img_w, img_h);
+            }
             if ctx.live_reloads_enabled {
                 ctx.controllers.lock().await.sound.play_if_allowed(
                     &xdg,
