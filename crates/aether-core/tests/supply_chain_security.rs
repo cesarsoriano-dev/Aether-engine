@@ -4,11 +4,11 @@ use std::os::unix::fs::symlink;
 
 use aether_core::{
     CoreError, Ed25519SecretSeed, MAX_ARCHIVE_FILE_COUNT, MAX_ARCHIVE_UNCOMPRESSED_BYTES,
-    PROG_PRISM_MAX_FILE_COUNT, PROG_PRISM_MAX_UNCOMPRESSED_BYTES, SignaturePolicy, XdgPaths,
-    audit_theme_directory, build_verified_theme_bundle, create_state_snapshot,
-    install_verified_theme_package, parse_aether_install_uri, resolve_trusted_public_key,
-    restore_state_snapshot, sha256_hex, sign_file_detached, theme_audit_limits,
-    verify_and_unpack_signed_theme_archive, verify_and_unpack_theme_archive,
+    PROG_PRISM_MAX_FILE_COUNT, PROG_PRISM_MAX_UNCOMPRESSED_BYTES, SignaturePolicy,
+    ThemeBundleEntry, XdgPaths, audit_theme_directory, build_verified_theme_bundle,
+    create_state_snapshot, install_verified_theme_package, parse_aether_install_uri,
+    resolve_trusted_public_key, restore_state_snapshot, sha256_hex, sign_file_detached,
+    theme_audit_limits, verify_and_unpack_signed_theme_archive, verify_and_unpack_theme_archive,
     verify_and_unpack_with_limits, verify_signed_registry_bytes, write_atomic,
 };
 use aether_protocol::ThemeManifest;
@@ -409,5 +409,25 @@ fn scopes_prog_prism_quota_exception_without_relaxing_other_themes() -> Result<(
     let report = audit_theme_directory(&prog_dir)?;
     assert_eq!(report.theme_id, "prog-prism");
     assert_eq!(report.file_count, 52);
+
+    let extra_entries: Vec<ThemeBundleEntry> = (0..50)
+        .map(|idx| ThemeBundleEntry {
+            relative_path: format!("wallpapers/wp_{idx:02}.webp"),
+            bytes: b"img".to_vec(),
+        })
+        .collect();
+    let prog_parsed = ThemeManifest::from_json_str(&prog_manifest)?;
+    let prog_bundle = build_verified_theme_bundle(&prog_parsed, &extra_entries)?;
+    let prog_unpacked =
+        verify_and_unpack_theme_archive(&prog_bundle.archive_bytes, &prog_bundle.sha256_hex)?;
+    assert_eq!(prog_unpacked.manifest.id.as_str(), "prog-prism");
+    assert_eq!(prog_unpacked.files.len(), 51);
+
+    let evergreen_parsed = ThemeManifest::from_json_str(VALID_MANIFEST_JSON)?;
+    let evergreen_build = build_verified_theme_bundle(&evergreen_parsed, &extra_entries);
+    assert!(matches!(
+        evergreen_build,
+        Err(CoreError::UnsafeThemeArchive(_))
+    ));
     Ok(())
 }

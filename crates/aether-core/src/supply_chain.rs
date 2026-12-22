@@ -74,13 +74,15 @@ pub fn verify_and_unpack_signed_theme_archive(
     expected_sha256_hex: &str,
     policy: SignaturePolicy<'_>,
 ) -> Result<VerifiedThemePackage, CoreError> {
-    verify_and_unpack_signed_with_limits(
+    let package = verify_and_unpack_signed_with_limits(
         archive_bytes,
         expected_sha256_hex,
         policy,
-        MAX_ARCHIVE_UNCOMPRESSED_BYTES,
-        MAX_ARCHIVE_FILE_COUNT,
-    )
+        PROG_PRISM_MAX_UNCOMPRESSED_BYTES,
+        PROG_PRISM_MAX_FILE_COUNT,
+    )?;
+    enforce_package_theme_limits(&package)?;
+    Ok(package)
 }
 
 pub fn verify_and_unpack_signed_with_limits(
@@ -110,12 +112,34 @@ pub fn verify_and_unpack_theme_archive(
     archive_bytes: &[u8],
     expected_sha256_hex: &str,
 ) -> Result<VerifiedThemePackage, CoreError> {
-    verify_and_unpack_with_limits(
+    let package = verify_and_unpack_with_limits(
         archive_bytes,
         expected_sha256_hex,
-        MAX_ARCHIVE_UNCOMPRESSED_BYTES,
-        MAX_ARCHIVE_FILE_COUNT,
-    )
+        PROG_PRISM_MAX_UNCOMPRESSED_BYTES,
+        PROG_PRISM_MAX_FILE_COUNT,
+    )?;
+    enforce_package_theme_limits(&package)?;
+    Ok(package)
+}
+
+fn enforce_package_theme_limits(package: &VerifiedThemePackage) -> Result<(), CoreError> {
+    let (max_bytes, max_files) = theme_audit_limits(package.manifest.id.as_str());
+    if package.files.len() > max_files {
+        return Err(CoreError::UnsafeThemeArchive(format!(
+            "archive for '{}' exceeds maximum file count of {max_files}",
+            package.manifest.id
+        )));
+    }
+    let total_bytes = package.files.iter().fold(0u64, |acc, file| {
+        acc.saturating_add(file.bytes.len() as u64)
+    });
+    if total_bytes > max_bytes {
+        return Err(CoreError::UnsafeThemeArchive(format!(
+            "archive for '{}' exceeds {max_bytes} byte decompressed quota (Zip-Bomb)",
+            package.manifest.id
+        )));
+    }
+    Ok(())
 }
 
 pub fn verify_and_unpack_with_limits(

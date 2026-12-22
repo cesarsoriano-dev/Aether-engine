@@ -11,7 +11,7 @@
 
 **Prioridades:** `[P0]` Pre-Release v1.0 · `[P1]` Alto Impacto v2.0 · `[P2]` Supernova v3.0
 
-**Resumen de las 100 mejoras (`#1`–`#100`):** `19` `[x]` completadas · `1` `[~]` parcial · `80` `[ ]` pendientes *(actualizado: 2026-12-21)*.
+**Resumen de las 100 mejoras (`#1`–`#100`):** `20` `[x]` completadas · `1` `[~]` parcial · `79` `[ ]` pendientes *(actualizado: 2026-12-22)*.
 
 ---
 
@@ -35,9 +35,11 @@ Orden ejecutable inmediato para desbloquear v1.0 sin perder disciplina Zero-Idle
    - `[x]` `#3 [P0]`: `scripts/assemble-theme.sh` v2 (`wallpapers/` + `animated/` VP9, `preview.webp` `1600x900`, paletas híbridas `secondary`/`tertiary`/`harmony`, Pixel Art `-filter Point`/`flags=neighbor`) + compilación dual Hyprcursor `.hlc` / XCursor en `crates/aetherctl/src/cursor_build.rs` integrada en `aetherctl theme build`.
    - `[x]` `#46 [P0]`: Firmas criptográficas Ed25519 (`ed25519-dalek v3.0.0`, `crates/aether-core/src/signing.rs`) con política fail-closed (`--allow-unsigned` opt-in explícito), `Zeroizing` + escritura atómica `0600` y subcomandos `aetherctl theme {keygen,sign,verify,audit}`.
    - `[x]` `#47 [P0]`: Workflow `.github/workflows/theme-audit.yml` ejecutando `aetherctl validate`, `aetherctl theme audit` (`50/50` temas oficiales PASS), 0 symlinks, cuotas `<= 50 MiB`/`<= 50` archivos, contraste APCA vía `aether-core::color` y validación `qsb --qt6`.
-5. **Bloque 4 (Siguiente `[P0]`) — Migración Masiva VP9 + Ingesta Drive (`B-03` + `#66`)**
-   - `B-03 [P0]`: Migrar los 49 temas restantes (piloto `evergreen` ya validado con 4 `.webm`) a `.webm` VP9 `1080p30` dentro de cuota `<= 50 MiB` (excepción Pixel Art preservando nitidez con `flags=neighbor` / WebP).
-   - `#66 [P0]`: Crear `scripts/sync-drive-themes.sh` (Google Drive / `rclone` → compilación `.aether.tar.zst` → firma Ed25519 `#46` → actualización de `themes/registry.json` y publicación en Releases/R2).
+5. **Bloque 7 — Distribución, Instalador Universal, Migración VP9 e Instalador Selectivo (`#66`, `#50`, `B-03`, `#61`, `#62`) — EN PROGRESO (7A COMPLETADO)**
+   - `[x]` `#66 [P0]` *(Bloque 7A)*: Implementado `scripts/sync-drive-themes.sh` (`--dry-run` / `--apply`, `rclone`, `aetherctl theme {build,sign,verify,audit}`, cuotas con excepción `prog-prism <= 64 MiB / 64 archivos`, generación atómica + firma Ed25519 de `themes/registry.json` y publicación opcional GitHub Releases / R2) + alineación de cuota `prog-prism` en `studio.rs` y `supply_chain.rs`.
+   - `[~]` `#50 [P0]` *(Bloque 7A parcial)*: Añadidos `packaging/aether-setup.sh` (solo espacio de usuario, detección Arch/Fedora/openSUSE/genérico, `--check` / `--dry-run` / `--apply`, respaldos `.aether.bak` y unidades systemd user) y `flake.nix` en raíz reutilizando `packaging/nixos/home-manager-module.nix` sin tocar `Cargo.lock`; resta documentación `mdBook`.
+   - `[~]` `B-03 [P0]`: Migrar los 49 temas restantes (piloto `evergreen` ya validado con 4 `.webm`) a `.webm` VP9 `1080p30` dentro de cuota `<= 50 MiB` (excepción `prog-prism <= 64 MiB / 64 archivos`; excepción Pixel Art preservando nitidez con `flags=neighbor` / WebP).
+   - `[ ]` `#61 [P0]` / `#62 [P0]`: Instalador interactivo selectivo de los 50 temas (TUI + GUI) + descarga paralela resumible `HTTP Range` con verificación BLAKE3/Ed25519.
 
 ---
 
@@ -67,7 +69,7 @@ Orden ejecutable inmediato para desbloquear v1.0 sin perder disciplina Zero-Idle
 
 - [x] **#3 `[P0]`** *(Pilar 1)* Pipeline `assemble-theme.sh` v2 + Compilación Dual Hyprcursor/XCursor *(verificado: `scripts/assemble-theme.sh` v2 con separación `wallpapers/` + `animated/` VP9, Pixel Art `-filter Point`/`flags=neighbor`, `preview.webp` `1600x900` y paletas híbridas; compilación dual Hyprcursor `.hlc` + fallback XCursor integrada en `crates/aetherctl/src/cursor_build.rs` y `aetherctl theme build` con cuotas `<= 50 MiB`/`<= 50` archivos)*.
 - [x] **#46 `[P0]`** *(Pilar 8)* Firmas Criptográficas Ed25519 para `registry.json` y Paquetes *(verificado: `crates/aether-core/src/signing.rs` con `ed25519-dalek v3.0.0`, `verify_strict` fail-closed en `.aether.tar.zst` y `registry.json`, `Ed25519SecretSeed` `Zeroizing` + `0600` atómico, subcomandos `aetherctl theme {keygen,sign,verify}` y `--allow-unsigned` opt-in explícito, cubiertos por `supply_chain_security.rs`)*.
-- [ ] **#66 `[P0]`** *(Pilar 10)* Pipeline `sync-drive-themes.sh` (Google Drive / `rclone` → Releases) *(no existe aún en `scripts/`)*.
+- [x] **#66 `[P0]`** *(Pilar 10)* Pipeline `sync-drive-themes.sh` (Google Drive / `rclone` → Releases) *(verificado: `scripts/sync-drive-themes.sh` con `--dry-run` / `--apply`, auditoría y empaquetado vía `aetherctl theme {validate,audit,build,sign,verify}`, cuotas con excepción `prog-prism <= 64 MiB / 64 archivos` alineada en `studio.rs` y `supply_chain.rs`, escritura atómica + firma Ed25519 de `themes/registry.json`, publicación opcional `gh release upload` / `rclone copy` R2; probado en `50/50` temas en `--dry-run` y e2e con Ed25519 en `tempdir`)*.
 
 ---
 
@@ -81,7 +83,7 @@ Orden ejecutable inmediato para desbloquear v1.0 sin perder disciplina Zero-Idle
 - [x] **#45 `[P0]`** *(Pilar 8)* `AetherWelcome` — Asistente Efímero de Primer Arranque (idioma, vitrina, barra/dock y respaldo `.aether.bak`) *(verificado: `shell/AetherWelcome.qml` + 3 pasos modulares bajo `shell/welcome/` montados en `Loader { asynchronous: true }` con `releaseResources() + gc()`, 33 claves `welcome.*` con paridad 8/8 en `i18n_parity`, posiciones de barra estrictas `Top`/`Left`/`Right`, marcador atómico `onboarding.json` retrocompatible que no interrumpe sesiones existentes y subcomandos `aetherctl welcome {open,close,complete,status}`)*.
 - [x] **#47 `[P0]`** *(Pilar 8)* CI Auditor Automático de PRs de Temas Comunitarios (`.github/workflows/theme-audit.yml`: JSON v2, cuotas `<= 50 MiB`, APCA, cero symlinks, QSB) *(verificado: `.github/workflows/theme-audit.yml` + `aetherctl theme audit` auditando `50/50` temas oficiales con Schema v2, cuotas `<= 50 MiB`/`<= 50` archivos, 0 symlinks, contraste APCA vía `aether-core::color` y compilación `qsb --qt6`)*.
 - [x] **#49 `[P0]`** *(Pilar 8)* Suite de Benchmarks Reproducibles (`bench --report`) + CI Gate (latencia IPC p99, ruta caliente `< 15 ms`, RSS real, failover `< 500 ms`) *(verificado: `crates/aetherctl/src/bench_report.rs` con `aetherctl bench --report <json|markdown> [--out] [--check-budgets] [--offline]`, percentiles IPC p50/p95/p99, caché caliente BLAKE3 + decodificación fría 4K OKLCH/APCA, RSS real `/proc/<pid>/status`, simulación watchdog failover `< 500 ms`, escáner estático Zero-Idle de `shell/` y gate determinista en `.github/workflows/ci.yml`)*.
-- [~] **#50 `[P0]`** *(Pilar 8)* Instalador Universal (`aether-setup`), Flake NixOS y Docs `mdBook` *(verificado: existen recetas base en `packaging/{arch/PKGBUILD,fedora,opensuse,nixos/home-manager-module.nix,desktop}`; faltan `aether-setup`, `flake.nix` y docs `mdBook`)*.
+- [~] **#50 `[P0]`** *(Pilar 8)* Instalador Universal (`aether-setup`), Flake NixOS y Docs `mdBook` *(verificado: existen recetas base en `packaging/{arch/PKGBUILD,fedora,opensuse,nixos/home-manager-module.nix,desktop}`, instalador universal en espacio de usuario `packaging/aether-setup.sh` con `--check`/`--dry-run`/`--apply` y respaldos `.aether.bak`, y `flake.nix` en raíz reutilizando `home-manager-module.nix` sin tocar `Cargo.lock`; resta documentación `mdBook`)*.
 - [ ] **#61 `[P0]`** *(Pilar 10)* Instalador Interactivo Selectivo de los 50 Temas (TUI + GUI) con packs y cálculo de disco en vivo.
 - [ ] **#62 `[P0]`** *(Pilar 10)* Descarga Paralela Resumible por Chunks (`HTTP Range`) con Verificación BLAKE3/Ed25519.
 
