@@ -1,0 +1,14 @@
+# Summary
+
+[Introducción y Arquitectura](./introduction.md)
+
+# Guía de Uso y Distribución
+
+- [Instalación Universal y NixOS](./installation.md)
+- [Temas, Packs y Descarga Resumible](./themes-and-packs.md)
+- [Motor Universal de Efectos de Superficie GPU](./surface-effects.md)
+
+# Referencia Técnica
+
+- [Referencia Rápida de CLI (`aetherctl`)](./cli-reference.md)
+- [Seguridad, Zero-Idle y Benchmarks](./security-and-benchmarks.md)

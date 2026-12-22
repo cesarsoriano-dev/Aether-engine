@@ -1,0 +1,17 @@
+[book]
+title = "Aether Engine Documentation"
+authors = ["cesarsoriano-dev"]
+description = "Zero-Idle Wayland reactive desktop engine and dynamic theme daemon (Rust 2024 + Quickshell Qt6/QML)"
+language = "es"
+src = "src"
+
+[build]
+build-dir = "book"
+create-missing = false
+
+[output.html]
+default-theme = "coal"
+preferred-dark-theme = "coal"
+git-repository-url = "https://github.com/cesarsoriano-dev/aether-engine"
+edit-url-template = "https://github.com/cesarsoriano-dev/aether-engine/edit/main/docs/book/{path}"
+no-section-label = false

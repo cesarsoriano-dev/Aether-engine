@@ -17,10 +17,14 @@
 *~
 .DS_Store
 
+# Generated documentation output
+docs/book/book/
+
 # Activos pesados y artefactos de temas
 target/
 *.aether.tar.zst
 *.sha256
+*.blake3
 themes/*/wallpapers/
 themes/*/animated/
 themes/*/cursor/hyprcursors/
