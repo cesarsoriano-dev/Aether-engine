@@ -1,10 +1,16 @@
-use aether_core::{install_verified_theme_package, theme_audit_limits};
+use aether_core::{
+    ChameleonModeRequest, ChameleonRequest, derive_chameleon_theme_id, generate_chameleon_theme,
+    humanize_theme_name, install_verified_theme_package, theme_audit_limits,
+};
 use aether_protocol::{
-    IpcCommand, IpcRequest, MonitorName, SafeRelativePath, SoundEffectsMode, SystemSoundEvent,
-    ThemeId, WallpaperTransition,
+    IpcCommand, IpcRequest, MonitorName, PaletteHarmony, SafeRelativePath, SoundEffectsMode,
+    SystemSoundEvent, ThemeId, WallpaperTransition,
 };
 
-use crate::cli::{SoundCommand, SoundEventArg, SoundModeArg, ThemeCommand, WallpaperCommand};
+use crate::cli::{
+    ChameleonHarmonyArg, ChameleonModeArg, SoundCommand, SoundEventArg, SoundModeArg, ThemeCommand,
+    WallpaperCommand,
+};
 use crate::client::{CliError, send_ipc_request};
 use crate::downloader_http::{
     DownloadRequest, download_and_verify_theme_archive, is_remote_http_url,
@@ -95,6 +101,9 @@ pub(crate) async fn execute_theme_command(
             run_theme_audit(&theme_dir)?;
         }
         action @ ThemeCommand::Select { .. } => execute_theme_select_command(action).await?,
+        action @ ThemeCommand::Chameleon { .. } => {
+            execute_theme_chameleon_command(socket_path, action).await?;
+        }
         other => execute_theme_distribution_command(other).await?,
     }
     Ok(())
@@ -131,6 +140,75 @@ async fn execute_theme_select_command(action: ThemeCommand) -> Result<(), CliErr
             chunk_size_kib,
         })
         .await?;
+    }
+    Ok(())
+}
+
+async fn execute_theme_chameleon_command(
+    socket_path: &std::path::Path,
+    action: ThemeCommand,
+) -> Result<(), CliError> {
+    if let ThemeCommand::Chameleon {
+        image,
+        id,
+        name,
+        mode,
+        harmony,
+        output,
+        dry_run,
+        apply,
+        json,
+    } = action
+    {
+        let theme_id = match id {
+            Some(raw) => ThemeId::new(raw)?,
+            None => derive_chameleon_theme_id(&image)?,
+        };
+        let display_name = name.unwrap_or_else(|| humanize_theme_name(&theme_id));
+        let mode_req = match mode {
+            ChameleonModeArg::Auto => ChameleonModeRequest::Auto,
+            ChameleonModeArg::Dark => ChameleonModeRequest::Dark,
+            ChameleonModeArg::Light => ChameleonModeRequest::Light,
+        };
+        let harmony_req = match harmony {
+            ChameleonHarmonyArg::Monochrome => PaletteHarmony::Monochrome,
+            ChameleonHarmonyArg::Analogous => PaletteHarmony::Analogous,
+            ChameleonHarmonyArg::Complementary => PaletteHarmony::Complementary,
+            ChameleonHarmonyArg::Triadic => PaletteHarmony::Triadic,
+        };
+        let result = generate_chameleon_theme(&ChameleonRequest {
+            image_path: image,
+            theme_id: theme_id.clone(),
+            name: display_name,
+            mode: mode_req,
+            harmony: harmony_req,
+            output_themes_dir: output,
+            dry_run,
+        })?;
+
+        if json {
+            let rendered = serde_json::to_string_pretty(&result)
+                .map_err(aether_protocol::ProtocolError::from)?;
+            println!("{rendered}");
+        } else {
+            println!(
+                "chameleon '{}' ({:?}, seed={}, primary={}, apca={:.1}/{:.1}, wrote={}, {:.2} ms)",
+                result.theme_id,
+                result.mode,
+                result.seed_hex,
+                result.palette.material.primary.as_str(),
+                result.apca.base_text_lc,
+                result.apca.min_syntax_lc,
+                result.wrote_files,
+                result.elapsed_ms
+            );
+        }
+
+        if apply && !dry_run {
+            let request = IpcRequest::new(IpcCommand::ApplyTheme { theme_id });
+            let reply = send_ipc_request(socket_path, &request).await?;
+            print_json(&reply)?;
+        }
     }
     Ok(())
 }
@@ -502,6 +580,47 @@ mod tests {
                         json: true,
                         ..
                     }
+                },
+                ..
+            })
+        ));
+
+        let chameleon_cmd = Cli::try_parse_from([
+            "aetherctl",
+            "theme",
+            "chameleon",
+            "wallpaper.png",
+            "--mode",
+            "dark",
+            "--harmony",
+            "triadic",
+            "--dry-run",
+            "--json",
+        ]);
+        assert!(matches!(
+            chameleon_cmd,
+            Ok(Cli {
+                command: Command::Theme {
+                    action: ThemeCommand::Chameleon {
+                        dry_run: true,
+                        json: true,
+                        ..
+                    }
+                },
+                ..
+            })
+        ));
+
+        let doctor_fix_cmd =
+            Cli::try_parse_from(["aetherctl", "doctor", "--fix", "--dry-run", "--json"]);
+        assert!(matches!(
+            doctor_fix_cmd,
+            Ok(Cli {
+                command: Command::Doctor {
+                    fix: true,
+                    dry_run: true,
+                    yes: false,
+                    json: true,
                 },
                 ..
             })

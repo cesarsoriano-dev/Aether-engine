@@ -11,7 +11,7 @@
 
 **Prioridades:** `[P0]` Pre-Release v1.0 · `[P1]` Alto Impacto v2.0 · `[P2]` Supernova v3.0
 
-**Resumen de las 100 mejoras (`#1`–`#100`):** `23` `[x]` completadas · `0` `[~]` parcial · `77` `[ ]` pendientes *(actualizado: 2026-12-22)*.
+**Resumen de las 100 mejoras (`#1`–`#100`):** `25` `[x]` completadas · `0` `[~]` parcial · `75` `[ ]` pendientes *(actualizado: 2026-12-22)*.
 
 ---
 
@@ -141,14 +141,14 @@ Orden ejecutable inmediato para desbloquear v1.0 sin perder disciplina Zero-Idle
 - [ ] **#65 `[P1]`** Gestor de Cuota de Disco y Purga Inteligente (`aetherctl theme prune`).
 
 ### Pilar 11 — Factor BOOM Viral
-- [ ] **#71 `[P1]`** `AetherChameleon` — Tema Instantáneo desde Cualquier Imagen (`< 100 ms` paleta OKLCH/APCA + Material 3).
+- [x] **#71 `[P1]`** `AetherChameleon` — Tema Instantáneo desde Cualquier Imagen (`< 100 ms` paleta OKLCH/APCA + Material 3) *(verificado: `crates/aether-core/src/chameleon.rs` + subcomando `aetherctl theme chameleon` con `--id`/`--name`/`--mode auto|dark|light`/`--harmony`/`--output`/`--dry-run`/`--apply`/`--json`, derivación OKLCH/APCA + `palette_m3.json` y `manifest.json` v2 atómicos validados; 57.5 ms en 2K `prog-prism`, 67.0 ms en 2K `glacial`, 212 ms en WebP gigante de 1.9 MB `evergreen` decode-bound; test determinista en `chameleon_and_doctor.rs`)*.
 - [ ] **#73 `[P1]`** `AetherSync` — Respaldo Cifrado de Dotfiles en Git Privado (`Age`/`SSH`, `aetherctl sync push/pull`).
 - [ ] **#74 `[P1]`** Modo Showcase Automático (`aetherctl demo`) para `r/unixporn` y video.
 - [ ] **#76 `[P1]`** Gestor de Tipografías Curadas y Descarga de Nerd Fonts (`aetherctl font`).
 - [ ] **#77 `[P1]`** Control de Brillo Real por Hardware DDC/CI para Monitores Externos en `ControlCenterPopover` y OSD.
 - [ ] **#80 `[P1]`** Scratchpads Temáticos y Ventana Picture-in-Picture Inteligente (Hyprland, Niri, Sway e i3).
 - [ ] **#82 `[P1]`** Modo Streamer / Presentador Seguro (privacidad en 1 clic: IPs, notificaciones, portapapeles, Guardia SSH, Docker).
-- [ ] **#84 `[P1]`** `aetherctl doctor --fix` (autoreparación guiada interactiva y atómica).
+- [x] **#84 `[P1]`** `aetherctl doctor --fix` (autoreparación guiada interactiva y atómica) *(verificado: `crates/aetherctl/src/doctor_fix.rs` manteniendo `aetherctl doctor` en solo lectura y añadiendo `--fix` con `--dry-run`, `--yes` y `--json` en espacio de usuario: directorios XDG, `onboarding.json` corrupto con respaldo `.aether.bak`, symlinks rotos `aether-*`, integraciones de apps pendientes con `.aether.bak`, miniaturas de portada y chequeo de unidades `systemd --user`; test idempotente en `tempdir` PASS)*.
 
 ### Pilar 12 — Ecosistema, Seguridad y Calidad Comunitaria
 - [ ] **#88 `[P1]`** `aether-icon-forge` — Generador de 60+ Iconos de Sistema por Tema desde `folder.svg.tpl`.

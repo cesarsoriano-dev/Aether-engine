@@ -1,4 +1,5 @@
 pub mod app_integrations;
+pub mod chameleon;
 pub mod color;
 pub mod desktop_widgets;
 pub mod dev_hud;
@@ -23,6 +24,10 @@ pub mod theme_catalog;
 pub use app_integrations::{
     AppAdapter, inspect_app_integrations, inspect_app_integrations_in, resolve_config_home,
     sync_app_integrations, sync_app_integrations_in,
+};
+pub use chameleon::{
+    ChameleonApcaMetrics, ChameleonModeRequest, ChameleonRequest, ChameleonResult,
+    derive_chameleon_theme_id, generate_chameleon_theme, humanize_theme_name,
 };
 pub use color::{
     ApcaContrast, COLOR_SAMPLE_SIDE, HarmonicAccentSlots, MIN_APCA_BASE_TEXT,

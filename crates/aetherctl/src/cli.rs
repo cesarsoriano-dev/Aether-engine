@@ -75,8 +75,21 @@ pub enum Command {
         #[arg(long, default_value_t = 14)]
         rows: u32,
     },
-    /// Run environment, daemon, and Qt6/Quickshell health diagnostics.
-    Doctor,
+    /// Run environment, daemon, and Qt6/Quickshell health diagnostics (optionally with guided `--fix`).
+    Doctor {
+        /// Run guided user-space self-repair with non-destructive `.aether.bak` backups.
+        #[arg(long)]
+        fix: bool,
+        /// Preview planned repairs without modifying disk (requires `--fix`).
+        #[arg(long)]
+        dry_run: bool,
+        /// Apply planned safe user-space repairs without interactive confirmation.
+        #[arg(long)]
+        yes: bool,
+        /// Emit structured JSON report.
+        #[arg(long)]
+        json: bool,
+    },
     /// Strictly validate a theme manifest.json against schema v2.
     Validate {
         /// Path to the manifest.json file.
@@ -670,6 +683,50 @@ pub enum ThemeCommand {
         #[arg(long, default_value_t = 2048)]
         chunk_size_kib: u64,
     },
+    /// Generate a complete validated Schema v2 theme from any image (< 100 ms OKLCH/APCA + Material 3).
+    Chameleon {
+        /// Source image path (`PNG`, `JPEG`, `WebP`, or `GIF`).
+        image: PathBuf,
+        /// Optional explicit theme ID (defaults to `chameleon-<image-stem>`).
+        #[arg(long)]
+        id: Option<String>,
+        /// Optional human-readable theme name.
+        #[arg(long)]
+        name: Option<String>,
+        /// Target polarity (`auto`, `dark`, or `light`).
+        #[arg(long, value_enum, default_value_t = ChameleonModeArg::Auto)]
+        mode: ChameleonModeArg,
+        /// OKLCH palette harmony rule.
+        #[arg(long, value_enum, default_value_t = ChameleonHarmonyArg::Analogous)]
+        harmony: ChameleonHarmonyArg,
+        /// Output themes root directory (defaults to `themes`).
+        #[arg(long, default_value = "themes")]
+        output: PathBuf,
+        /// Derive and display the palette without writing files.
+        #[arg(long)]
+        dry_run: bool,
+        /// Immediately apply the generated theme through `aetherd`.
+        #[arg(long)]
+        apply: bool,
+        /// Emit structured JSON output.
+        #[arg(long)]
+        json: bool,
+    },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+pub enum ChameleonModeArg {
+    Auto,
+    Dark,
+    Light,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+pub enum ChameleonHarmonyArg {
+    Monochrome,
+    Analogous,
+    Complementary,
+    Triadic,
 }
 
 #[derive(Debug, Subcommand)]

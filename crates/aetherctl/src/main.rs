@@ -8,6 +8,7 @@ mod commands_theme;
 mod commands_widgets;
 mod cursor_build;
 mod dev_commands;
+mod doctor_fix;
 mod downloader_http;
 mod fetch;
 mod screenshot;
@@ -103,7 +104,20 @@ async fn execute(cli: Cli) -> Result<ExitCode, CliError> {
             };
             run_fetch(&config).await?;
         }
-        Command::Doctor => run_doctor(&socket_path).await?,
+        Command::Doctor {
+            fix,
+            dry_run,
+            yes,
+            json,
+        } => {
+            if fix {
+                let opts = doctor_fix::DoctorFixOptions::from_env(dry_run, yes)?;
+                let report = doctor_fix::run_doctor_fix(&opts)?;
+                doctor_fix::print_doctor_fix_report(&report, json)?;
+            } else {
+                run_doctor(&socket_path).await?;
+            }
+        }
         Command::Validate { manifest } => run_validate(&manifest)?,
         Command::Watch { command } => {
             let code = run_watch(&socket_path, &command).await?;
