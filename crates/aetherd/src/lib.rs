@@ -5,6 +5,7 @@ pub mod cursor_runtime;
 pub mod details;
 pub mod dev_hud_runtime;
 pub mod error;
+pub mod files_clipboard;
 pub mod files_runtime;
 pub mod inhibitor;
 pub mod lockscreen;

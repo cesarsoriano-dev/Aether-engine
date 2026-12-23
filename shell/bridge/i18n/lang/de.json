@@ -641,6 +641,25 @@
     "files_quicklook": "Schnellansicht",
     "files_open": "Öffnen",
     "files_binary_preview": "Keine Textvorschau verfügbar",
-    "files_truncated": "Ansicht auf das IPC-Limit gekürzt"
+    "files_truncated": "Ansicht auf das IPC-Limit gekürzt",
+    "files_filter_ph": "Ordner filtern…",
+    "files_open_with": "Öffnen mit…",
+    "files_open_with_empty": "Keine passenden Apps",
+    "files_cut": "Ausschneiden",
+    "files_copy": "Kopieren",
+    "files_paste": "Einfügen",
+    "files_duplicate": "Duplizieren",
+    "files_rename": "Umbenennen",
+    "files_copy_path": "Pfad kopieren",
+    "files_copy_uri": "URI kopieren",
+    "files_move_trash": "In Papierkorb",
+    "files_delete_perm": "Endgültig löschen",
+    "files_refresh": "Aktualisieren",
+    "files_confirm_delete_title": "Endgültig löschen?",
+    "files_confirm_delete_body": "Diese Einträge werden unwiderruflich entfernt",
+    "files_cancel": "Abbrechen",
+    "files_items_label": "Elemente",
+    "files_selected_label": "ausgewählt",
+    "files_load_more": "Mehr laden"
   }
 }

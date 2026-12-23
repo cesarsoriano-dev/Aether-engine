@@ -20,6 +20,16 @@ Rectangle {
     readonly property bool isPrimaryStyle: btn.variant === "primary" || btn.active
     readonly property bool isDanger: btn.variant === "danger"
     readonly property bool isGhost: btn.variant === "ghost" && !btn.active
+    readonly property real primaryLum: 0.2126 * AetherBridge.primary.r + 0.7152 * AetherBridge.primary.g + 0.0722 * AetherBridge.primary.b
+    readonly property real surfaceLum: 0.2126 * AetherBridge.surfaceColor.r + 0.7152 * AetherBridge.surfaceColor.g + 0.0722 * AetherBridge.surfaceColor.b
+    readonly property real textLum: 0.2126 * AetherBridge.onSurface.r + 0.7152 * AetherBridge.onSurface.g + 0.0722 * AetherBridge.onSurface.b
+    readonly property bool primaryLowContrast: Math.abs(btn.primaryLum - btn.surfaceLum) < 0.24
+    readonly property color effectiveActiveBg: btn.primaryLowContrast ? AetherBridge.onSurface : AetherBridge.primary
+    readonly property real activeBgLum: 0.2126 * btn.effectiveActiveBg.r + 0.7152 * btn.effectiveActiveBg.g + 0.0722 * btn.effectiveActiveBg.b
+    readonly property color effectiveActiveFg: Math.abs(btn.activeBgLum - btn.textLum) >= Math.abs(btn.activeBgLum - btn.surfaceLum)
+        ? AetherBridge.onSurface
+        : AetherBridge.surfaceColor
+    readonly property color effectiveAccentIcon: btn.primaryLowContrast ? AetherBridge.onSurface : AetherBridge.accentLabel
 
     implicitWidth: contentRow.implicitWidth + (btn.horizontalPadding * 2)
     implicitHeight: 34
@@ -29,16 +39,18 @@ Rectangle {
     color: {
         if (btn.isDanger) {
             return mouseArea.containsMouse
-                ? Qt.rgba(0.94, 0.27, 0.27, 0.36)
-                : Qt.rgba(0.94, 0.27, 0.27, 0.20)
+                ? Qt.rgba(AetherBridge.dangerColor.r, AetherBridge.dangerColor.g, AetherBridge.dangerColor.b, 0.28)
+                : Qt.rgba(AetherBridge.dangerColor.r, AetherBridge.dangerColor.g, AetherBridge.dangerColor.b, 0.14)
         }
         if (btn.isPrimaryStyle) {
             return mouseArea.containsMouse
-                ? Qt.lighter(AetherBridge.primary, 1.12)
-                : AetherBridge.primary
+                ? Qt.rgba(btn.effectiveActiveBg.r, btn.effectiveActiveBg.g, btn.effectiveActiveBg.b, 0.86)
+                : btn.effectiveActiveBg
         }
         if (btn.isGhost) {
-            return mouseArea.containsMouse ? AetherBridge.primarySubtle : "transparent"
+            return mouseArea.containsMouse
+                ? Qt.rgba(btn.effectiveAccentIcon.r, btn.effectiveAccentIcon.g, btn.effectiveAccentIcon.b, 0.14)
+                : "transparent"
         }
         return mouseArea.containsMouse
             ? AetherBridge.primaryGlow
@@ -51,7 +63,7 @@ Rectangle {
             return AetherBridge.dangerColor
         }
         if (btn.isPrimaryStyle) {
-            return AetherBridge.primary
+            return btn.effectiveActiveBg
         }
         return mouseArea.containsMouse ? AetherBridge.outlineHover : AetherBridge.outline
     }
@@ -73,8 +85,8 @@ Rectangle {
             text: btn.icon
             font.pixelSize: btn.fontSize + 1
             color: btn.isPrimaryStyle
-                ? AetherBridge.surfaceColor
-                : (btn.isDanger ? AetherBridge.dangerColor : AetherBridge.primary)
+                ? btn.effectiveActiveFg
+                : (btn.isDanger ? AetherBridge.dangerColor : btn.effectiveAccentIcon)
         }
 
         Text {
@@ -83,7 +95,7 @@ Rectangle {
             font.pixelSize: btn.fontSize
             font.bold: btn.isPrimaryStyle || btn.isDanger
             color: btn.isPrimaryStyle
-                ? AetherBridge.surfaceColor
+                ? btn.effectiveActiveFg
                 : (btn.isDanger ? AetherBridge.dangerColor : AetherBridge.onSurface)
         }
     }

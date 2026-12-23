@@ -3,6 +3,7 @@ mod clipboard_handlers;
 mod dev_hud_handlers;
 mod dispatch;
 mod files_handlers;
+mod files_ops_handlers;
 mod lockscreen_handlers;
 mod media_widget_handlers;
 mod net_bt_handlers;
@@ -56,6 +57,7 @@ struct ServerContext {
     dev_hud_watch_cancel: Arc<std::sync::Mutex<Option<watch::Sender<bool>>>>,
     files_watch_cancel: Arc<std::sync::Mutex<Option<watch::Sender<bool>>>>,
     files_last_view: Arc<std::sync::Mutex<aether_core::ListDirOptions>>,
+    files_clipboard: Arc<std::sync::Mutex<aether_protocol::FileClipboardState>>,
     owner_uid: u32,
     live_reloads_enabled: bool,
 }
@@ -283,6 +285,9 @@ fn build_server_context(init: ServerContextInit) -> ServerContext {
         dev_hud_watch_cancel: Arc::new(std::sync::Mutex::new(None)),
         files_watch_cancel: Arc::new(std::sync::Mutex::new(None)),
         files_last_view: Arc::new(std::sync::Mutex::new(aether_core::ListDirOptions::default())),
+        files_clipboard: Arc::new(std::sync::Mutex::new(
+            aether_protocol::FileClipboardState::default(),
+        )),
         owner_uid: init.owner_uid,
         live_reloads_enabled: init.live_reloads_enabled,
     }

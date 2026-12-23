@@ -641,6 +641,25 @@
     "files_quicklook": "QuickLook",
     "files_open": "Open",
     "files_binary_preview": "No inline preview available",
-    "files_truncated": "Listing truncated to IPC frame budget"
+    "files_truncated": "Listing truncated to IPC frame budget",
+    "files_filter_ph": "Filter folder…",
+    "files_open_with": "Open with…",
+    "files_open_with_empty": "No registered apps",
+    "files_cut": "Cut",
+    "files_copy": "Copy",
+    "files_paste": "Paste",
+    "files_duplicate": "Duplicate",
+    "files_rename": "Rename",
+    "files_copy_path": "Copy path",
+    "files_copy_uri": "Copy URI",
+    "files_move_trash": "Move to trash",
+    "files_delete_perm": "Delete permanently",
+    "files_refresh": "Refresh",
+    "files_confirm_delete_title": "Delete permanently?",
+    "files_confirm_delete_body": "These entries will be removed permanently",
+    "files_cancel": "Cancel",
+    "files_items_label": "items",
+    "files_selected_label": "selected",
+    "files_load_more": "Load more"
   }
 }

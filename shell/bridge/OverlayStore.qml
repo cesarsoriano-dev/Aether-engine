@@ -27,6 +27,13 @@ QtObject {
     property var filesQuickLook: null
     property string filesActionError: ""
     property int filesActionRevision: 0
+    property string filesClipboardMode: "copy"
+    property var filesClipboardPaths: []
+    property string filesOpenWithPath: ""
+    property string filesOpenWithMime: ""
+    property var filesOpenWithApps: []
+    property var filesActionReport: null
+    property bool filesAppendNextPage: false
     property bool wallpaperPickerVisible: false
     property bool sessionOverlayVisible: false
     property bool widgetGalleryVisible: false
@@ -263,21 +270,107 @@ QtObject {
         store.emitCommand({ type: "toggle_files" })
     }
 
-    function requestListFilesDir(pathStr, showHidden, sortBy, descending) {
+    function requestListFilesDir(pathStr, showHidden, sortBy, descending, filterQuery, offset, limit) {
         if (!store.isConnected()) {
             return
         }
+        const safeOffset = Math.max(0, Math.round(Number(offset || 0)))
+        const safeLimit = Math.max(0, Math.round(Number(limit || 120)))
+        store.filesAppendNextPage = safeOffset > 0
         const cmd = {
             type: "list_files_dir",
             show_hidden: Boolean(showHidden),
             sort_by: String(sortBy || "name"),
-            descending: Boolean(descending)
+            descending: Boolean(descending),
+            offset: safeOffset,
+            limit: safeLimit
         }
         const clean = String(pathStr || "").trim()
         if (clean.length > 0) {
             cmd.path = clean
         }
+        const cleanFilter = String(filterQuery || "").trim()
+        if (cleanFilter.length > 0) {
+            cmd.filter_query = cleanFilter
+        }
         store.emitCommand(cmd)
+    }
+
+    function requestFilesClipboardSet(pathsList, cut) {
+        if (!store.isConnected() || !Array.isArray(pathsList) || pathsList.length === 0) {
+            return
+        }
+        store.emitCommand({
+            type: "files_clipboard_set",
+            paths: pathsList.map(function(p) { return String(p) }),
+            cut: Boolean(cut)
+        })
+    }
+
+    function requestFilesClipboardPaste(destDir) {
+        const clean = String(destDir || "").trim()
+        if (clean.length > 0 && store.isConnected()) {
+            store.emitCommand({ type: "files_clipboard_paste", dest_dir: clean })
+        }
+    }
+
+    function requestFilesDuplicate(pathsList) {
+        if (!store.isConnected() || !Array.isArray(pathsList) || pathsList.length === 0) {
+            return
+        }
+        store.emitCommand({
+            type: "files_duplicate",
+            paths: pathsList.map(function(p) { return String(p) })
+        })
+    }
+
+    function requestFilesDeletePermanent(pathsList) {
+        if (!store.isConnected() || !Array.isArray(pathsList) || pathsList.length === 0) {
+            return
+        }
+        store.emitCommand({
+            type: "files_delete_permanent",
+            paths: pathsList.map(function(p) { return String(p) })
+        })
+    }
+
+    function requestFilesCopyPath(pathStr, asUri) {
+        const clean = String(pathStr || "").trim()
+        if (clean.length > 0 && store.isConnected()) {
+            store.emitCommand({
+                type: "files_copy_path_to_clipboard",
+                path: clean,
+                as_uri: Boolean(asUri)
+            })
+        }
+    }
+
+    function requestFilesOpenWithList(pathStr) {
+        const clean = String(pathStr || "").trim()
+        if (clean.length > 0 && store.isConnected()) {
+            store.filesOpenWithPath = clean
+            store.filesOpenWithMime = ""
+            store.filesOpenWithApps = []
+            store.emitCommand({ type: "files_open_with_list", path: clean })
+        }
+    }
+
+    function requestFilesOpenWithApp(pathStr, desktopId) {
+        const cleanPath = String(pathStr || "").trim()
+        const cleanId = String(desktopId || "").trim()
+        if (cleanPath.length > 0 && cleanId.length > 0 && store.isConnected()) {
+            store.emitCommand({
+                type: "files_open_with_app",
+                path: cleanPath,
+                desktop_id: cleanId
+            })
+        }
+    }
+
+    function clearFilesOpenWith() {
+        store.filesOpenWithPath = ""
+        store.filesOpenWithMime = ""
+        store.filesOpenWithApps = []
     }
 
     function requestSetFilesWatch(pathStr) {
@@ -668,7 +761,37 @@ QtObject {
             return { handled: true, mutations: StateDiff.setBool(store, "filesVisible", visible) }
         }
         if (payload.type === "files_directory_updated" && payload.snapshot) {
-            return { handled: true, mutations: StateDiff.setDeep(store, "filesSnapshot", payload.snapshot) }
+            const incoming = payload.snapshot
+            if (store.filesAppendNextPage
+                && store.filesSnapshot
+                && store.filesSnapshot.current_path === incoming.current_path
+                && Number(incoming.offset || 0) > 0
+                && Array.isArray(store.filesSnapshot.entries)
+                && Array.isArray(incoming.entries)) {
+                store.filesAppendNextPage = false
+                const merged = Object.assign({}, incoming, {
+                    entries: store.filesSnapshot.entries.concat(incoming.entries)
+                })
+                return { handled: true, mutations: StateDiff.setDeep(store, "filesSnapshot", merged) }
+            }
+            store.filesAppendNextPage = false
+            return { handled: true, mutations: StateDiff.setDeep(store, "filesSnapshot", incoming) }
+        }
+        if (payload.type === "files_clipboard_changed" && payload.state) {
+            let changed = StateDiff.setString(store, "filesClipboardMode", payload.state.mode, "copy")
+            const cpaths = Array.isArray(payload.state.paths) ? payload.state.paths : []
+            changed += StateDiff.setDeep(store, "filesClipboardPaths", cpaths)
+            return { handled: true, mutations: changed }
+        }
+        if (payload.type === "files_open_with_apps_ready") {
+            let changed = StateDiff.setString(store, "filesOpenWithPath", payload.path, "")
+            changed += StateDiff.setString(store, "filesOpenWithMime", payload.mime_type, "")
+            const apps = Array.isArray(payload.apps) ? payload.apps : []
+            changed += StateDiff.setDeep(store, "filesOpenWithApps", apps)
+            return { handled: true, mutations: changed }
+        }
+        if (payload.type === "files_action_report_ready" && payload.report) {
+            return { handled: true, mutations: StateDiff.setDeep(store, "filesActionReport", payload.report) }
         }
         if (payload.type === "files_trash_updated") {
             const items = Array.isArray(payload.entries) ? payload.entries : []

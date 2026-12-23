@@ -20,11 +20,14 @@ pub const FILES_THUMB_CACHE_QUOTA_BYTES: u64 = 128 * 1024 * 1024;
 pub const FILES_THUMB_MAX_SIDE: u32 = 160;
 pub const SAFE_FILES_IPC_BYTES: usize = MAX_IPC_FRAME_BYTES - 4096;
 
-#[derive(Debug, Clone, Copy, Default)]
+#[derive(Debug, Clone, Default)]
 pub struct ListDirOptions {
     pub show_hidden: bool,
     pub sort_by: FileSortField,
     pub descending: bool,
+    pub filter_query: Option<String>,
+    pub offset: usize,
+    pub limit: usize,
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -263,7 +266,7 @@ fn permissions_octal_from_meta(meta: &fs::Metadata) -> String {
 
 pub fn list_directory(
     dir: &Path,
-    options: ListDirOptions,
+    options: &ListDirOptions,
     trash_count: u32,
     mut thumb_lookup: impl FnMut(&Path, &str) -> Option<String>,
 ) -> Result<FileDirectorySnapshot, FilesError> {
@@ -296,11 +299,6 @@ pub fn list_directory(
         } else {
             String::new()
         };
-        let thumbnail_path = if kind == FileEntryKind::File && is_image_extension(&ext) {
-            thumb_lookup(&path, &ext)
-        } else {
-            None
-        };
         entries.push(FileEntry {
             name,
             path: path.display().to_string(),
@@ -314,14 +312,22 @@ pub fn list_directory(
             permissions_octal: permissions_octal_from_meta(&meta),
             is_hidden,
             ext,
-            thumbnail_path,
+            thumbnail_path: None,
         });
     }
 
     sort_file_entries(&mut entries, options);
-    let total_entries = u32::try_from(entries.len()).unwrap_or(u32::MAX);
-    let mut truncated = entries.len() > MAX_FILES_DIR_ENTRIES;
-    entries.truncate(MAX_FILES_DIR_ENTRIES);
+    let (mut page, total_entries, mut has_more) = crate::files_ops::apply_filter_and_paginate(
+        entries,
+        options.filter_query.as_deref(),
+        options.offset,
+        options.limit,
+    );
+    for entry in &mut page {
+        if entry.kind == FileEntryKind::File && is_image_extension(&entry.ext) {
+            entry.thumbnail_path = thumb_lookup(Path::new(&entry.path), &entry.ext);
+        }
+    }
 
     let parent_path = dir
         .parent()
@@ -331,20 +337,25 @@ pub fn list_directory(
     let mut snapshot = FileDirectorySnapshot {
         current_path: dir.display().to_string(),
         parent_path,
-        entries,
+        entries: page,
         total_entries,
-        truncated,
+        offset: u32::try_from(options.offset).unwrap_or(u32::MAX),
+        has_more,
+        truncated: false,
         trash_count,
         error: None,
     };
+    let mut truncated = false;
     if truncate_files_snapshot_for_ipc(&mut snapshot) {
         truncated = true;
+        has_more = true;
     }
     snapshot.truncated = truncated;
+    snapshot.has_more = has_more;
     Ok(snapshot)
 }
 
-fn sort_file_entries(entries: &mut [FileEntry], options: ListDirOptions) {
+fn sort_file_entries(entries: &mut [FileEntry], options: &ListDirOptions) {
     entries.sort_by(|a, b| {
         let a_dir = a.kind == FileEntryKind::Directory;
         let b_dir = b.kind == FileEntryKind::Directory;
@@ -826,10 +837,11 @@ mod tests {
 
         let snap = list_directory(
             dir.path(),
-            ListDirOptions {
+            &ListDirOptions {
                 show_hidden: false,
                 sort_by: FileSortField::Name,
                 descending: false,
+                ..ListDirOptions::default()
             },
             0,
             |_, _| None,
@@ -839,10 +851,11 @@ mod tests {
 
         let with_hidden = list_directory(
             dir.path(),
-            ListDirOptions {
+            &ListDirOptions {
                 show_hidden: true,
                 sort_by: FileSortField::Size,
                 descending: true,
+                ..ListDirOptions::default()
             },
             0,
             |_, _| None,

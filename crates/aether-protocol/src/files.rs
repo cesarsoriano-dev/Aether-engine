@@ -35,6 +35,66 @@ pub struct FileEntry {
     pub thumbnail_path: Option<String>,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum FileClipboardMode {
+    #[default]
+    Copy,
+    Cut,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct FileClipboardState {
+    #[serde(default)]
+    pub mode: FileClipboardMode,
+    #[serde(default)]
+    pub paths: Vec<String>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum FileActionKind {
+    Paste,
+    Duplicate,
+    DeletePermanent,
+    CopyPath,
+    CreateDir,
+    Rename,
+    Trash,
+    Restore,
+    DeleteTrash,
+    EmptyTrash,
+    Open,
+    OpenWith,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct FileActionReport {
+    pub action: FileActionKind,
+    pub ok: bool,
+    #[serde(default)]
+    pub created_paths: Vec<String>,
+    #[serde(default)]
+    pub moved_paths: Vec<String>,
+    #[serde(default)]
+    pub skipped_paths: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub error: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct OpenWithAppEntry {
+    pub desktop_id: String,
+    pub name: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub icon: Option<String>,
+    #[serde(default)]
+    pub is_default: bool,
+}
+
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct FileDirectorySnapshot {
@@ -44,6 +104,10 @@ pub struct FileDirectorySnapshot {
     #[serde(default)]
     pub entries: Vec<FileEntry>,
     pub total_entries: u32,
+    #[serde(default)]
+    pub offset: u32,
+    #[serde(default)]
+    pub has_more: bool,
     #[serde(default)]
     pub truncated: bool,
     #[serde(default)]

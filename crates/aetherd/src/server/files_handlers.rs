@@ -40,6 +40,15 @@ async fn emit_action_result(ctx: &ServerContext, res: Result<(), FilesError>) {
         .broadcast_ephemeral(IpcEventPayload::FilesActionResult { ok, error });
 }
 
+pub(super) async fn refresh_current_dir(ctx: &ServerContext, target: PathBuf) {
+    let options = ctx
+        .files_last_view
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .clone();
+    broadcast_directory_snapshot(ctx, target, options).await;
+}
+
 async fn broadcast_directory_snapshot(
     ctx: &ServerContext,
     target: PathBuf,
@@ -50,7 +59,7 @@ async fn broadcast_directory_snapshot(
     let fallback_path = target.display().to_string();
     let snapshot = tokio::task::spawn_blocking(move || {
         let trash_count = trash_root.as_deref().map_or(0, count_trash_entries);
-        match list_directory(&target, options, trash_count, |entry_path, _ext| {
+        match list_directory(&target, &options, trash_count, |entry_path, _ext| {
             get_or_create_file_thumbnail(&xdg, entry_path)
         }) {
             Ok(snap) => snap,
@@ -59,6 +68,8 @@ async fn broadcast_directory_snapshot(
                 parent_path: target.parent().map(|p| p.display().to_string()),
                 entries: Vec::new(),
                 total_entries: 0,
+                offset: 0,
+                has_more: false,
                 truncated: false,
                 trash_count,
                 error: Some(err.to_string()),
@@ -103,14 +114,21 @@ pub(super) async fn handle_toggle_files(ctx: &ServerContext) -> Option<IpcEvent>
     None
 }
 
+pub(super) struct ListFilesDirParams {
+    pub path: Option<String>,
+    pub show_hidden: bool,
+    pub sort_by: FileSortField,
+    pub descending: bool,
+    pub filter_query: Option<String>,
+    pub offset: usize,
+    pub limit: usize,
+}
+
 pub(super) async fn handle_list_files_dir(
     ctx: &ServerContext,
-    path: Option<String>,
-    show_hidden: bool,
-    sort_by: FileSortField,
-    descending: bool,
+    params: ListFilesDirParams,
 ) -> Option<IpcEvent> {
-    let resolved = match path.as_deref() {
+    let resolved = match params.path.as_deref() {
         Some(raw) if !raw.is_empty() => match validate_fs_path(raw) {
             Ok(p) => p,
             Err(err) => {
@@ -121,16 +139,19 @@ pub(super) async fn handle_list_files_dir(
         _ => current_default_dir(),
     };
     let options = ListDirOptions {
-        show_hidden,
-        sort_by,
-        descending,
+        show_hidden: params.show_hidden,
+        sort_by: params.sort_by,
+        descending: params.descending,
+        filter_query: params.filter_query,
+        offset: params.offset,
+        limit: params.limit,
     };
     {
         let mut guard = ctx
             .files_last_view
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
-        *guard = options;
+        *guard = options.clone();
     }
     let task_ctx = ctx.clone();
     tokio::spawn(async move {
@@ -190,11 +211,7 @@ pub(super) async fn handle_set_files_watch(
                 }
                 () = &mut debounce, if dirty => {
                     dirty = false;
-                    let options = *task_ctx
-                        .files_last_view
-                        .lock()
-                        .unwrap_or_else(std::sync::PoisonError::into_inner);
-                    broadcast_directory_snapshot(&task_ctx, target.clone(), options).await;
+                    refresh_current_dir(&task_ctx, target.clone()).await;
                 }
             }
         }
@@ -215,11 +232,7 @@ pub(super) async fn handle_create_files_dir(
         match res {
             Ok(dir) => {
                 emit_action_result(&task_ctx, Ok(())).await;
-                let opts = *task_ctx
-                    .files_last_view
-                    .lock()
-                    .unwrap_or_else(std::sync::PoisonError::into_inner);
-                broadcast_directory_snapshot(&task_ctx, dir, opts).await;
+                refresh_current_dir(&task_ctx, dir).await;
             }
             Err(err) => emit_action_result(&task_ctx, Err(err)).await,
         }
@@ -242,11 +255,7 @@ pub(super) async fn handle_rename_file_entry(
             Ok(parent) => {
                 emit_action_result(&task_ctx, Ok(())).await;
                 if let Some(dir) = parent {
-                    let opts = *task_ctx
-                        .files_last_view
-                        .lock()
-                        .unwrap_or_else(std::sync::PoisonError::into_inner);
-                    broadcast_directory_snapshot(&task_ctx, dir, opts).await;
+                    refresh_current_dir(&task_ctx, dir).await;
                 }
             }
             Err(err) => emit_action_result(&task_ctx, Err(err)).await,
@@ -271,11 +280,7 @@ pub(super) async fn handle_trash_file_entry(ctx: &ServerContext, path: String) -
             Ok(parent) => {
                 emit_action_result(&task_ctx, Ok(())).await;
                 if let Some(dir) = parent {
-                    let opts = *task_ctx
-                        .files_last_view
-                        .lock()
-                        .unwrap_or_else(std::sync::PoisonError::into_inner);
-                    broadcast_directory_snapshot(&task_ctx, dir, opts).await;
+                    refresh_current_dir(&task_ctx, dir).await;
                 }
                 broadcast_trash_list(&task_ctx).await;
             }

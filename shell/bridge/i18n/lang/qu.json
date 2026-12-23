@@ -641,6 +641,25 @@
     "files_quicklook": "Utqay qhaway",
     "files_open": "Kichay",
     "files_binary_preview": "Mana qhaway kanchu",
-    "files_truncated": "IPC sayayman kuchusqa"
+    "files_truncated": "IPC sayayman kuchusqa",
+    "files_filter_ph": "Wayaqata suysuy…",
+    "files_open_with": "Kaywan kichay…",
+    "files_open_with_empty": "Mana app tinkisqa",
+    "files_cut": "Kuchuy",
+    "files_copy": "Mirachiy",
+    "files_paste": "K'askachiy",
+    "files_duplicate": "Iskaychay",
+    "files_rename": "Sutichay",
+    "files_copy_path": "Ñanta mirachiy",
+    "files_copy_uri": "URI mirachiy",
+    "files_move_trash": "Q'opaman apay",
+    "files_delete_perm": "Wiñaypaq pichay",
+    "files_refresh": "Musuqyachiy",
+    "files_confirm_delete_title": "Wiñaypaq pichankichu?",
+    "files_confirm_delete_body": "Kaykunataqa mana kutichiy atinachu pichakunqa",
+    "files_cancel": "Amachay",
+    "files_items_label": "kaqkuna",
+    "files_selected_label": "akllasqa",
+    "files_load_more": "Astawan qhaway"
   }
 }

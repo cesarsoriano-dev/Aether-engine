@@ -21,8 +21,9 @@ pub use bar_surface::{
 
 pub use error::ProtocolError;
 pub use files::{
-    FileDirectorySnapshot, FileEntry, FileEntryKind, FileSortField, QuickLookKind,
-    QuickLookPayload, TrashEntry,
+    FileActionKind, FileActionReport, FileClipboardMode, FileClipboardState, FileDirectorySnapshot,
+    FileEntry, FileEntryKind, FileSortField, OpenWithAppEntry, QuickLookKind, QuickLookPayload,
+    TrashEntry,
 };
 pub use ipc::{
     ActiveState, BuildStatus, ClipboardPinItem, DevHudContainerRuntime, DevHudGitStatus,

@@ -641,6 +641,25 @@
     "files_quicklook": "Aperçu",
     "files_open": "Ouvrir",
     "files_binary_preview": "Aucun aperçu disponible",
-    "files_truncated": "Liste limitée au budget IPC"
+    "files_truncated": "Liste limitée au budget IPC",
+    "files_filter_ph": "Filtrer le dossier…",
+    "files_open_with": "Ouvrir avec…",
+    "files_open_with_empty": "Aucune app associée",
+    "files_cut": "Couper",
+    "files_copy": "Copier",
+    "files_paste": "Coller",
+    "files_duplicate": "Dupliquer",
+    "files_rename": "Renommer",
+    "files_copy_path": "Copier le chemin",
+    "files_copy_uri": "Copier l'URI",
+    "files_move_trash": "Mettre à la corbeille",
+    "files_delete_perm": "Supprimer définitivement",
+    "files_refresh": "Actualiser",
+    "files_confirm_delete_title": "Supprimer définitivement ?",
+    "files_confirm_delete_body": "Ces éléments seront effacés définitivement",
+    "files_cancel": "Annuler",
+    "files_items_label": "éléments",
+    "files_selected_label": "sélectionnés",
+    "files_load_more": "Charger plus"
   }
 }

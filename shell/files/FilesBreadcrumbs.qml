@@ -1,0 +1,180 @@
+pragma ComponentBehavior: Bound
+
+import QtQuick
+import QtQuick.Controls as Controls
+import QtQuick.Layouts
+import "../bridge"
+import "../components"
+
+Rectangle {
+    id: crumbsRoot
+
+    property string currentPath: ""
+    property bool editMode: false
+    property bool readOnlyMode: false
+    property string readOnlyLabel: ""
+    property int rowRadius: AetherBridge.isPixelArtTheme ? 3 : 8
+
+    signal navigateRequested(string targetPath)
+    signal editCancelled()
+
+    readonly property var segments: {
+        const raw = String(crumbsRoot.currentPath || "")
+        if (raw.length === 0 || raw === "/") {
+            return [{ label: "/", path: "/" }]
+        }
+        const parts = raw.split("/").filter(function(p) { return p.length > 0 })
+        const list = [{ label: "/", path: "/" }]
+        let acc = ""
+        for (let i = 0; i < parts.length; i++) {
+            acc += "/" + parts[i]
+            list.push({ label: parts[i], path: acc })
+        }
+        return list
+    }
+
+    function beginEdit() {
+        if (crumbsRoot.readOnlyMode) {
+            return
+        }
+        crumbsRoot.editMode = true
+        pathField.text = crumbsRoot.currentPath
+        pathField.forceActiveFocus()
+        pathField.selectAll()
+    }
+
+    function endEdit() {
+        crumbsRoot.editMode = false
+        crumbsRoot.editCancelled()
+    }
+
+    implicitHeight: 30
+    radius: crumbsRoot.rowRadius
+    color: AetherBridge.surfaceContainer
+    border.width: Math.max(1, AetherBridge.geometryBorderSize > 0 ? 1 : 1)
+    border.color: crumbsRoot.editMode && pathField.activeFocus ? AetherBridge.primary : AetherBridge.outline
+    clip: true
+
+    RowLayout {
+        visible: !crumbsRoot.editMode && !crumbsRoot.readOnlyMode
+        anchors.fill: parent
+        anchors.leftMargin: 6
+        anchors.rightMargin: 4
+        spacing: 2
+
+        Flickable {
+            id: segFlick
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            contentWidth: segRow.implicitWidth
+            contentHeight: height
+            clip: true
+            flickableDirection: Flickable.HorizontalFlick
+            boundsBehavior: Flickable.StopAtBounds
+            onContentWidthChanged: {
+                if (contentWidth > width) {
+                    contentX = contentWidth - width
+                }
+            }
+
+            Row {
+                id: segRow
+                height: segFlick.height
+                spacing: 2
+
+                Repeater {
+                    model: crumbsRoot.segments
+
+                    Row {
+                        id: segItem
+                        required property var modelData
+                        required property int index
+                        height: segRow.height
+                        spacing: 2
+
+                        Text {
+                            visible: segItem.index > 1
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: "›"
+                            color: AetherBridge.onSurfaceMuted
+                            font.pixelSize: 12
+                        }
+
+                        Rectangle {
+                            anchors.verticalCenter: parent.verticalCenter
+                            implicitWidth: segLabel.implicitWidth + 12
+                            implicitHeight: 22
+                            radius: AetherBridge.isPixelArtTheme ? 2 : 6
+                            color: segMouse.containsMouse
+                                ? Qt.rgba(AetherBridge.onSurface.r, AetherBridge.onSurface.g, AetherBridge.onSurface.b, 0.12)
+                                : (segItem.index === crumbsRoot.segments.length - 1
+                                    ? Qt.rgba(AetherBridge.onSurface.r, AetherBridge.onSurface.g, AetherBridge.onSurface.b, 0.08)
+                                    : Qt.rgba(0, 0, 0, 0))
+
+                            Text {
+                                id: segLabel
+                                anchors.centerIn: parent
+                                text: String(segItem.modelData.label)
+                                color: segItem.index === crumbsRoot.segments.length - 1
+                                    ? AetherBridge.onSurface
+                                    : AetherBridge.onSurfaceMuted
+                                font.pixelSize: 11
+                                font.bold: segItem.index === crumbsRoot.segments.length - 1
+                            }
+
+                            MouseArea {
+                                id: segMouse
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                onClicked: crumbsRoot.navigateRequested(String(segItem.modelData.path))
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        AetherButton {
+            implicitWidth: 26
+            implicitHeight: 24
+            horizontalPadding: 4
+            fontSize: 10
+            variant: "ghost"
+            icon: "\uf304"
+            onClicked: crumbsRoot.beginEdit()
+        }
+    }
+
+    Text {
+        visible: crumbsRoot.readOnlyMode
+        anchors.fill: parent
+        anchors.leftMargin: 10
+        anchors.rightMargin: 10
+        verticalAlignment: Text.AlignVCenter
+        text: crumbsRoot.readOnlyLabel
+        color: AetherBridge.onSurface
+        font.pixelSize: 11
+        font.bold: true
+    }
+
+    Controls.TextField {
+        id: pathField
+        visible: crumbsRoot.editMode && !crumbsRoot.readOnlyMode
+        anchors.fill: parent
+        anchors.leftMargin: 8
+        anchors.rightMargin: 8
+        color: AetherBridge.onSurface
+        font.pixelSize: 11
+        background: null
+        Keys.onEscapePressed: crumbsRoot.endEdit()
+        onAccepted: {
+            const clean = text.trim()
+            crumbsRoot.editMode = false
+            if (clean.length > 0) {
+                crumbsRoot.navigateRequested(clean)
+            } else {
+                crumbsRoot.editCancelled()
+            }
+        }
+    }
+}

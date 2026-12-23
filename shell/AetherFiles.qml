@@ -7,6 +7,7 @@ import Quickshell
 import Quickshell.Wayland
 import "bridge"
 import "components"
+import "files"
 
 PanelWindow {
     id: filesWindow
@@ -15,25 +16,58 @@ PanelWindow {
 
     property bool showTrash: false
     property bool showHidden: false
+    property bool gridView: false
+    property bool filterOpen: false
+    property string filterQuery: ""
     property string sortBy: "name"
     property bool descending: false
-    property int selectedIndex: 0
+    property int pageLimit: 120
+    property var selectedPaths: []
+    property int anchorIndex: -1
+    property int cursorIndex: 0
     property bool newFolderOpen: false
     property string renamingPath: ""
+    property var pendingDeletePaths: []
     property string statusBanner: ""
+    property bool statusIsError: false
     property string homePath: Quickshell.env("HOME") || ""
+    property var navHistory: []
+    property int navHistoryIndex: -1
 
     readonly property var snapshot: AetherBridge.filesSnapshot
     readonly property string currentPath: snapshot && snapshot.current_path ? String(snapshot.current_path) : homePath
     readonly property string parentPath: snapshot && snapshot.parent_path ? String(snapshot.parent_path) : ""
     readonly property var entries: snapshot && Array.isArray(snapshot.entries) ? snapshot.entries : []
+    readonly property int totalEntries: snapshot ? Number(snapshot.total_entries || entries.length) : 0
+    readonly property bool hasMore: snapshot ? Boolean(snapshot.has_more) : false
     readonly property int trashCount: snapshot ? Number(snapshot.trash_count || 0) : 0
     readonly property var trashEntries: Array.isArray(AetherBridge.filesTrashEntries) ? AetherBridge.filesTrashEntries : []
     readonly property var quickLook: AetherBridge.filesQuickLook
+    readonly property var cutPaths: AetherBridge.filesClipboardMode === "cut" && Array.isArray(AetherBridge.filesClipboardPaths)
+        ? AetherBridge.filesClipboardPaths
+        : []
     readonly property int cardRadius: AetherBridge.isPixelArtTheme
         ? 4
-        : Math.max(12, AetherBridge.geometryRounding)
+        : Math.max(10, AetherBridge.effectiveRounding)
     readonly property int rowRadius: AetherBridge.isPixelArtTheme ? 3 : 8
+    readonly property real primaryLum: 0.2126 * AetherBridge.primary.r + 0.7152 * AetherBridge.primary.g + 0.0722 * AetherBridge.primary.b
+    readonly property real surfaceLum: 0.2126 * AetherBridge.surfaceColor.r + 0.7152 * AetherBridge.surfaceColor.g + 0.0722 * AetherBridge.surfaceColor.b
+    readonly property color safeAccent: Math.abs(filesWindow.primaryLum - filesWindow.surfaceLum) < 0.24
+        ? AetherBridge.onSurface
+        : AetherBridge.accentLabel
+    readonly property color safeAccentSubtle: Qt.rgba(filesWindow.safeAccent.r, filesWindow.safeAccent.g, filesWindow.safeAccent.b, 0.14)
+    readonly property color safeOutline: Qt.rgba(filesWindow.safeAccent.r, filesWindow.safeAccent.g, filesWindow.safeAccent.b, 0.24)
+    readonly property bool anyInputFocused: breadcrumbs.editMode || filterInput.activeFocus || newFolderInput.activeFocus || renameInput.activeFocus
+    readonly property int selectedTotalBytes: {
+        let sum = 0
+        for (let i = 0; i < filesWindow.entries.length; i++) {
+            const item = filesWindow.entries[i]
+            if (item && filesWindow.isPathSelected(String(item.path))) {
+                sum += Number(item.size_bytes || 0)
+            }
+        }
+        return sum
+    }
 
     function formatSize(bytes) {
         const val = Math.max(0, Number(bytes || 0))
@@ -84,22 +118,159 @@ PanelWindow {
         return "\uf15b"
     }
 
-    function navigate(pathStr) {
+    function isPathSelected(pathStr) {
+        return filesWindow.selectedPaths.indexOf(String(pathStr || "")) !== -1
+    }
+
+    function isPathCut(pathStr) {
+        return filesWindow.cutPaths.indexOf(String(pathStr || "")) !== -1
+    }
+
+    function primarySelectedEntry() {
+        if (filesWindow.selectedPaths.length > 0) {
+            const first = filesWindow.selectedPaths[0]
+            for (let i = 0; i < filesWindow.entries.length; i++) {
+                if (filesWindow.entries[i] && String(filesWindow.entries[i].path) === first) {
+                    return filesWindow.entries[i]
+                }
+            }
+        }
+        if (filesWindow.cursorIndex >= 0 && filesWindow.cursorIndex < filesWindow.entries.length) {
+            return filesWindow.entries[filesWindow.cursorIndex]
+        }
+        return null
+    }
+
+    function activeSelectionPaths() {
+        if (filesWindow.selectedPaths.length > 0) {
+            return filesWindow.selectedPaths.slice()
+        }
+        const cur = filesWindow.primarySelectedEntry()
+        return cur && cur.path ? [String(cur.path)] : []
+    }
+
+    function handleItemClick(idx, entry, modifiers) {
+        if (!entry || !entry.path) {
+            return
+        }
+        const pathStr = String(entry.path)
+        const ctrl = Boolean(modifiers & Qt.ControlModifier)
+        const shift = Boolean(modifiers & Qt.ShiftModifier)
+        filesWindow.cursorIndex = idx
+        if (shift && filesWindow.anchorIndex >= 0 && filesWindow.entries.length > 0) {
+            const start = Math.min(filesWindow.anchorIndex, idx)
+            const end = Math.max(filesWindow.anchorIndex, idx)
+            const range = []
+            for (let i = start; i <= end; i++) {
+                if (filesWindow.entries[i] && filesWindow.entries[i].path) {
+                    range.push(String(filesWindow.entries[i].path))
+                }
+            }
+            filesWindow.selectedPaths = range
+        } else if (ctrl) {
+            const copy = filesWindow.selectedPaths.slice()
+            const pos = copy.indexOf(pathStr)
+            if (pos === -1) {
+                copy.push(pathStr)
+            } else {
+                copy.splice(pos, 1)
+            }
+            filesWindow.selectedPaths = copy
+            filesWindow.anchorIndex = idx
+        } else {
+            filesWindow.selectedPaths = [pathStr]
+            filesWindow.anchorIndex = idx
+        }
+        filesShell.forceActiveFocus()
+    }
+
+    function selectAllEntries() {
+        const all = []
+        for (let i = 0; i < filesWindow.entries.length; i++) {
+            if (filesWindow.entries[i] && filesWindow.entries[i].path) {
+                all.push(String(filesWindow.entries[i].path))
+            }
+        }
+        filesWindow.selectedPaths = all
+    }
+
+    function clearSelection() {
+        filesWindow.selectedPaths = []
+        filesWindow.anchorIndex = -1
+    }
+
+    function requestReload(offsetVal) {
+        if (filesWindow.showTrash) {
+            AetherBridge.requestListTrash()
+            return
+        }
+        AetherBridge.requestListFilesDir(
+            filesWindow.currentPath,
+            filesWindow.showHidden,
+            filesWindow.sortBy,
+            filesWindow.descending,
+            filesWindow.filterQuery,
+            offsetVal || 0,
+            filesWindow.pageLimit
+        )
+    }
+
+    function pushHistory(targetPath) {
+        const clean = String(targetPath || "").trim()
+        if (clean.length === 0) {
+            return
+        }
+        if (filesWindow.navHistoryIndex >= 0 && filesWindow.navHistory[filesWindow.navHistoryIndex] === clean) {
+            return
+        }
+        const trimmed = filesWindow.navHistory.slice(0, filesWindow.navHistoryIndex + 1)
+        trimmed.push(clean)
+        filesWindow.navHistory = trimmed
+        filesWindow.navHistoryIndex = trimmed.length - 1
+    }
+
+    function navigate(pathStr, recordHistory) {
+        const clean = String(pathStr || "").trim()
+        if (recordHistory !== false && clean.length > 0) {
+            filesWindow.pushHistory(clean)
+        }
         filesWindow.showTrash = false
         filesWindow.newFolderOpen = false
         filesWindow.renamingPath = ""
-        filesWindow.selectedIndex = 0
+        filesWindow.filterQuery = ""
+        filesWindow.filterOpen = false
+        filterInput.text = ""
+        filesWindow.cursorIndex = 0
+        filesWindow.clearSelection()
         filesWindow.statusBanner = ""
+        filesWindow.statusIsError = false
+        breadcrumbs.editMode = false
         AetherBridge.clearFilesQuickLook()
-        AetherBridge.requestListFilesDir(pathStr, filesWindow.showHidden, filesWindow.sortBy, filesWindow.descending)
-        AetherBridge.requestSetFilesWatch(pathStr)
+        AetherBridge.requestListFilesDir(clean, filesWindow.showHidden, filesWindow.sortBy, filesWindow.descending, "", 0, filesWindow.pageLimit)
+        AetherBridge.requestSetFilesWatch(clean)
+    }
+
+    function goBack() {
+        if (filesWindow.navHistoryIndex > 0) {
+            filesWindow.navHistoryIndex -= 1
+            filesWindow.navigate(filesWindow.navHistory[filesWindow.navHistoryIndex], false)
+        }
+    }
+
+    function goForward() {
+        if (filesWindow.navHistoryIndex + 1 < filesWindow.navHistory.length) {
+            filesWindow.navHistoryIndex += 1
+            filesWindow.navigate(filesWindow.navHistory[filesWindow.navHistoryIndex], false)
+        }
     }
 
     function openTrashView() {
         filesWindow.showTrash = true
         filesWindow.newFolderOpen = false
         filesWindow.renamingPath = ""
-        filesWindow.selectedIndex = 0
+        filesWindow.filterOpen = false
+        filesWindow.clearSelection()
+        filesWindow.cursorIndex = 0
         filesWindow.statusBanner = ""
         AetherBridge.clearFilesQuickLook()
         AetherBridge.requestSetFilesWatch("")
@@ -114,16 +285,7 @@ PanelWindow {
         } else {
             filesWindow.sortBy = "name"
         }
-        if (!filesWindow.showTrash) {
-            AetherBridge.requestListFilesDir(filesWindow.currentPath, filesWindow.showHidden, filesWindow.sortBy, filesWindow.descending)
-        }
-    }
-
-    function toggleSortOrder() {
-        filesWindow.descending = !filesWindow.descending
-        if (!filesWindow.showTrash) {
-            AetherBridge.requestListFilesDir(filesWindow.currentPath, filesWindow.showHidden, filesWindow.sortBy, filesWindow.descending)
-        }
+        filesWindow.requestReload(0)
     }
 
     function triggerQuickLookSelected() {
@@ -134,11 +296,9 @@ PanelWindow {
             AetherBridge.clearFilesQuickLook()
             return
         }
-        if (filesWindow.selectedIndex >= 0 && filesWindow.selectedIndex < filesWindow.entries.length) {
-            const item = filesWindow.entries[filesWindow.selectedIndex]
-            if (item && item.path) {
-                AetherBridge.requestQuickLook(String(item.path))
-            }
+        const entry = filesWindow.primarySelectedEntry()
+        if (entry && entry.path) {
+            AetherBridge.requestQuickLook(String(entry.path))
         }
     }
 
@@ -147,23 +307,86 @@ PanelWindow {
             return
         }
         if (entry.kind === "directory") {
-            filesWindow.navigate(String(entry.path))
+            filesWindow.navigate(String(entry.path), true)
         } else {
             AetherBridge.requestOpenFileEntry(String(entry.path))
         }
     }
 
+    function beginRenameSelected() {
+        const entry = filesWindow.primarySelectedEntry()
+        if (entry && entry.path) {
+            filesWindow.renamingPath = String(entry.path)
+            renameInput.text = String(entry.name || "")
+            renameInput.forceActiveFocus()
+            renameInput.selectAll()
+        }
+    }
+
+    function requestTrashSelected() {
+        const paths = filesWindow.activeSelectionPaths()
+        for (let i = 0; i < paths.length; i++) {
+            AetherBridge.requestTrashFileEntry(paths[i])
+        }
+        filesWindow.clearSelection()
+    }
+
+    function requestPermanentDeletePrompt() {
+        const paths = filesWindow.activeSelectionPaths()
+        if (paths.length > 0) {
+            filesWindow.pendingDeletePaths = paths
+        }
+    }
+
+    function handleContextMenu(px, py, idx, entry) {
+        if (entry && entry.path) {
+            if (!filesWindow.isPathSelected(String(entry.path))) {
+                filesWindow.selectedPaths = [String(entry.path)]
+                filesWindow.cursorIndex = idx
+                filesWindow.anchorIndex = idx
+            }
+            const count = filesWindow.selectedPaths.length
+            contextMenu.showAt(px, py, true, count === 1)
+        } else {
+            contextMenu.showAt(px, py, false, false)
+        }
+    }
+
     function handleEscape() {
+        if (confirmDelete.visible) {
+            filesWindow.pendingDeletePaths = []
+            filesShell.forceActiveFocus()
+            return
+        }
+        if (contextMenu.open) {
+            contextMenu.hideMenu()
+            return
+        }
         if (filesWindow.quickLook) {
             AetherBridge.clearFilesQuickLook()
             return
         }
+        if (breadcrumbs.editMode) {
+            breadcrumbs.endEdit()
+            filesShell.forceActiveFocus()
+            return
+        }
+        if (filesWindow.filterOpen) {
+            filesWindow.filterOpen = false
+            filesWindow.filterQuery = ""
+            filterInput.text = ""
+            filesWindow.requestReload(0)
+            filesShell.forceActiveFocus()
+            return
+        }
         if (filesWindow.newFolderOpen) {
             filesWindow.newFolderOpen = false
+            filesShell.forceActiveFocus()
             return
         }
         if (filesWindow.renamingPath.length > 0) {
             filesWindow.renamingPath = ""
+            filesShell.forceActiveFocus()
             return
         }
         filesWindow.closeRequested()
@@ -173,13 +396,14 @@ PanelWindow {
         target: AetherBridge
         function onFilesActionRevisionChanged() {
             filesWindow.statusBanner = AetherBridge.filesActionError
+            filesWindow.statusIsError = AetherBridge.filesActionError.length > 0
         }
         function onFilesSnapshotChanged() {
             if (filesWindow.homePath.length === 0 && filesWindow.snapshot && filesWindow.snapshot.current_path) {
                 filesWindow.homePath = String(filesWindow.snapshot.current_path)
             }
-            if (!pathInput.activeFocus && filesWindow.currentPath.length > 0) {
-                pathInput.text = filesWindow.currentPath
+            if (filesWindow.navHistory.length === 0 && filesWindow.currentPath.length > 0) {
+                filesWindow.pushHistory(filesWindow.currentPath)
             }
         }
     }
@@ -199,22 +423,29 @@ PanelWindow {
 
     Component.onCompleted: {
         AetherBridge.clearFilesQuickLook()
-        AetherBridge.requestListFilesDir(filesWindow.homePath, filesWindow.showHidden, filesWindow.sortBy, filesWindow.descending)
         if (filesWindow.homePath.length > 0) {
+            filesWindow.pushHistory(filesWindow.homePath)
             AetherBridge.requestSetFilesWatch(filesWindow.homePath)
         }
+        AetherBridge.requestListFilesDir(filesWindow.homePath, filesWindow.showHidden, filesWindow.sortBy, filesWindow.descending, "", 0, filesWindow.pageLimit)
         AetherBridge.requestListTrash()
         filesShell.forceActiveFocus()
     }
 
     Component.onDestruction: {
         AetherBridge.clearFilesQuickLook()
+        AetherBridge.clearFilesOpenWith()
         AetherBridge.requestSetFilesWatch("")
     }
 
     Rectangle {
         anchors.fill: parent
-        color: Qt.rgba(0.02, 0.03, 0.06, 0.42)
+        color: Qt.rgba(
+            AetherBridge.surfaceContainerColor.r,
+            AetherBridge.surfaceContainerColor.g,
+            AetherBridge.surfaceContainerColor.b,
+            0.46
+        )
 
         MouseArea {
             anchors.fill: parent
@@ -224,37 +455,94 @@ PanelWindow {
 
     Item {
         id: filesShell
-        width: Math.min(980, Math.max(640, filesWindow.width - 80))
-        height: Math.min(620, Math.max(420, filesWindow.height - 96))
+        width: Math.min(1040, Math.max(660, filesWindow.width - 72))
+        height: Math.min(660, Math.max(440, filesWindow.height - 88))
         anchors.centerIn: parent
         focus: true
 
         Keys.onEscapePressed: filesWindow.handleEscape()
-        Keys.onSpacePressed: function(event) {
-            if (!pathInput.activeFocus && !newFolderInput.activeFocus && !renameInput.activeFocus) {
+        Keys.onPressed: function(event) {
+            if (event.key === Qt.Key_L && (event.modifiers & Qt.ControlModifier) && !filesWindow.showTrash) {
+                breadcrumbs.beginEdit()
+                event.accepted = true
+                return
+            }
+            if (event.key === Qt.Key_F && (event.modifiers & Qt.ControlModifier) && !filesWindow.showTrash) {
+                filesWindow.filterOpen = true
+                filterInput.forceActiveFocus()
+                event.accepted = true
+                return
+            }
+            if (event.key === Qt.Key_H && (event.modifiers & Qt.ControlModifier) && !filesWindow.showTrash) {
+                filesWindow.showHidden = !filesWindow.showHidden
+                filesWindow.requestReload(0)
+                event.accepted = true
+                return
+            }
+            if (event.key === Qt.Key_Left && (event.modifiers & Qt.AltModifier)) {
+                filesWindow.goBack()
+                event.accepted = true
+                return
+            }
+            if (event.key === Qt.Key_Right && (event.modifiers & Qt.AltModifier)) {
+                filesWindow.goForward()
+                event.accepted = true
+                return
+            }
+            if (event.key === Qt.Key_Up && (event.modifiers & Qt.AltModifier) && !filesWindow.showTrash && filesWindow.parentPath.length > 0) {
+                filesWindow.navigate(filesWindow.parentPath, true)
+                event.accepted = true
+                return
+            }
+            if (filesWindow.anyInputFocused || filesWindow.showTrash || contextMenu.open || confirmDelete.visible) {
+                return
+            }
+            if (event.key === Qt.Key_A && (event.modifiers & Qt.ControlModifier)) {
+                filesWindow.selectAllEntries()
+                event.accepted = true
+            } else if (event.key === Qt.Key_C && (event.modifiers & Qt.ControlModifier)) {
+                AetherBridge.requestFilesClipboardSet(filesWindow.activeSelectionPaths(), false)
+                event.accepted = true
+            } else if (event.key === Qt.Key_X && (event.modifiers & Qt.ControlModifier)) {
+                AetherBridge.requestFilesClipboardSet(filesWindow.activeSelectionPaths(), true)
+                event.accepted = true
+            } else if (event.key === Qt.Key_V && (event.modifiers & Qt.ControlModifier)) {
+                AetherBridge.requestFilesClipboardPaste(filesWindow.currentPath)
+                event.accepted = true
+            } else if (event.key === Qt.Key_D && (event.modifiers & Qt.ControlModifier)) {
+                AetherBridge.requestFilesDuplicate(filesWindow.activeSelectionPaths())
+                event.accepted = true
+            } else if (event.key === Qt.Key_F2) {
+                filesWindow.beginRenameSelected()
+                event.accepted = true
+            } else if (event.key === Qt.Key_Delete && (event.modifiers & Qt.ShiftModifier)) {
+                filesWindow.requestPermanentDeletePrompt()
+                event.accepted = true
+            } else if (event.key === Qt.Key_Delete) {
+                filesWindow.requestTrashSelected()
+                event.accepted = true
+            } else if (event.key === Qt.Key_Space) {
                 filesWindow.triggerQuickLookSelected()
                 event.accepted = true
-            }
-        }
-        Keys.onUpPressed: function(event) {
-            if (!pathInput.activeFocus && !newFolderInput.activeFocus && !renameInput.activeFocus && filesWindow.selectedIndex > 0) {
-                filesWindow.selectedIndex -= 1
+            } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
+                filesWindow.activateEntry(filesWindow.primarySelectedEntry())
                 event.accepted = true
-            }
-        }
-        Keys.onDownPressed: function(event) {
-            const count = filesWindow.showTrash ? filesWindow.trashEntries.length : filesWindow.entries.length
-            if (!pathInput.activeFocus && !newFolderInput.activeFocus && !renameInput.activeFocus && filesWindow.selectedIndex + 1 < count) {
-                filesWindow.selectedIndex += 1
-                event.accepted = true
-            }
-        }
-        Keys.onReturnPressed: function(event) {
-            if (!pathInput.activeFocus && !newFolderInput.activeFocus && !renameInput.activeFocus && !filesWindow.showTrash) {
-                if (filesWindow.selectedIndex >= 0 && filesWindow.selectedIndex < filesWindow.entries.length) {
-                    filesWindow.activateEntry(filesWindow.entries[filesWindow.selectedIndex])
-                    event.accepted = true
+            } else if (event.key === Qt.Key_Up && filesWindow.cursorIndex > 0) {
+                filesWindow.cursorIndex -= 1
+                const item = filesWindow.entries[filesWindow.cursorIndex]
+                if (item && item.path) {
+                    filesWindow.selectedPaths = [String(item.path)]
+                    filesWindow.anchorIndex = filesWindow.cursorIndex
                 }
+                event.accepted = true
+            } else if (event.key === Qt.Key_Down && filesWindow.cursorIndex + 1 < filesWindow.entries.length) {
+                filesWindow.cursorIndex += 1
+                const item = filesWindow.entries[filesWindow.cursorIndex]
+                if (item && item.path) {
+                    filesWindow.selectedPaths = [String(item.path)]
+                    filesWindow.anchorIndex = filesWindow.cursorIndex
+                }
+                event.accepted = true
             }
         }
 
@@ -265,6 +553,7 @@ PanelWindow {
         }
 
         AetherGlassCard {
+            id: rootCard
             anchors.fill: parent
             cardRadius: filesWindow.cardRadius
             padding: 14
@@ -291,7 +580,7 @@ PanelWindow {
                         AetherIconLabel {
                             icon: "\uf07c"
                             text: AetherI18n.t("files_title")
-                            iconColor: AetherBridge.primary
+                            iconColor: filesWindow.safeAccent
                             textColor: AetherBridge.onSurface
                             iconSize: 14
                             fontSize: 13
@@ -331,7 +620,7 @@ PanelWindow {
                                 active: !filesWindow.showTrash && filesWindow.currentPath === placeBtn.targetDir
                                 onClicked: {
                                     if (filesWindow.homePath.length > 0) {
-                                        filesWindow.navigate(placeBtn.targetDir)
+                                        filesWindow.navigate(placeBtn.targetDir, true)
                                     }
                                 }
                             }
@@ -367,71 +656,81 @@ PanelWindow {
 
                     RowLayout {
                         Layout.fillWidth: true
-                        spacing: 6
+                        spacing: 4
 
                         AetherButton {
-                            implicitWidth: 32
-                            implicitHeight: 30
-                            horizontalPadding: 6
-                            variant: "ghost"
+                            implicitWidth: 28; implicitHeight: 30; horizontalPadding: 4; variant: "ghost"
+                            icon: "\uf060"
+                            enabledState: filesWindow.navHistoryIndex > 0
+                            onClicked: filesWindow.goBack()
+                        }
+                        AetherButton {
+                            implicitWidth: 28; implicitHeight: 30; horizontalPadding: 4; variant: "ghost"
+                            icon: "\uf061"
+                            enabledState: filesWindow.navHistoryIndex + 1 < filesWindow.navHistory.length
+                            onClicked: filesWindow.goForward()
+                        }
+                        AetherButton {
+                            implicitWidth: 28; implicitHeight: 30; horizontalPadding: 4; variant: "ghost"
                             icon: "\uf062"
                             enabledState: !filesWindow.showTrash && filesWindow.parentPath.length > 0
                             onClicked: {
                                 if (filesWindow.parentPath.length > 0) {
-                                    filesWindow.navigate(filesWindow.parentPath)
+                                    filesWindow.navigate(filesWindow.parentPath, true)
                                 }
                             }
                         }
 
-                        Rectangle {
+                        FilesBreadcrumbs {
+                            id: breadcrumbs
                             Layout.fillWidth: true
-                            implicitHeight: 30
-                            radius: filesWindow.rowRadius
-                            color: AetherBridge.surfaceContainer
-                            border.width: 1
-                            border.color: pathInput.activeFocus ? AetherBridge.primary : AetherBridge.outline
+                            currentPath: filesWindow.currentPath
+                            readOnlyMode: filesWindow.showTrash
+                            readOnlyLabel: AetherI18n.t("files_trash")
+                            rowRadius: filesWindow.rowRadius
+                            onNavigateRequested: function(targetPath) {
+                                filesWindow.navigate(targetPath, true)
+                                filesShell.forceActiveFocus()
+                            }
+                            onEditCancelled: filesShell.forceActiveFocus()
+                        }
 
-                            Controls.TextField {
-                                id: pathInput
-                                anchors.fill: parent
-                                anchors.leftMargin: 8
-                                anchors.rightMargin: 8
-                                text: filesWindow.showTrash ? AetherI18n.t("files_trash") : filesWindow.currentPath
-                                color: AetherBridge.onSurface
-                                font.pixelSize: 11
-                                background: null
-                                readOnly: filesWindow.showTrash
-                                onAccepted: {
-                                    const clean = text.trim()
-                                    if (clean.length > 0) {
-                                        filesWindow.navigate(clean)
-                                    }
+                        AetherButton {
+                            visible: !filesWindow.showTrash
+                            implicitWidth: 28; implicitHeight: 30; horizontalPadding: 4; variant: "ghost"
+                            icon: "\uf002"
+                            active: filesWindow.filterOpen || filesWindow.filterQuery.length > 0
+                            onClicked: {
+                                filesWindow.filterOpen = !filesWindow.filterOpen
+                                if (filesWindow.filterOpen) {
+                                    filterInput.forceActiveFocus()
+                                } else {
+                                    filesWindow.filterQuery = ""
+                                    filterInput.text = ""
+                                    filesWindow.requestReload(0)
                                     filesShell.forceActiveFocus()
                                 }
                             }
                         }
-
                         AetherButton {
                             visible: !filesWindow.showTrash
-                            implicitHeight: 30
-                            horizontalPadding: 8
-                            fontSize: 10
-                            variant: "ghost"
+                            implicitWidth: 28; implicitHeight: 30; horizontalPadding: 4; variant: "ghost"
+                            icon: filesWindow.gridView ? "\uf00b" : "\uf009"
+                            onClicked: filesWindow.gridView = !filesWindow.gridView
+                        }
+                        AetherButton {
+                            visible: !filesWindow.showTrash
+                            implicitWidth: 28; implicitHeight: 30; horizontalPadding: 4; variant: "ghost"
                             icon: "\uf06e"
-                            text: AetherI18n.t("files_hidden_toggle")
                             active: filesWindow.showHidden
                             onClicked: {
                                 filesWindow.showHidden = !filesWindow.showHidden
-                                AetherBridge.requestListFilesDir(filesWindow.currentPath, filesWindow.showHidden, filesWindow.sortBy, filesWindow.descending)
+                                filesWindow.requestReload(0)
                             }
                         }
-
                         AetherButton {
                             visible: !filesWindow.showTrash
-                            implicitHeight: 30
-                            horizontalPadding: 8
-                            fontSize: 10
-                            variant: "ghost"
+                            implicitHeight: 30; horizontalPadding: 8; fontSize: 10; variant: "ghost"
                             icon: filesWindow.descending ? "\uf161" : "\uf160"
                             text: filesWindow.sortBy === "size"
                                 ? AetherI18n.t("files_sort_size")
@@ -440,24 +739,9 @@ PanelWindow {
                                     : AetherI18n.t("files_sort_name"))
                             onClicked: filesWindow.cycleSort()
                         }
-
                         AetherButton {
                             visible: !filesWindow.showTrash
-                            implicitWidth: 30
-                            implicitHeight: 30
-                            horizontalPadding: 6
-                            fontSize: 10
-                            variant: "ghost"
-                            icon: filesWindow.descending ? "\uf063" : "\uf062"
-                            onClicked: filesWindow.toggleSortOrder()
-                        }
-
-                        AetherButton {
-                            visible: !filesWindow.showTrash
-                            implicitWidth: 30
-                            implicitHeight: 30
-                            horizontalPadding: 6
-                            variant: "ghost"
+                            implicitWidth: 28; implicitHeight: 30; horizontalPadding: 4; variant: "ghost"
                             icon: "\uf65e"
                             onClicked: {
                                 filesWindow.newFolderOpen = !filesWindow.newFolderOpen
@@ -467,40 +751,56 @@ PanelWindow {
                                 }
                             }
                         }
-
                         AetherButton {
                             visible: filesWindow.showTrash && filesWindow.trashEntries.length > 0
-                            implicitHeight: 30
-                            horizontalPadding: 10
-                            fontSize: 10
-                            variant: "danger"
-                            icon: "\uf1f8"
-                            text: AetherI18n.t("files_empty_trash")
+                            implicitHeight: 30; horizontalPadding: 10; fontSize: 10; variant: "danger"
+                            icon: "\uf1f8"; text: AetherI18n.t("files_empty_trash")
                             onClicked: AetherBridge.requestEmptyTrash()
                         }
-
                         AetherButton {
-                            implicitWidth: 30
-                            implicitHeight: 30
-                            horizontalPadding: 6
-                            variant: "ghost"
+                            implicitWidth: 28; implicitHeight: 30; horizontalPadding: 4; variant: "ghost"
                             icon: "\uf021"
-                            onClicked: {
-                                if (filesWindow.showTrash) {
-                                    AetherBridge.requestListTrash()
-                                } else {
-                                    AetherBridge.requestListFilesDir(filesWindow.currentPath, filesWindow.showHidden, filesWindow.sortBy, filesWindow.descending)
-                                }
-                            }
+                            onClicked: filesWindow.requestReload(0)
                         }
-
                         AetherButton {
-                            implicitWidth: 30
-                            implicitHeight: 30
-                            horizontalPadding: 6
-                            variant: "ghost"
+                            implicitWidth: 28; implicitHeight: 30; horizontalPadding: 4; variant: "ghost"
                             icon: "\uf00d"
                             onClicked: filesWindow.closeRequested()
+                        }
+                    }
+
+                    RowLayout {
+                        visible: filesWindow.filterOpen && !filesWindow.showTrash
+                        Layout.fillWidth: true
+                        spacing: 6
+
+                        Rectangle {
+                            Layout.fillWidth: true
+                            implicitHeight: 30
+                            radius: filesWindow.rowRadius
+                            color: AetherBridge.surfaceContainer
+                            border.width: 1
+                            border.color: filterInput.activeFocus ? AetherBridge.primary : AetherBridge.outline
+
+                            Controls.TextField {
+                                id: filterInput
+                                anchors.fill: parent
+                                anchors.leftMargin: 8
+                                anchors.rightMargin: 8
+                                placeholderText: AetherI18n.t("files_filter_ph")
+                                color: AetherBridge.onSurface
+                                placeholderTextColor: AetherBridge.onSurfaceMuted
+                                font.pixelSize: 11
+                                background: null
+                                onTextChanged: {
+                                    if (!filesWindow.showTrash) {
+                                        filesWindow.filterQuery = text
+                                        filesWindow.clearSelection()
+                                        filesWindow.requestReload(0)
+                                    }
+                                }
+                                Keys.onEscapePressed: filesWindow.handleEscape()
+                            }
                         }
                     }
 
@@ -539,9 +839,7 @@ PanelWindow {
                         }
 
                         AetherButton {
-                            implicitHeight: 30
-                            fontSize: 11
-                            variant: "primary"
+                            implicitHeight: 30; fontSize: 11; variant: "primary"
                             text: AetherI18n.t("files_new_folder")
                             onClicked: {
                                 const name = newFolderInput.text.trim()
@@ -589,10 +887,7 @@ PanelWindow {
                         }
 
                         AetherButton {
-                            implicitHeight: 30
-                            fontSize: 11
-                            variant: "ghost"
-                            icon: "\uf00d"
+                            implicitHeight: 30; fontSize: 11; variant: "ghost"; icon: "\uf00d"
                             onClicked: {
                                 filesWindow.renamingPath = ""
                                 filesShell.forceActiveFocus()
@@ -605,9 +900,19 @@ PanelWindow {
                         Layout.fillWidth: true
                         implicitHeight: 28
                         radius: filesWindow.rowRadius
-                        color: Qt.rgba(0.94, 0.27, 0.27, 0.18)
+                        color: Qt.rgba(
+                            AetherBridge.dangerColor.r,
+                            AetherBridge.dangerColor.g,
+                            AetherBridge.dangerColor.b,
+                            0.16
+                        )
                         border.width: 1
-                        border.color: Qt.rgba(0.94, 0.27, 0.27, 0.55)
+                        border.color: Qt.rgba(
+                            AetherBridge.dangerColor.r,
+                            AetherBridge.dangerColor.g,
+                            AetherBridge.dangerColor.b,
+                            0.52
+                        )
 
                         Text {
                             anchors.fill: parent
@@ -616,12 +921,13 @@ PanelWindow {
                             verticalAlignment: Text.AlignVCenter
                             elide: Text.ElideRight
                             text: filesWindow.statusBanner
-                            color: "#fca5a5"
+                            color: AetherBridge.dangerColor
                             font.pixelSize: 11
                         }
                     }
 
                     Rectangle {
+                        id: contentPane
                         Layout.fillWidth: true
                         Layout.fillHeight: true
                         radius: filesWindow.rowRadius
@@ -630,37 +936,65 @@ PanelWindow {
                         border.color: AetherBridge.outline
                         clip: true
 
+                        MouseArea {
+                            anchors.fill: parent
+                            acceptedButtons: Qt.LeftButton | Qt.RightButton
+                            onClicked: function(mouse) {
+                                if (mouse.button === Qt.RightButton && !filesWindow.showTrash) {
+                                    const pt = contentPane.mapToItem(rootCard, mouse.x, mouse.y)
+                                    filesWindow.handleContextMenu(pt.x, pt.y, -1, null)
+                                } else {
+                                    filesWindow.clearSelection()
+                                    filesShell.forceActiveFocus()
+                                }
+                            }
+                        }
+
                         ListView {
                             id: filesList
-                            visible: !filesWindow.showTrash && filesWindow.entries.length > 0
+                            visible: !filesWindow.showTrash && !filesWindow.gridView && filesWindow.entries.length > 0
                             anchors.fill: parent
                             anchors.margins: 6
                             spacing: 4
                             model: filesWindow.entries
-                            currentIndex: filesWindow.selectedIndex
+                            currentIndex: filesWindow.cursorIndex
 
                             delegate: Rectangle {
                                 id: fileRow
                                 required property var modelData
                                 required property int index
+                                readonly property bool selected: filesWindow.isPathSelected(String(fileRow.modelData.path || ""))
+                                readonly property bool isCut: filesWindow.isPathCut(String(fileRow.modelData.path || ""))
                                 width: filesList.width
                                 height: 42
                                 radius: filesWindow.rowRadius
-                                color: fileRow.index === filesWindow.selectedIndex
-                                    ? AetherBridge.primarySubtle
-                                    : (rowMouse.containsMouse ? Qt.rgba(1, 1, 1, 0.05) : "transparent")
-                                border.width: fileRow.index === filesWindow.selectedIndex ? 1 : 0
-                                border.color: AetherBridge.primary
+                                opacity: fileRow.isCut ? 0.48 : 1.0
+                                color: fileRow.selected
+                                    ? filesWindow.safeAccentSubtle
+                                    : (rowMouse.containsMouse
+                                        ? Qt.rgba(AetherBridge.onSurface.r, AetherBridge.onSurface.g, AetherBridge.onSurface.b, 0.06)
+                                        : Qt.rgba(0, 0, 0, 0))
+                                border.width: fileRow.selected ? 1 : 0
+                                border.color: filesWindow.safeAccent
 
                                 MouseArea {
                                     id: rowMouse
                                     anchors.fill: parent
                                     hoverEnabled: true
-                                    onClicked: {
-                                        filesWindow.selectedIndex = fileRow.index
-                                        filesShell.forceActiveFocus()
+                                    acceptedButtons: Qt.LeftButton | Qt.RightButton
+                                    onClicked: function(mouse) {
+                                        if (mouse.button === Qt.RightButton) {
+                                            const pt = fileRow.mapToItem(rootCard, mouse.x, mouse.y)
+                                            filesWindow.handleContextMenu(pt.x, pt.y, fileRow.index, fileRow.modelData)
+                                        } else {
+                                            filesWindow.handleItemClick(fileRow.index, fileRow.modelData, mouse.modifiers)
+                                        }
                                     }
-                                    onDoubleClicked: filesWindow.activateEntry(fileRow.modelData)
+                                    onDoubleClicked: function(mouse) {
+                                        if (mouse.button === Qt.LeftButton) {
+                                            filesWindow.activateEntry(fileRow.modelData)
+                                        }
+                                    }
                                 }
 
                                 RowLayout {
@@ -673,7 +1007,7 @@ PanelWindow {
                                         Layout.preferredWidth: 28
                                         Layout.preferredHeight: 28
                                         radius: AetherBridge.isPixelArtTheme ? 2 : 6
-                                        color: AetherBridge.primarySubtle
+                                        color: filesWindow.safeAccentSubtle
                                         clip: true
 
                                         Image {
@@ -694,7 +1028,7 @@ PanelWindow {
                                             anchors.centerIn: parent
                                             text: filesWindow.iconForEntry(fileRow.modelData)
                                             color: fileRow.modelData.kind === "directory"
-                                                ? AetherBridge.primary
+                                                ? filesWindow.safeAccent
                                                 : AetherBridge.onSurfaceMuted
                                             font.pixelSize: 13
                                         }
@@ -730,37 +1064,116 @@ PanelWindow {
                                     }
 
                                     AetherButton {
-                                        implicitWidth: 26
-                                        implicitHeight: 24
-                                        horizontalPadding: 4
-                                        fontSize: 10
-                                        variant: "ghost"
+                                        implicitWidth: 26; implicitHeight: 24; horizontalPadding: 4; fontSize: 10; variant: "ghost"
                                         icon: "\uf06e"
                                         onClicked: AetherBridge.requestQuickLook(String(fileRow.modelData.path))
                                     }
-
                                     AetherButton {
-                                        implicitWidth: 26
-                                        implicitHeight: 24
-                                        horizontalPadding: 4
-                                        fontSize: 10
-                                        variant: "ghost"
-                                        icon: "\uf304"
-                                        onClicked: {
-                                            filesWindow.renamingPath = String(fileRow.modelData.path)
-                                            renameInput.text = String(fileRow.modelData.name || "")
-                                            renameInput.forceActiveFocus()
+                                        implicitWidth: 26; implicitHeight: 24; horizontalPadding: 4; fontSize: 10; variant: "ghost"
+                                        icon: "\uf1f8"
+                                        onClicked: AetherBridge.requestTrashFileEntry(String(fileRow.modelData.path))
+                                    }
+                                }
+                            }
+                        }
+
+                        GridView {
+                            id: filesGrid
+                            visible: !filesWindow.showTrash && filesWindow.gridView && filesWindow.entries.length > 0
+                            anchors.fill: parent
+                            anchors.margins: 8
+                            cellWidth: 132
+                            cellHeight: 122
+                            clip: true
+                            model: filesWindow.entries
+
+                            delegate: Item {
+                                id: gridSlot
+                                required property var modelData
+                                required property int index
+                                readonly property bool selected: filesWindow.isPathSelected(String(gridSlot.modelData.path || ""))
+                                readonly property bool isCut: filesWindow.isPathCut(String(gridSlot.modelData.path || ""))
+                                width: filesGrid.cellWidth
+                                height: filesGrid.cellHeight
+
+                                Rectangle {
+                                    anchors.fill: parent
+                                    anchors.margins: 4
+                                    radius: filesWindow.rowRadius
+                                    opacity: gridSlot.isCut ? 0.48 : 1.0
+                                    color: gridSlot.selected
+                                        ? filesWindow.safeAccentSubtle
+                                        : (gridMouse.containsMouse
+                                            ? Qt.rgba(AetherBridge.onSurface.r, AetherBridge.onSurface.g, AetherBridge.onSurface.b, 0.06)
+                                            : Qt.rgba(AetherBridge.surfaceContainerColor.r, AetherBridge.surfaceContainerColor.g, AetherBridge.surfaceContainerColor.b, 0.35))
+                                    border.width: 1
+                                    border.color: gridSlot.selected ? filesWindow.safeAccent : filesWindow.safeOutline
+
+                                    MouseArea {
+                                        id: gridMouse
+                                        anchors.fill: parent
+                                        hoverEnabled: true
+                                        acceptedButtons: Qt.LeftButton | Qt.RightButton
+                                        onClicked: function(mouse) {
+                                            if (mouse.button === Qt.RightButton) {
+                                                const pt = gridSlot.mapToItem(rootCard, mouse.x, mouse.y)
+                                                filesWindow.handleContextMenu(pt.x, pt.y, gridSlot.index, gridSlot.modelData)
+                                            } else {
+                                                filesWindow.handleItemClick(gridSlot.index, gridSlot.modelData, mouse.modifiers)
+                                            }
+                                        }
+                                        onDoubleClicked: function(mouse) {
+                                            if (mouse.button === Qt.LeftButton) {
+                                                filesWindow.activateEntry(gridSlot.modelData)
+                                            }
                                         }
                                     }
 
-                                    AetherButton {
-                                        implicitWidth: 26
-                                        implicitHeight: 24
-                                        horizontalPadding: 4
-                                        fontSize: 10
-                                        variant: "danger"
-                                        icon: "\uf1f8"
-                                        onClicked: AetherBridge.requestTrashFileEntry(String(fileRow.modelData.path))
+                                    ColumnLayout {
+                                        anchors.fill: parent
+                                        anchors.margins: 8
+                                        spacing: 6
+
+                                        Rectangle {
+                                            Layout.fillWidth: true
+                                            Layout.fillHeight: true
+                                            radius: AetherBridge.isPixelArtTheme ? 2 : 6
+                                            color: filesWindow.safeAccentSubtle
+                                            clip: true
+
+                                            Image {
+                                                visible: Boolean(gridSlot.modelData.thumbnail_path)
+                                                anchors.fill: parent
+                                                source: gridSlot.modelData.thumbnail_path
+                                                    ? ("file://" + String(gridSlot.modelData.thumbnail_path))
+                                                    : ""
+                                                fillMode: Image.PreserveAspectCrop
+                                                asynchronous: true
+                                                smooth: !AetherBridge.isPixelArtTheme
+                                                mipmap: !AetherBridge.isPixelArtTheme
+                                                sourceSize: Qt.size(160, 160)
+                                            }
+
+                                            Text {
+                                                visible: !gridSlot.modelData.thumbnail_path
+                                                anchors.centerIn: parent
+                                                text: filesWindow.iconForEntry(gridSlot.modelData)
+                                                color: gridSlot.modelData.kind === "directory"
+                                                    ? filesWindow.safeAccent
+                                                    : AetherBridge.onSurfaceMuted
+                                                font.pixelSize: 28
+                                            }
+                                        }
+
+                                        Text {
+                                            Layout.fillWidth: true
+                                            horizontalAlignment: Text.AlignHCenter
+                                            elide: Text.ElideMiddle
+                                            text: String(gridSlot.modelData.name || "")
+                                            color: AetherBridge.onSurface
+                                            font.pixelSize: 10
+                                            font.bold: gridSlot.modelData.kind === "directory"
+                                        }
                                     }
                                 }
                             }
@@ -780,7 +1193,7 @@ PanelWindow {
                                 width: trashList.width
                                 height: 46
                                 radius: filesWindow.rowRadius
-                                color: Qt.rgba(1, 1, 1, 0.03)
+                                color: Qt.rgba(AetherBridge.onSurface.r, AetherBridge.onSurface.g, AetherBridge.onSurface.b, 0.04)
                                 border.width: 1
                                 border.color: AetherBridge.outline
 
@@ -802,7 +1215,6 @@ PanelWindow {
                                             font.pixelSize: 12
                                             font.bold: true
                                         }
-
                                         Text {
                                             Layout.fillWidth: true
                                             elide: Text.ElideMiddle
@@ -813,21 +1225,12 @@ PanelWindow {
                                     }
 
                                     AetherButton {
-                                        implicitHeight: 26
-                                        horizontalPadding: 8
-                                        fontSize: 10
-                                        variant: "ghost"
-                                        icon: "\uf0e2"
-                                        text: AetherI18n.t("files_restore")
+                                        implicitHeight: 26; horizontalPadding: 8; fontSize: 10; variant: "ghost"
+                                        icon: "\uf0e2"; text: AetherI18n.t("files_restore")
                                         onClicked: AetherBridge.requestRestoreTrashEntry(String(trashRow.modelData.trash_id))
                                     }
-
                                     AetherButton {
-                                        implicitWidth: 28
-                                        implicitHeight: 26
-                                        horizontalPadding: 4
-                                        fontSize: 10
-                                        variant: "danger"
+                                        implicitWidth: 28; implicitHeight: 26; horizontalPadding: 4; fontSize: 10; variant: "danger"
                                         icon: "\uf00d"
                                         onClicked: AetherBridge.requestDeleteTrashEntry(String(trashRow.modelData.trash_id))
                                     }
@@ -868,7 +1271,7 @@ PanelWindow {
                                         text: filesWindow.quickLook
                                             ? String(filesWindow.quickLook.name || AetherI18n.t("files_quicklook"))
                                             : AetherI18n.t("files_quicklook")
-                                        iconColor: AetherBridge.primary
+                                        iconColor: filesWindow.safeAccent
                                         textColor: AetherBridge.onSurface
                                         fontSize: 13
                                         bold: true
@@ -877,12 +1280,8 @@ PanelWindow {
                                     }
 
                                     AetherButton {
-                                        implicitHeight: 28
-                                        horizontalPadding: 10
-                                        fontSize: 11
-                                        variant: "primary"
-                                        icon: "\uf08e"
-                                        text: AetherI18n.t("files_open")
+                                        implicitHeight: 28; horizontalPadding: 10; fontSize: 11; variant: "primary"
+                                        icon: "\uf08e"; text: AetherI18n.t("files_open")
                                         onClicked: {
                                             if (filesWindow.quickLook && filesWindow.quickLook.path) {
                                                 AetherBridge.requestOpenFileEntry(String(filesWindow.quickLook.path))
@@ -891,10 +1290,7 @@ PanelWindow {
                                     }
 
                                     AetherButton {
-                                        implicitWidth: 28
-                                        implicitHeight: 28
-                                        horizontalPadding: 4
-                                        variant: "ghost"
+                                        implicitWidth: 28; implicitHeight: 28; horizontalPadding: 4; variant: "ghost"
                                         icon: "\uf00d"
                                         onClicked: AetherBridge.clearFilesQuickLook()
                                     }
@@ -964,12 +1360,101 @@ PanelWindow {
                         }
                     }
 
-                    Text {
-                        visible: !filesWindow.showTrash && filesWindow.snapshot && Boolean(filesWindow.snapshot.truncated)
-                        text: AetherI18n.t("files_truncated")
-                        color: AetherBridge.onSurfaceMuted
-                        font.pixelSize: 10
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: 8
+
+                        Text {
+                            Layout.fillWidth: true
+                            elide: Text.ElideRight
+                            text: {
+                                if (filesWindow.showTrash) {
+                                    return String(filesWindow.trashEntries.length) + " " + AetherI18n.t("files_items_label")
+                                }
+                                const sel = filesWindow.selectedPaths.length
+                                if (sel > 0) {
+                                    return String(sel) + " " + AetherI18n.t("files_selected_label")
+                                        + " · " + filesWindow.formatSize(filesWindow.selectedTotalBytes)
+                                        + " · " + String(filesWindow.totalEntries) + " " + AetherI18n.t("files_items_label")
+                                }
+                                return String(filesWindow.entries.length) + " / " + String(filesWindow.totalEntries) + " " + AetherI18n.t("files_items_label")
+                            }
+                            color: AetherBridge.onSurfaceMuted
+                            font.pixelSize: 10
+                            font.features: ({ "tnum": 1 })
+                        }
+
+                        AetherButton {
+                            visible: !filesWindow.showTrash && filesWindow.hasMore
+                            implicitHeight: 24
+                            horizontalPadding: 10
+                            fontSize: 10
+                            variant: "ghost"
+                            icon: "\uf078"
+                            text: AetherI18n.t("files_load_more")
+                            onClicked: filesWindow.requestReload(filesWindow.entries.length)
+                        }
                     }
+                }
+            }
+
+            FilesContextMenu {
+                id: contextMenu
+                showHiddenState: filesWindow.showHidden
+                openWithApps: AetherBridge.filesOpenWithApps
+                openWithMime: AetherBridge.filesOpenWithMime
+                onDismissed: filesShell.forceActiveFocus()
+                onOpenSelected: filesWindow.activateEntry(filesWindow.primarySelectedEntry())
+                onOpenWithRequested: {
+                    const entry = filesWindow.primarySelectedEntry()
+                    if (entry && entry.path) {
+                        AetherBridge.requestFilesOpenWithList(String(entry.path))
+                    }
+                }
+                onOpenWithAppChosen: function(desktopId) {
+                    const entry = filesWindow.primarySelectedEntry()
+                    if (entry && entry.path) {
+                        AetherBridge.requestFilesOpenWithApp(String(entry.path), desktopId)
+                    }
+                }
+                onQuickLookSelected: filesWindow.triggerQuickLookSelected()
+                onCutSelected: AetherBridge.requestFilesClipboardSet(filesWindow.activeSelectionPaths(), true)
+                onCopySelected: AetherBridge.requestFilesClipboardSet(filesWindow.activeSelectionPaths(), false)
+                onPasteSelected: AetherBridge.requestFilesClipboardPaste(filesWindow.currentPath)
+                onDuplicateSelected: AetherBridge.requestFilesDuplicate(filesWindow.activeSelectionPaths())
+                onRenameSelected: filesWindow.beginRenameSelected()
+                onCopyPathSelected: function(asUri) {
+                    const entry = filesWindow.primarySelectedEntry()
+                    if (entry && entry.path) {
+                        AetherBridge.requestFilesCopyPath(String(entry.path), asUri)
+                    }
+                }
+                onTrashSelected: filesWindow.requestTrashSelected()
+                onDeletePermanentSelected: filesWindow.requestPermanentDeletePrompt()
+                onNewFolderSelected: {
+                    filesWindow.newFolderOpen = true
+                    newFolderInput.text = ""
+                    newFolderInput.forceActiveFocus()
+                }
+                onToggleHiddenSelected: {
+                    filesWindow.showHidden = !filesWindow.showHidden
+                    filesWindow.requestReload(0)
+                }
+                onRefreshSelected: filesWindow.requestReload(0)
+            }
+
+            FilesConfirmDeleteDialog {
+                id: confirmDelete
+                targetPaths: filesWindow.pendingDeletePaths
+                onCancelled: {
+                    filesWindow.pendingDeletePaths = []
+                    filesShell.forceActiveFocus()
+                }
+                onConfirmed: function(paths) {
+                    filesWindow.pendingDeletePaths = []
+                    AetherBridge.requestFilesDeletePermanent(paths)
+                    filesWindow.clearSelection()
+                    filesShell.forceActiveFocus()
                 }
             }
         }

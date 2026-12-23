@@ -17,10 +17,15 @@ use super::clipboard_handlers::{
 };
 use super::dev_hud_handlers::{handle_get_dev_hud_snapshot, handle_set_dev_hud_watch};
 use super::files_handlers::{
-    handle_create_files_dir, handle_delete_trash_entry, handle_empty_trash, handle_list_files_dir,
-    handle_list_trash, handle_open_file_entry, handle_rename_file_entry, handle_request_quicklook,
-    handle_restore_trash_entry, handle_set_files_watch, handle_toggle_files,
-    handle_trash_file_entry,
+    ListFilesDirParams, handle_create_files_dir, handle_delete_trash_entry, handle_empty_trash,
+    handle_list_files_dir, handle_list_trash, handle_open_file_entry, handle_rename_file_entry,
+    handle_request_quicklook, handle_restore_trash_entry, handle_set_files_watch,
+    handle_toggle_files, handle_trash_file_entry,
+};
+use super::files_ops_handlers::{
+    handle_files_clipboard_paste, handle_files_clipboard_set, handle_files_copy_path_to_clipboard,
+    handle_files_delete_permanent, handle_files_duplicate, handle_files_open_with_app,
+    handle_files_open_with_list,
 };
 use super::lockscreen_handlers::{
     handle_dismiss_auth_failure_telemetry, handle_get_lockscreen_snapshot, handle_lock_session,
@@ -483,7 +488,41 @@ async fn dispatch_files_command(command: IpcCommand, ctx: &ServerContext) -> Opt
             show_hidden,
             sort_by,
             descending,
-        } => handle_list_files_dir(ctx, path, show_hidden, sort_by, descending).await,
+            filter_query,
+            offset,
+            limit,
+        } => {
+            handle_list_files_dir(
+                ctx,
+                ListFilesDirParams {
+                    path,
+                    show_hidden,
+                    sort_by,
+                    descending,
+                    filter_query,
+                    offset,
+                    limit,
+                },
+            )
+            .await
+        }
+        IpcCommand::FilesClipboardSet { paths, cut } => {
+            handle_files_clipboard_set(ctx, paths, cut).await
+        }
+        IpcCommand::FilesClipboardPaste { dest_dir } => {
+            handle_files_clipboard_paste(ctx, dest_dir).await
+        }
+        IpcCommand::FilesDuplicate { paths } => handle_files_duplicate(ctx, paths).await,
+        IpcCommand::FilesDeletePermanent { paths } => {
+            handle_files_delete_permanent(ctx, paths).await
+        }
+        IpcCommand::FilesCopyPathToClipboard { path, as_uri } => {
+            handle_files_copy_path_to_clipboard(ctx, path, as_uri).await
+        }
+        IpcCommand::FilesOpenWithList { path } => handle_files_open_with_list(ctx, path).await,
+        IpcCommand::FilesOpenWithApp { path, desktop_id } => {
+            handle_files_open_with_app(ctx, path, desktop_id).await
+        }
         IpcCommand::SetFilesWatch { path } => handle_set_files_watch(ctx, path).await,
         IpcCommand::CreateFilesDir { parent, name } => {
             handle_create_files_dir(ctx, parent, name).await

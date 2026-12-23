@@ -6,7 +6,10 @@ use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use crate::audio::{AudioDeviceKind, AudioMixerState};
 use crate::bar_surface::{BarSurfaceMode, BarSurfaceSpec, CustomShaderId};
 use crate::error::ProtocolError;
-use crate::files::{FileDirectorySnapshot, FileSortField, QuickLookPayload, TrashEntry};
+use crate::files::{
+    FileActionReport, FileClipboardState, FileDirectorySnapshot, FileSortField, OpenWithAppEntry,
+    QuickLookPayload, TrashEntry,
+};
 use crate::manifest::{
     AccentMode, BarMaterial, BarMaterialIntensity, GeometryConfig, PaletteHarmony, RenderingStyle,
     ThemeMode,
@@ -980,6 +983,38 @@ pub enum IpcCommand {
         sort_by: FileSortField,
         #[serde(default)]
         descending: bool,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        filter_query: Option<String>,
+        #[serde(default)]
+        offset: usize,
+        #[serde(default)]
+        limit: usize,
+    },
+    FilesClipboardSet {
+        paths: Vec<String>,
+        #[serde(default)]
+        cut: bool,
+    },
+    FilesClipboardPaste {
+        dest_dir: String,
+    },
+    FilesDuplicate {
+        paths: Vec<String>,
+    },
+    FilesDeletePermanent {
+        paths: Vec<String>,
+    },
+    FilesCopyPathToClipboard {
+        path: String,
+        #[serde(default)]
+        as_uri: bool,
+    },
+    FilesOpenWithList {
+        path: String,
+    },
+    FilesOpenWithApp {
+        path: String,
+        desktop_id: String,
     },
     SetFilesWatch {
         #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -1371,6 +1406,17 @@ pub enum IpcEventPayload {
         ok: bool,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         error: Option<String>,
+    },
+    FilesClipboardChanged {
+        state: FileClipboardState,
+    },
+    FilesOpenWithAppsReady {
+        path: String,
+        mime_type: String,
+        apps: Vec<OpenWithAppEntry>,
+    },
+    FilesActionReportReady {
+        report: FileActionReport,
     },
     Pong,
     Error {

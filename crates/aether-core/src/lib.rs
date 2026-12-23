@@ -7,6 +7,7 @@ pub mod dev_hud;
 pub mod downloader;
 pub mod error;
 pub mod files;
+pub mod files_ops;
 pub mod gallery;
 pub mod media;
 pub mod media_cache;
@@ -82,6 +83,14 @@ pub use files::{
     percent_encode_trash_path, rename_entry, resolve_default_dir, resolve_trash_root,
     restore_trash_entry, truncate_files_snapshot_for_ipc, truncate_trash_entries_for_ipc,
     validate_fs_path, validate_single_entry_name,
+};
+pub use files_ops::{
+    DEFAULT_FILES_PAGE_LIMIT, MAX_FILES_PAGE_LIMIT, apply_filter_and_paginate, copy_entry_to,
+    delete_permanent_path, format_file_uri, format_gnome_copied_files, format_text_uri_list,
+    is_protected_delete_path_with_mounts, move_entry_to, next_collision_safe_path,
+    parse_desktop_entry_meta, parse_gio_content_type, parse_gio_mime_desktop_ids,
+    parse_gnome_copied_files, parse_proc_mounts, parse_uri_list, paste_timestamped_filename,
+    read_system_mounts, split_stem_and_ext,
 };
 pub use gallery::{
     classify_wallpaper_extension, classify_wallpaper_file, detect_serial_ports_in,

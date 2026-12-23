@@ -259,6 +259,12 @@ Singleton {
     property alias filesQuickLook: overlayStore.filesQuickLook
     property alias filesActionError: overlayStore.filesActionError
     property alias filesActionRevision: overlayStore.filesActionRevision
+    property alias filesClipboardMode: overlayStore.filesClipboardMode
+    property alias filesClipboardPaths: overlayStore.filesClipboardPaths
+    property alias filesOpenWithPath: overlayStore.filesOpenWithPath
+    property alias filesOpenWithMime: overlayStore.filesOpenWithMime
+    property alias filesOpenWithApps: overlayStore.filesOpenWithApps
+    property alias filesActionReport: overlayStore.filesActionReport
     property alias commandPaletteVisible: overlayStore.commandPaletteVisible
     property alias clipboardVisible: overlayStore.clipboardVisible
     property alias clipboardPins: overlayStore.clipboardPins
@@ -436,7 +442,15 @@ Singleton {
     function requestScheduleClipboardSecretExpiry(seconds) { overlayStore.requestScheduleClipboardSecretExpiry(seconds) }
     function toggleFiles() { overlayStore.toggleFiles() }
     function requestCloseFiles() { overlayStore.requestCloseFiles() }
-    function requestListFilesDir(pathStr, showHidden, sortBy, descending) { overlayStore.requestListFilesDir(pathStr, showHidden, sortBy, descending) }
+    function requestListFilesDir(pathStr, showHidden, sortBy, descending, filterQuery, offset, limit) { overlayStore.requestListFilesDir(pathStr, showHidden, sortBy, descending, filterQuery, offset, limit) }
+    function requestFilesClipboardSet(pathsList, cut) { overlayStore.requestFilesClipboardSet(pathsList, cut) }
+    function requestFilesClipboardPaste(destDir) { overlayStore.requestFilesClipboardPaste(destDir) }
+    function requestFilesDuplicate(pathsList) { overlayStore.requestFilesDuplicate(pathsList) }
+    function requestFilesDeletePermanent(pathsList) { overlayStore.requestFilesDeletePermanent(pathsList) }
+    function requestFilesCopyPath(pathStr, asUri) { overlayStore.requestFilesCopyPath(pathStr, asUri) }
+    function requestFilesOpenWithList(pathStr) { overlayStore.requestFilesOpenWithList(pathStr) }
+    function requestFilesOpenWithApp(pathStr, desktopId) { overlayStore.requestFilesOpenWithApp(pathStr, desktopId) }
+    function clearFilesOpenWith() { overlayStore.clearFilesOpenWith() }
     function requestSetFilesWatch(pathStr) { overlayStore.requestSetFilesWatch(pathStr) }
     function requestCreateFilesDir(parentPath, name) { overlayStore.requestCreateFilesDir(parentPath, name) }
     function requestRenameFileEntry(pathStr, newName) { overlayStore.requestRenameFileEntry(pathStr, newName) }

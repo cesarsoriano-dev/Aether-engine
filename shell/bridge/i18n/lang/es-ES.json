@@ -641,6 +641,25 @@
     "files_quicklook": "Vista rápida",
     "files_open": "Abrir",
     "files_binary_preview": "No hay vista previa disponible",
-    "files_truncated": "Listado recortado al límite IPC"
+    "files_truncated": "Listado recortado al límite IPC",
+    "files_filter_ph": "Filtrar carpeta…",
+    "files_open_with": "Abrir con…",
+    "files_open_with_empty": "Sin aplicaciones asociadas",
+    "files_cut": "Cortar",
+    "files_copy": "Copiar",
+    "files_paste": "Pegar",
+    "files_duplicate": "Duplicar",
+    "files_rename": "Renombrar",
+    "files_copy_path": "Copiar ruta",
+    "files_copy_uri": "Copiar URI",
+    "files_move_trash": "Mover a papelera",
+    "files_delete_perm": "Eliminar permanentemente",
+    "files_refresh": "Actualizar",
+    "files_confirm_delete_title": "¿Eliminar permanentemente?",
+    "files_confirm_delete_body": "Estos elementos se borrarán sin pasar por la papelera",
+    "files_cancel": "Cancelar",
+    "files_items_label": "elementos",
+    "files_selected_label": "seleccionados",
+    "files_load_more": "Cargar más"
   }
 }
