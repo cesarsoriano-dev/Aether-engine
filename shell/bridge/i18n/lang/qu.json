@@ -579,6 +579,19 @@
     "net_vpn_active": "Kachkan",
     "net_vpn_inactive": "Wañusqa",
     "bt_peripherals_section": "Periférico batería (UPower)",
-    "bt_charging": "Huntachkan"
+    "bt_charging": "Huntachkan",
+    "audio_mixer_title": "Uyariy chaqruq",
+    "audio_mixer_subtitle": "PipeWire app-kama",
+    "audio_unavailable": "PipeWire/pactl mana kanchu",
+    "audio_outputs_section": "Lluqsiykuna",
+    "audio_inputs_section": "Yaykuykuna",
+    "audio_apps_section": "App-kuna",
+    "audio_apps_empty": "Mana uyariy kanchu",
+    "audio_set_default": "Ñawpaq",
+    "audio_muted_badge": "Ch'in",
+    "audio_rnnoise_title": "RNNoise ch'in",
+    "audio_rnnoise_desc": "Mikrofono qapariyta pisiyachiy",
+    "audio_rnnoise_active": "Mikrofono ch'uyanchachkan",
+    "audio_rnnoise_unavailable": "Plugin mana kanchu"
   }
 }

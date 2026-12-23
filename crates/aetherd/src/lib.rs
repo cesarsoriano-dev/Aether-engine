@@ -1,3 +1,4 @@
+pub mod audio_mixer_runtime;
 pub mod audio_visualizer;
 pub mod clipboard_runtime;
 pub mod cursor_runtime;

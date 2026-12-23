@@ -3,6 +3,7 @@ use std::collections::BTreeMap;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 
+use crate::audio::{AudioDeviceKind, AudioMixerState};
 use crate::bar_surface::{BarSurfaceMode, BarSurfaceSpec, CustomShaderId};
 use crate::error::ProtocolError;
 use crate::manifest::{
@@ -866,6 +867,39 @@ pub enum IpcCommand {
         enable: bool,
     },
     GetPeripheralBatteries,
+    GetAudioMixerState,
+    SetAudioMixerWatch {
+        active: bool,
+    },
+    SetAudioDeviceVolume {
+        kind: AudioDeviceKind,
+        id: u32,
+        percent: u8,
+    },
+    SetAudioDeviceMute {
+        kind: AudioDeviceKind,
+        id: u32,
+        muted: bool,
+    },
+    SetDefaultAudioDevice {
+        kind: AudioDeviceKind,
+        name: String,
+    },
+    SetStreamVolume {
+        id: u32,
+        percent: u8,
+    },
+    SetStreamMute {
+        id: u32,
+        muted: bool,
+    },
+    MoveStreamToSink {
+        stream_id: u32,
+        sink_name: String,
+    },
+    SetRnnoiseEnabled {
+        enabled: bool,
+    },
     OpenExternalManager {
         manager: ExternalManagerKind,
     },
@@ -1186,6 +1220,14 @@ pub enum IpcEventPayload {
     },
     PeripheralBatteriesUpdated {
         peripherals: Vec<PeripheralBattery>,
+    },
+    AudioMixerStateUpdated {
+        state: AudioMixerState,
+    },
+    AudioMixerActionResult {
+        ok: bool,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        error: Option<String>,
     },
     Pong,
     Error {

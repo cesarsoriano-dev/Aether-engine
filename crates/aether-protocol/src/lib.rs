@@ -1,3 +1,4 @@
+pub mod audio;
 pub mod bar_surface;
 pub mod error;
 pub mod ipc;
@@ -6,6 +7,8 @@ pub mod net_bt;
 pub mod screenshot;
 pub mod settings;
 pub mod types;
+
+pub use audio::{AudioAppStream, AudioDevice, AudioDeviceKind, AudioMixerState, RnnoiseState};
 
 pub use bar_surface::{
     BarColorSource, BarMotionMode, BarScrimOpacity, BarSurfaceEffect, BarSurfaceMode,

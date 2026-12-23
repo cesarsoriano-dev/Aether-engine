@@ -226,6 +226,12 @@ Singleton {
     property alias wifiQrError: systemStore.wifiQrError
     property alias wifiQrLoading: systemStore.wifiQrLoading
     property alias netError: systemStore.netError
+    property alias audioAvailable: systemStore.audioAvailable
+    property alias audioSinks: systemStore.audioSinks
+    property alias audioSources: systemStore.audioSources
+    property alias audioStreams: systemStore.audioStreams
+    property alias rnnoiseState: systemStore.rnnoiseState
+    property alias audioError: systemStore.audioError
     property alias wifiLoading: systemStore.wifiLoading
     property alias wifiConnectingSsid: systemStore.wifiConnectingSsid
     property alias wifiAuthErrorSsid: systemStore.wifiAuthErrorSsid
@@ -370,6 +376,15 @@ Singleton {
     function requestToggleVpnProfile(id, enable) { systemStore.requestToggleVpnProfile(id, enable) }
     function requestSetTailscaleActive(enable) { systemStore.requestSetTailscaleActive(enable) }
     function requestPeripheralBatteries() { systemStore.requestPeripheralBatteries() }
+    function requestAudioMixerState() { systemStore.requestAudioMixerState() }
+    function requestAudioMixerWatch(active) { systemStore.requestAudioMixerWatch(active) }
+    function requestSetAudioDeviceVolume(kind, id, percent) { systemStore.requestSetAudioDeviceVolume(kind, id, percent) }
+    function requestSetAudioDeviceMute(kind, id, muted) { systemStore.requestSetAudioDeviceMute(kind, id, muted) }
+    function requestSetDefaultAudioDevice(kind, name) { systemStore.requestSetDefaultAudioDevice(kind, name) }
+    function requestSetStreamVolume(id, percent) { systemStore.requestSetStreamVolume(id, percent) }
+    function requestSetStreamMute(id, muted) { systemStore.requestSetStreamMute(id, muted) }
+    function requestMoveStreamToSink(streamId, sinkName) { systemStore.requestMoveStreamToSink(streamId, sinkName) }
+    function requestSetRnnoiseEnabled(enabled) { systemStore.requestSetRnnoiseEnabled(enabled) }
     function requestOpenExternalManager(kind) { systemStore.requestOpenExternalManager(kind) }
 
     function triggerOsd(kind, percent) { overlayStore.triggerOsd(kind, percent) }

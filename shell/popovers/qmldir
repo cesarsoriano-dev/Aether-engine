@@ -1,4 +1,5 @@
 module popovers
+AudioMixerPopover 1.0 AudioMixerPopover.qml
 BluetoothPopover 1.0 BluetoothPopover.qml
 ControlCenterPopover 1.0 ControlCenterPopover.qml
 NetworkPopover 1.0 NetworkPopover.qml

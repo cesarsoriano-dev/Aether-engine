@@ -101,6 +101,12 @@ QtObject {
     property string wifiQrError: ""
     property bool wifiQrLoading: false
     property string netError: ""
+    property bool audioAvailable: true
+    property var audioSinks: []
+    property var audioSources: []
+    property var audioStreams: []
+    property var rnnoiseState: ({ available: false, active: false })
+    property string audioError: ""
     property bool wifiLoading: false
     property string wifiConnectingSsid: ""
     property string wifiAuthErrorSsid: ""
@@ -560,6 +566,60 @@ QtObject {
         store.emitCommand({ type: "get_peripheral_batteries" })
     }
 
+    function requestAudioMixerState() {
+        store.emitCommand({ type: "get_audio_mixer_state" })
+    }
+
+    function requestAudioMixerWatch(active) {
+        store.emitCommand({ type: "set_audio_mixer_watch", active: Boolean(active) })
+    }
+
+    function requestSetAudioDeviceVolume(kind, id, percent) {
+        store.emitCommand({
+            type: "set_audio_device_volume",
+            kind: String(kind),
+            id: Number(id),
+            percent: Math.max(0, Math.min(150, Math.round(Number(percent))))
+        })
+    }
+
+    function requestSetAudioDeviceMute(kind, id, muted) {
+        store.emitCommand({
+            type: "set_audio_device_mute",
+            kind: String(kind),
+            id: Number(id),
+            muted: Boolean(muted)
+        })
+    }
+
+    function requestSetDefaultAudioDevice(kind, name) {
+        const clean = String(name || "").trim()
+        if (clean.length === 0) return
+        store.emitCommand({ type: "set_default_audio_device", kind: String(kind), name: clean })
+    }
+
+    function requestSetStreamVolume(id, percent) {
+        store.emitCommand({
+            type: "set_stream_volume",
+            id: Number(id),
+            percent: Math.max(0, Math.min(150, Math.round(Number(percent))))
+        })
+    }
+
+    function requestSetStreamMute(id, muted) {
+        store.emitCommand({ type: "set_stream_mute", id: Number(id), muted: Boolean(muted) })
+    }
+
+    function requestMoveStreamToSink(streamId, sinkName) {
+        const clean = String(sinkName || "").trim()
+        if (clean.length === 0) return
+        store.emitCommand({ type: "move_stream_to_sink", stream_id: Number(streamId), sink_name: clean })
+    }
+
+    function requestSetRnnoiseEnabled(enabled) {
+        store.emitCommand({ type: "set_rnnoise_enabled", enabled: Boolean(enabled) })
+    }
+
     function requestOpenExternalManager(kind) {
         const safe = String(kind || "") === "bluetooth" ? "bluetooth" : "network"
         store.emitCommand({ type: "open_external_manager", manager: safe })
@@ -894,6 +954,22 @@ QtObject {
         if (payload.type === "peripheral_batteries_updated") {
             const list = Array.isArray(payload.peripherals) ? payload.peripherals : []
             return { handled: true, mutations: StateDiff.setDeep(store, "btPeripherals", list) }
+        }
+        if (payload.type === "audio_mixer_state_updated" && payload.state) {
+            const st = payload.state
+            let changed = StateDiff.setBool(store, "audioAvailable", st.available)
+            changed += StateDiff.setDeep(store, "audioSinks", Array.isArray(st.sinks) ? st.sinks : [])
+            changed += StateDiff.setDeep(store, "audioSources", Array.isArray(st.sources) ? st.sources : [])
+            changed += StateDiff.setDeep(store, "audioStreams", Array.isArray(st.streams) ? st.streams : [])
+            changed += StateDiff.setDeep(store, "rnnoiseState", st.rnnoise || ({ available: false, active: false }))
+            changed += StateDiff.setString(store, "audioError", st.error, "")
+            return { handled: true, mutations: changed }
+        }
+        if (payload.type === "audio_mixer_action_result") {
+            if (!payload.ok && payload.error) {
+                return { handled: true, mutations: StateDiff.setString(store, "audioError", payload.error, "") }
+            }
+            return { handled: true, mutations: StateDiff.setScalar(store, "audioError", "") }
         }
         if (payload.type === "error") {
             return {

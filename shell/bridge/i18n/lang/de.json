@@ -579,6 +579,19 @@
     "net_vpn_active": "Aktiv",
     "net_vpn_inactive": "Inaktiv",
     "bt_peripherals_section": "Peripherie-Akkus (UPower)",
-    "bt_charging": "Lädt"
+    "bt_charging": "Lädt",
+    "audio_mixer_title": "Audio-Mixer",
+    "audio_mixer_subtitle": "PipeWire pro App & Geräte",
+    "audio_unavailable": "PipeWire/pactl nicht verfügbar",
+    "audio_outputs_section": "Ausgänge",
+    "audio_inputs_section": "Eingänge",
+    "audio_apps_section": "Anwendungen",
+    "audio_apps_empty": "Keine aktiven Audiostreams",
+    "audio_set_default": "Standard",
+    "audio_muted_badge": "Stumm",
+    "audio_rnnoise_title": "RNNoise-Unterdrückung",
+    "audio_rnnoise_desc": "Hintergrundgeräusche im Mikrofon reduzieren",
+    "audio_rnnoise_active": "Mikrofoneingang wird gefiltert",
+    "audio_rnnoise_unavailable": "Plugin nicht installiert"
   }
 }

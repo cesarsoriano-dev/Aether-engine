@@ -95,9 +95,15 @@ PanelWindow {
         if (barWindow.activePopover === "bluetooth" && name !== "bluetooth") {
             barWindow.stopBtScanIfNeeded()
         }
+        if (barWindow.activePopover === "audio" && name !== "audio") {
+            AetherBridge.requestAudioMixerWatch(false)
+        }
         if (barWindow.activePopover === name) {
             if (name === "bluetooth") {
                 barWindow.stopBtScanIfNeeded()
+            }
+            if (name === "audio") {
+                AetherBridge.requestAudioMixerWatch(false)
             }
             barWindow.activePopover = ""
         } else {
@@ -107,6 +113,9 @@ PanelWindow {
 
     function closeAllPopovers() {
         barWindow.stopBtScanIfNeeded()
+        if (barWindow.activePopover === "audio") {
+            AetherBridge.requestAudioMixerWatch(false)
+        }
         barWindow.activePopover = ""
     }
 
@@ -1930,6 +1939,16 @@ PanelWindow {
         active: barWindow.activePopover === "bluetooth"
         asynchronous: true
         sourceComponent: BluetoothPopover {
+            parentBar: barWindow
+            onCloseRequested: barWindow.closeAllPopovers()
+        }
+    }
+
+    Loader {
+        id: audioMixerPopoverLoader
+        active: barWindow.activePopover === "audio"
+        asynchronous: true
+        sourceComponent: AudioMixerPopover {
             parentBar: barWindow
             onCloseRequested: barWindow.closeAllPopovers()
         }

@@ -5,6 +5,11 @@ use zeroize::Zeroizing;
 
 use crate::settings_runtime::dispatch_monitor_command;
 
+use super::audio_handlers::{
+    handle_get_audio_mixer_state, handle_move_stream_to_sink, handle_set_audio_device_mute,
+    handle_set_audio_device_volume, handle_set_audio_mixer_watch, handle_set_default_audio_device,
+    handle_set_rnnoise_enabled, handle_set_stream_mute, handle_set_stream_volume,
+};
 use super::clipboard_handlers::{
     handle_copy_clipboard_pin, handle_get_clipboard_pins, handle_pin_clipboard_entry,
     handle_pin_clipboard_text, handle_run_clipboard_image_ocr,
@@ -396,6 +401,37 @@ async fn dispatch_clipboard_and_palette_command(
         IpcCommand::ScheduleClipboardSecretExpiry { seconds } => {
             handle_schedule_clipboard_secret_expiry(ctx, seconds).await
         }
+        other => dispatch_audio_mixer_command(other, ctx).await,
+    }
+}
+
+async fn dispatch_audio_mixer_command(
+    command: IpcCommand,
+    ctx: &ServerContext,
+) -> Option<IpcEvent> {
+    match command {
+        IpcCommand::GetAudioMixerState => handle_get_audio_mixer_state(ctx).await,
+        IpcCommand::SetAudioMixerWatch { active } => {
+            handle_set_audio_mixer_watch(ctx, active).await
+        }
+        IpcCommand::SetAudioDeviceVolume { kind, id, percent } => {
+            handle_set_audio_device_volume(ctx, kind, id, percent).await
+        }
+        IpcCommand::SetAudioDeviceMute { kind, id, muted } => {
+            handle_set_audio_device_mute(ctx, kind, id, muted).await
+        }
+        IpcCommand::SetDefaultAudioDevice { kind, name } => {
+            handle_set_default_audio_device(ctx, kind, name).await
+        }
+        IpcCommand::SetStreamVolume { id, percent } => {
+            handle_set_stream_volume(ctx, id, percent).await
+        }
+        IpcCommand::SetStreamMute { id, muted } => handle_set_stream_mute(ctx, id, muted).await,
+        IpcCommand::MoveStreamToSink {
+            stream_id,
+            sink_name,
+        } => handle_move_stream_to_sink(ctx, stream_id, sink_name).await,
+        IpcCommand::SetRnnoiseEnabled { enabled } => handle_set_rnnoise_enabled(ctx, enabled).await,
         _ => None,
     }
 }

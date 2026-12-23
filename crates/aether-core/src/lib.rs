@@ -1,4 +1,5 @@
 pub mod app_integrations;
+pub mod audio_mixer;
 pub mod chameleon;
 pub mod color;
 pub mod desktop_widgets;
@@ -26,6 +27,13 @@ pub mod theme_catalog;
 pub use app_integrations::{
     AppAdapter, inspect_app_integrations, inspect_app_integrations_in, resolve_config_home,
     sync_app_integrations, sync_app_integrations_in,
+};
+pub use audio_mixer::{
+    AudioMixerError, MAX_AUDIO_DEVICES, MAX_AUDIO_STREAMS, MAX_AUDIO_VOLUME_PERCENT,
+    RNNOISE_SOURCE_NAME, SAFE_AUDIO_IPC_BYTES, clamp_volume_percent, default_ladspa_search_dirs,
+    find_rnnoise_ladspa_plugin, is_relevant_pactl_subscribe_line, parse_pactl_devices_json,
+    parse_pactl_sink_inputs_json, render_rnnoise_filter_chain_conf, truncate_audio_mixer_for_ipc,
+    validate_audio_node_name,
 };
 pub use chameleon::{
     ChameleonApcaMetrics, ChameleonModeRequest, ChameleonRequest, ChameleonResult,

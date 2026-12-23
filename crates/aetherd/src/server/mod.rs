@@ -1,3 +1,4 @@
+mod audio_handlers;
 mod clipboard_handlers;
 mod dispatch;
 mod lockscreen_handlers;
@@ -43,6 +44,9 @@ struct ServerContext {
     bt_scanning: Arc<AtomicBool>,
     clipboard_secret_cancel: Arc<std::sync::Mutex<Option<watch::Sender<bool>>>>,
     clipboard_pins_path: PathBuf,
+    audio_watch_cancel: Arc<std::sync::Mutex<Option<watch::Sender<bool>>>>,
+    rnnoise_cancel: Arc<std::sync::Mutex<Option<watch::Sender<bool>>>>,
+    rnnoise_active: Arc<AtomicBool>,
     owner_uid: u32,
     live_reloads_enabled: bool,
 }
@@ -194,6 +198,9 @@ pub async fn run_server(
         bt_scanning: Arc::new(AtomicBool::new(false)),
         clipboard_secret_cancel: Arc::new(std::sync::Mutex::new(None)),
         clipboard_pins_path,
+        audio_watch_cancel: Arc::new(std::sync::Mutex::new(None)),
+        rnnoise_cancel: Arc::new(std::sync::Mutex::new(None)),
+        rnnoise_active: Arc::new(AtomicBool::new(false)),
         owner_uid: expected_uid,
         live_reloads_enabled,
     };
@@ -249,6 +256,7 @@ async fn shutdown_background_tasks(ctx: &ServerContext) {
     {
         let _ = tx.send(true);
     }
+    audio_handlers::shutdown_audio_mixer(ctx);
     shutdown_net_bt(ctx).await;
     ctx.controllers.lock().await.night_light.stop();
 }

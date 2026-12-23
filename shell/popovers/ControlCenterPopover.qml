@@ -331,12 +331,17 @@ AetherPopoverHost {
                     columnSpacing: 10
                     rowSpacing: 10
 
-                    Text {
-                        text: controlPopup.audioVolume <= 0 ? "\uf026" : "\uf028"
-                        color: AetherBridge.primary
-                        font.pixelSize: 13
-                        Layout.preferredWidth: 18
-                        horizontalAlignment: Text.AlignHCenter
+                    AetherButton {
+                        icon: controlPopup.audioVolume <= 0 ? "\uf026" : "\uf028"
+                        variant: "ghost"
+                        implicitHeight: 24
+                        horizontalPadding: 4
+                        Layout.preferredWidth: 26
+                        onClicked: {
+                            if (controlPopup.parentBar && controlPopup.parentBar.togglePopover) {
+                                controlPopup.parentBar.togglePopover("audio")
+                            }
+                        }
                     }
 
                     AetherSlider {
