@@ -34,6 +34,16 @@ QtObject {
     property var filesOpenWithApps: []
     property var filesActionReport: null
     property bool filesAppendNextPage: false
+    property var filesUserDirs: null
+    property var filesJobs: []
+    property bool filesCanUndo: false
+    property bool filesCanRedo: false
+    property string filesUndoLabel: ""
+    property string filesRedoLabel: ""
+    property var filesArchiveCaps: ({ zip: false, unzip: false, tar: false, gzip: false, xz: false, zstd: false, seven_z: false })
+    property var filesProperties: null
+    property var filesMounts: []
+    property bool filesUdisksAvailable: false
     property bool wallpaperPickerVisible: false
     property bool sessionOverlayVisible: false
     property bool widgetGalleryVisible: false
@@ -371,6 +381,148 @@ QtObject {
         store.filesOpenWithPath = ""
         store.filesOpenWithMime = ""
         store.filesOpenWithApps = []
+    }
+
+    function requestFilesGetUserDirs() {
+        if (store.isConnected()) {
+            store.emitCommand({ type: "files_get_user_dirs" })
+        }
+    }
+
+    function requestFilesEnqueueTransfer(sourcesList, destDir, cut) {
+        if (store.isConnected() && Array.isArray(sourcesList) && sourcesList.length > 0) {
+            store.emitCommand({
+                type: "files_enqueue_transfer",
+                sources: sourcesList.map(function(p) { return String(p) }),
+                dest_dir: String(destDir || ""),
+                cut: Boolean(cut)
+            })
+        }
+    }
+
+    function requestFilesJobPause(id) {
+        if (store.isConnected()) {
+            store.emitCommand({ type: "files_job_pause", id: Math.round(Number(id || 0)) })
+        }
+    }
+
+    function requestFilesJobResume(id) {
+        if (store.isConnected()) {
+            store.emitCommand({ type: "files_job_resume", id: Math.round(Number(id || 0)) })
+        }
+    }
+
+    function requestFilesJobCancel(id) {
+        if (store.isConnected()) {
+            store.emitCommand({ type: "files_job_cancel", id: Math.round(Number(id || 0)) })
+        }
+    }
+
+    function requestFilesJobResolveConflict(id, resolution, applyAll) {
+        if (store.isConnected()) {
+            store.emitCommand({
+                type: "files_job_resolve_conflict",
+                id: Math.round(Number(id || 0)),
+                resolution: String(resolution || "skip"),
+                apply_to_all: Boolean(applyAll)
+            })
+        }
+    }
+
+    function requestFilesJobsDismiss(id) {
+        if (!store.isConnected()) {
+            return
+        }
+        if (id !== undefined && id !== null && Number(id) > 0) {
+            store.emitCommand({ type: "files_jobs_dismiss", id: Math.round(Number(id)) })
+        } else {
+            store.emitCommand({ type: "files_jobs_dismiss" })
+        }
+    }
+
+    function requestFilesUndo() {
+        if (store.isConnected()) {
+            store.emitCommand({ type: "files_undo" })
+        }
+    }
+
+    function requestFilesRedo() {
+        if (store.isConnected()) {
+            store.emitCommand({ type: "files_redo" })
+        }
+    }
+
+    function requestFilesArchiveCapabilities() {
+        if (store.isConnected()) {
+            store.emitCommand({ type: "files_archive_capabilities" })
+        }
+    }
+
+    function requestFilesCreateArchive(sourcesList, destDir, archiveName, format) {
+        if (store.isConnected() && Array.isArray(sourcesList) && sourcesList.length > 0) {
+            store.emitCommand({
+                type: "files_create_archive",
+                sources: sourcesList.map(function(p) { return String(p) }),
+                dest_dir: String(destDir || ""),
+                archive_name: String(archiveName || "archive"),
+                format: String(format || "tar_zst")
+            })
+        }
+    }
+
+    function requestFilesExtractArchive(pathStr, destDir) {
+        const clean = String(pathStr || "").trim()
+        if (clean.length === 0 || !store.isConnected()) {
+            return
+        }
+        const cmd = { type: "files_extract_archive", path: clean }
+        const cleanDest = String(destDir || "").trim()
+        if (cleanDest.length > 0) {
+            cmd.dest_dir = cleanDest
+        }
+        store.emitCommand(cmd)
+    }
+
+    function requestFilesGetProperties(pathStr) {
+        const clean = String(pathStr || "").trim()
+        if (clean.length > 0 && store.isConnected()) {
+            store.emitCommand({ type: "files_get_properties", path: clean })
+        }
+    }
+
+    function clearFilesProperties() {
+        store.filesProperties = null
+    }
+
+    function requestFilesSetPermissions(pathStr, modeOctal) {
+        const clean = String(pathStr || "").trim()
+        if (clean.length > 0 && store.isConnected()) {
+            store.emitCommand({
+                type: "files_set_permissions",
+                path: clean,
+                mode_octal: String(modeOctal || "0644")
+            })
+        }
+    }
+
+    function requestFilesListMounts() {
+        if (store.isConnected()) {
+            store.emitCommand({ type: "files_list_mounts" })
+        }
+    }
+
+    function requestFilesMountDevice(devOrUuid) {
+        const clean = String(devOrUuid || "").trim()
+        if (clean.length > 0 && store.isConnected()) {
+            store.emitCommand({ type: "files_mount_device", device_or_uuid: clean })
+        }
+    }
+
+    function requestFilesUnmountDevice(target) {
+        const clean = String(target || "").trim()
+        if (clean.length > 0 && store.isConnected()) {
+            store.emitCommand({ type: "files_unmount_device", target: clean })
+        }
     }
 
     function requestSetFilesWatch(pathStr) {
@@ -792,6 +944,31 @@ QtObject {
         }
         if (payload.type === "files_action_report_ready" && payload.report) {
             return { handled: true, mutations: StateDiff.setDeep(store, "filesActionReport", payload.report) }
+        }
+        if (payload.type === "files_user_dirs_updated" && payload.dirs) {
+            return { handled: true, mutations: StateDiff.setDeep(store, "filesUserDirs", payload.dirs) }
+        }
+        if (payload.type === "files_jobs_updated") {
+            const list = Array.isArray(payload.jobs) ? payload.jobs : []
+            return { handled: true, mutations: StateDiff.setDeep(store, "filesJobs", list) }
+        }
+        if (payload.type === "files_undo_state_changed" && payload.state) {
+            let changed = StateDiff.setBool(store, "filesCanUndo", Boolean(payload.state.can_undo))
+            changed += StateDiff.setBool(store, "filesCanRedo", Boolean(payload.state.can_redo))
+            changed += StateDiff.setString(store, "filesUndoLabel", payload.state.undo_label, "")
+            changed += StateDiff.setString(store, "filesRedoLabel", payload.state.redo_label, "")
+            return { handled: true, mutations: changed }
+        }
+        if (payload.type === "files_archive_capabilities_ready" && payload.capabilities) {
+            return { handled: true, mutations: StateDiff.setDeep(store, "filesArchiveCaps", payload.capabilities) }
+        }
+        if (payload.type === "files_properties_ready" && payload.properties) {
+            return { handled: true, mutations: StateDiff.setDeep(store, "filesProperties", payload.properties) }
+        }
+        if (payload.type === "files_mounts_updated") {
+            let changed = StateDiff.setDeep(store, "filesMounts", Array.isArray(payload.mounts) ? payload.mounts : [])
+            changed += StateDiff.setBool(store, "filesUdisksAvailable", Boolean(payload.udisks_available))
+            return { handled: true, mutations: changed }
         }
         if (payload.type === "files_trash_updated") {
             const items = Array.isArray(payload.entries) ? payload.entries : []

@@ -11,6 +11,7 @@ Item {
     property bool open: false
     property bool onEntry: false
     property bool singleEntry: false
+    property bool isArchiveEntry: false
     property bool showHiddenState: false
     property bool openWithVisible: false
     property real menuX: 0
@@ -30,15 +31,19 @@ Item {
     signal duplicateSelected()
     signal renameSelected()
     signal copyPathSelected(bool asUri)
+    signal compressSelected()
+    signal extractSelected()
+    signal propertiesSelected()
     signal trashSelected()
     signal deletePermanentSelected()
     signal newFolderSelected()
     signal toggleHiddenSelected()
     signal refreshSelected()
 
-    function showAt(px, py, isEntry, isSingle) {
+    function showAt(px, py, isEntry, isSingle, isArchive) {
         menuLayer.onEntry = Boolean(isEntry)
         menuLayer.singleEntry = Boolean(isSingle)
+        menuLayer.isArchiveEntry = Boolean(isArchive)
         menuLayer.openWithVisible = false
         const maxW = Math.max(0, menuLayer.width - menuCard.width - 12)
         const maxH = Math.max(0, menuLayer.height - Math.max(220, menuCard.implicitHeight) - 12)
@@ -152,6 +157,24 @@ Item {
                 Layout.fillWidth: true; implicitHeight: 28; fontSize: 11; variant: "ghost"
                 icon: "\uf0ac"; text: AetherI18n.t("files_copy_uri")
                 onClicked: { menuLayer.hideMenu(); menuLayer.copyPathSelected(true) }
+            }
+            AetherButton {
+                visible: menuLayer.onEntry && !menuLayer.openWithVisible
+                Layout.fillWidth: true; implicitHeight: 28; fontSize: 11; variant: "ghost"
+                icon: "\uf1c6"; text: AetherI18n.t("files_compress")
+                onClicked: { menuLayer.hideMenu(); menuLayer.compressSelected() }
+            }
+            AetherButton {
+                visible: menuLayer.onEntry && menuLayer.singleEntry && menuLayer.isArchiveEntry && !menuLayer.openWithVisible
+                Layout.fillWidth: true; implicitHeight: 28; fontSize: 11; variant: "ghost"
+                icon: "\uf56e"; text: AetherI18n.t("files_extract_here")
+                onClicked: { menuLayer.hideMenu(); menuLayer.extractSelected() }
+            }
+            AetherButton {
+                visible: menuLayer.onEntry && menuLayer.singleEntry && !menuLayer.openWithVisible
+                Layout.fillWidth: true; implicitHeight: 28; fontSize: 11; variant: "ghost"
+                icon: "\uf05a"; text: AetherI18n.t("files_properties")
+                onClicked: { menuLayer.hideMenu(); menuLayer.propertiesSelected() }
             }
 
             Rectangle {

@@ -8,6 +8,7 @@ pub mod downloader;
 pub mod error;
 pub mod files;
 pub mod files_ops;
+pub mod files_phase2;
 pub mod gallery;
 pub mod media;
 pub mod media_cache;
@@ -91,6 +92,13 @@ pub use files_ops::{
     parse_desktop_entry_meta, parse_gio_content_type, parse_gio_mime_desktop_ids,
     parse_gnome_copied_files, parse_proc_mounts, parse_uri_list, paste_timestamped_filename,
     read_system_mounts, split_stem_and_ext,
+};
+pub use files_phase2::{
+    FileUndoAction, FileUndoStack, MAX_FILE_UNDO_STACK, archive_extension, detect_archive_format,
+    format_permissions_rwx, parse_7z_slt_output, parse_df_bytes_output, parse_lsblk_json,
+    parse_octal_permissions, parse_tar_list_output, parse_unzip_l_output, parse_xdg_user_dirs,
+    resolve_xdg_user_dirs, should_wrap_extraction_in_subdir, validate_archive_entry_path,
+    validate_archive_listing, validate_device_or_uuid,
 };
 pub use gallery::{
     classify_wallpaper_extension, classify_wallpaper_file, detect_serial_ports_in,

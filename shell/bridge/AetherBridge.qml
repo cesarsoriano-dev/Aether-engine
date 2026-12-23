@@ -265,6 +265,16 @@ Singleton {
     property alias filesOpenWithMime: overlayStore.filesOpenWithMime
     property alias filesOpenWithApps: overlayStore.filesOpenWithApps
     property alias filesActionReport: overlayStore.filesActionReport
+    property alias filesUserDirs: overlayStore.filesUserDirs
+    property alias filesJobs: overlayStore.filesJobs
+    property alias filesCanUndo: overlayStore.filesCanUndo
+    property alias filesCanRedo: overlayStore.filesCanRedo
+    property alias filesUndoLabel: overlayStore.filesUndoLabel
+    property alias filesRedoLabel: overlayStore.filesRedoLabel
+    property alias filesArchiveCaps: overlayStore.filesArchiveCaps
+    property alias filesProperties: overlayStore.filesProperties
+    property alias filesMounts: overlayStore.filesMounts
+    property alias filesUdisksAvailable: overlayStore.filesUdisksAvailable
     property alias commandPaletteVisible: overlayStore.commandPaletteVisible
     property alias clipboardVisible: overlayStore.clipboardVisible
     property alias clipboardPins: overlayStore.clipboardPins
@@ -451,6 +461,24 @@ Singleton {
     function requestFilesOpenWithList(pathStr) { overlayStore.requestFilesOpenWithList(pathStr) }
     function requestFilesOpenWithApp(pathStr, desktopId) { overlayStore.requestFilesOpenWithApp(pathStr, desktopId) }
     function clearFilesOpenWith() { overlayStore.clearFilesOpenWith() }
+    function requestFilesGetUserDirs() { overlayStore.requestFilesGetUserDirs() }
+    function requestFilesEnqueueTransfer(sourcesList, destDir, cut) { overlayStore.requestFilesEnqueueTransfer(sourcesList, destDir, cut) }
+    function requestFilesJobPause(id) { overlayStore.requestFilesJobPause(id) }
+    function requestFilesJobResume(id) { overlayStore.requestFilesJobResume(id) }
+    function requestFilesJobCancel(id) { overlayStore.requestFilesJobCancel(id) }
+    function requestFilesJobResolveConflict(id, resolution, applyAll) { overlayStore.requestFilesJobResolveConflict(id, resolution, applyAll) }
+    function requestFilesJobsDismiss(id) { overlayStore.requestFilesJobsDismiss(id) }
+    function requestFilesUndo() { overlayStore.requestFilesUndo() }
+    function requestFilesRedo() { overlayStore.requestFilesRedo() }
+    function requestFilesArchiveCapabilities() { overlayStore.requestFilesArchiveCapabilities() }
+    function requestFilesCreateArchive(sourcesList, destDir, archiveName, format) { overlayStore.requestFilesCreateArchive(sourcesList, destDir, archiveName, format) }
+    function requestFilesExtractArchive(pathStr, destDir) { overlayStore.requestFilesExtractArchive(pathStr, destDir) }
+    function requestFilesGetProperties(pathStr) { overlayStore.requestFilesGetProperties(pathStr) }
+    function clearFilesProperties() { overlayStore.clearFilesProperties() }
+    function requestFilesSetPermissions(pathStr, modeOctal) { overlayStore.requestFilesSetPermissions(pathStr, modeOctal) }
+    function requestFilesListMounts() { overlayStore.requestFilesListMounts() }
+    function requestFilesMountDevice(devOrUuid) { overlayStore.requestFilesMountDevice(devOrUuid) }
+    function requestFilesUnmountDevice(target) { overlayStore.requestFilesUnmountDevice(target) }
     function requestSetFilesWatch(pathStr) { overlayStore.requestSetFilesWatch(pathStr) }
     function requestCreateFilesDir(parentPath, name) { overlayStore.requestCreateFilesDir(parentPath, name) }
     function requestRenameFileEntry(pathStr, newName) { overlayStore.requestRenameFileEntry(pathStr, newName) }

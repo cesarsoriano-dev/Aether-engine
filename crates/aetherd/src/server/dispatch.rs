@@ -27,6 +27,14 @@ use super::files_ops_handlers::{
     handle_files_delete_permanent, handle_files_duplicate, handle_files_open_with_app,
     handle_files_open_with_list,
 };
+use super::files_p2_handlers::{
+    handle_files_archive_capabilities, handle_files_create_archive, handle_files_enqueue_transfer,
+    handle_files_extract_archive, handle_files_get_properties, handle_files_get_user_dirs,
+    handle_files_job_cancel, handle_files_job_pause, handle_files_job_resolve_conflict,
+    handle_files_job_resume, handle_files_jobs_dismiss, handle_files_list_mounts,
+    handle_files_mount_device, handle_files_redo, handle_files_set_permissions, handle_files_undo,
+    handle_files_unmount_device,
+};
 use super::lockscreen_handlers::{
     handle_dismiss_auth_failure_telemetry, handle_get_lockscreen_snapshot, handle_lock_session,
     handle_lockscreen_ready, handle_record_lock_auth_failure, handle_record_lock_auth_success,
@@ -539,6 +547,48 @@ async fn dispatch_files_command(command: IpcCommand, ctx: &ServerContext) -> Opt
         IpcCommand::EmptyTrash => handle_empty_trash(ctx).await,
         IpcCommand::OpenFileEntry { path } => handle_open_file_entry(ctx, path).await,
         IpcCommand::RequestQuickLook { path } => handle_request_quicklook(ctx, path).await,
+        other => dispatch_files_p2_command(other, ctx).await,
+    }
+}
+
+async fn dispatch_files_p2_command(command: IpcCommand, ctx: &ServerContext) -> Option<IpcEvent> {
+    match command {
+        IpcCommand::FilesGetUserDirs => handle_files_get_user_dirs(ctx).await,
+        IpcCommand::FilesEnqueueTransfer {
+            sources,
+            dest_dir,
+            cut,
+        } => handle_files_enqueue_transfer(ctx, sources, dest_dir, cut).await,
+        IpcCommand::FilesJobPause { id } => handle_files_job_pause(ctx, id).await,
+        IpcCommand::FilesJobResume { id } => handle_files_job_resume(ctx, id).await,
+        IpcCommand::FilesJobCancel { id } => handle_files_job_cancel(ctx, id).await,
+        IpcCommand::FilesJobResolveConflict {
+            id,
+            resolution,
+            apply_to_all,
+        } => handle_files_job_resolve_conflict(ctx, id, resolution, apply_to_all).await,
+        IpcCommand::FilesJobsDismiss { id } => handle_files_jobs_dismiss(ctx, id).await,
+        IpcCommand::FilesUndo => handle_files_undo(ctx).await,
+        IpcCommand::FilesRedo => handle_files_redo(ctx).await,
+        IpcCommand::FilesArchiveCapabilities => handle_files_archive_capabilities(ctx).await,
+        IpcCommand::FilesCreateArchive {
+            sources,
+            dest_dir,
+            archive_name,
+            format,
+        } => handle_files_create_archive(ctx, sources, dest_dir, archive_name, format).await,
+        IpcCommand::FilesExtractArchive { path, dest_dir } => {
+            handle_files_extract_archive(ctx, path, dest_dir).await
+        }
+        IpcCommand::FilesGetProperties { path } => handle_files_get_properties(ctx, path).await,
+        IpcCommand::FilesSetPermissions { path, mode_octal } => {
+            handle_files_set_permissions(ctx, path, mode_octal).await
+        }
+        IpcCommand::FilesListMounts => handle_files_list_mounts(ctx).await,
+        IpcCommand::FilesMountDevice { device_or_uuid } => {
+            handle_files_mount_device(ctx, device_or_uuid).await
+        }
+        IpcCommand::FilesUnmountDevice { target } => handle_files_unmount_device(ctx, target).await,
         _ => None,
     }
 }

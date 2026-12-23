@@ -227,10 +227,15 @@ pub(super) async fn handle_create_files_dir(
 ) -> Option<IpcEvent> {
     let task_ctx = ctx.clone();
     tokio::spawn(async move {
-        let res =
-            validate_fs_path(&parent).and_then(|dir| create_directory(&dir, &name).map(|_| dir));
+        let res = validate_fs_path(&parent)
+            .and_then(|dir| create_directory(&dir, &name).map(|created| (dir, created)));
         match res {
-            Ok(dir) => {
+            Ok((dir, created)) => {
+                super::files_p2_handlers::record_undo_action(
+                    &task_ctx,
+                    aether_core::FileUndoAction::CreateDir { path: created },
+                )
+                .await;
                 emit_action_result(&task_ctx, Ok(())).await;
                 refresh_current_dir(&task_ctx, dir).await;
             }
@@ -249,10 +254,15 @@ pub(super) async fn handle_rename_file_entry(
     tokio::spawn(async move {
         let res = validate_fs_path(&path).and_then(|src| {
             let parent = src.parent().map(PathBuf::from);
-            rename_entry(&src, &new_name).map(|_| parent)
+            rename_entry(&src, &new_name).map(|dst| (parent, src, dst))
         });
         match res {
-            Ok(parent) => {
+            Ok((parent, src, dst)) => {
+                super::files_p2_handlers::record_undo_action(
+                    &task_ctx,
+                    aether_core::FileUndoAction::Rename { from: src, to: dst },
+                )
+                .await;
                 emit_action_result(&task_ctx, Ok(())).await;
                 if let Some(dir) = parent {
                     refresh_current_dir(&task_ctx, dir).await;
@@ -272,12 +282,20 @@ pub(super) async fn handle_trash_file_entry(ctx: &ServerContext, path: String) -
             let src = validate_fs_path(&path)?;
             let parent = src.parent().map(PathBuf::from);
             let trash = trash_root.ok_or(FilesError::TrashUnavailable)?;
-            move_to_trash(&src, &trash, current_unix_secs()).map(|_| parent)
+            move_to_trash(&src, &trash, current_unix_secs()).map(|tid| (parent, src, tid))
         })
         .await
         .unwrap_or(Err(FilesError::TrashUnavailable));
         match outcome {
-            Ok(parent) => {
+            Ok((parent, src, trash_id)) => {
+                super::files_p2_handlers::record_undo_action(
+                    &task_ctx,
+                    aether_core::FileUndoAction::Trash {
+                        original_path: src,
+                        trash_id,
+                    },
+                )
+                .await;
                 emit_action_result(&task_ctx, Ok(())).await;
                 if let Some(dir) = parent {
                     refresh_current_dir(&task_ctx, dir).await;

@@ -315,6 +315,15 @@ pub(super) async fn handle_files_duplicate(
         })
         .await;
         if let Ok(rep) = report {
+            if !rep.created_paths.is_empty() {
+                super::files_p2_handlers::record_undo_action(
+                    &task_ctx,
+                    aether_core::FileUndoAction::DuplicateCopy {
+                        created_paths: rep.created_paths.iter().map(PathBuf::from).collect(),
+                    },
+                )
+                .await;
+            }
             emit_report(&task_ctx, rep).await;
             if let Some(dir) = refresh_dir {
                 refresh_current_dir(&task_ctx, dir).await;

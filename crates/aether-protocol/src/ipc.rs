@@ -10,6 +10,10 @@ use crate::files::{
     FileActionReport, FileClipboardState, FileDirectorySnapshot, FileSortField, OpenWithAppEntry,
     QuickLookPayload, TrashEntry,
 };
+use crate::files_phase2::{
+    FileArchiveCapabilities, FileArchiveFormat, FileConflictResolution, FileJobSnapshot,
+    FilePropertiesPayload, FileUndoState, FileUserDirs, MountDeviceEntry,
+};
 use crate::manifest::{
     AccentMode, BarMaterial, BarMaterialIntensity, GeometryConfig, PaletteHarmony, RenderingStyle,
     ThemeMode,
@@ -1016,6 +1020,60 @@ pub enum IpcCommand {
         path: String,
         desktop_id: String,
     },
+    FilesGetUserDirs,
+    FilesEnqueueTransfer {
+        sources: Vec<String>,
+        dest_dir: String,
+        #[serde(default)]
+        cut: bool,
+    },
+    FilesJobPause {
+        id: u64,
+    },
+    FilesJobResume {
+        id: u64,
+    },
+    FilesJobCancel {
+        id: u64,
+    },
+    FilesJobResolveConflict {
+        id: u64,
+        resolution: FileConflictResolution,
+        #[serde(default)]
+        apply_to_all: bool,
+    },
+    FilesJobsDismiss {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        id: Option<u64>,
+    },
+    FilesUndo,
+    FilesRedo,
+    FilesArchiveCapabilities,
+    FilesCreateArchive {
+        sources: Vec<String>,
+        dest_dir: String,
+        archive_name: String,
+        format: FileArchiveFormat,
+    },
+    FilesExtractArchive {
+        path: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        dest_dir: Option<String>,
+    },
+    FilesGetProperties {
+        path: String,
+    },
+    FilesSetPermissions {
+        path: String,
+        mode_octal: String,
+    },
+    FilesListMounts,
+    FilesMountDevice {
+        device_or_uuid: String,
+    },
+    FilesUnmountDevice {
+        target: String,
+    },
     SetFilesWatch {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         path: Option<String>,
@@ -1417,6 +1475,25 @@ pub enum IpcEventPayload {
     },
     FilesActionReportReady {
         report: FileActionReport,
+    },
+    FilesUserDirsUpdated {
+        dirs: FileUserDirs,
+    },
+    FilesJobsUpdated {
+        jobs: Vec<FileJobSnapshot>,
+    },
+    FilesUndoStateChanged {
+        state: FileUndoState,
+    },
+    FilesArchiveCapabilitiesReady {
+        capabilities: FileArchiveCapabilities,
+    },
+    FilesPropertiesReady {
+        properties: FilePropertiesPayload,
+    },
+    FilesMountsUpdated {
+        mounts: Vec<MountDeviceEntry>,
+        udisks_available: bool,
     },
     Pong,
     Error {

@@ -28,11 +28,36 @@ PanelWindow {
     property bool newFolderOpen: false
     property string renamingPath: ""
     property var pendingDeletePaths: []
+    property var pendingArchivePaths: []
     property string statusBanner: ""
     property bool statusIsError: false
     property string homePath: Quickshell.env("HOME") || ""
     property var navHistory: []
     property int navHistoryIndex: -1
+
+    readonly property var userDirs: AetherBridge.filesUserDirs
+    readonly property var userPlaces: {
+        const list = [{ icon: "\uf015", label: AetherI18n.t("files_home"), path: filesWindow.homePath }]
+        const d = filesWindow.userDirs
+        if (d) {
+            if (d.desktop) list.push({ icon: "\uf108", label: AetherI18n.t("files_desktop"), path: String(d.desktop) })
+            if (d.downloads) list.push({ icon: "\uf019", label: AetherI18n.t("files_downloads"), path: String(d.downloads) })
+            if (d.documents) list.push({ icon: "\uf15c", label: AetherI18n.t("files_documents"), path: String(d.documents) })
+            if (d.pictures) list.push({ icon: "\uf03e", label: AetherI18n.t("files_pictures"), path: String(d.pictures) })
+            if (d.music) list.push({ icon: "\uf001", label: AetherI18n.t("files_music"), path: String(d.music) })
+            if (d.videos) list.push({ icon: "\uf03d", label: AetherI18n.t("files_videos"), path: String(d.videos) })
+        }
+        return list
+    }
+    readonly property var activeConflictJob: {
+        const list = Array.isArray(AetherBridge.filesJobs) ? AetherBridge.filesJobs : []
+        for (let i = 0; i < list.length; i++) {
+            if (list[i] && list[i].state === "conflict" && list[i].conflict) {
+                return list[i]
+            }
+        }
+        return null
+    }
 
     readonly property var snapshot: AetherBridge.filesSnapshot
     readonly property string currentPath: snapshot && snapshot.current_path ? String(snapshot.current_path) : homePath
@@ -338,6 +363,16 @@ PanelWindow {
         }
     }
 
+    function isArchiveEntry(entry) {
+        if (!entry || entry.kind === "directory") {
+            return false
+        }
+        const n = String(entry.name || "").toLowerCase()
+        return n.endsWith(".zip") || n.endsWith(".tar.gz") || n.endsWith(".tgz")
+            || n.endsWith(".tar.xz") || n.endsWith(".txz") || n.endsWith(".tar.zst")
+            || n.endsWith(".tzst") || n.endsWith(".7z")
+    }
+
     function handleContextMenu(px, py, idx, entry) {
         if (entry && entry.path) {
             if (!filesWindow.isPathSelected(String(entry.path))) {
@@ -346,13 +381,27 @@ PanelWindow {
                 filesWindow.anchorIndex = idx
             }
             const count = filesWindow.selectedPaths.length
-            contextMenu.showAt(px, py, true, count === 1)
+            contextMenu.showAt(px, py, true, count === 1, filesWindow.isArchiveEntry(entry))
         } else {
-            contextMenu.showAt(px, py, false, false)
+            contextMenu.showAt(px, py, false, false, false)
         }
     }
 
     function handleEscape() {
+        if (filesWindow.activeConflictJob !== null) {
+            AetherBridge.requestFilesJobCancel(Number(filesWindow.activeConflictJob.id))
+            return
+        }
+        if (AetherBridge.filesProperties !== null) {
+            AetherBridge.clearFilesProperties()
+            filesShell.forceActiveFocus()
+            return
+        }
+        if (filesWindow.pendingArchivePaths.length > 0) {
+            filesWindow.pendingArchivePaths = []
+            filesShell.forceActiveFocus()
+            return
+        }
         if (confirmDelete.visible) {
             filesWindow.pendingDeletePaths = []
             filesShell.forceActiveFocus()
@@ -423,6 +472,10 @@ PanelWindow {
 
     Component.onCompleted: {
         AetherBridge.clearFilesQuickLook()
+        AetherBridge.clearFilesProperties()
+        AetherBridge.requestFilesGetUserDirs()
+        AetherBridge.requestFilesArchiveCapabilities()
+        AetherBridge.requestFilesListMounts()
         if (filesWindow.homePath.length > 0) {
             filesWindow.pushHistory(filesWindow.homePath)
             AetherBridge.requestSetFilesWatch(filesWindow.homePath)
@@ -435,6 +488,7 @@ PanelWindow {
     Component.onDestruction: {
         AetherBridge.clearFilesQuickLook()
         AetherBridge.clearFilesOpenWith()
+        AetherBridge.clearFilesProperties()
         AetherBridge.requestSetFilesWatch("")
     }
 
@@ -494,7 +548,25 @@ PanelWindow {
                 event.accepted = true
                 return
             }
-            if (filesWindow.anyInputFocused || filesWindow.showTrash || contextMenu.open || confirmDelete.visible) {
+            if (event.key === Qt.Key_Z && (event.modifiers & Qt.ControlModifier) && !filesWindow.anyInputFocused) {
+                AetherBridge.requestFilesUndo()
+                event.accepted = true
+                return
+            }
+            if (event.key === Qt.Key_Y && (event.modifiers & Qt.ControlModifier) && !filesWindow.anyInputFocused) {
+                AetherBridge.requestFilesRedo()
+                event.accepted = true
+                return
+            }
+            if ((event.key === Qt.Key_Return || event.key === Qt.Key_Enter) && (event.modifiers & Qt.AltModifier) && !filesWindow.showTrash) {
+                const entry = filesWindow.primarySelectedEntry()
+                if (entry && entry.path) {
+                    AetherBridge.requestFilesGetProperties(String(entry.path))
+                }
+                event.accepted = true
+                return
+            }
+            if (filesWindow.anyInputFocused || filesWindow.showTrash || contextMenu.open || confirmDelete.visible || archiveDialog.visible || propsDialog.visible || conflictDialog.visible) {
                 return
             }
             if (event.key === Qt.Key_A && (event.modifiers & Qt.ControlModifier)) {
@@ -596,30 +668,21 @@ PanelWindow {
                         }
 
                         Repeater {
-                            model: [
-                                { icon: "\uf015", key: "files_home", suffix: "" },
-                                { icon: "\uf108", key: "files_desktop", suffix: "/Desktop" },
-                                { icon: "\uf019", key: "files_downloads", suffix: "/Downloads" },
-                                { icon: "\uf15c", key: "files_documents", suffix: "/Documents" },
-                                { icon: "\uf03e", key: "files_pictures", suffix: "/Pictures" },
-                                { icon: "\uf121", key: "files_repo", suffix: "/aether-engine" }
-                            ]
+                            model: filesWindow.userPlaces
 
                             AetherButton {
                                 id: placeBtn
                                 required property var modelData
-                                readonly property string targetDir: filesWindow.homePath + String(placeBtn.modelData.suffix)
+                                readonly property string targetDir: String(placeBtn.modelData.path || "")
                                 Layout.fillWidth: true
-                                implicitHeight: 30
+                                implicitHeight: 28
                                 fontSize: 11
                                 variant: "ghost"
                                 icon: String(placeBtn.modelData.icon)
-                                text: placeBtn.modelData.key === "files_repo"
-                                    ? "aether-engine"
-                                    : AetherI18n.t(String(placeBtn.modelData.key))
-                                active: !filesWindow.showTrash && filesWindow.currentPath === placeBtn.targetDir
+                                text: String(placeBtn.modelData.label)
+                                active: !filesWindow.showTrash && placeBtn.targetDir.length > 0 && filesWindow.currentPath === placeBtn.targetDir
                                 onClicked: {
-                                    if (filesWindow.homePath.length > 0) {
+                                    if (placeBtn.targetDir.length > 0) {
                                         filesWindow.navigate(placeBtn.targetDir, true)
                                     }
                                 }
@@ -636,13 +699,69 @@ PanelWindow {
 
                         AetherButton {
                             Layout.fillWidth: true
-                            implicitHeight: 30
+                            implicitHeight: 28
                             fontSize: 11
                             variant: "ghost"
                             icon: "\uf1f8"
                             text: AetherI18n.t("files_trash") + (filesWindow.trashCount > 0 ? (" (" + filesWindow.trashCount + ")") : "")
                             active: filesWindow.showTrash
                             onClicked: filesWindow.openTrashView()
+                        }
+
+                        Rectangle {
+                            visible: Array.isArray(AetherBridge.filesMounts) && AetherBridge.filesMounts.length > 0
+                            Layout.fillWidth: true
+                            implicitHeight: 1
+                            color: AetherBridge.outline
+                            Layout.topMargin: 4
+                            Layout.bottomMargin: 4
+                        }
+
+                        Text {
+                            visible: Array.isArray(AetherBridge.filesMounts) && AetherBridge.filesMounts.length > 0
+                            text: AetherI18n.t("files_devices_title")
+                            color: AetherBridge.onSurfaceMuted
+                            font.pixelSize: 10
+                            font.bold: true
+                        }
+
+                        Repeater {
+                            model: Array.isArray(AetherBridge.filesMounts) ? AetherBridge.filesMounts : []
+
+                            RowLayout {
+                                id: devRow
+                                required property var modelData
+                                Layout.fillWidth: true
+                                spacing: 2
+
+                                AetherButton {
+                                    Layout.fillWidth: true
+                                    implicitHeight: 26
+                                    horizontalPadding: 6
+                                    fontSize: 10
+                                    variant: "ghost"
+                                    icon: "\uf287"
+                                    text: String(devRow.modelData.label || devRow.modelData.name || "")
+                                    onClicked: {
+                                        if (devRow.modelData.mount_point) {
+                                            filesWindow.navigate(String(devRow.modelData.mount_point), true)
+                                        } else {
+                                            AetherBridge.requestFilesMountDevice(String(devRow.modelData.device_path))
+                                        }
+                                    }
+                                }
+
+                                AetherButton {
+                                    visible: Boolean(devRow.modelData.mount_point)
+                                    implicitWidth: 24
+                                    implicitHeight: 24
+                                    horizontalPadding: 3
+                                    fontSize: 9
+                                    variant: "ghost"
+                                    icon: "\uf052"
+                                    onClicked: AetherBridge.requestFilesUnmountDevice(String(devRow.modelData.device_path))
+                                }
+                            }
                         }
 
                         Item { Layout.fillHeight: true }
@@ -756,6 +875,18 @@ PanelWindow {
                             implicitHeight: 30; horizontalPadding: 10; fontSize: 10; variant: "danger"
                             icon: "\uf1f8"; text: AetherI18n.t("files_empty_trash")
                             onClicked: AetherBridge.requestEmptyTrash()
+                        }
+                        AetherButton {
+                            implicitWidth: 26; implicitHeight: 30; horizontalPadding: 3; variant: "ghost"
+                            icon: "\uf0e2"
+                            enabledState: AetherBridge.filesCanUndo
+                            onClicked: AetherBridge.requestFilesUndo()
+                        }
+                        AetherButton {
+                            implicitWidth: 26; implicitHeight: 30; horizontalPadding: 3; variant: "ghost"
+                            icon: "\uf01e"
+                            enabledState: AetherBridge.filesCanRedo
+                            onClicked: AetherBridge.requestFilesRedo()
                         }
                         AetherButton {
                             implicitWidth: 28; implicitHeight: 30; horizontalPadding: 4; variant: "ghost"
@@ -1360,6 +1491,16 @@ PanelWindow {
                         }
                     }
 
+                    FilesJobsDrawer {
+                        jobs: AetherBridge.filesJobs
+                        safeAccent: filesWindow.safeAccent
+                        rowRadius: filesWindow.rowRadius
+                        onPauseJob: function(jobId) { AetherBridge.requestFilesJobPause(jobId) }
+                        onResumeJob: function(jobId) { AetherBridge.requestFilesJobResume(jobId) }
+                        onCancelJob: function(jobId) { AetherBridge.requestFilesJobCancel(jobId) }
+                        onDismissAll: AetherBridge.requestFilesJobsDismiss(0)
+                    }
+
                     RowLayout {
                         Layout.fillWidth: true
                         spacing: 8
@@ -1429,6 +1570,24 @@ PanelWindow {
                         AetherBridge.requestFilesCopyPath(String(entry.path), asUri)
                     }
                 }
+                onCompressSelected: {
+                    const paths = filesWindow.activeSelectionPaths()
+                    if (paths.length > 0) {
+                        filesWindow.pendingArchivePaths = paths
+                    }
+                }
+                onExtractSelected: {
+                    const entry = filesWindow.primarySelectedEntry()
+                    if (entry && entry.path) {
+                        AetherBridge.requestFilesExtractArchive(String(entry.path), filesWindow.currentPath)
+                    }
+                }
+                onPropertiesSelected: {
+                    const entry = filesWindow.primarySelectedEntry()
+                    if (entry && entry.path) {
+                        AetherBridge.requestFilesGetProperties(String(entry.path))
+                    }
+                }
                 onTrashSelected: filesWindow.requestTrashSelected()
                 onDeletePermanentSelected: filesWindow.requestPermanentDeletePrompt()
                 onNewFolderSelected: {
@@ -1455,6 +1614,47 @@ PanelWindow {
                     AetherBridge.requestFilesDeletePermanent(paths)
                     filesWindow.clearSelection()
                     filesShell.forceActiveFocus()
+                }
+            }
+
+            FilesArchiveDialog {
+                id: archiveDialog
+                targetPaths: filesWindow.pendingArchivePaths
+                capabilities: AetherBridge.filesArchiveCaps
+                safeAccent: filesWindow.safeAccent
+                onCancelled: {
+                    filesWindow.pendingArchivePaths = []
+                    filesShell.forceActiveFocus()
+                }
+                onCreateRequested: function(sources, archiveName, format) {
+                    filesWindow.pendingArchivePaths = []
+                    AetherBridge.requestFilesCreateArchive(sources, filesWindow.currentPath, archiveName, format)
+                    filesShell.forceActiveFocus()
+                }
+            }
+
+            FilesPropertiesDialog {
+                id: propsDialog
+                properties: AetherBridge.filesProperties
+                safeAccent: filesWindow.safeAccent
+                onClosed: {
+                    AetherBridge.clearFilesProperties()
+                    filesShell.forceActiveFocus()
+                }
+                onApplyPermissions: function(path, modeOctal) {
+                    AetherBridge.requestFilesSetPermissions(path, modeOctal)
+                }
+            }
+
+            FilesConflictDialog {
+                id: conflictDialog
+                activeJob: filesWindow.activeConflictJob
+                safeAccent: filesWindow.safeAccent
+                onResolved: function(jobId, resolution, applyAll) {
+                    AetherBridge.requestFilesJobResolveConflict(jobId, resolution, applyAll)
+                }
+                onCancelled: function(jobId) {
+                    AetherBridge.requestFilesJobCancel(jobId)
                 }
             }
         }
