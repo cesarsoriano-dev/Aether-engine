@@ -184,6 +184,11 @@ pub enum Command {
         #[command(subcommand)]
         action: ClipboardCommand,
     },
+    /// Control the Zero-Idle AetherFiles manager (`Super + E`).
+    Files {
+        #[command(subcommand)]
+        action: FilesCommand,
+    },
     /// Configure the bottom floating Mini Dock (`always`, `intellihide`, `disabled`).
     Dock {
         #[command(subcommand)]
@@ -384,6 +389,12 @@ pub enum LauncherCommand {
 #[derive(Debug, Subcommand)]
 pub enum PaletteCommand {
     /// Toggle visibility of `AetherPalette.qml` via `aetherd`.
+    Toggle,
+}
+
+#[derive(Debug, Subcommand)]
+pub enum FilesCommand {
+    /// Toggle visibility of `AetherFiles.qml` via `aetherd`.
     Toggle,
 }
 

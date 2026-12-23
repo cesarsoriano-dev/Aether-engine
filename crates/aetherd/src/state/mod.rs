@@ -129,6 +129,7 @@ impl DaemonState {
         active.settings_hub = SettingsHubState::Hidden;
         active.launcher = OverlayVisibility::Hidden;
         active.command_palette = OverlayVisibility::Hidden;
+        active.files_overlay = OverlayVisibility::Hidden;
         active.clipboard = OverlayVisibility::Hidden;
         active.wallpaper_picker = OverlayVisibility::Hidden;
         active.session_overlay = OverlayVisibility::Hidden;

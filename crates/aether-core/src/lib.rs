@@ -6,6 +6,7 @@ pub mod desktop_widgets;
 pub mod dev_hud;
 pub mod downloader;
 pub mod error;
+pub mod files;
 pub mod gallery;
 pub mod media;
 pub mod media_cache;
@@ -71,6 +72,17 @@ pub use downloader::{
     retry_backoff_ms, verify_blake3_digest, write_chunk_at,
 };
 pub use error::CoreError;
+pub use files::{
+    FILES_THUMB_CACHE_QUOTA_BYTES, FILES_THUMB_MAX_SIDE, FilesError, ListDirOptions,
+    MAX_FILES_DIR_ENTRIES, MAX_FILES_THUMB_SOURCE_BYTES, MAX_QUICKLOOK_TEXT_BYTES,
+    MAX_TRASH_ENTRIES, SAFE_FILES_IPC_BYTES, build_quicklook_payload, count_trash_entries,
+    create_directory, current_unix_secs, delete_trash_entry, empty_trash, format_trashinfo,
+    format_unix_iso8601_utc, is_image_extension, is_relevant_gio_monitor_line, list_directory,
+    list_trash_entries, move_to_trash, parse_trashinfo, percent_decode_trash_path,
+    percent_encode_trash_path, rename_entry, resolve_default_dir, resolve_trash_root,
+    restore_trash_entry, truncate_files_snapshot_for_ipc, truncate_trash_entries_for_ipc,
+    validate_fs_path, validate_single_entry_name,
+};
 pub use gallery::{
     classify_wallpaper_extension, classify_wallpaper_file, detect_serial_ports_in,
     discover_installed_themes, discover_theme_wallpapers,

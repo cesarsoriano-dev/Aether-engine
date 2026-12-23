@@ -2,6 +2,7 @@ mod audio_handlers;
 mod clipboard_handlers;
 mod dev_hud_handlers;
 mod dispatch;
+mod files_handlers;
 mod lockscreen_handlers;
 mod media_widget_handlers;
 mod net_bt_handlers;
@@ -53,6 +54,8 @@ struct ServerContext {
     notification_snooze_cancel: Arc<std::sync::Mutex<Option<watch::Sender<bool>>>>,
     notification_snooze_until: Arc<std::sync::atomic::AtomicU64>,
     dev_hud_watch_cancel: Arc<std::sync::Mutex<Option<watch::Sender<bool>>>>,
+    files_watch_cancel: Arc<std::sync::Mutex<Option<watch::Sender<bool>>>>,
+    files_last_view: Arc<std::sync::Mutex<aether_core::ListDirOptions>>,
     owner_uid: u32,
     live_reloads_enabled: bool,
 }
@@ -278,6 +281,8 @@ fn build_server_context(init: ServerContextInit) -> ServerContext {
         notification_snooze_cancel: Arc::new(std::sync::Mutex::new(None)),
         notification_snooze_until: Arc::new(std::sync::atomic::AtomicU64::new(0)),
         dev_hud_watch_cancel: Arc::new(std::sync::Mutex::new(None)),
+        files_watch_cancel: Arc::new(std::sync::Mutex::new(None)),
+        files_last_view: Arc::new(std::sync::Mutex::new(aether_core::ListDirOptions::default())),
         owner_uid: init.owner_uid,
         live_reloads_enabled: init.live_reloads_enabled,
     }
@@ -294,6 +299,7 @@ async fn shutdown_background_tasks(ctx: &ServerContext) {
     }
     audio_handlers::shutdown_audio_mixer(ctx);
     dev_hud_handlers::shutdown_dev_hud(ctx);
+    files_handlers::shutdown_files(ctx);
     notification_handlers::shutdown_notification_snooze(ctx);
     shutdown_net_bt(ctx).await;
     ctx.controllers.lock().await.night_light.stop();

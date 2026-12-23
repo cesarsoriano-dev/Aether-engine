@@ -1,6 +1,7 @@
 pub mod audio;
 pub mod bar_surface;
 pub mod error;
+pub mod files;
 pub mod ipc;
 pub mod manifest;
 pub mod net_bt;
@@ -19,6 +20,10 @@ pub use bar_surface::{
 };
 
 pub use error::ProtocolError;
+pub use files::{
+    FileDirectorySnapshot, FileEntry, FileEntryKind, FileSortField, QuickLookKind,
+    QuickLookPayload, TrashEntry,
+};
 pub use ipc::{
     ActiveState, BuildStatus, ClipboardPinItem, DevHudContainerRuntime, DevHudGitStatus,
     DevHudPayload, DevHudPortEntry, IPC_PROTOCOL_VERSION, IpcCommand, IpcEvent, IpcEventPayload,
@@ -266,6 +271,7 @@ mod tests {
             launcher: OverlayVisibility::Hidden,
             command_palette: OverlayVisibility::Hidden,
             clipboard: OverlayVisibility::Hidden,
+            files_overlay: OverlayVisibility::Hidden,
             wallpaper_picker: OverlayVisibility::Hidden,
             session_overlay: OverlayVisibility::Hidden,
             screenshot_session: None,

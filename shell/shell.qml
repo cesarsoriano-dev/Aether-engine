@@ -84,6 +84,20 @@ ShellRoot {
     }
 
     Loader {
+        id: filesLoader
+        active: AetherBridge.filesVisible
+        asynchronous: true
+        onActiveChanged: {
+            if (!active) {
+                gc()
+            }
+        }
+        sourceComponent: AetherFiles {
+            onCloseRequested: AetherBridge.requestCloseFiles()
+        }
+    }
+
+    Loader {
         id: fastPickerLoader
         active: AetherBridge.wallpaperPickerVisible
         asynchronous: true

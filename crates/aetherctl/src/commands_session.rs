@@ -6,8 +6,8 @@ use aether_protocol::{
 
 use crate::cli::{
     AppsCommand, BarCommand, BarMaterialModeArg, BarPositionArg, BarStyleArg, BarSurfaceArgs,
-    ClipboardCommand, DockCommand, DockModeArg, LauncherCommand, PaletteCommand, ScreenshotCommand,
-    SessionCommand, SessionTargetArg, WelcomeCommand,
+    ClipboardCommand, DockCommand, DockModeArg, FilesCommand, LauncherCommand, PaletteCommand,
+    ScreenshotCommand, SessionCommand, SessionTargetArg, WelcomeCommand,
 };
 use crate::client::{CliError, send_ipc_request};
 use crate::print_json;
@@ -214,6 +214,17 @@ pub(crate) async fn execute_palette_command(
 ) -> Result<(), CliError> {
     let request = match action {
         PaletteCommand::Toggle => IpcRequest::new(IpcCommand::ToggleCommandPalette),
+    };
+    let reply = send_ipc_request(socket_path, &request).await?;
+    print_json(&reply)
+}
+
+pub(crate) async fn execute_files_command(
+    socket_path: &std::path::Path,
+    action: FilesCommand,
+) -> Result<(), CliError> {
+    let request = match action {
+        FilesCommand::Toggle => IpcRequest::new(IpcCommand::ToggleFiles),
     };
     let reply = send_ipc_request(socket_path, &request).await?;
     print_json(&reply)

@@ -253,6 +253,12 @@ Singleton {
     property alias settingsHubVisible: overlayStore.settingsHubVisible
     property alias requestedHubSection: overlayStore.requestedHubSection
     property alias launcherVisible: overlayStore.launcherVisible
+    property alias filesVisible: overlayStore.filesVisible
+    property alias filesSnapshot: overlayStore.filesSnapshot
+    property alias filesTrashEntries: overlayStore.filesTrashEntries
+    property alias filesQuickLook: overlayStore.filesQuickLook
+    property alias filesActionError: overlayStore.filesActionError
+    property alias filesActionRevision: overlayStore.filesActionRevision
     property alias commandPaletteVisible: overlayStore.commandPaletteVisible
     property alias clipboardVisible: overlayStore.clipboardVisible
     property alias clipboardPins: overlayStore.clipboardPins
@@ -428,6 +434,20 @@ Singleton {
     function requestCopyClipboardPin(id) { overlayStore.requestCopyClipboardPin(id) }
     function requestRunClipboardImageOcr(cliphistId) { overlayStore.requestRunClipboardImageOcr(cliphistId) }
     function requestScheduleClipboardSecretExpiry(seconds) { overlayStore.requestScheduleClipboardSecretExpiry(seconds) }
+    function toggleFiles() { overlayStore.toggleFiles() }
+    function requestCloseFiles() { overlayStore.requestCloseFiles() }
+    function requestListFilesDir(pathStr, showHidden, sortBy, descending) { overlayStore.requestListFilesDir(pathStr, showHidden, sortBy, descending) }
+    function requestSetFilesWatch(pathStr) { overlayStore.requestSetFilesWatch(pathStr) }
+    function requestCreateFilesDir(parentPath, name) { overlayStore.requestCreateFilesDir(parentPath, name) }
+    function requestRenameFileEntry(pathStr, newName) { overlayStore.requestRenameFileEntry(pathStr, newName) }
+    function requestTrashFileEntry(pathStr) { overlayStore.requestTrashFileEntry(pathStr) }
+    function requestListTrash() { overlayStore.requestListTrash() }
+    function requestRestoreTrashEntry(trashId) { overlayStore.requestRestoreTrashEntry(trashId) }
+    function requestDeleteTrashEntry(trashId) { overlayStore.requestDeleteTrashEntry(trashId) }
+    function requestEmptyTrash() { overlayStore.requestEmptyTrash() }
+    function requestOpenFileEntry(pathStr) { overlayStore.requestOpenFileEntry(pathStr) }
+    function requestQuickLook(pathStr) { overlayStore.requestQuickLook(pathStr) }
+    function clearFilesQuickLook() { overlayStore.clearFilesQuickLook() }
     function toggleWallpaperPicker() { overlayStore.toggleWallpaperPicker() }
     function requestCloseWallpaperPicker() { overlayStore.requestCloseWallpaperPicker() }
     function requestToggleSessionOverlay() { overlayStore.requestToggleSessionOverlay() }

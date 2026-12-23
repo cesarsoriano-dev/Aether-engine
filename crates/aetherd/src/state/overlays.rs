@@ -53,6 +53,7 @@ impl DaemonState {
             self.hide_launcher_if_visible();
             self.hide_command_palette_if_visible();
             self.hide_clipboard_if_visible();
+            self.hide_files_if_visible();
             self.hide_wallpaper_picker_if_visible();
             self.hide_widget_gallery_if_visible();
             self.hide_session_overlay_if_visible();
@@ -74,6 +75,7 @@ impl DaemonState {
             self.hide_settings_hub_if_visible();
             self.hide_command_palette_if_visible();
             self.hide_clipboard_if_visible();
+            self.hide_files_if_visible();
             self.hide_wallpaper_picker_if_visible();
             self.hide_widget_gallery_if_visible();
             self.hide_session_overlay_if_visible();
@@ -95,6 +97,7 @@ impl DaemonState {
             self.hide_settings_hub_if_visible();
             self.hide_launcher_if_visible();
             self.hide_clipboard_if_visible();
+            self.hide_files_if_visible();
             self.hide_wallpaper_picker_if_visible();
             self.hide_widget_gallery_if_visible();
             self.hide_session_overlay_if_visible();
@@ -116,6 +119,7 @@ impl DaemonState {
             self.hide_settings_hub_if_visible();
             self.hide_launcher_if_visible();
             self.hide_command_palette_if_visible();
+            self.hide_files_if_visible();
             self.hide_wallpaper_picker_if_visible();
             self.hide_widget_gallery_if_visible();
             self.hide_session_overlay_if_visible();
@@ -148,6 +152,46 @@ impl DaemonState {
     #[must_use]
     pub const fn clipboard_state(&self) -> OverlayVisibility {
         self.active.clipboard
+    }
+
+    pub fn toggle_files(&mut self) -> IpcEvent {
+        let next_state = self.active.files_overlay.toggled();
+        self.active.files_overlay = next_state;
+        if next_state == OverlayVisibility::Visible {
+            self.hide_settings_hub_if_visible();
+            self.hide_launcher_if_visible();
+            self.hide_command_palette_if_visible();
+            self.hide_clipboard_if_visible();
+            self.hide_wallpaper_picker_if_visible();
+            self.hide_widget_gallery_if_visible();
+            self.hide_session_overlay_if_visible();
+            self.exit_widget_edit_mode_if_active();
+        }
+        self.active.state_revision = self.active.state_revision.saturating_add(1);
+        let event = IpcEvent::new(
+            self.active.state_revision,
+            IpcEventPayload::FilesOverlayToggled { state: next_state },
+        );
+        self.broadcast(&event);
+        event
+    }
+
+    #[must_use]
+    pub const fn files_overlay_state(&self) -> OverlayVisibility {
+        self.active.files_overlay
+    }
+
+    pub(super) fn hide_files_if_visible(&mut self) {
+        if self.active.files_overlay == OverlayVisibility::Visible {
+            self.active.files_overlay = OverlayVisibility::Hidden;
+            let hide_files = IpcEvent::new(
+                self.active.state_revision,
+                IpcEventPayload::FilesOverlayToggled {
+                    state: OverlayVisibility::Hidden,
+                },
+            );
+            self.broadcast(&hide_files);
+        }
     }
 
     pub(super) fn hide_settings_hub_if_visible(&mut self) {
@@ -223,6 +267,7 @@ impl DaemonState {
             self.hide_launcher_if_visible();
             self.hide_command_palette_if_visible();
             self.hide_clipboard_if_visible();
+            self.hide_files_if_visible();
             self.hide_widget_gallery_if_visible();
             self.hide_session_overlay_if_visible();
             self.exit_widget_edit_mode_if_active();
@@ -276,6 +321,7 @@ impl DaemonState {
             self.hide_launcher_if_visible();
             self.hide_command_palette_if_visible();
             self.hide_clipboard_if_visible();
+            self.hide_files_if_visible();
             self.hide_wallpaper_picker_if_visible();
             self.hide_widget_gallery_if_visible();
             self.hide_welcome_overlay_if_visible();
@@ -311,6 +357,7 @@ impl DaemonState {
             self.hide_launcher_if_visible();
             self.hide_command_palette_if_visible();
             self.hide_clipboard_if_visible();
+            self.hide_files_if_visible();
             self.hide_wallpaper_picker_if_visible();
             self.hide_widget_gallery_if_visible();
             self.hide_session_overlay_if_visible();

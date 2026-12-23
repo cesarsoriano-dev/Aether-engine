@@ -6,6 +6,7 @@ use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use crate::audio::{AudioDeviceKind, AudioMixerState};
 use crate::bar_surface::{BarSurfaceMode, BarSurfaceSpec, CustomShaderId};
 use crate::error::ProtocolError;
+use crate::files::{FileDirectorySnapshot, FileSortField, QuickLookPayload, TrashEntry};
 use crate::manifest::{
     AccentMode, BarMaterial, BarMaterialIntensity, GeometryConfig, PaletteHarmony, RenderingStyle,
     ThemeMode,
@@ -214,6 +215,8 @@ pub struct ActiveState {
     pub command_palette: OverlayVisibility,
     #[serde(default)]
     pub clipboard: OverlayVisibility,
+    #[serde(default)]
+    pub files_overlay: OverlayVisibility,
     #[serde(default)]
     pub wallpaper_picker: OverlayVisibility,
     #[serde(default)]
@@ -967,6 +970,46 @@ pub enum IpcCommand {
     SetDevHudWatch {
         active: bool,
     },
+    ToggleFiles,
+    ListFilesDir {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        path: Option<String>,
+        #[serde(default)]
+        show_hidden: bool,
+        #[serde(default)]
+        sort_by: FileSortField,
+        #[serde(default)]
+        descending: bool,
+    },
+    SetFilesWatch {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        path: Option<String>,
+    },
+    CreateFilesDir {
+        parent: String,
+        name: String,
+    },
+    RenameFileEntry {
+        path: String,
+        new_name: String,
+    },
+    TrashFileEntry {
+        path: String,
+    },
+    ListTrash,
+    RestoreTrashEntry {
+        trash_id: String,
+    },
+    DeleteTrashEntry {
+        trash_id: String,
+    },
+    EmptyTrash,
+    OpenFileEntry {
+        path: String,
+    },
+    RequestQuickLook {
+        path: String,
+    },
     OpenExternalManager {
         manager: ExternalManagerKind,
     },
@@ -1311,6 +1354,23 @@ pub enum IpcEventPayload {
     },
     DevHudSnapshotUpdated {
         snapshot: DevHudPayload,
+    },
+    FilesOverlayToggled {
+        state: OverlayVisibility,
+    },
+    FilesDirectoryUpdated {
+        snapshot: FileDirectorySnapshot,
+    },
+    FilesTrashUpdated {
+        entries: Vec<TrashEntry>,
+    },
+    FilesQuickLookReady {
+        preview: QuickLookPayload,
+    },
+    FilesActionResult {
+        ok: bool,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        error: Option<String>,
     },
     Pong,
     Error {

@@ -21,6 +21,12 @@ QtObject {
     property int clipboardOcrRevision: 0
     property int clipboardSecretExpirySecs: 0
     property int clipboardSecretExpiryRevision: 0
+    property bool filesVisible: false
+    property var filesSnapshot: null
+    property var filesTrashEntries: []
+    property var filesQuickLook: null
+    property string filesActionError: ""
+    property int filesActionRevision: 0
     property bool wallpaperPickerVisible: false
     property bool sessionOverlayVisible: false
     property bool widgetGalleryVisible: false
@@ -228,6 +234,122 @@ QtObject {
             return
         }
         store.emitCommand({ type: "toggle_clipboard" })
+    }
+
+    function toggleFiles() {
+        if (!store.isConnected()) {
+            store.filesVisible = !store.filesVisible
+            if (store.filesVisible) {
+                store.launcherVisible = false
+                store.settingsHubVisible = false
+                store.commandPaletteVisible = false
+                store.clipboardVisible = false
+            }
+            return
+        }
+        store.emitCommand({ type: "toggle_files" })
+    }
+
+    function requestCloseFiles() {
+        if (!store.filesVisible) {
+            return
+        }
+        store.filesQuickLook = null
+        if (!store.isConnected()) {
+            store.filesVisible = false
+            return
+        }
+        store.emitCommand({ type: "set_files_watch" })
+        store.emitCommand({ type: "toggle_files" })
+    }
+
+    function requestListFilesDir(pathStr, showHidden, sortBy, descending) {
+        if (!store.isConnected()) {
+            return
+        }
+        const cmd = {
+            type: "list_files_dir",
+            show_hidden: Boolean(showHidden),
+            sort_by: String(sortBy || "name"),
+            descending: Boolean(descending)
+        }
+        const clean = String(pathStr || "").trim()
+        if (clean.length > 0) {
+            cmd.path = clean
+        }
+        store.emitCommand(cmd)
+    }
+
+    function requestSetFilesWatch(pathStr) {
+        if (!store.isConnected()) {
+            return
+        }
+        const clean = String(pathStr || "").trim()
+        if (clean.length > 0) {
+            store.emitCommand({ type: "set_files_watch", path: clean })
+        } else {
+            store.emitCommand({ type: "set_files_watch" })
+        }
+    }
+
+    function requestCreateFilesDir(parentPath, name) {
+        const clean = String(name || "").trim()
+        if (clean.length > 0 && store.isConnected()) {
+            store.emitCommand({ type: "create_files_dir", parent: String(parentPath || ""), name: clean })
+        }
+    }
+
+    function requestRenameFileEntry(pathStr, newName) {
+        const clean = String(newName || "").trim()
+        if (clean.length > 0 && store.isConnected()) {
+            store.emitCommand({ type: "rename_file_entry", path: String(pathStr || ""), new_name: clean })
+        }
+    }
+
+    function requestTrashFileEntry(pathStr) {
+        if (store.isConnected()) {
+            store.emitCommand({ type: "trash_file_entry", path: String(pathStr || "") })
+        }
+    }
+
+    function requestListTrash() {
+        if (store.isConnected()) {
+            store.emitCommand({ type: "list_trash" })
+        }
+    }
+
+    function requestRestoreTrashEntry(trashId) {
+        if (store.isConnected()) {
+            store.emitCommand({ type: "restore_trash_entry", trash_id: String(trashId || "") })
+        }
+    }
+
+    function requestDeleteTrashEntry(trashId) {
+        if (store.isConnected()) {
+            store.emitCommand({ type: "delete_trash_entry", trash_id: String(trashId || "") })
+        }
+    }
+
+    function requestEmptyTrash() {
+        if (store.isConnected()) {
+            store.emitCommand({ type: "empty_trash" })
+        }
+    }
+
+    function requestOpenFileEntry(pathStr) {
+        if (store.isConnected()) {
+            store.emitCommand({ type: "open_file_entry", path: String(pathStr || "") })
+        }
+    }
+
+    function requestQuickLook(pathStr) {
+        if (store.isConnected()) {
+            store.emitCommand({ type: "request_quick_look", path: String(pathStr || "") })
+        }
+    }
+
+    function clearFilesQuickLook() {
+        store.filesQuickLook = null
     }
 
     function requestGetClipboardPins() {
@@ -483,6 +605,9 @@ QtObject {
         if (state.command_palette) {
             changed += StateDiff.setBool(store, "commandPaletteVisible", state.command_palette === "visible")
         }
+        if (state.files_overlay) {
+            changed += StateDiff.setBool(store, "filesVisible", state.files_overlay === "visible")
+        }
         if (state.clipboard) {
             changed += StateDiff.setBool(store, "clipboardVisible", state.clipboard === "visible")
         }
@@ -534,6 +659,29 @@ QtObject {
         }
         if (payload.type === "clipboard_toggled") {
             return { handled: true, mutations: StateDiff.setBool(store, "clipboardVisible", payload.state === "visible") }
+        }
+        if (payload.type === "files_overlay_toggled") {
+            const visible = payload.state === "visible"
+            if (!visible) {
+                store.filesQuickLook = null
+            }
+            return { handled: true, mutations: StateDiff.setBool(store, "filesVisible", visible) }
+        }
+        if (payload.type === "files_directory_updated" && payload.snapshot) {
+            return { handled: true, mutations: StateDiff.setDeep(store, "filesSnapshot", payload.snapshot) }
+        }
+        if (payload.type === "files_trash_updated") {
+            const items = Array.isArray(payload.entries) ? payload.entries : []
+            return { handled: true, mutations: StateDiff.setDeep(store, "filesTrashEntries", items) }
+        }
+        if (payload.type === "files_quick_look_ready" && payload.preview) {
+            return { handled: true, mutations: StateDiff.setDeep(store, "filesQuickLook", payload.preview) }
+        }
+        if (payload.type === "files_action_result") {
+            const errMsg = payload.ok ? "" : String(payload.error || "File action failed")
+            StateDiff.setScalar(store, "filesActionError", errMsg)
+            store.filesActionRevision = store.filesActionRevision + 1
+            return { handled: true, mutations: 2 }
         }
         if (payload.type === "clipboard_pins_updated") {
             const list = Array.isArray(payload.pins) ? payload.pins : []

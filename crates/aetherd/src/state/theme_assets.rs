@@ -452,6 +452,7 @@ pub(super) fn default_active_state() -> Result<ActiveState, DaemonError> {
         launcher: OverlayVisibility::Hidden,
         command_palette: OverlayVisibility::Hidden,
         clipboard: OverlayVisibility::Hidden,
+        files_overlay: OverlayVisibility::Hidden,
         wallpaper_picker: OverlayVisibility::Hidden,
         session_overlay: OverlayVisibility::Hidden,
         screenshot_session: None,

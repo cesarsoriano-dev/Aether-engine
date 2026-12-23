@@ -16,6 +16,12 @@ use super::clipboard_handlers::{
     handle_schedule_clipboard_secret_expiry, handle_unpin_clipboard_item,
 };
 use super::dev_hud_handlers::{handle_get_dev_hud_snapshot, handle_set_dev_hud_watch};
+use super::files_handlers::{
+    handle_create_files_dir, handle_delete_trash_entry, handle_empty_trash, handle_list_files_dir,
+    handle_list_trash, handle_open_file_entry, handle_rename_file_entry, handle_request_quicklook,
+    handle_restore_trash_entry, handle_set_files_watch, handle_toggle_files,
+    handle_trash_file_entry,
+};
 use super::lockscreen_handlers::{
     handle_dismiss_auth_failure_telemetry, handle_get_lockscreen_snapshot, handle_lock_session,
     handle_lockscreen_ready, handle_record_lock_auth_failure, handle_record_lock_auth_success,
@@ -465,6 +471,35 @@ async fn dispatch_audio_mixer_command(
         }
         IpcCommand::GetDevHudSnapshot => handle_get_dev_hud_snapshot(ctx).await,
         IpcCommand::SetDevHudWatch { active } => handle_set_dev_hud_watch(ctx, active).await,
+        other => dispatch_files_command(other, ctx).await,
+    }
+}
+
+async fn dispatch_files_command(command: IpcCommand, ctx: &ServerContext) -> Option<IpcEvent> {
+    match command {
+        IpcCommand::ToggleFiles => handle_toggle_files(ctx).await,
+        IpcCommand::ListFilesDir {
+            path,
+            show_hidden,
+            sort_by,
+            descending,
+        } => handle_list_files_dir(ctx, path, show_hidden, sort_by, descending).await,
+        IpcCommand::SetFilesWatch { path } => handle_set_files_watch(ctx, path).await,
+        IpcCommand::CreateFilesDir { parent, name } => {
+            handle_create_files_dir(ctx, parent, name).await
+        }
+        IpcCommand::RenameFileEntry { path, new_name } => {
+            handle_rename_file_entry(ctx, path, new_name).await
+        }
+        IpcCommand::TrashFileEntry { path } => handle_trash_file_entry(ctx, path).await,
+        IpcCommand::ListTrash => handle_list_trash(ctx).await,
+        IpcCommand::RestoreTrashEntry { trash_id } => {
+            handle_restore_trash_entry(ctx, trash_id).await
+        }
+        IpcCommand::DeleteTrashEntry { trash_id } => handle_delete_trash_entry(ctx, trash_id).await,
+        IpcCommand::EmptyTrash => handle_empty_trash(ctx).await,
+        IpcCommand::OpenFileEntry { path } => handle_open_file_entry(ctx, path).await,
+        IpcCommand::RequestQuickLook { path } => handle_request_quicklook(ctx, path).await,
         _ => None,
     }
 }
