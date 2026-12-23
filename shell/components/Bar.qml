@@ -347,6 +347,82 @@ PanelWindow {
         }
     }
 
+    component ZoneDivider: Rectangle {
+        property bool verticalBar: false
+        Layout.alignment: Qt.AlignCenter
+        implicitWidth: verticalBar ? 16 : 1
+        implicitHeight: verticalBar ? 1 : 14
+        color: AetherBridge.outline
+        opacity: 0.42
+    }
+
+    component TelemetryPill: Rectangle {
+        id: telemetryPill
+        property bool compact: false
+
+        implicitWidth: hwRow.implicitWidth + (compact ? 14 : 18)
+        implicitHeight: compact ? 22 : 26
+        radius: Math.max(6, barWindow.islandRadius - 5)
+        color: compact ? "transparent" : AetherBridge.glassPillBg
+        border.width: compact ? 0 : 1
+        border.color: AetherBridge.outline
+
+        RowLayout {
+            id: hwRow
+            anchors.centerIn: parent
+            spacing: telemetryPill.compact ? 7 : 9
+
+            AetherIconLabel {
+                icon: "\uf2db"
+                text: AetherBridge.cpuPercent + "%"
+                    + (!telemetryPill.compact && AetherBridge.cpuTempC >= 0 ? " " + AetherBridge.cpuTempC + "°" : "")
+                iconColor: AetherBridge.cpuTempC >= 88
+                    ? AetherBridge.dangerColor
+                    : (AetherBridge.cpuTempC >= 75 ? AetherBridge.warningColor : AetherBridge.primary)
+                textColor: AetherBridge.cpuTempC >= 88
+                    ? AetherBridge.dangerColor
+                    : (AetherBridge.cpuTempC >= 75 ? AetherBridge.warningColor : AetherBridge.onSurface)
+                iconSize: telemetryPill.compact ? 10 : 11
+                fontSize: telemetryPill.compact ? 10 : 11
+                bold: AetherBridge.cpuTempC >= 75
+            }
+
+            AetherIconLabel {
+                icon: "\uf538"
+                text: AetherBridge.ramPercent + "%"
+                iconColor: AetherBridge.ramPercent >= 85 ? AetherBridge.warningColor : AetherBridge.secondary
+                textColor: AetherBridge.ramPercent >= 85 ? AetherBridge.warningColor : AetherBridge.onSurface
+                iconSize: telemetryPill.compact ? 10 : 11
+                fontSize: telemetryPill.compact ? 10 : 11
+            }
+
+            AetherIconLabel {
+                visible: !telemetryPill.compact && AetherBridge.gpuTempC >= 0
+                icon: "\uf2c9"
+                text: AetherBridge.gpuTempC + "°"
+                iconColor: AetherBridge.gpuTempC >= 85
+                    ? AetherBridge.dangerColor
+                    : (AetherBridge.gpuTempC >= 75 ? AetherBridge.warningColor : AetherBridge.primary)
+                textColor: AetherBridge.gpuTempC >= 85
+                    ? AetherBridge.dangerColor
+                    : (AetherBridge.gpuTempC >= 75 ? AetherBridge.warningColor : AetherBridge.primary)
+                iconSize: 11
+                fontSize: 11
+                bold: true
+            }
+
+            AetherIconLabel {
+                visible: AetherBridge.diskPercent >= 0
+                icon: "\uf0a0"
+                text: AetherBridge.diskPercent + "%"
+                iconColor: AetherBridge.diskPercent >= 90 ? AetherBridge.dangerColor : AetherBridge.primary
+                textColor: AetherBridge.diskPercent >= 90 ? AetherBridge.dangerColor : AetherBridge.onSurface
+                iconSize: telemetryPill.compact ? 10 : 11
+                fontSize: telemetryPill.compact ? 10 : 11
+            }
+        }
+    }
+
     function stepWorkspace(delta) {
         const next = Math.max(1, Math.min(9, AetherBridge.activeWorkspace + delta))
         if (next !== AetherBridge.activeWorkspace) {
@@ -362,6 +438,24 @@ PanelWindow {
     Item {
         id: barRootItem
         anchors.fill: parent
+
+        readonly property int hOuterMargin: barWindow.isFullGlass ? 12 : barWindow.barGap
+        readonly property int hCenterGap: 12
+        readonly property int islandPadX: barWindow.isFullGlass ? 8 : 12
+        readonly property int hIslandHeight: barWindow.isFullGlass
+            ? Math.max(30, barRootItem.height - 6)
+            : 36
+        readonly property int hMaxSideWidth: Math.max(
+            120,
+            Math.floor((barRootItem.width - centerIsland.width) / 2) - barRootItem.hOuterMargin - barRootItem.hCenterGap
+        )
+        readonly property int hMaxSideInnerWidth: Math.max(80, barRootItem.hMaxSideWidth - barRootItem.islandPadX * 2)
+        readonly property int vOuterMargin: barWindow.isFullGlass ? 10 : barWindow.barGap
+        readonly property int vCenterGap: 10
+        readonly property int vMaxSideHeight: Math.max(
+            100,
+            Math.floor((barRootItem.height - vMidIsland.height) / 2) - barRootItem.vOuterMargin - barRootItem.vCenterGap
+        )
 
         Rectangle {
             id: horizontalFullBg
@@ -382,10 +476,22 @@ PanelWindow {
             id: minimalHorizontalPill
             visible: !barWindow.isVertical && barWindow.isMinimalPill
             anchors.centerIn: parent
-            implicitWidth: Math.min(parent.width - 24, minimalHRow.implicitWidth + 24)
+            readonly property int minSideMax: Math.max(
+                80,
+                Math.floor((barRootItem.width - 24 - minCenterClock.implicitWidth) / 2) - 28
+            )
+            readonly property int minSideWidth: Math.min(
+                minimalHorizontalPill.minSideMax,
+                Math.max(minLeftRow.implicitWidth, minRightRow.implicitWidth)
+            )
+            width: Math.min(
+                barRootItem.width - 24,
+                minCenterClock.implicitWidth + (minimalHorizontalPill.minSideWidth + 14 + 12) * 2
+            )
             height: 36
             radius: 18
             color: "transparent"
+            clip: true
 
             AetherSurfaceMaterial {
                 anchors.fill: parent
@@ -396,9 +502,13 @@ PanelWindow {
             }
 
             RowLayout {
-                id: minimalHRow
-                anchors.centerIn: parent
-                spacing: 10
+                id: minLeftRow
+                anchors.left: parent.left
+                anchors.leftMargin: 12
+                anchors.verticalCenter: parent.verticalCenter
+                width: Math.min(minimalHorizontalPill.minSideWidth, implicitWidth)
+                spacing: 8
+                clip: true
 
                 Item {
                     implicitWidth: 24
@@ -414,7 +524,7 @@ PanelWindow {
                     }
                 }
 
-                Rectangle { implicitWidth: 1; implicitHeight: 16; color: AetherBridge.outline }
+                ZoneDivider {}
 
                 RowLayout {
                     spacing: 4
@@ -459,31 +569,45 @@ PanelWindow {
                     }
                 }
 
-                Rectangle { implicitWidth: 1; implicitHeight: 16; color: AetherBridge.outline }
+                ZoneDivider {}
 
-                AetherIconLabel {
-                    icon: "\uf017"
-                    text: Qt.formatDateTime(minuteClock.date, "HH:mm")
-                    iconColor: AetherBridge.primary
-                    textColor: AetherBridge.onSurface
-                    iconSize: 12
-                    fontSize: 12
-                    bold: true
-                    gap: 6
+                TelemetryPill {
+                    compact: true
+                }
+            }
+
+            AetherIconLabel {
+                id: minCenterClock
+                anchors.centerIn: parent
+                icon: "\uf017"
+                text: Qt.formatDateTime(minuteClock.date, "HH:mm")
+                iconColor: AetherBridge.primary
+                textColor: AetherBridge.onSurface
+                iconSize: 12
+                fontSize: 12
+                bold: true
+                gap: 6
+            }
+
+            RowLayout {
+                id: minRightRow
+                anchors.right: parent.right
+                anchors.rightMargin: 12
+                anchors.verticalCenter: parent.verticalCenter
+                width: Math.min(minimalHorizontalPill.minSideWidth, implicitWidth)
+                spacing: 7
+                clip: true
+
+                BarSystemTray {
+                    parentWindow: barWindow
+                    compact: true
                 }
 
-                Rectangle { implicitWidth: 1; implicitHeight: 16; color: AetherBridge.outline }
-
-                Text {
-                    text: "\uf013"
-                    color: AetherBridge.settingsHubVisible ? AetherBridge.primary : AetherBridge.onSurface
-                    font.pixelSize: 12
-                    MouseArea {
-                        anchors.fill: parent
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: { barWindow.closeAllPopovers(); AetherBridge.requestToggleSettingsHub() }
-                    }
+                NetBtPill {
+                    compact: true
                 }
+
+                ZoneDivider {}
 
                 Rectangle {
                     visible: AetherBridge.unreadNotifications > 0
@@ -517,17 +641,21 @@ PanelWindow {
                     }
                 }
 
-                BarSystemTray {
-                    parentWindow: barWindow
-                    compact: true
-                }
-
-                NetBtPill {
-                    compact: true
-                }
-
                 ScreenshotPill {
                     compact: true
+                }
+
+                ZoneDivider {}
+
+                Text {
+                    text: "\uf013"
+                    color: AetherBridge.settingsHubVisible ? AetherBridge.primary : AetherBridge.onSurface
+                    font.pixelSize: 12
+                    MouseArea {
+                        anchors.fill: parent
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: { barWindow.closeAllPopovers(); AetherBridge.requestToggleSettingsHub() }
+                    }
                 }
 
                 Text {
@@ -554,22 +682,22 @@ PanelWindow {
             }
         }
 
-        RowLayout {
-            id: barRow
+        Item {
+            id: horizontalBarLayer
             visible: !barWindow.isVertical && !barWindow.isMinimalPill
             anchors.fill: parent
-            anchors.leftMargin: barWindow.isFullGlass ? 10 : barWindow.barGap
-            anchors.rightMargin: barWindow.isFullGlass ? 10 : barWindow.barGap
-            anchors.topMargin: barWindow.isFullGlass ? 3 : Math.round(barWindow.barGap / 2)
-            anchors.bottomMargin: barWindow.isFullGlass ? 4 : Math.round(barWindow.barGap / 2)
-            spacing: 10
+            anchors.leftMargin: barRootItem.hOuterMargin
+            anchors.rightMargin: barRootItem.hOuterMargin
 
             Rectangle {
                 id: leftIsland
-                Layout.fillHeight: true
-                implicitWidth: leftRow.implicitWidth + (barWindow.isFullGlass ? 10 : 18)
+                anchors.left: parent.left
+                anchors.verticalCenter: parent.verticalCenter
+                height: barRootItem.hIslandHeight
+                width: Math.min(barRootItem.hMaxSideWidth, leftRow.implicitWidth + barRootItem.islandPadX * 2)
                 radius: barWindow.isFullGlass ? 0 : barWindow.islandRadius
                 color: "transparent"
+                clip: true
 
                 AetherSurfaceMaterial {
                     visible: !barWindow.isFullGlass
@@ -581,13 +709,16 @@ PanelWindow {
 
                 RowLayout {
                     id: leftRow
-                    anchors.centerIn: parent
+                    anchors.left: parent.left
+                    anchors.leftMargin: barRootItem.islandPadX
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: Math.min(barRootItem.hMaxSideInnerWidth, implicitWidth)
                     spacing: 8
 
                     Item {
                         implicitWidth: 26
                         implicitHeight: 26
-                        AetherLogo { anchors.centerIn: parent; size: 25 }
+                        AetherLogo { anchors.centerIn: parent; size: 24 }
                         MouseArea {
                             anchors.fill: parent
                             cursorShape: Qt.PointingHandCursor
@@ -596,7 +727,7 @@ PanelWindow {
                     }
 
                     Rectangle {
-                        implicitWidth: themeChipRow.implicitWidth + 14
+                        implicitWidth: Math.min(180, themeChipRow.implicitWidth + 14)
                         implicitHeight: 26
                         radius: Math.max(6, barWindow.islandRadius - 5)
                         color: AetherBridge.glassPillBg
@@ -609,6 +740,8 @@ PanelWindow {
                             spacing: 7
 
                             Text {
+                                Layout.maximumWidth: 112
+                                elide: Text.ElideRight
                                 text: AetherBridge.activeTheme
                                 color: barWindow.activePopover === "theme" ? AetherBridge.primary : AetherBridge.onSurface
                                 font.pixelSize: 11
@@ -644,6 +777,8 @@ PanelWindow {
                         }
                     }
 
+                    ZoneDivider {}
+
                     Rectangle {
                         implicitWidth: wsRow.implicitWidth + 12
                         implicitHeight: 26
@@ -664,7 +799,7 @@ PanelWindow {
                         RowLayout {
                             id: wsRow
                             anchors.centerIn: parent
-                            spacing: 5
+                            spacing: 4
 
                             Repeater {
                                 model: barWindow.workspaceRange
@@ -675,7 +810,7 @@ PanelWindow {
                                     readonly property bool isActive: wsPill.modelData === AetherBridge.activeWorkspace
                                     readonly property bool isOccupied: AetherBridge.isWorkspaceOccupied(wsPill.modelData)
 
-                                    implicitWidth: wsPill.isActive ? 28 : 20
+                                    implicitWidth: wsPill.isActive ? 26 : 19
                                     implicitHeight: 18
                                     radius: 9
                                     color: wsPill.isActive
@@ -713,9 +848,17 @@ PanelWindow {
                         }
                     }
 
+                    ZoneDivider {}
+
+                    TelemetryPill {
+                        id: leftTelemetryPill
+                    }
+
                     Rectangle {
+                        id: activeAppChip
                         visible: AetherBridge.activeWindowClass.length > 0
-                        implicitWidth: Math.min(148, activeAppRow.implicitWidth + 14)
+                            && barRootItem.hMaxSideInnerWidth > 600
+                        implicitWidth: Math.min(118, activeAppRow.implicitWidth + 14)
                         implicitHeight: 24
                         radius: Math.max(6, barWindow.islandRadius - 6)
                         color: AetherBridge.glassPillBg
@@ -739,7 +882,7 @@ PanelWindow {
 
                     Rectangle {
                         visible: AetherBridge.activeBuild !== null
-                        implicitWidth: buildPill.implicitWidth + 20
+                        implicitWidth: buildPill.implicitWidth + 18
                         implicitHeight: 26
                         radius: Math.max(6, barWindow.islandRadius - 6)
                         color: AetherBridge.primarySubtle
@@ -765,12 +908,15 @@ PanelWindow {
                 }
             }
 
-            Item { Layout.fillWidth: true }
-
             Rectangle {
                 id: centerIsland
-                Layout.fillHeight: true
-                implicitWidth: centerRow.implicitWidth + (barWindow.isFullGlass ? 12 : 24)
+                anchors.horizontalCenter: parent.horizontalCenter
+                anchors.verticalCenter: parent.verticalCenter
+                height: barRootItem.hIslandHeight
+                width: Math.min(
+                    Math.max(150, barRootItem.width - barRootItem.hOuterMargin * 2 - 280),
+                    centerRow.implicitWidth + (barWindow.isFullGlass ? 20 : 28)
+                )
                 radius: barWindow.isFullGlass ? 0 : barWindow.islandRadius
                 color: "transparent"
 
@@ -785,7 +931,7 @@ PanelWindow {
                 RowLayout {
                     id: centerRow
                     anchors.centerIn: parent
-                    spacing: 12
+                    spacing: 10
 
                     AetherIconLabel {
                         icon: "\uf017"
@@ -798,13 +944,17 @@ PanelWindow {
                         gap: 7
                     }
 
+                    ZoneDivider {
+                        visible: barWindow.activePlayer !== null
+                    }
+
                     Rectangle {
                         id: mprisPill
                         visible: barWindow.activePlayer !== null
                         implicitWidth: mprisHover.hovered
-                            ? Math.min(340, Math.max(210, mprisRow.implicitWidth + 18))
-                            : (mprisRow.implicitWidth + 14)
-                        implicitHeight: mprisHover.hovered ? 32 : 26
+                            ? Math.min(280, Math.max(180, mprisRow.implicitWidth + 18))
+                            : Math.min(180, mprisRow.implicitWidth + 14)
+                        implicitHeight: mprisHover.hovered ? 30 : 26
                         radius: Math.max(6, barWindow.islandRadius - 5)
                         color: AetherBridge.glassPillBg
                         border.width: 1
@@ -881,7 +1031,7 @@ PanelWindow {
 
                             ColumnLayout {
                                 spacing: 0
-                                Layout.maximumWidth: mprisHover.hovered ? 210 : 155
+                                Layout.maximumWidth: mprisHover.hovered ? 165 : 115
 
                                 Text {
                                     text: barWindow.activePlayer && barWindow.activePlayer.trackTitle
@@ -966,14 +1116,15 @@ PanelWindow {
                 }
             }
 
-            Item { Layout.fillWidth: true }
-
             Rectangle {
                 id: rightIsland
-                Layout.fillHeight: true
-                implicitWidth: rightRow.implicitWidth + (barWindow.isFullGlass ? 10 : 18)
+                anchors.right: parent.right
+                anchors.verticalCenter: parent.verticalCenter
+                height: barRootItem.hIslandHeight
+                width: Math.min(barRootItem.hMaxSideWidth, rightRow.implicitWidth + barRootItem.islandPadX * 2)
                 radius: barWindow.isFullGlass ? 0 : barWindow.islandRadius
                 color: "transparent"
+                clip: true
 
                 AetherSurfaceMaterial {
                     visible: !barWindow.isFullGlass
@@ -985,76 +1136,15 @@ PanelWindow {
 
                 RowLayout {
                     id: rightRow
-                    anchors.centerIn: parent
+                    anchors.right: parent.right
+                    anchors.rightMargin: barRootItem.islandPadX
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: Math.min(barRootItem.hMaxSideInnerWidth, implicitWidth)
                     spacing: 8
 
                     Rectangle {
-                        implicitWidth: hwRow.implicitWidth + 24
-                        implicitHeight: 26
-                        radius: Math.max(6, barWindow.islandRadius - 5)
-                        color: AetherBridge.glassPillBg
-                        border.width: 1
-                        border.color: AetherBridge.outline
-
-                        RowLayout {
-                            id: hwRow
-                            anchors.centerIn: parent
-                            spacing: 12
-
-                            AetherIconLabel {
-                                icon: "\uf2db"
-                                text: AetherBridge.cpuPercent + "%"
-                                    + (AetherBridge.cpuTempC >= 0 ? " " + AetherBridge.cpuTempC + "°" : "")
-                                iconColor: AetherBridge.cpuTempC >= 88
-                                    ? AetherBridge.dangerColor
-                                    : (AetherBridge.cpuTempC >= 75 ? AetherBridge.warningColor : AetherBridge.primary)
-                                textColor: AetherBridge.cpuTempC >= 88
-                                    ? AetherBridge.dangerColor
-                                    : (AetherBridge.cpuTempC >= 75 ? AetherBridge.warningColor : AetherBridge.onSurface)
-                                iconSize: 12
-                                fontSize: 11
-                                bold: AetherBridge.cpuTempC >= 75
-                            }
-
-                            AetherIconLabel {
-                                icon: "\uf538"
-                                text: AetherBridge.ramPercent + "%"
-                                iconColor: AetherBridge.ramPercent >= 85 ? AetherBridge.warningColor : AetherBridge.secondary
-                                textColor: AetherBridge.ramPercent >= 85 ? AetherBridge.warningColor : AetherBridge.onSurface
-                                iconSize: 12
-                                fontSize: 11
-                            }
-
-                            AetherIconLabel {
-                                visible: AetherBridge.gpuTempC >= 0
-                                icon: "\uf2c9"
-                                text: AetherBridge.gpuTempC + "°"
-                                iconColor: AetherBridge.gpuTempC >= 85
-                                    ? AetherBridge.dangerColor
-                                    : (AetherBridge.gpuTempC >= 75 ? AetherBridge.warningColor : AetherBridge.primary)
-                                textColor: AetherBridge.gpuTempC >= 85
-                                    ? AetherBridge.dangerColor
-                                    : (AetherBridge.gpuTempC >= 75 ? AetherBridge.warningColor : AetherBridge.primary)
-                                iconSize: 12
-                                fontSize: 11
-                                bold: true
-                            }
-
-                            AetherIconLabel {
-                                visible: AetherBridge.diskPercent >= 0
-                                icon: "\uf0a0"
-                                text: AetherBridge.diskPercent + "%"
-                                iconColor: AetherBridge.diskPercent >= 90 ? AetherBridge.dangerColor : AetherBridge.primary
-                                textColor: AetherBridge.diskPercent >= 90 ? AetherBridge.dangerColor : AetherBridge.onSurface
-                                iconSize: 12
-                                fontSize: 11
-                            }
-                        }
-                    }
-
-                    Rectangle {
                         visible: barWindow.hasBattery
-                        implicitWidth: batteryLabel.implicitWidth + 22
+                        implicitWidth: batteryLabel.implicitWidth + 18
                         implicitHeight: 26
                         radius: Math.max(6, barWindow.islandRadius - 5)
                         color: AetherBridge.glassPillBg
@@ -1076,7 +1166,7 @@ PanelWindow {
                                 : (barWindow.batteryPercent <= 10
                                     ? AetherBridge.dangerColor
                                     : (barWindow.batteryPercent <= 20 ? AetherBridge.warningColor : AetherBridge.onSurface))
-                            iconSize: 12
+                            iconSize: 11
                             fontSize: 11
                             bold: true
                         }
@@ -1084,7 +1174,7 @@ PanelWindow {
 
                     Rectangle {
                         visible: AetherBridge.serialPorts.length > 0
-                        implicitWidth: serialLabel.implicitWidth + 20
+                        implicitWidth: serialLabel.implicitWidth + 16
                         implicitHeight: 26
                         radius: Math.max(6, barWindow.islandRadius - 5)
                         color: AetherBridge.primarySubtle
@@ -1106,31 +1196,21 @@ PanelWindow {
                         }
                     }
 
-                    Rectangle {
-                        implicitWidth: 28
-                        implicitHeight: 26
-                        radius: Math.max(6, barWindow.islandRadius - 5)
-                        color: AetherBridge.settingsHubVisible ? AetherBridge.primary : AetherBridge.glassPillBg
-                        border.width: 1
-                        border.color: AetherBridge.outline
-
-                        Text {
-                            anchors.centerIn: parent
-                            text: "\uf013"
-                            color: AetherBridge.settingsHubVisible ? AetherBridge.surfaceColor : AetherBridge.onSurface
-                            font.pixelSize: 12
-                        }
-
-                        MouseArea {
-                            anchors.fill: parent
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: { barWindow.closeAllPopovers(); AetherBridge.requestToggleSettingsHub() }
-                        }
+                    ZoneDivider {
+                        visible: barWindow.hasBattery || AetherBridge.serialPorts.length > 0
                     }
+
+                    BarSystemTray {
+                        parentWindow: barWindow
+                    }
+
+                    NetBtPill {}
+
+                    ZoneDivider {}
 
                     Rectangle {
                         visible: AetherBridge.unreadNotifications > 0
-                        implicitWidth: notifBellLabel.implicitWidth + 16
+                        implicitWidth: notifBellLabel.implicitWidth + 14
                         implicitHeight: 26
                         radius: Math.max(6, barWindow.islandRadius - 5)
                         color: AetherBridge.primarySubtle
@@ -1147,7 +1227,7 @@ PanelWindow {
                             iconSize: 11
                             fontSize: 11
                             bold: true
-                            gap: 5
+                            gap: 4
                         }
 
                         MouseArea {
@@ -1160,60 +1240,82 @@ PanelWindow {
                         }
                     }
 
-                    BarSystemTray {
-                        parentWindow: barWindow
-                    }
-
-                    NetBtPill {}
-
                     ScreenshotPill {}
 
-                    Rectangle {
-                        implicitWidth: controlLabel.implicitWidth + 20
-                        implicitHeight: 26
-                        radius: Math.max(6, barWindow.islandRadius - 5)
-                        color: barWindow.activePopover === "control" ? AetherBridge.primary : AetherBridge.glassPillBg
-                        border.width: 1
-                        border.color: barWindow.activePopover === "control" ? AetherBridge.primary : AetherBridge.outline
+                    ZoneDivider {}
 
-                        AetherIconLabel {
-                            id: controlLabel
-                            anchors.centerIn: parent
-                            icon: "\uf1de"
-                            text: AetherBridge.ecoMode ? "Eco" : ""
-                            iconColor: barWindow.activePopover === "control" ? AetherBridge.surfaceColor : AetherBridge.onSurface
-                            textColor: barWindow.activePopover === "control" ? AetherBridge.surfaceColor : AetherBridge.onSurface
-                            iconSize: 12
-                            fontSize: 11
-                            bold: true
+                    RowLayout {
+                        spacing: 5
+
+                        Rectangle {
+                            implicitWidth: 26
+                            implicitHeight: 26
+                            radius: Math.max(6, barWindow.islandRadius - 5)
+                            color: AetherBridge.settingsHubVisible ? AetherBridge.primary : AetherBridge.glassPillBg
+                            border.width: 1
+                            border.color: AetherBridge.outline
+
+                            Text {
+                                anchors.centerIn: parent
+                                text: "\uf013"
+                                color: AetherBridge.settingsHubVisible ? AetherBridge.surfaceColor : AetherBridge.onSurface
+                                font.pixelSize: 11
+                            }
+
+                            MouseArea {
+                                anchors.fill: parent
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: { barWindow.closeAllPopovers(); AetherBridge.requestToggleSettingsHub() }
+                            }
                         }
 
-                        MouseArea {
-                            anchors.fill: parent
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: barWindow.togglePopover("control")
+                        Rectangle {
+                            implicitWidth: AetherBridge.ecoMode ? (controlLabel.implicitWidth + 16) : 26
+                            implicitHeight: 26
+                            radius: Math.max(6, barWindow.islandRadius - 5)
+                            color: barWindow.activePopover === "control" ? AetherBridge.primary : AetherBridge.glassPillBg
+                            border.width: 1
+                            border.color: barWindow.activePopover === "control" ? AetherBridge.primary : AetherBridge.outline
+
+                            AetherIconLabel {
+                                id: controlLabel
+                                anchors.centerIn: parent
+                                icon: "\uf1de"
+                                text: AetherBridge.ecoMode ? "Eco" : ""
+                                iconColor: barWindow.activePopover === "control" ? AetherBridge.surfaceColor : AetherBridge.onSurface
+                                textColor: barWindow.activePopover === "control" ? AetherBridge.surfaceColor : AetherBridge.onSurface
+                                iconSize: 11
+                                fontSize: 11
+                                bold: true
+                            }
+
+                            MouseArea {
+                                anchors.fill: parent
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: barWindow.togglePopover("control")
+                            }
                         }
-                    }
 
-                    Rectangle {
-                        implicitWidth: 28
-                        implicitHeight: 26
-                        radius: Math.max(6, barWindow.islandRadius - 5)
-                        color: barWindow.activePopover === "power" ? AetherBridge.dangerColor : AetherBridge.glassPillBg
-                        border.width: 1
-                        border.color: barWindow.activePopover === "power" ? AetherBridge.dangerColor : AetherBridge.outline
+                        Rectangle {
+                            implicitWidth: 26
+                            implicitHeight: 26
+                            radius: Math.max(6, barWindow.islandRadius - 5)
+                            color: barWindow.activePopover === "power" ? AetherBridge.dangerColor : AetherBridge.glassPillBg
+                            border.width: 1
+                            border.color: barWindow.activePopover === "power" ? AetherBridge.dangerColor : AetherBridge.outline
 
-                        Text {
-                            anchors.centerIn: parent
-                            text: "\uf011"
-                            color: barWindow.activePopover === "power" ? "#ffffff" : AetherBridge.onSurface
-                            font.pixelSize: 12
-                        }
+                            Text {
+                                anchors.centerIn: parent
+                                text: "\uf011"
+                                color: barWindow.activePopover === "power" ? "#ffffff" : AetherBridge.onSurface
+                                font.pixelSize: 11
+                            }
 
-                        MouseArea {
-                            anchors.fill: parent
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: barWindow.togglePopover("power")
+                            MouseArea {
+                                anchors.fill: parent
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: barWindow.togglePopover("power")
+                            }
                         }
                     }
                 }
@@ -1240,9 +1342,21 @@ PanelWindow {
             visible: barWindow.isVertical && barWindow.isMinimalPill
             anchors.centerIn: parent
             width: 42
-            implicitHeight: Math.min(parent.height - 24, vMinimalCol.implicitHeight + 24)
+            readonly property int vMinSideMax: Math.max(
+                80,
+                Math.floor((barRootItem.height - 24 - vMinClock.implicitHeight) / 2) - 24
+            )
+            readonly property int vMinSideHeight: Math.min(
+                verticalMinimalPill.vMinSideMax,
+                Math.max(vMinTopCol.implicitHeight, vMinBotCol.implicitHeight)
+            )
+            height: Math.min(
+                barRootItem.height - 24,
+                vMinClock.implicitHeight + (verticalMinimalPill.vMinSideHeight + 12 + 12) * 2
+            )
             radius: 21
             color: "transparent"
+            clip: true
 
             AetherSurfaceMaterial {
                 anchors.fill: parent
@@ -1253,9 +1367,13 @@ PanelWindow {
             }
 
             ColumnLayout {
-                id: vMinimalCol
-                anchors.centerIn: parent
-                spacing: 10
+                id: vMinTopCol
+                anchors.top: parent.top
+                anchors.topMargin: 12
+                anchors.horizontalCenter: parent.horizontalCenter
+                height: Math.min(verticalMinimalPill.vMinSideHeight, implicitHeight)
+                spacing: 8
+                clip: true
 
                 Item {
                     Layout.alignment: Qt.AlignHCenter
@@ -1269,7 +1387,7 @@ PanelWindow {
                     }
                 }
 
-                Rectangle { Layout.alignment: Qt.AlignHCenter; implicitWidth: 22; implicitHeight: 1; color: AetherBridge.outline }
+                ZoneDivider { verticalBar: true }
 
                 Repeater {
                     model: barWindow.workspaceRange
@@ -1309,32 +1427,27 @@ PanelWindow {
                         }
                     }
                 }
+            }
 
-                Rectangle { Layout.alignment: Qt.AlignHCenter; implicitWidth: 22; implicitHeight: 1; color: AetherBridge.outline }
+            Text {
+                id: vMinClock
+                anchors.centerIn: parent
+                horizontalAlignment: Text.AlignHCenter
+                text: Qt.formatDateTime(minuteClock.date, "HH\nmm")
+                color: AetherBridge.onSurface
+                font.pixelSize: 11
+                font.bold: true
+                font.features: ({ "tnum": 1 })
+            }
 
-                Text {
-                    Layout.alignment: Qt.AlignHCenter
-                    horizontalAlignment: Text.AlignHCenter
-                    text: Qt.formatDateTime(minuteClock.date, "HH\nmm")
-                    color: AetherBridge.onSurface
-                    font.pixelSize: 11
-                    font.bold: true
-                    font.features: ({ "tnum": 1 })
-                }
-
-                Rectangle { Layout.alignment: Qt.AlignHCenter; implicitWidth: 22; implicitHeight: 1; color: AetherBridge.outline }
-
-                Text {
-                    Layout.alignment: Qt.AlignHCenter
-                    text: "\uf013"
-                    color: AetherBridge.settingsHubVisible ? AetherBridge.primary : AetherBridge.onSurface
-                    font.pixelSize: 13
-                    MouseArea {
-                        anchors.fill: parent
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: { barWindow.closeAllPopovers(); AetherBridge.requestToggleSettingsHub() }
-                    }
-                }
+            ColumnLayout {
+                id: vMinBotCol
+                anchors.bottom: parent.bottom
+                anchors.bottomMargin: 12
+                anchors.horizontalCenter: parent.horizontalCenter
+                height: Math.min(verticalMinimalPill.vMinSideHeight, implicitHeight)
+                spacing: 8
+                clip: true
 
                 BarSystemTray {
                     Layout.alignment: Qt.AlignHCenter
@@ -1349,10 +1462,26 @@ PanelWindow {
                     compact: true
                 }
 
+                ZoneDivider { verticalBar: true }
+
                 ScreenshotPill {
                     Layout.alignment: Qt.AlignHCenter
                     vertical: true
                     compact: true
+                }
+
+                ZoneDivider { verticalBar: true }
+
+                Text {
+                    Layout.alignment: Qt.AlignHCenter
+                    text: "\uf013"
+                    color: AetherBridge.settingsHubVisible ? AetherBridge.primary : AetherBridge.onSurface
+                    font.pixelSize: 13
+                    MouseArea {
+                        anchors.fill: parent
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: { barWindow.closeAllPopovers(); AetherBridge.requestToggleSettingsHub() }
+                    }
                 }
 
                 Text {
@@ -1381,21 +1510,24 @@ PanelWindow {
             }
         }
 
-        ColumnLayout {
-            id: verticalBarCol
+        Item {
+            id: verticalBarLayer
             visible: barWindow.isVertical && !barWindow.isMinimalPill
             anchors.fill: parent
-            anchors.topMargin: barWindow.isFullGlass ? 10 : barWindow.barGap
-            anchors.bottomMargin: barWindow.isFullGlass ? 10 : barWindow.barGap
+            anchors.topMargin: barRootItem.vOuterMargin
+            anchors.bottomMargin: barRootItem.vOuterMargin
             anchors.leftMargin: barWindow.isFullGlass ? 4 : Math.round(barWindow.barGap / 2)
             anchors.rightMargin: barWindow.isFullGlass ? 4 : Math.round(barWindow.barGap / 2)
-            spacing: 10
 
             Rectangle {
-                Layout.fillWidth: true
-                implicitHeight: vTopCol.implicitHeight + 16
+                id: vTopIsland
+                anchors.top: parent.top
+                anchors.left: parent.left
+                anchors.right: parent.right
+                height: Math.min(barRootItem.vMaxSideHeight, vTopCol.implicitHeight + 16)
                 radius: barWindow.isFullGlass ? 0 : barWindow.islandRadius
                 color: "transparent"
+                clip: true
 
                 AetherSurfaceMaterial {
                     visible: !barWindow.isFullGlass
@@ -1407,8 +1539,10 @@ PanelWindow {
 
                 ColumnLayout {
                     id: vTopCol
-                    anchors.centerIn: parent
-                    spacing: 8
+                    anchors.top: parent.top
+                    anchors.topMargin: 8
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    spacing: 7
 
                     Item {
                         Layout.alignment: Qt.AlignHCenter
@@ -1464,7 +1598,7 @@ PanelWindow {
                         }
                     }
 
-                    Rectangle { Layout.alignment: Qt.AlignHCenter; implicitWidth: 24; implicitHeight: 1; color: AetherBridge.outline }
+                    ZoneDivider { verticalBar: true }
 
                     ColumnLayout {
                         Layout.alignment: Qt.AlignHCenter
@@ -1511,14 +1645,42 @@ PanelWindow {
                             }
                         }
                     }
+
+                    ZoneDivider { verticalBar: true }
+
+                    Text {
+                        Layout.alignment: Qt.AlignHCenter
+                        text: AetherBridge.cpuPercent + "%"
+                        color: AetherBridge.cpuTempC >= 80 ? AetherBridge.warningColor : AetherBridge.primary
+                        font.pixelSize: 9
+                        font.bold: true
+                        font.features: ({ "tnum": 1 })
+                    }
+
+                    Text {
+                        Layout.alignment: Qt.AlignHCenter
+                        text: AetherBridge.ramPercent + "%"
+                        color: AetherBridge.onSurfaceMuted
+                        font.pixelSize: 9
+                        font.features: ({ "tnum": 1 })
+                    }
+
+                    Text {
+                        visible: AetherBridge.diskPercent >= 0
+                        Layout.alignment: Qt.AlignHCenter
+                        text: AetherBridge.diskPercent + "%"
+                        color: AetherBridge.diskPercent >= 90 ? AetherBridge.dangerColor : AetherBridge.onSurfaceMuted
+                        font.pixelSize: 9
+                        font.features: ({ "tnum": 1 })
+                    }
                 }
             }
 
-            Item { Layout.fillHeight: true }
-
             Rectangle {
-                Layout.fillWidth: true
-                implicitHeight: vMidCol.implicitHeight + 16
+                id: vMidIsland
+                anchors.centerIn: parent
+                width: parent.width
+                height: vMidCol.implicitHeight + 16
                 radius: barWindow.isFullGlass ? 0 : barWindow.islandRadius
                 color: "transparent"
 
@@ -1560,13 +1722,15 @@ PanelWindow {
                 }
             }
 
-            Item { Layout.fillHeight: true }
-
             Rectangle {
-                Layout.fillWidth: true
-                implicitHeight: vBotCol.implicitHeight + 16
+                id: vBotIsland
+                anchors.bottom: parent.bottom
+                anchors.left: parent.left
+                anchors.right: parent.right
+                height: Math.min(barRootItem.vMaxSideHeight, vBotCol.implicitHeight + 16)
                 radius: barWindow.isFullGlass ? 0 : barWindow.islandRadius
                 color: "transparent"
+                clip: true
 
                 AetherSurfaceMaterial {
                     visible: !barWindow.isFullGlass
@@ -1578,25 +1742,10 @@ PanelWindow {
 
                 ColumnLayout {
                     id: vBotCol
-                    anchors.centerIn: parent
+                    anchors.bottom: parent.bottom
+                    anchors.bottomMargin: 8
+                    anchors.horizontalCenter: parent.horizontalCenter
                     spacing: 7
-
-                    Text {
-                        Layout.alignment: Qt.AlignHCenter
-                        text: AetherBridge.cpuPercent + "%"
-                        color: AetherBridge.cpuTempC >= 80 ? AetherBridge.warningColor : AetherBridge.primary
-                        font.pixelSize: 9
-                        font.bold: true
-                        font.features: ({ "tnum": 1 })
-                    }
-
-                    Text {
-                        Layout.alignment: Qt.AlignHCenter
-                        text: AetherBridge.ramPercent + "%"
-                        color: AetherBridge.onSurfaceMuted
-                        font.pixelSize: 9
-                        font.features: ({ "tnum": 1 })
-                    }
 
                     Text {
                         visible: barWindow.hasBattery
@@ -1608,28 +1757,23 @@ PanelWindow {
                         font.features: ({ "tnum": 1 })
                     }
 
-                    Rectangle { Layout.alignment: Qt.AlignHCenter; implicitWidth: 24; implicitHeight: 1; color: AetherBridge.outline }
-
-                    Rectangle {
-                        Layout.alignment: Qt.AlignHCenter
-                        implicitWidth: 30
-                        implicitHeight: 28
-                        radius: 8
-                        color: AetherBridge.settingsHubVisible ? AetherBridge.primary : AetherBridge.glassPillBg
-                        border.width: 1
-                        border.color: AetherBridge.outline
-                        Text {
-                            anchors.centerIn: parent
-                            text: "\uf013"
-                            color: AetherBridge.settingsHubVisible ? AetherBridge.surfaceColor : AetherBridge.onSurface
-                            font.pixelSize: 12
-                        }
-                        MouseArea {
-                            anchors.fill: parent
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: { barWindow.closeAllPopovers(); AetherBridge.requestToggleSettingsHub() }
-                        }
+                    ZoneDivider {
+                        visible: barWindow.hasBattery
+                        verticalBar: true
                     }
+
+                    BarSystemTray {
+                        Layout.alignment: Qt.AlignHCenter
+                        parentWindow: barWindow
+                        vertical: true
+                    }
+
+                    NetBtPill {
+                        Layout.alignment: Qt.AlignHCenter
+                        vertical: true
+                    }
+
+                    ZoneDivider { verticalBar: true }
 
                     Rectangle {
                         visible: AetherBridge.unreadNotifications > 0
@@ -1656,20 +1800,32 @@ PanelWindow {
                         }
                     }
 
-                    BarSystemTray {
-                        Layout.alignment: Qt.AlignHCenter
-                        parentWindow: barWindow
-                        vertical: true
-                    }
-
-                    NetBtPill {
-                        Layout.alignment: Qt.AlignHCenter
-                        vertical: true
-                    }
-
                     ScreenshotPill {
                         Layout.alignment: Qt.AlignHCenter
                         vertical: true
+                    }
+
+                    ZoneDivider { verticalBar: true }
+
+                    Rectangle {
+                        Layout.alignment: Qt.AlignHCenter
+                        implicitWidth: 30
+                        implicitHeight: 28
+                        radius: 8
+                        color: AetherBridge.settingsHubVisible ? AetherBridge.primary : AetherBridge.glassPillBg
+                        border.width: 1
+                        border.color: AetherBridge.outline
+                        Text {
+                            anchors.centerIn: parent
+                            text: "\uf013"
+                            color: AetherBridge.settingsHubVisible ? AetherBridge.surfaceColor : AetherBridge.onSurface
+                            font.pixelSize: 12
+                        }
+                        MouseArea {
+                            anchors.fill: parent
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: { barWindow.closeAllPopovers(); AetherBridge.requestToggleSettingsHub() }
+                        }
                     }
 
                     Rectangle {
@@ -1679,7 +1835,7 @@ PanelWindow {
                         radius: 8
                         color: barWindow.activePopover === "control" ? AetherBridge.primary : AetherBridge.glassPillBg
                         border.width: 1
-                        border.color: AetherBridge.outline
+                        border.color: barWindow.activePopover === "control" ? AetherBridge.primary : AetherBridge.outline
                         Text {
                             anchors.centerIn: parent
                             text: "\uf1de"
@@ -1700,7 +1856,7 @@ PanelWindow {
                         radius: 8
                         color: barWindow.activePopover === "power" ? AetherBridge.dangerColor : AetherBridge.glassPillBg
                         border.width: 1
-                        border.color: AetherBridge.outline
+                        border.color: barWindow.activePopover === "power" ? AetherBridge.dangerColor : AetherBridge.outline
                         Text {
                             anchors.centerIn: parent
                             text: "\uf011"
