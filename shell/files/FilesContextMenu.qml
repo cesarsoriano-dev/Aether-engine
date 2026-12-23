@@ -11,6 +11,7 @@ Item {
     property bool open: false
     property bool onEntry: false
     property bool singleEntry: false
+    property int selectedCount: 0
     property bool isArchiveEntry: false
     property bool showHiddenState: false
     property bool openWithVisible: false
@@ -30,6 +31,9 @@ Item {
     signal pasteSelected()
     signal duplicateSelected()
     signal renameSelected()
+    signal batchRenameSelected()
+    signal addToShelfSelected()
+    signal openTerminalSelected()
     signal copyPathSelected(bool asUri)
     signal compressSelected()
     signal extractSelected()
@@ -40,9 +44,10 @@ Item {
     signal toggleHiddenSelected()
     signal refreshSelected()
 
-    function showAt(px, py, isEntry, isSingle, isArchive) {
+    function showAt(px, py, isEntry, isSingle, isArchive, count) {
         menuLayer.onEntry = Boolean(isEntry)
         menuLayer.singleEntry = Boolean(isSingle)
+        menuLayer.selectedCount = Math.max(0, Math.round(Number(count || (isSingle ? 1 : 0))))
         menuLayer.isArchiveEntry = Boolean(isArchive)
         menuLayer.openWithVisible = false
         const maxW = Math.max(0, menuLayer.width - menuCard.width - 12)
@@ -145,6 +150,24 @@ Item {
                 Layout.fillWidth: true; implicitHeight: 28; fontSize: 11; variant: "ghost"
                 icon: "\uf304"; text: AetherI18n.t("files_rename")
                 onClicked: { menuLayer.hideMenu(); menuLayer.renameSelected() }
+            }
+            AetherButton {
+                visible: menuLayer.onEntry && menuLayer.selectedCount >= 2 && !menuLayer.openWithVisible
+                Layout.fillWidth: true; implicitHeight: 28; fontSize: 11; variant: "ghost"
+                icon: "\uf304"; text: AetherI18n.t("files_batch_rename")
+                onClicked: { menuLayer.hideMenu(); menuLayer.batchRenameSelected() }
+            }
+            AetherButton {
+                visible: menuLayer.onEntry && !menuLayer.openWithVisible
+                Layout.fillWidth: true; implicitHeight: 28; fontSize: 11; variant: "ghost"
+                icon: "\uf291"; text: AetherI18n.t("files_shelf_add")
+                onClicked: { menuLayer.hideMenu(); menuLayer.addToShelfSelected() }
+            }
+            AetherButton {
+                visible: !menuLayer.openWithVisible
+                Layout.fillWidth: true; implicitHeight: 28; fontSize: 11; variant: "ghost"
+                icon: "\uf120"; text: AetherI18n.t("files_open_terminal")
+                onClicked: { menuLayer.hideMenu(); menuLayer.openTerminalSelected() }
             }
             AetherButton {
                 visible: menuLayer.onEntry && menuLayer.singleEntry && !menuLayer.openWithVisible

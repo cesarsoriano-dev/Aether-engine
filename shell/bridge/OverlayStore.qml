@@ -44,6 +44,10 @@ QtObject {
     property var filesProperties: null
     property var filesMounts: []
     property bool filesUdisksAvailable: false
+    property var filesSearchResults: null
+    property bool filesSearchBusy: false
+    property int filesSearchActiveId: 0
+    property var filesBatchRenamePreview: null
     property bool wallpaperPickerVisible: false
     property bool sessionOverlayVisible: false
     property bool widgetGalleryVisible: false
@@ -272,11 +276,17 @@ QtObject {
             return
         }
         store.filesQuickLook = null
+        store.filesSearchResults = null
+        store.filesSearchBusy = false
+        store.filesBatchRenamePreview = null
         if (!store.isConnected()) {
             store.filesVisible = false
             return
         }
-        store.emitCommand({ type: "set_files_watch" })
+        if (store.filesSearchActiveId > 0) {
+            store.emitCommand({ type: "files_search_cancel", request_id: store.filesSearchActiveId })
+        }
+        store.emitCommand({ type: "set_files_watches", paths: [] })
         store.emitCommand({ type: "toggle_files" })
     }
 
@@ -534,6 +544,111 @@ QtObject {
             store.emitCommand({ type: "set_files_watch", path: clean })
         } else {
             store.emitCommand({ type: "set_files_watch" })
+        }
+    }
+
+    function requestSetFilesWatches(pathsList) {
+        if (!store.isConnected()) {
+            return
+        }
+        const cleanList = []
+        if (Array.isArray(pathsList)) {
+            for (let i = 0; i < pathsList.length; i++) {
+                const p = String(pathsList[i] || "").trim()
+                if (p.length > 0 && cleanList.indexOf(p) === -1) {
+                    cleanList.push(p)
+                }
+            }
+        }
+        store.emitCommand({ type: "set_files_watches", paths: cleanList })
+    }
+
+    function requestFilesSearchStart(params) {
+        if (!store.isConnected() || !params) {
+            return 0
+        }
+        const nextId = store.filesSearchActiveId + 1
+        store.filesSearchActiveId = nextId
+        store.filesSearchBusy = true
+        store.filesSearchResults = null
+        const cmd = {
+            type: "files_search_start",
+            request_id: nextId,
+            root_dir: String(params.root_dir || ""),
+            query: String(params.query || ""),
+            content_mode: Boolean(params.content_mode),
+            extensions: Array.isArray(params.extensions) ? params.extensions : [],
+            include_hidden: Boolean(params.include_hidden),
+            offset: Math.max(0, Math.round(Number(params.offset || 0))),
+            limit: Math.max(0, Math.round(Number(params.limit || 200)))
+        }
+        if (params.min_bytes !== undefined && params.min_bytes !== null && params.min_bytes >= 0) {
+            cmd.min_bytes = Math.round(Number(params.min_bytes))
+        }
+        if (params.max_bytes !== undefined && params.max_bytes !== null && params.max_bytes >= 0) {
+            cmd.max_bytes = Math.round(Number(params.max_bytes))
+        }
+        store.emitCommand(cmd)
+        return nextId
+    }
+
+    function requestFilesSearchCancel(requestId) {
+        const rid = Math.round(Number(requestId || store.filesSearchActiveId || 0))
+        store.filesSearchBusy = false
+        if (store.isConnected() && rid > 0) {
+            store.emitCommand({ type: "files_search_cancel", request_id: rid })
+        }
+    }
+
+    function clearFilesSearchResults() {
+        store.filesSearchResults = null
+        store.filesSearchBusy = false
+    }
+
+    function requestFilesBatchRenamePreview(spec) {
+        if (!store.isConnected() || !spec) {
+            return
+        }
+        store.emitCommand({
+            type: "files_batch_rename_preview",
+            dir: String(spec.dir || ""),
+            paths: Array.isArray(spec.paths) ? spec.paths.map(function(p) { return String(p) }) : [],
+            find: String(spec.find || ""),
+            replace: String(spec.replace || ""),
+            prefix: String(spec.prefix || ""),
+            suffix: String(spec.suffix || ""),
+            start_index: Math.max(0, Math.round(Number(spec.start_index || 1))),
+            pad_width: Math.max(0, Math.min(8, Math.round(Number(spec.pad_width || 0)))),
+            case_sensitive: Boolean(spec.case_sensitive)
+        })
+    }
+
+    function requestFilesBatchRenameApply(spec) {
+        if (!store.isConnected() || !spec) {
+            return
+        }
+        store.emitCommand({
+            type: "files_batch_rename_apply",
+            dir: String(spec.dir || ""),
+            paths: Array.isArray(spec.paths) ? spec.paths.map(function(p) { return String(p) }) : [],
+            find: String(spec.find || ""),
+            replace: String(spec.replace || ""),
+            prefix: String(spec.prefix || ""),
+            suffix: String(spec.suffix || ""),
+            start_index: Math.max(0, Math.round(Number(spec.start_index || 1))),
+            pad_width: Math.max(0, Math.min(8, Math.round(Number(spec.pad_width || 0)))),
+            case_sensitive: Boolean(spec.case_sensitive)
+        })
+    }
+
+    function clearFilesBatchRenamePreview() {
+        store.filesBatchRenamePreview = null
+    }
+
+    function requestFilesOpenTerminal(dirStr) {
+        const clean = String(dirStr || "").trim()
+        if (clean.length > 0 && store.isConnected()) {
+            store.emitCommand({ type: "files_open_terminal", dir: clean })
         }
     }
 
@@ -973,6 +1088,17 @@ QtObject {
         if (payload.type === "files_trash_updated") {
             const items = Array.isArray(payload.entries) ? payload.entries : []
             return { handled: true, mutations: StateDiff.setDeep(store, "filesTrashEntries", items) }
+        }
+        if (payload.type === "files_search_results" && payload.results) {
+            let changed = 0
+            if (Number(payload.results.request_id || 0) >= store.filesSearchActiveId) {
+                changed += StateDiff.setScalar(store, "filesSearchBusy", false)
+                changed += StateDiff.setDeep(store, "filesSearchResults", payload.results)
+            }
+            return { handled: true, mutations: changed }
+        }
+        if (payload.type === "files_batch_rename_preview_ready" && payload.preview) {
+            return { handled: true, mutations: StateDiff.setDeep(store, "filesBatchRenamePreview", payload.preview) }
         }
         if (payload.type === "files_quick_look_ready" && payload.preview) {
             return { handled: true, mutations: StateDiff.setDeep(store, "filesQuickLook", payload.preview) }

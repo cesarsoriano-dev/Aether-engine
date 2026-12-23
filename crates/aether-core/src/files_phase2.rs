@@ -150,6 +150,9 @@ pub enum FileUndoAction {
     DuplicateCopy {
         created_paths: Vec<PathBuf>,
     },
+    BatchRename {
+        pairs: Vec<(PathBuf, PathBuf)>,
+    },
 }
 
 impl FileUndoAction {
@@ -161,6 +164,7 @@ impl FileUndoAction {
             Self::Trash { original_path, .. } => format!("trash {}", short_name(original_path)),
             Self::Move { moves } => format!("move ({})", moves.len()),
             Self::DuplicateCopy { created_paths } => format!("copy ({})", created_paths.len()),
+            Self::BatchRename { pairs } => format!("batch rename ({})", pairs.len()),
         }
     }
 }

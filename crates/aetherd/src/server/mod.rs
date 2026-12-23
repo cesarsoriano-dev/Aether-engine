@@ -5,6 +5,7 @@ mod dispatch;
 mod files_handlers;
 mod files_ops_handlers;
 mod files_p2_handlers;
+mod files_p3_handlers;
 mod lockscreen_handlers;
 mod media_widget_handlers;
 mod net_bt_handlers;
@@ -35,6 +36,9 @@ use transport::{
     spawn_metrics_publisher, spawn_thumbnail_warmup, spawn_weather_refresher,
 };
 
+type FilesWatchSlots = Arc<std::sync::Mutex<Vec<(PathBuf, watch::Sender<bool>)>>>;
+type FilesSearchCancelSlot = Arc<std::sync::Mutex<Option<(u64, Arc<AtomicBool>)>>>;
+
 #[derive(Clone)]
 struct ServerContext {
     state: Arc<Mutex<DaemonState>>,
@@ -56,7 +60,8 @@ struct ServerContext {
     notification_snooze_cancel: Arc<std::sync::Mutex<Option<watch::Sender<bool>>>>,
     notification_snooze_until: Arc<std::sync::atomic::AtomicU64>,
     dev_hud_watch_cancel: Arc<std::sync::Mutex<Option<watch::Sender<bool>>>>,
-    files_watch_cancel: Arc<std::sync::Mutex<Option<watch::Sender<bool>>>>,
+    files_watchers: FilesWatchSlots,
+    files_search_cancel: FilesSearchCancelSlot,
     files_last_view: Arc<std::sync::Mutex<aether_core::ListDirOptions>>,
     files_clipboard: Arc<std::sync::Mutex<aether_protocol::FileClipboardState>>,
     files_jobs: crate::files_jobs::FileJobManager,
@@ -286,7 +291,8 @@ fn build_server_context(init: ServerContextInit) -> ServerContext {
         notification_snooze_cancel: Arc::new(std::sync::Mutex::new(None)),
         notification_snooze_until: Arc::new(std::sync::atomic::AtomicU64::new(0)),
         dev_hud_watch_cancel: Arc::new(std::sync::Mutex::new(None)),
-        files_watch_cancel: Arc::new(std::sync::Mutex::new(None)),
+        files_watchers: Arc::new(std::sync::Mutex::new(Vec::new())),
+        files_search_cancel: Arc::new(std::sync::Mutex::new(None)),
         files_last_view: Arc::new(std::sync::Mutex::new(aether_core::ListDirOptions::default())),
         files_clipboard: Arc::new(std::sync::Mutex::new(
             aether_protocol::FileClipboardState::default(),

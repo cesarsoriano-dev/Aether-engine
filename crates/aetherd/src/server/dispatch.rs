@@ -589,6 +589,93 @@ async fn dispatch_files_p2_command(command: IpcCommand, ctx: &ServerContext) -> 
             handle_files_mount_device(ctx, device_or_uuid).await
         }
         IpcCommand::FilesUnmountDevice { target } => handle_files_unmount_device(ctx, target).await,
+        other => dispatch_files_p3_command(other, ctx).await,
+    }
+}
+
+async fn dispatch_files_p3_command(command: IpcCommand, ctx: &ServerContext) -> Option<IpcEvent> {
+    use super::files_p3_handlers::{
+        handle_files_batch_rename_apply, handle_files_batch_rename_preview,
+        handle_files_open_terminal, handle_files_search_cancel, handle_files_search_start,
+        handle_set_files_watches,
+    };
+    match command {
+        IpcCommand::SetFilesWatches { paths } => handle_set_files_watches(ctx, paths).await,
+        IpcCommand::FilesSearchStart {
+            request_id,
+            root_dir,
+            query,
+            content_mode,
+            extensions,
+            min_bytes,
+            max_bytes,
+            modified_after_epoch,
+            include_hidden,
+            offset,
+            limit,
+        } => {
+            let filter = aether_core::FileSearchFilter {
+                request_id,
+                query,
+                content_mode,
+                extensions,
+                min_bytes,
+                max_bytes,
+                modified_after_epoch,
+                include_hidden,
+                offset: usize::try_from(offset).unwrap_or(0),
+                limit: usize::try_from(limit).unwrap_or(0),
+            };
+            handle_files_search_start(ctx, root_dir, filter).await
+        }
+        IpcCommand::FilesSearchCancel { request_id } => {
+            handle_files_search_cancel(ctx, request_id).await
+        }
+        IpcCommand::FilesBatchRenamePreview {
+            dir,
+            paths,
+            find,
+            replace,
+            prefix,
+            suffix,
+            start_index,
+            pad_width,
+            case_sensitive,
+        } => {
+            let spec = aether_core::BatchRenameSpec {
+                find,
+                replace,
+                prefix,
+                suffix,
+                start_index,
+                pad_width,
+                case_sensitive,
+            };
+            handle_files_batch_rename_preview(ctx, dir, paths, spec).await
+        }
+        IpcCommand::FilesBatchRenameApply {
+            dir,
+            paths,
+            find,
+            replace,
+            prefix,
+            suffix,
+            start_index,
+            pad_width,
+            case_sensitive,
+        } => {
+            let spec = aether_core::BatchRenameSpec {
+                find,
+                replace,
+                prefix,
+                suffix,
+                start_index,
+                pad_width,
+                case_sensitive,
+            };
+            handle_files_batch_rename_apply(ctx, dir, paths, spec).await
+        }
+        IpcCommand::FilesOpenTerminal { dir } => handle_files_open_terminal(ctx, dir).await,
         _ => None,
     }
 }

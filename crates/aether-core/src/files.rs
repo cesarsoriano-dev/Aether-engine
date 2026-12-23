@@ -668,6 +668,34 @@ pub fn empty_trash(trash_root: &Path) -> Result<u32, FilesError> {
     Ok(removed)
 }
 
+fn quicklook_stub(
+    path: &Path,
+    name: String,
+    meta: &fs::Metadata,
+    kind: QuickLookKind,
+    mime_hint: String,
+    thumbnail_path: Option<String>,
+) -> QuickLookPayload {
+    QuickLookPayload {
+        path: path.display().to_string(),
+        name,
+        kind,
+        size_bytes: if kind == QuickLookKind::Directory {
+            0
+        } else {
+            meta.len()
+        },
+        modified_unix: modified_unix_from_meta(meta),
+        permissions_octal: permissions_octal_from_meta(meta),
+        mime_hint,
+        text_preview: None,
+        thumbnail_path,
+        truncated: false,
+        language: None,
+        media_meta: None,
+    }
+}
+
 pub fn build_quicklook_payload(
     path: &Path,
     thumbnail_path: Option<String>,
@@ -683,37 +711,46 @@ pub fn build_quicklook_payload(
         .and_then(|e| e.to_str())
         .map(str::to_ascii_lowercase)
         .unwrap_or_default();
-    let modified_unix = modified_unix_from_meta(&meta);
-    let permissions_octal = permissions_octal_from_meta(&meta);
 
     if meta.is_dir() {
-        return Ok(QuickLookPayload {
-            path: path.display().to_string(),
+        return Ok(quicklook_stub(
+            path,
             name,
-            kind: QuickLookKind::Directory,
-            size_bytes: 0,
-            modified_unix,
-            permissions_octal,
-            mime_hint: "inode/directory".to_owned(),
-            text_preview: None,
-            thumbnail_path: None,
-            truncated: false,
-        });
+            &meta,
+            QuickLookKind::Directory,
+            "inode/directory".to_owned(),
+            None,
+        ));
     }
-
     if is_image_extension(&ext) {
-        return Ok(QuickLookPayload {
-            path: path.display().to_string(),
+        return Ok(quicklook_stub(
+            path,
             name,
-            kind: QuickLookKind::Image,
-            size_bytes: meta.len(),
-            modified_unix,
-            permissions_octal,
-            mime_hint: format!("image/{ext}"),
-            text_preview: None,
+            &meta,
+            QuickLookKind::Image,
+            format!("image/{ext}"),
             thumbnail_path,
-            truncated: false,
-        });
+        ));
+    }
+    if crate::files_phase3::is_video_extension(&ext) {
+        return Ok(quicklook_stub(
+            path,
+            name,
+            &meta,
+            QuickLookKind::Video,
+            format!("video/{ext}"),
+            thumbnail_path,
+        ));
+    }
+    if crate::files_phase3::is_audio_extension(&ext) {
+        return Ok(quicklook_stub(
+            path,
+            name,
+            &meta,
+            QuickLookKind::Audio,
+            format!("audio/{ext}"),
+            None,
+        ));
     }
 
     let file = File::open(path).map_err(|source| io_err(path, source))?;
@@ -723,42 +760,33 @@ pub fn build_quicklook_payload(
         .take(u64::try_from(MAX_QUICKLOOK_TEXT_BYTES).unwrap_or(16_384))
         .read_to_end(&mut buf)
         .map_err(|source| io_err(path, source))?;
-    let is_binary = buf.contains(&0);
-    if is_binary {
-        return Ok(QuickLookPayload {
-            path: path.display().to_string(),
+    if buf.contains(&0) {
+        let mime = if ext.is_empty() {
+            "application/octet-stream".to_owned()
+        } else {
+            format!("application/{ext}")
+        };
+        return Ok(quicklook_stub(
+            path,
             name,
-            kind: QuickLookKind::Binary,
-            size_bytes: meta.len(),
-            modified_unix,
-            permissions_octal,
-            mime_hint: if ext.is_empty() {
-                "application/octet-stream".to_owned()
-            } else {
-                format!("application/{ext}")
-            },
-            text_preview: None,
-            thumbnail_path: None,
-            truncated: false,
-        });
+            &meta,
+            QuickLookKind::Binary,
+            mime,
+            None,
+        ));
     }
     let truncated = meta.len() > u64::try_from(buf.len()).unwrap_or(0);
-    Ok(QuickLookPayload {
-        path: path.display().to_string(),
-        name,
-        kind: QuickLookKind::Text,
-        size_bytes: meta.len(),
-        modified_unix,
-        permissions_octal,
-        mime_hint: if ext.is_empty() {
-            "text/plain".to_owned()
-        } else {
-            format!("text/{ext}")
-        },
-        text_preview: Some(String::from_utf8_lossy(&buf).into_owned()),
-        thumbnail_path: None,
-        truncated,
-    })
+    let kind = crate::files_phase3::classify_quicklook_kind(path, false, false);
+    let mime = if ext.is_empty() {
+        "text/plain".to_owned()
+    } else {
+        format!("text/{ext}")
+    };
+    let mut payload = quicklook_stub(path, name, &meta, kind, mime, None);
+    payload.text_preview = Some(String::from_utf8_lossy(&buf).into_owned());
+    payload.truncated = truncated;
+    payload.language = crate::files_phase3::detect_quicklook_language(path).map(str::to_owned);
+    Ok(payload)
 }
 
 #[must_use]
@@ -869,11 +897,17 @@ mod tests {
     #[test]
     fn quicklook_distinguishes_text_and_binary() -> Result<(), Box<dyn std::error::Error>> {
         let dir = tempdir()?;
-        let txt = dir.path().join("hello.rs");
-        fs::write(&txt, b"fn main() {}\n")?;
+        let code = dir.path().join("hello.rs");
+        fs::write(&code, b"fn main() {}\n")?;
+        let ql_code = build_quicklook_payload(&code, None)?;
+        assert_eq!(ql_code.kind, QuickLookKind::Code);
+        assert_eq!(ql_code.language.as_deref(), Some("rust"));
+        assert_eq!(ql_code.text_preview.as_deref(), Some("fn main() {}\n"));
+
+        let txt = dir.path().join("notes.txt");
+        fs::write(&txt, b"hello\n")?;
         let ql_txt = build_quicklook_payload(&txt, None)?;
         assert_eq!(ql_txt.kind, QuickLookKind::Text);
-        assert_eq!(ql_txt.text_preview.as_deref(), Some("fn main() {}\n"));
 
         let bin = dir.path().join("blob.bin");
         fs::write(&bin, [0u8, 1, 2, 3])?;

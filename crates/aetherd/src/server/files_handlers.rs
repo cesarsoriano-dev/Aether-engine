@@ -2,32 +2,21 @@ use std::path::PathBuf;
 
 use aether_core::{
     FilesError, ListDirOptions, build_quicklook_payload, count_trash_entries, create_directory,
-    current_unix_secs, delete_trash_entry, empty_trash, is_relevant_gio_monitor_line,
-    list_directory, list_trash_entries, move_to_trash, rename_entry, restore_trash_entry,
-    validate_fs_path,
+    current_unix_secs, delete_trash_entry, empty_trash, list_directory, list_trash_entries,
+    move_to_trash, rename_entry, restore_trash_entry, validate_fs_path,
 };
 use aether_protocol::{
     FileDirectorySnapshot, FileSortField, IpcEvent, IpcEventPayload, OverlayVisibility,
+    QuickLookKind,
 };
-use tokio::io::{AsyncBufReadExt, BufReader};
-use tokio::sync::watch;
 
+use crate::files_phase3::probe_media_metadata;
 use crate::files_runtime::{
-    FILES_WATCH_DEBOUNCE, current_default_dir, current_trash_root, get_or_create_file_thumbnail,
-    open_file_external, spawn_gio_monitor,
+    current_default_dir, current_trash_root, get_or_create_file_thumbnail, open_file_external,
 };
 
 use super::ServerContext;
-
-fn cancel_slot(slot_mutex: &std::sync::Mutex<Option<watch::Sender<bool>>>) {
-    if let Some(tx) = slot_mutex
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner)
-        .take()
-    {
-        let _ = tx.send(true);
-    }
-}
+use super::files_p3_handlers::{cancel_active_search, cancel_all_watches, replace_watch_paths};
 
 async fn emit_action_result(ctx: &ServerContext, res: Result<(), FilesError>) {
     let (ok, error) = match res {
@@ -109,7 +98,8 @@ pub(super) async fn handle_toggle_files(ctx: &ServerContext) -> Option<IpcEvent>
             state: OverlayVisibility::Hidden
         }
     ) {
-        cancel_slot(&ctx.files_watch_cancel);
+        cancel_all_watches(ctx);
+        cancel_active_search(ctx);
     }
     None
 }
@@ -164,59 +154,11 @@ pub(super) async fn handle_set_files_watch(
     ctx: &ServerContext,
     path: Option<String>,
 ) -> Option<IpcEvent> {
-    cancel_slot(&ctx.files_watch_cancel);
-    let raw = path.filter(|s| !s.is_empty())?;
-    let target = validate_fs_path(&raw).ok()?;
-    if !target.is_dir() {
-        return None;
-    }
-    let (cancel_tx, mut cancel_rx) = watch::channel(false);
-    {
-        let mut slot = ctx
-            .files_watch_cancel
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
-        *slot = Some(cancel_tx);
-    }
-    let task_ctx = ctx.clone();
-    tokio::spawn(async move {
-        let Ok(mut child) = spawn_gio_monitor(&target) else {
-            return;
-        };
-        let Some(stdout) = child.stdout.take() else {
-            let _ = child.kill().await;
-            return;
-        };
-        let mut lines = BufReader::new(stdout).lines();
-        let mut dirty = false;
-        let debounce = tokio::time::sleep(FILES_WATCH_DEBOUNCE);
-        tokio::pin!(debounce);
-
-        loop {
-            tokio::select! {
-                changed = cancel_rx.changed() => {
-                    if changed.is_err() || *cancel_rx.borrow() {
-                        break;
-                    }
-                }
-                line_res = lines.next_line() => {
-                    match line_res {
-                        Ok(Some(line)) if is_relevant_gio_monitor_line(&line) => {
-                            dirty = true;
-                            debounce.as_mut().reset(tokio::time::Instant::now() + FILES_WATCH_DEBOUNCE);
-                        }
-                        Ok(Some(_)) => {}
-                        _ => break,
-                    }
-                }
-                () = &mut debounce, if dirty => {
-                    dirty = false;
-                    refresh_current_dir(&task_ctx, target.clone()).await;
-                }
-            }
-        }
-        let _ = child.kill().await;
-    });
+    let paths = path
+        .filter(|s| !s.is_empty())
+        .into_iter()
+        .collect::<Vec<_>>();
+    replace_watch_paths(ctx, paths);
     None
 }
 
@@ -386,11 +328,17 @@ pub(super) async fn handle_request_quicklook(
         let outcome = tokio::task::spawn_blocking(move || {
             let validated = validate_fs_path(&path)?;
             let thumb = get_or_create_file_thumbnail(&xdg, &validated);
-            build_quicklook_payload(&validated, thumb)
+            build_quicklook_payload(&validated, thumb).map(|p| (validated, p))
         })
         .await;
         match outcome {
-            Ok(Ok(preview)) => {
+            Ok(Ok((validated, mut preview))) => {
+                if matches!(
+                    preview.kind,
+                    QuickLookKind::Image | QuickLookKind::Audio | QuickLookKind::Video
+                ) {
+                    preview.media_meta = probe_media_metadata(&validated).await;
+                }
                 task_ctx
                     .state
                     .lock()
@@ -407,5 +355,6 @@ pub(super) async fn handle_request_quicklook(
 }
 
 pub(super) fn shutdown_files(ctx: &ServerContext) {
-    cancel_slot(&ctx.files_watch_cancel);
+    cancel_all_watches(ctx);
+    cancel_active_search(ctx);
 }

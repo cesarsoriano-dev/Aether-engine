@@ -275,6 +275,9 @@ Singleton {
     property alias filesProperties: overlayStore.filesProperties
     property alias filesMounts: overlayStore.filesMounts
     property alias filesUdisksAvailable: overlayStore.filesUdisksAvailable
+    property alias filesSearchResults: overlayStore.filesSearchResults
+    property alias filesSearchBusy: overlayStore.filesSearchBusy
+    property alias filesBatchRenamePreview: overlayStore.filesBatchRenamePreview
     property alias commandPaletteVisible: overlayStore.commandPaletteVisible
     property alias clipboardVisible: overlayStore.clipboardVisible
     property alias clipboardPins: overlayStore.clipboardPins
@@ -480,6 +483,14 @@ Singleton {
     function requestFilesMountDevice(devOrUuid) { overlayStore.requestFilesMountDevice(devOrUuid) }
     function requestFilesUnmountDevice(target) { overlayStore.requestFilesUnmountDevice(target) }
     function requestSetFilesWatch(pathStr) { overlayStore.requestSetFilesWatch(pathStr) }
+    function requestSetFilesWatches(pathsList) { overlayStore.requestSetFilesWatches(pathsList) }
+    function requestFilesSearchStart(params) { return overlayStore.requestFilesSearchStart(params) }
+    function requestFilesSearchCancel(requestId) { overlayStore.requestFilesSearchCancel(requestId) }
+    function clearFilesSearchResults() { overlayStore.clearFilesSearchResults() }
+    function requestFilesBatchRenamePreview(spec) { overlayStore.requestFilesBatchRenamePreview(spec) }
+    function requestFilesBatchRenameApply(spec) { overlayStore.requestFilesBatchRenameApply(spec) }
+    function clearFilesBatchRenamePreview() { overlayStore.clearFilesBatchRenamePreview() }
+    function requestFilesOpenTerminal(dirStr) { overlayStore.requestFilesOpenTerminal(dirStr) }
     function requestCreateFilesDir(parentPath, name) { overlayStore.requestCreateFilesDir(parentPath, name) }
     function requestRenameFileEntry(pathStr, newName) { overlayStore.requestRenameFileEntry(pathStr, newName) }
     function requestTrashFileEntry(pathStr) { overlayStore.requestTrashFileEntry(pathStr) }

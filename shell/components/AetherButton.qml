@@ -50,7 +50,7 @@ Rectangle {
         if (btn.isGhost) {
             return mouseArea.containsMouse
                 ? Qt.rgba(btn.effectiveAccentIcon.r, btn.effectiveAccentIcon.g, btn.effectiveAccentIcon.b, 0.14)
-                : "transparent"
+                : Qt.rgba(0, 0, 0, 0)
         }
         return mouseArea.containsMouse
             ? AetherBridge.primaryGlow

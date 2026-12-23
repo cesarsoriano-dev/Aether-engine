@@ -294,6 +294,17 @@ fn execute_undo_step(
                 ))
             }
         }
+        FileUndoAction::BatchRename { pairs } => {
+            let reverse: Vec<(PathBuf, PathBuf)> = pairs
+                .iter()
+                .map(|(src, dst)| (dst.clone(), src.clone()))
+                .collect();
+            aether_core::execute_batch_rename_pairs(&reverse)?;
+            let refresh = reverse
+                .first()
+                .and_then(|(_, dst)| dst.parent().map(PathBuf::from));
+            Ok((refresh, FileUndoAction::BatchRename { pairs: reverse }))
+        }
     }
 }
 

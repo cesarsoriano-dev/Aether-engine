@@ -9,6 +9,7 @@ pub mod error;
 pub mod files;
 pub mod files_ops;
 pub mod files_phase2;
+pub mod files_phase3;
 pub mod gallery;
 pub mod media;
 pub mod media_cache;
@@ -99,6 +100,15 @@ pub use files_phase2::{
     parse_octal_permissions, parse_tar_list_output, parse_unzip_l_output, parse_xdg_user_dirs,
     resolve_xdg_user_dirs, should_wrap_extraction_in_subdir, validate_archive_entry_path,
     validate_archive_listing, validate_device_or_uuid,
+};
+pub use files_phase3::{
+    BatchRenameSpec, FileSearchFilter, MAX_FILES_SEARCH_DEPTH, MAX_FILES_SEARCH_RESULTS,
+    MAX_FILES_WATCHERS, MAX_SEARCH_CONTENT_BYTES, SAFE_SEARCH_IPC_BYTES, TERMINAL_FALLBACK_ORDER,
+    build_batch_rename_preview, classify_quicklook_kind, dedupe_watch_paths,
+    detect_quicklook_language, execute_batch_rename_pairs, is_audio_extension, is_video_extension,
+    literal_replace, matches_search_metadata, normalize_search_extensions, paginate_search_results,
+    parse_ffprobe_json, parse_rg_json_line, resolve_terminal_candidate, search_files_walk,
+    truncate_search_results_for_ipc,
 };
 pub use gallery::{
     classify_wallpaper_extension, classify_wallpaper_file, detect_serial_ports_in,

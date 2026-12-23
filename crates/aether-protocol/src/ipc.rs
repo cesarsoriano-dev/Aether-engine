@@ -14,6 +14,7 @@ use crate::files_phase2::{
     FileArchiveCapabilities, FileArchiveFormat, FileConflictResolution, FileJobSnapshot,
     FilePropertiesPayload, FileUndoState, FileUserDirs, MountDeviceEntry,
 };
+use crate::files_phase3::{FileBatchRenamePreviewPayload, FileSearchResultsPayload};
 use crate::manifest::{
     AccentMode, BarMaterial, BarMaterialIntensity, GeometryConfig, PaletteHarmony, RenderingStyle,
     ThemeMode,
@@ -1078,6 +1079,73 @@ pub enum IpcCommand {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         path: Option<String>,
     },
+    SetFilesWatches {
+        #[serde(default)]
+        paths: Vec<String>,
+    },
+    FilesSearchStart {
+        request_id: u64,
+        root_dir: String,
+        query: String,
+        #[serde(default)]
+        content_mode: bool,
+        #[serde(default)]
+        extensions: Vec<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        min_bytes: Option<u64>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        max_bytes: Option<u64>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        modified_after_epoch: Option<u64>,
+        #[serde(default)]
+        include_hidden: bool,
+        #[serde(default)]
+        offset: u32,
+        #[serde(default)]
+        limit: u32,
+    },
+    FilesSearchCancel {
+        request_id: u64,
+    },
+    FilesBatchRenamePreview {
+        dir: String,
+        paths: Vec<String>,
+        #[serde(default)]
+        find: String,
+        #[serde(default)]
+        replace: String,
+        #[serde(default)]
+        prefix: String,
+        #[serde(default)]
+        suffix: String,
+        #[serde(default)]
+        start_index: u32,
+        #[serde(default)]
+        pad_width: u32,
+        #[serde(default)]
+        case_sensitive: bool,
+    },
+    FilesBatchRenameApply {
+        dir: String,
+        paths: Vec<String>,
+        #[serde(default)]
+        find: String,
+        #[serde(default)]
+        replace: String,
+        #[serde(default)]
+        prefix: String,
+        #[serde(default)]
+        suffix: String,
+        #[serde(default)]
+        start_index: u32,
+        #[serde(default)]
+        pad_width: u32,
+        #[serde(default)]
+        case_sensitive: bool,
+    },
+    FilesOpenTerminal {
+        dir: String,
+    },
     CreateFilesDir {
         parent: String,
         name: String,
@@ -1494,6 +1562,12 @@ pub enum IpcEventPayload {
     FilesMountsUpdated {
         mounts: Vec<MountDeviceEntry>,
         udisks_available: bool,
+    },
+    FilesSearchResults {
+        results: FileSearchResultsPayload,
+    },
+    FilesBatchRenamePreviewReady {
+        preview: FileBatchRenamePreviewPayload,
     },
     Pong,
     Error {
