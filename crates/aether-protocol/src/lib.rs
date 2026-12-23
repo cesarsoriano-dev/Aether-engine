@@ -4,6 +4,7 @@ pub mod error;
 pub mod files;
 pub mod files_phase2;
 pub mod files_phase3;
+pub mod files_phase4;
 pub mod ipc;
 pub mod manifest;
 pub mod net_bt;
@@ -34,6 +35,10 @@ pub use files_phase2::{
 };
 pub use files_phase3::{
     FileBatchRenameEntry, FileBatchRenamePreviewPayload, FileSearchMatch, FileSearchResultsPayload,
+};
+pub use files_phase4::{
+    FileDuplicateGroup, FileDuplicatesPayload, FileGitEntryStatus, FileGitStatusPayload,
+    FileHashPayload, FileTerminalCommandEntry, FileTransferSimulationPayload,
 };
 pub use ipc::{
     ActiveState, BuildStatus, ClipboardPinItem, DevHudContainerRuntime, DevHudGitStatus,

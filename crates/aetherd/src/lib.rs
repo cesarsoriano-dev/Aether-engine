@@ -8,6 +8,7 @@ pub mod error;
 pub mod files_clipboard;
 pub mod files_jobs;
 pub mod files_phase3;
+pub mod files_phase4;
 pub mod files_runtime;
 pub mod files_system;
 pub mod inhibitor;

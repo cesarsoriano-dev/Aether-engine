@@ -6,6 +6,7 @@ mod files_handlers;
 mod files_ops_handlers;
 mod files_p2_handlers;
 mod files_p3_handlers;
+mod files_p4_handlers;
 mod lockscreen_handlers;
 mod media_widget_handlers;
 mod net_bt_handlers;
@@ -62,6 +63,8 @@ struct ServerContext {
     dev_hud_watch_cancel: Arc<std::sync::Mutex<Option<watch::Sender<bool>>>>,
     files_watchers: FilesWatchSlots,
     files_search_cancel: FilesSearchCancelSlot,
+    files_dup_cancel: FilesSearchCancelSlot,
+    files_terminal_history: Arc<std::sync::Mutex<aether_core::FileTerminalHistory>>,
     files_last_view: Arc<std::sync::Mutex<aether_core::ListDirOptions>>,
     files_clipboard: Arc<std::sync::Mutex<aether_protocol::FileClipboardState>>,
     files_jobs: crate::files_jobs::FileJobManager,
@@ -293,6 +296,10 @@ fn build_server_context(init: ServerContextInit) -> ServerContext {
         dev_hud_watch_cancel: Arc::new(std::sync::Mutex::new(None)),
         files_watchers: Arc::new(std::sync::Mutex::new(Vec::new())),
         files_search_cancel: Arc::new(std::sync::Mutex::new(None)),
+        files_dup_cancel: Arc::new(std::sync::Mutex::new(None)),
+        files_terminal_history: Arc::new(std::sync::Mutex::new(
+            aether_core::FileTerminalHistory::new(),
+        )),
         files_last_view: Arc::new(std::sync::Mutex::new(aether_core::ListDirOptions::default())),
         files_clipboard: Arc::new(std::sync::Mutex::new(
             aether_protocol::FileClipboardState::default(),

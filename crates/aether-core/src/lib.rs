@@ -10,6 +10,7 @@ pub mod files;
 pub mod files_ops;
 pub mod files_phase2;
 pub mod files_phase3;
+pub mod files_phase4;
 pub mod gallery;
 pub mod media;
 pub mod media_cache;
@@ -109,6 +110,13 @@ pub use files_phase3::{
     literal_replace, matches_search_metadata, normalize_search_extensions, paginate_search_results,
     parse_ffprobe_json, parse_rg_json_line, resolve_terminal_candidate, search_files_walk,
     truncate_search_results_for_ipc,
+};
+pub use files_phase4::{
+    DUP_PARTIAL_HASH_BYTES, FileEquivalentOp, FileTerminalHistory, MAX_DUPLICATE_SCAN_FILES,
+    MAX_SIMULATION_COLLISIONS, MAX_SIMULATION_NODES, MAX_TERMINAL_HISTORY, SAFE_FILES_P4_IPC_BYTES,
+    compute_blake3_hex, find_duplicates_blake3, format_equivalent_command,
+    parse_git_status_for_dir, shell_quote_posix, simulate_transfer_plan,
+    truncate_git_status_for_ipc,
 };
 pub use gallery::{
     classify_wallpaper_extension, classify_wallpaper_file, detect_serial_ports_in,

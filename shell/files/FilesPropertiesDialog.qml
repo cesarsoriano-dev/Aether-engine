@@ -10,12 +10,32 @@ Item {
     id: propLayer
 
     property var properties: null
+    property var hashResult: null
     property color safeAccent: AetherBridge.accentLabel
     property int modeBits: 420
     property int cardRadius: AetherBridge.isPixelArtTheme ? 4 : Math.max(10, AetherBridge.effectiveRounding)
 
     signal closed()
     signal applyPermissions(string path, string modeOctal)
+    signal computeHashRequested(string path)
+
+    function copyHash(val) {
+        hashClip.text = String(val || "")
+        hashClip.selectAll()
+        hashClip.copy()
+    }
+
+    readonly property bool hashForCurrent: Boolean(
+        propLayer.properties && propLayer.hashResult
+        && String(propLayer.hashResult.path || "") === String(propLayer.properties.path || "")
+    )
+    readonly property string compareClean: compareInput.text.trim().toLowerCase()
+    readonly property int compareState: {
+        if (!propLayer.hashForCurrent || propLayer.compareClean.length === 0) return 0
+        const b3 = String(propLayer.hashResult.blake3 || "").toLowerCase()
+        const s2 = String(propLayer.hashResult.sha256 || "").toLowerCase()
+        return (propLayer.compareClean === b3 || (s2.length > 0 && propLayer.compareClean === s2)) ? 1 : -1
+    }
 
     onPropertiesChanged: {
         if (propLayer.properties && propLayer.properties.permissions_octal) {
@@ -241,6 +261,127 @@ Item {
                 AetherButton { implicitHeight: 24; fontSize: 10; text: "r"; variant: (propLayer.modeBits & 4) ? "primary" : "ghost"; onClicked: propLayer.toggleBit(4) }
                 AetherButton { implicitHeight: 24; fontSize: 10; text: "w"; variant: (propLayer.modeBits & 2) ? "primary" : "ghost"; onClicked: propLayer.toggleBit(2) }
                 AetherButton { implicitHeight: 24; fontSize: 10; text: "x"; variant: (propLayer.modeBits & 1) ? "primary" : "ghost"; onClicked: propLayer.toggleBit(1) }
+            }
+
+            ColumnLayout {
+                visible: propLayer.properties && !propLayer.properties.is_dir
+                Layout.fillWidth: true
+                spacing: 4
+
+                TextInput { id: hashClip; visible: false }
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 6
+                    Text {
+                        Layout.fillWidth: true
+                        text: AetherI18n.t("files_hash_title")
+                        color: AetherBridge.onSurfaceMuted
+                        font.pixelSize: 10
+                        font.bold: true
+                    }
+                    AetherButton {
+                        implicitHeight: 24; horizontalPadding: 8; fontSize: 10; variant: "ghost"
+                        icon: "\uf023"; text: AetherI18n.t("files_hash_compute")
+                        onClicked: {
+                            if (propLayer.properties && propLayer.properties.path) {
+                                propLayer.computeHashRequested(String(propLayer.properties.path))
+                            }
+                        }
+                    }
+                }
+
+                Rectangle {
+                    visible: propLayer.hashForCurrent
+                    Layout.fillWidth: true
+                    implicitHeight: hashCol.implicitHeight + 12
+                    radius: AetherBridge.isPixelArtTheme ? 2 : 6
+                    color: AetherBridge.surfaceContainer
+                    border.width: 1
+                    border.color: propLayer.compareState === 1
+                        ? propLayer.safeAccent
+                        : (propLayer.compareState === -1 ? AetherBridge.dangerColor : AetherBridge.outline)
+
+                    ColumnLayout {
+                        id: hashCol
+                        anchors.left: parent.left
+                        anchors.right: parent.right
+                        anchors.top: parent.top
+                        anchors.margins: 6
+                        spacing: 3
+
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: 6
+                            Text { text: "B3"; color: propLayer.safeAccent; font.pixelSize: 9; font.bold: true }
+                            Text {
+                                Layout.fillWidth: true; elide: Text.ElideMiddle
+                                text: propLayer.hashForCurrent ? String(propLayer.hashResult.blake3 || "") : ""
+                                color: AetherBridge.onSurface; font.pixelSize: 9; font.family: "monospace"
+                            }
+                            AetherButton {
+                                implicitWidth: 20; implicitHeight: 20; horizontalPadding: 2; fontSize: 9; variant: "ghost"
+                                icon: "\uf0c5"
+                                onClicked: propLayer.copyHash(propLayer.hashResult.blake3)
+                            }
+                        }
+
+                        RowLayout {
+                            visible: propLayer.hashForCurrent && Boolean(propLayer.hashResult.sha256)
+                            Layout.fillWidth: true
+                            spacing: 6
+                            Text { text: "S2"; color: propLayer.safeAccent; font.pixelSize: 9; font.bold: true }
+                            Text {
+                                Layout.fillWidth: true; elide: Text.ElideMiddle
+                                text: propLayer.hashForCurrent && propLayer.hashResult.sha256 ? String(propLayer.hashResult.sha256) : ""
+                                color: AetherBridge.onSurface; font.pixelSize: 9; font.family: "monospace"
+                            }
+                            AetherButton {
+                                implicitWidth: 20; implicitHeight: 20; horizontalPadding: 2; fontSize: 9; variant: "ghost"
+                                icon: "\uf0c5"
+                                onClicked: propLayer.copyHash(propLayer.hashResult.sha256)
+                            }
+                        }
+                    }
+                }
+
+                RowLayout {
+                    visible: propLayer.hashForCurrent
+                    Layout.fillWidth: true
+                    spacing: 6
+
+                    Rectangle {
+                        Layout.fillWidth: true
+                        implicitHeight: 26
+                        radius: AetherBridge.isPixelArtTheme ? 2 : 6
+                        color: AetherBridge.surfaceContainer
+                        border.width: 1
+                        border.color: compareInput.activeFocus ? propLayer.safeAccent : AetherBridge.outline
+
+                        Controls.TextField {
+                            id: compareInput
+                            anchors.fill: parent
+                            anchors.leftMargin: 6
+                            anchors.rightMargin: 6
+                            placeholderText: AetherI18n.t("files_hash_compare_ph")
+                            color: AetherBridge.onSurface
+                            placeholderTextColor: AetherBridge.onSurfaceMuted
+                            font.pixelSize: 9
+                            font.family: "monospace"
+                            background: null
+                        }
+                    }
+
+                    Text {
+                        visible: propLayer.compareState !== 0
+                        text: propLayer.compareState === 1
+                            ? AetherI18n.t("files_hash_match")
+                            : AetherI18n.t("files_hash_mismatch")
+                        color: propLayer.compareState === 1 ? propLayer.safeAccent : AetherBridge.dangerColor
+                        font.pixelSize: 10
+                        font.bold: true
+                    }
+                }
             }
 
             RowLayout {

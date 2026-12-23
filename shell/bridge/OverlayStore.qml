@@ -48,6 +48,13 @@ QtObject {
     property bool filesSearchBusy: false
     property int filesSearchActiveId: 0
     property var filesBatchRenamePreview: null
+    property var filesTransferSimulation: null
+    property var filesGitStatus: null
+    property var filesHashResult: null
+    property var filesDuplicates: null
+    property bool filesDuplicatesBusy: false
+    property int filesDuplicatesActiveId: 0
+    property var filesTerminalHistory: []
     property bool wallpaperPickerVisible: false
     property bool sessionOverlayVisible: false
     property bool widgetGalleryVisible: false
@@ -652,6 +659,87 @@ QtObject {
         }
     }
 
+    function requestFilesSimulateTransfer(pathsList, destDir, isMove) {
+        const cleanDest = String(destDir || "").trim()
+        if (!store.isConnected() || cleanDest.length === 0 || !Array.isArray(pathsList) || pathsList.length === 0) {
+            return
+        }
+        store.emitCommand({
+            type: "files_simulate_transfer",
+            paths: pathsList.map(function(p) { return String(p) }),
+            dest_dir: cleanDest,
+            is_move: Boolean(isMove)
+        })
+    }
+
+    function clearFilesTransferSimulation() {
+        store.filesTransferSimulation = null
+    }
+
+    function requestFilesGetGitStatus(dirStr) {
+        const clean = String(dirStr || "").trim()
+        if (clean.length > 0 && store.isConnected()) {
+            store.emitCommand({ type: "files_get_git_status", dir: clean })
+        }
+    }
+
+    function clearFilesGitStatus() {
+        store.filesGitStatus = null
+    }
+
+    function requestFilesComputeHash(pathStr) {
+        const clean = String(pathStr || "").trim()
+        if (clean.length > 0 && store.isConnected()) {
+            store.filesHashResult = null
+            store.emitCommand({ type: "files_compute_hash", path: clean })
+        }
+    }
+
+    function clearFilesHashResult() {
+        store.filesHashResult = null
+    }
+
+    function requestFilesFindDuplicatesStart(rootDir, includeHidden, minBytes) {
+        const clean = String(rootDir || "").trim()
+        if (clean.length === 0 || !store.isConnected()) {
+            return 0
+        }
+        const nextId = store.filesDuplicatesActiveId + 1
+        store.filesDuplicatesActiveId = nextId
+        store.filesDuplicatesBusy = true
+        store.filesDuplicates = null
+        const cmd = {
+            type: "files_find_duplicates_start",
+            request_id: nextId,
+            root_dir: clean,
+            include_hidden: Boolean(includeHidden)
+        }
+        if (minBytes !== undefined && minBytes !== null && minBytes > 0) {
+            cmd.min_bytes = Math.round(Number(minBytes))
+        }
+        store.emitCommand(cmd)
+        return nextId
+    }
+
+    function requestFilesFindDuplicatesCancel(requestId) {
+        const rid = Math.round(Number(requestId || store.filesDuplicatesActiveId || 0))
+        store.filesDuplicatesBusy = false
+        if (store.isConnected() && rid > 0) {
+            store.emitCommand({ type: "files_find_duplicates_cancel", request_id: rid })
+        }
+    }
+
+    function clearFilesDuplicates() {
+        store.filesDuplicates = null
+        store.filesDuplicatesBusy = false
+    }
+
+    function requestFilesGetTerminalHistory() {
+        if (store.isConnected()) {
+            store.emitCommand({ type: "files_get_terminal_history" })
+        }
+    }
+
     function requestCreateFilesDir(parentPath, name) {
         const clean = String(name || "").trim()
         if (clean.length > 0 && store.isConnected()) {
@@ -1099,6 +1187,27 @@ QtObject {
         }
         if (payload.type === "files_batch_rename_preview_ready" && payload.preview) {
             return { handled: true, mutations: StateDiff.setDeep(store, "filesBatchRenamePreview", payload.preview) }
+        }
+        if (payload.type === "files_transfer_simulation_ready" && payload.simulation) {
+            return { handled: true, mutations: StateDiff.setDeep(store, "filesTransferSimulation", payload.simulation) }
+        }
+        if (payload.type === "files_git_status_ready" && payload.status) {
+            return { handled: true, mutations: StateDiff.setDeep(store, "filesGitStatus", payload.status) }
+        }
+        if (payload.type === "files_hash_ready" && payload.hash) {
+            return { handled: true, mutations: StateDiff.setDeep(store, "filesHashResult", payload.hash) }
+        }
+        if (payload.type === "files_duplicates_found" && payload.duplicates) {
+            let changed = 0
+            if (Number(payload.duplicates.request_id || 0) >= store.filesDuplicatesActiveId) {
+                changed += StateDiff.setScalar(store, "filesDuplicatesBusy", false)
+                changed += StateDiff.setDeep(store, "filesDuplicates", payload.duplicates)
+            }
+            return { handled: true, mutations: changed }
+        }
+        if (payload.type === "files_terminal_history_updated") {
+            const items = Array.isArray(payload.entries) ? payload.entries : []
+            return { handled: true, mutations: StateDiff.setDeep(store, "filesTerminalHistory", items) }
         }
         if (payload.type === "files_quick_look_ready" && payload.preview) {
             return { handled: true, mutations: StateDiff.setDeep(store, "filesQuickLook", payload.preview) }

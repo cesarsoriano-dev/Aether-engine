@@ -33,6 +33,8 @@ Item {
     signal renameSelected()
     signal batchRenameSelected()
     signal addToShelfSelected()
+    signal simulateTransferSelected()
+    signal findDuplicatesSelected()
     signal openTerminalSelected()
     signal copyPathSelected(bool asUri)
     signal compressSelected()
@@ -162,6 +164,18 @@ Item {
                 Layout.fillWidth: true; implicitHeight: 28; fontSize: 11; variant: "ghost"
                 icon: "\uf291"; text: AetherI18n.t("files_shelf_add")
                 onClicked: { menuLayer.hideMenu(); menuLayer.addToShelfSelected() }
+            }
+            AetherButton {
+                visible: menuLayer.onEntry && !menuLayer.openWithVisible
+                Layout.fillWidth: true; implicitHeight: 28; fontSize: 11; variant: "ghost"
+                icon: "\uf0e7"; text: AetherI18n.t("files_dryrun_menu")
+                onClicked: { menuLayer.hideMenu(); menuLayer.simulateTransferSelected() }
+            }
+            AetherButton {
+                visible: !menuLayer.openWithVisible
+                Layout.fillWidth: true; implicitHeight: 28; fontSize: 11; variant: "ghost"
+                icon: "\uf24d"; text: AetherI18n.t("files_dup_menu")
+                onClicked: { menuLayer.hideMenu(); menuLayer.findDuplicatesSelected() }
             }
             AetherButton {
                 visible: !menuLayer.openWithVisible

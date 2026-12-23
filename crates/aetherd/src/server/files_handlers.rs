@@ -17,6 +17,7 @@ use crate::files_runtime::{
 
 use super::ServerContext;
 use super::files_p3_handlers::{cancel_active_search, cancel_all_watches, replace_watch_paths};
+use super::files_p4_handlers::{cancel_active_duplicates, record_terminal_command};
 
 async fn emit_action_result(ctx: &ServerContext, res: Result<(), FilesError>) {
     let (ok, error) = match res {
@@ -100,6 +101,7 @@ pub(super) async fn handle_toggle_files(ctx: &ServerContext) -> Option<IpcEvent>
     ) {
         cancel_all_watches(ctx);
         cancel_active_search(ctx);
+        cancel_active_duplicates(ctx);
     }
     None
 }
@@ -173,6 +175,11 @@ pub(super) async fn handle_create_files_dir(
             .and_then(|dir| create_directory(&dir, &name).map(|created| (dir, created)));
         match res {
             Ok((dir, created)) => {
+                let eq =
+                    aether_core::format_equivalent_command(&aether_core::FileEquivalentOp::Mkdir {
+                        path: created.clone(),
+                    });
+                record_terminal_command(&task_ctx, "mkdir", eq).await;
                 super::files_p2_handlers::record_undo_action(
                     &task_ctx,
                     aether_core::FileUndoAction::CreateDir { path: created },
@@ -200,6 +207,13 @@ pub(super) async fn handle_rename_file_entry(
         });
         match res {
             Ok((parent, src, dst)) => {
+                let eq = aether_core::format_equivalent_command(
+                    &aether_core::FileEquivalentOp::Rename {
+                        from: src.clone(),
+                        to: dst.clone(),
+                    },
+                );
+                record_terminal_command(&task_ctx, "rename", eq).await;
                 super::files_p2_handlers::record_undo_action(
                     &task_ctx,
                     aether_core::FileUndoAction::Rename { from: src, to: dst },
@@ -230,6 +244,11 @@ pub(super) async fn handle_trash_file_entry(ctx: &ServerContext, path: String) -
         .unwrap_or(Err(FilesError::TrashUnavailable));
         match outcome {
             Ok((parent, src, trash_id)) => {
+                let eq =
+                    aether_core::format_equivalent_command(&aether_core::FileEquivalentOp::Trash {
+                        paths: vec![src.clone()],
+                    });
+                record_terminal_command(&task_ctx, "trash", eq).await;
                 super::files_p2_handlers::record_undo_action(
                     &task_ctx,
                     aether_core::FileUndoAction::Trash {
@@ -357,4 +376,5 @@ pub(super) async fn handle_request_quicklook(
 pub(super) fn shutdown_files(ctx: &ServerContext) {
     cancel_all_watches(ctx);
     cancel_active_search(ctx);
+    cancel_active_duplicates(ctx);
 }

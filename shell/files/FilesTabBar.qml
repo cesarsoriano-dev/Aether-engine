@@ -13,6 +13,9 @@ RowLayout {
     property bool dualPane: false
     property bool shelfOpen: false
     property int shelfCount: 0
+    property bool showGit: true
+    property var gitStatus: null
+    property bool termLogOpen: false
     property color safeAccent: AetherBridge.accentLabel
     property int rowRadius: AetherBridge.isPixelArtTheme ? 3 : 7
 
@@ -21,6 +24,9 @@ RowLayout {
     signal newTabRequested()
     signal toggleDualPaneRequested()
     signal toggleShelfRequested()
+    signal toggleGitRequested()
+    signal findDuplicatesRequested()
+    signal toggleTermLogRequested()
     signal openTerminalRequested()
 
     readonly property real accentLum: 0.2126 * tabBar.safeAccent.r + 0.7152 * tabBar.safeAccent.g + 0.0722 * tabBar.safeAccent.b
@@ -118,6 +124,42 @@ RowLayout {
         }
     }
 
+    Rectangle {
+        visible: tabBar.showGit && tabBar.gitStatus !== null && Boolean(tabBar.gitStatus.is_repo)
+        implicitHeight: 24
+        implicitWidth: Math.min(170, gitRow.implicitWidth + 14)
+        radius: tabBar.rowRadius
+        color: tabBar.activeBg
+        border.width: 1
+        border.color: tabBar.activeBorder
+
+        RowLayout {
+            id: gitRow
+            anchors.centerIn: parent
+            spacing: 4
+
+            Text {
+                text: "\uf126"
+                color: tabBar.safeAccent
+                font.pixelSize: 10
+            }
+            Text {
+                text: {
+                    if (!tabBar.gitStatus) return ""
+                    const b = String(tabBar.gitStatus.branch || "HEAD")
+                    const d = Number(tabBar.gitStatus.dirty_count || 0)
+                    const u = Number(tabBar.gitStatus.untracked_count || 0)
+                    const suffix = (d + u) > 0 ? (" · " + String(d + u)) : ""
+                    return b + suffix
+                }
+                elide: Text.ElideRight
+                color: AetherBridge.onSurface
+                font.pixelSize: 10
+                font.bold: true
+            }
+        }
+    }
+
     AetherButton {
         implicitWidth: 26
         implicitHeight: 26
@@ -126,6 +168,27 @@ RowLayout {
         variant: "ghost"
         icon: "\uf067"
         onClicked: tabBar.newTabRequested()
+    }
+
+    AetherButton {
+        implicitHeight: 26
+        horizontalPadding: 7
+        fontSize: 10
+        variant: "ghost"
+        active: tabBar.showGit
+        icon: "\uf126"
+        text: "Git"
+        onClicked: tabBar.toggleGitRequested()
+    }
+
+    AetherButton {
+        implicitWidth: 26
+        implicitHeight: 26
+        horizontalPadding: 3
+        fontSize: 10
+        variant: "ghost"
+        icon: "\uf24d"
+        onClicked: tabBar.findDuplicatesRequested()
     }
 
     AetherButton {
@@ -148,6 +211,17 @@ RowLayout {
         icon: "\uf291"
         text: tabBar.shelfCount > 0 ? String(tabBar.shelfCount) : ""
         onClicked: tabBar.toggleShelfRequested()
+    }
+
+    AetherButton {
+        implicitWidth: 26
+        implicitHeight: 26
+        horizontalPadding: 3
+        fontSize: 10
+        variant: "ghost"
+        active: tabBar.termLogOpen
+        icon: "\uf0cb"
+        onClicked: tabBar.toggleTermLogRequested()
     }
 
     AetherButton {

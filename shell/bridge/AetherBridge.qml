@@ -278,6 +278,12 @@ Singleton {
     property alias filesSearchResults: overlayStore.filesSearchResults
     property alias filesSearchBusy: overlayStore.filesSearchBusy
     property alias filesBatchRenamePreview: overlayStore.filesBatchRenamePreview
+    property alias filesTransferSimulation: overlayStore.filesTransferSimulation
+    property alias filesGitStatus: overlayStore.filesGitStatus
+    property alias filesHashResult: overlayStore.filesHashResult
+    property alias filesDuplicates: overlayStore.filesDuplicates
+    property alias filesDuplicatesBusy: overlayStore.filesDuplicatesBusy
+    property alias filesTerminalHistory: overlayStore.filesTerminalHistory
     property alias commandPaletteVisible: overlayStore.commandPaletteVisible
     property alias clipboardVisible: overlayStore.clipboardVisible
     property alias clipboardPins: overlayStore.clipboardPins
@@ -491,6 +497,16 @@ Singleton {
     function requestFilesBatchRenameApply(spec) { overlayStore.requestFilesBatchRenameApply(spec) }
     function clearFilesBatchRenamePreview() { overlayStore.clearFilesBatchRenamePreview() }
     function requestFilesOpenTerminal(dirStr) { overlayStore.requestFilesOpenTerminal(dirStr) }
+    function requestFilesSimulateTransfer(pathsList, destDir, isMove) { overlayStore.requestFilesSimulateTransfer(pathsList, destDir, isMove) }
+    function clearFilesTransferSimulation() { overlayStore.clearFilesTransferSimulation() }
+    function requestFilesGetGitStatus(dirStr) { overlayStore.requestFilesGetGitStatus(dirStr) }
+    function clearFilesGitStatus() { overlayStore.clearFilesGitStatus() }
+    function requestFilesComputeHash(pathStr) { overlayStore.requestFilesComputeHash(pathStr) }
+    function clearFilesHashResult() { overlayStore.clearFilesHashResult() }
+    function requestFilesFindDuplicatesStart(rootDir, includeHidden, minBytes) { return overlayStore.requestFilesFindDuplicatesStart(rootDir, includeHidden, minBytes) }
+    function requestFilesFindDuplicatesCancel(requestId) { overlayStore.requestFilesFindDuplicatesCancel(requestId) }
+    function clearFilesDuplicates() { overlayStore.clearFilesDuplicates() }
+    function requestFilesGetTerminalHistory() { overlayStore.requestFilesGetTerminalHistory() }
     function requestCreateFilesDir(parentPath, name) { overlayStore.requestCreateFilesDir(parentPath, name) }
     function requestRenameFileEntry(pathStr, newName) { overlayStore.requestRenameFileEntry(pathStr, newName) }
     function requestTrashFileEntry(pathStr) { overlayStore.requestTrashFileEntry(pathStr) }

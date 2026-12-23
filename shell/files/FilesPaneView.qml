@@ -12,6 +12,7 @@ Rectangle {
     property string parentPath: ""
     property var entries: []
     property var selectedPaths: []
+    property var gitStatusMap: ({})
     property bool activePane: false
     property color safeAccent: AetherBridge.accentLabel
     property int rowRadius: AetherBridge.isPixelArtTheme ? 3 : 8
@@ -154,6 +155,28 @@ Rectangle {
                         text: String(rowItem.modelData.name || "")
                         color: AetherBridge.onSurface
                         font.pixelSize: 11
+                    }
+
+                    Rectangle {
+                        readonly property string gCode: pane.gitStatusMap && pane.gitStatusMap[String(rowItem.modelData.name || "")]
+                            ? String(pane.gitStatusMap[String(rowItem.modelData.name || "")])
+                            : ""
+                        visible: gCode.length > 0
+                        implicitWidth: 18
+                        implicitHeight: 16
+                        radius: 3
+                        color: gCode === "D"
+                            ? Qt.rgba(AetherBridge.dangerColor.r, AetherBridge.dangerColor.g, AetherBridge.dangerColor.b, 0.2)
+                            : (gCode === "A"
+                                ? Qt.rgba(pane.safeAccent.r, pane.safeAccent.g, pane.safeAccent.b, 0.26)
+                                : Qt.rgba(pane.safeAccent.r, pane.safeAccent.g, pane.safeAccent.b, 0.14))
+                        Text {
+                            anchors.centerIn: parent
+                            text: parent.gCode
+                            color: parent.gCode === "D" ? AetherBridge.dangerColor : pane.safeAccent
+                            font.pixelSize: 9
+                            font.bold: true
+                        }
                     }
 
                     Text {

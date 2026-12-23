@@ -15,6 +15,10 @@ use crate::files_phase2::{
     FilePropertiesPayload, FileUndoState, FileUserDirs, MountDeviceEntry,
 };
 use crate::files_phase3::{FileBatchRenamePreviewPayload, FileSearchResultsPayload};
+use crate::files_phase4::{
+    FileDuplicatesPayload, FileGitStatusPayload, FileHashPayload, FileTerminalCommandEntry,
+    FileTransferSimulationPayload,
+};
 use crate::manifest::{
     AccentMode, BarMaterial, BarMaterialIntensity, GeometryConfig, PaletteHarmony, RenderingStyle,
     ThemeMode,
@@ -1146,6 +1150,30 @@ pub enum IpcCommand {
     FilesOpenTerminal {
         dir: String,
     },
+    FilesSimulateTransfer {
+        paths: Vec<String>,
+        dest_dir: String,
+        #[serde(default)]
+        is_move: bool,
+    },
+    FilesGetGitStatus {
+        dir: String,
+    },
+    FilesComputeHash {
+        path: String,
+    },
+    FilesFindDuplicatesStart {
+        request_id: u64,
+        root_dir: String,
+        #[serde(default)]
+        include_hidden: bool,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        min_bytes: Option<u64>,
+    },
+    FilesFindDuplicatesCancel {
+        request_id: u64,
+    },
+    FilesGetTerminalHistory,
     CreateFilesDir {
         parent: String,
         name: String,
@@ -1568,6 +1596,21 @@ pub enum IpcEventPayload {
     },
     FilesBatchRenamePreviewReady {
         preview: FileBatchRenamePreviewPayload,
+    },
+    FilesTransferSimulationReady {
+        simulation: FileTransferSimulationPayload,
+    },
+    FilesGitStatusReady {
+        status: FileGitStatusPayload,
+    },
+    FilesHashReady {
+        hash: FileHashPayload,
+    },
+    FilesDuplicatesFound {
+        duplicates: FileDuplicatesPayload,
+    },
+    FilesTerminalHistoryUpdated {
+        entries: Vec<FileTerminalCommandEntry>,
     },
     Pong,
     Error {

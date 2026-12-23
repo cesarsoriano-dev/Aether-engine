@@ -676,6 +676,37 @@ async fn dispatch_files_p3_command(command: IpcCommand, ctx: &ServerContext) -> 
             handle_files_batch_rename_apply(ctx, dir, paths, spec).await
         }
         IpcCommand::FilesOpenTerminal { dir } => handle_files_open_terminal(ctx, dir).await,
+        other => dispatch_files_p4_command(other, ctx).await,
+    }
+}
+
+async fn dispatch_files_p4_command(command: IpcCommand, ctx: &ServerContext) -> Option<IpcEvent> {
+    use super::files_p4_handlers::{
+        handle_files_compute_hash, handle_files_find_duplicates_cancel,
+        handle_files_find_duplicates_start, handle_files_get_git_status,
+        handle_files_get_terminal_history, handle_files_simulate_transfer,
+    };
+    match command {
+        IpcCommand::FilesSimulateTransfer {
+            paths,
+            dest_dir,
+            is_move,
+        } => handle_files_simulate_transfer(ctx, paths, dest_dir, is_move).await,
+        IpcCommand::FilesGetGitStatus { dir } => handle_files_get_git_status(ctx, dir).await,
+        IpcCommand::FilesComputeHash { path } => handle_files_compute_hash(ctx, path).await,
+        IpcCommand::FilesFindDuplicatesStart {
+            request_id,
+            root_dir,
+            include_hidden,
+            min_bytes,
+        } => {
+            handle_files_find_duplicates_start(ctx, request_id, root_dir, include_hidden, min_bytes)
+                .await
+        }
+        IpcCommand::FilesFindDuplicatesCancel { request_id } => {
+            handle_files_find_duplicates_cancel(ctx, request_id).await
+        }
+        IpcCommand::FilesGetTerminalHistory => handle_files_get_terminal_history(ctx).await,
         _ => None,
     }
 }

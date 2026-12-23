@@ -49,6 +49,26 @@ PanelWindow {
     property bool batchRenameOpen: false
     property var batchRenamePaths: []
     property int lastSearchReqId: 0
+    property bool showGit: true
+    property bool termLogOpen: false
+    property bool dupOpen: false
+    property int lastDupReqId: 0
+    property var pendingSimSources: []
+
+    readonly property var gitStatusMap: {
+        const st = AetherBridge.filesGitStatus
+        if (!filesWindow.showGit || !st || !st.is_repo || !Array.isArray(st.entries)) {
+            return ({})
+        }
+        const map = ({})
+        for (let i = 0; i < st.entries.length; i++) {
+            const it = st.entries[i]
+            if (it && it.name && it.code) {
+                map[String(it.name)] = String(it.code)
+            }
+        }
+        return map
+    }
 
     readonly property var userDirs: AetherBridge.filesUserDirs
     readonly property var userPlaces: {
@@ -98,7 +118,7 @@ PanelWindow {
         : AetherBridge.accentLabel
     readonly property color safeAccentSubtle: Qt.rgba(filesWindow.safeAccent.r, filesWindow.safeAccent.g, filesWindow.safeAccent.b, 0.14)
     readonly property color safeOutline: Qt.rgba(filesWindow.safeAccent.r, filesWindow.safeAccent.g, filesWindow.safeAccent.b, 0.24)
-    readonly property bool anyInputFocused: breadcrumbs.editMode || searchPanel.activeFocus || newFolderInput.activeFocus || renameInput.activeFocus || batchRenameDialog.visible
+    readonly property bool anyInputFocused: breadcrumbs.editMode || searchPanel.activeFocus || newFolderInput.activeFocus || renameInput.activeFocus || batchRenameDialog.visible || dryRunDialog.visible || dupDialog.visible
     readonly property int selectedTotalBytes: {
         let sum = 0
         for (let i = 0; i < filesWindow.entries.length; i++) {
@@ -365,6 +385,9 @@ PanelWindow {
         filesWindow.pendingSnapshotTarget = "primary"
         AetherBridge.requestListFilesDir(String(t.path), filesWindow.showHidden, filesWindow.sortBy, filesWindow.descending, filesWindow.filterQuery, 0, filesWindow.pageLimit)
         filesWindow.syncWatches()
+        if (filesWindow.showGit && String(t.path).length > 0) {
+            AetherBridge.requestFilesGetGitStatus(String(t.path))
+        }
     }
 
     function closeTabAt(idx) {
@@ -402,6 +425,9 @@ PanelWindow {
         filesWindow.pendingSnapshotTarget = "secondary"
         AetherBridge.requestListFilesDir(clean, filesWindow.showHidden, filesWindow.sortBy, filesWindow.descending, "", 0, filesWindow.pageLimit)
         filesWindow.syncWatches()
+        if (filesWindow.showGit && clean.length > 0) {
+            AetherBridge.requestFilesGetGitStatus(clean)
+        }
     }
 
     function activePanePath() {
@@ -468,6 +494,25 @@ PanelWindow {
         return out
     }
 
+    function refreshGitForActive() {
+        if (filesWindow.showGit && !filesWindow.showTrash && filesWindow.activePanePath().length > 0) {
+            AetherBridge.requestFilesGetGitStatus(filesWindow.activePanePath())
+        }
+    }
+
+    function openDryRun(sourcesList, destDir, isMove) {
+        if (!Array.isArray(sourcesList) || sourcesList.length === 0 || String(destDir || "").length === 0) {
+            return
+        }
+        filesWindow.pendingSimSources = sourcesList.slice()
+        AetherBridge.requestFilesSimulateTransfer(sourcesList, destDir, Boolean(isMove))
+    }
+
+    function openDuplicatesDialog() {
+        filesWindow.dupOpen = true
+        AetherBridge.clearFilesDuplicates()
+    }
+
     function navigate(pathStr, recordHistory) {
         const clean = String(pathStr || "").trim()
         if (recordHistory !== false && clean.length > 0) {
@@ -505,6 +550,9 @@ PanelWindow {
             filesWindow.tabs = copy
         }
         filesWindow.syncWatches()
+        if (filesWindow.showGit && clean.length > 0) {
+            AetherBridge.requestFilesGetGitStatus(clean)
+        }
     }
 
     function goBack() {
@@ -620,6 +668,21 @@ PanelWindow {
     }
 
     function handleEscape() {
+        if (dryRunDialog.visible) {
+            AetherBridge.clearFilesTransferSimulation()
+            filesWindow.pendingSimSources = []
+            filesShell.forceActiveFocus()
+            return
+        }
+        if (filesWindow.dupOpen) {
+            if (AetherBridge.filesDuplicatesBusy) {
+                AetherBridge.requestFilesFindDuplicatesCancel(filesWindow.lastDupReqId)
+            }
+            filesWindow.dupOpen = false
+            AetherBridge.clearFilesDuplicates()
+            filesShell.forceActiveFocus()
+            return
+        }
         if (filesWindow.batchRenameOpen) {
             filesWindow.batchRenameOpen = false
             AetherBridge.clearFilesBatchRenamePreview()
@@ -672,6 +735,11 @@ PanelWindow {
         }
         if (filesWindow.shelfOpen) {
             filesWindow.shelfOpen = false
+            filesShell.forceActiveFocus()
+            return
+        }
+        if (filesWindow.termLogOpen) {
+            filesWindow.termLogOpen = false
             filesShell.forceActiveFocus()
             return
         }
@@ -754,10 +822,14 @@ PanelWindow {
         AetherBridge.requestFilesGetUserDirs()
         AetherBridge.requestFilesArchiveCapabilities()
         AetherBridge.requestFilesListMounts()
+        AetherBridge.requestFilesGetTerminalHistory()
         if (filesWindow.homePath.length > 0) {
             filesWindow.initFirstTab(filesWindow.homePath)
             filesWindow.pushHistory(filesWindow.homePath)
             filesWindow.syncWatches()
+            if (filesWindow.showGit) {
+                AetherBridge.requestFilesGetGitStatus(filesWindow.homePath)
+            }
         }
         filesWindow.pendingSnapshotTarget = "primary"
         AetherBridge.requestListFilesDir(filesWindow.homePath, filesWindow.showHidden, filesWindow.sortBy, filesWindow.descending, "", 0, filesWindow.pageLimit)
@@ -769,10 +841,16 @@ PanelWindow {
         AetherBridge.clearFilesQuickLook()
         AetherBridge.clearFilesOpenWith()
         AetherBridge.clearFilesProperties()
+        AetherBridge.clearFilesHashResult()
+        AetherBridge.clearFilesTransferSimulation()
+        AetherBridge.clearFilesDuplicates()
         AetherBridge.clearFilesSearchResults()
         AetherBridge.clearFilesBatchRenamePreview()
         if (AetherBridge.filesSearchBusy) {
             AetherBridge.requestFilesSearchCancel(filesWindow.lastSearchReqId)
+        }
+        if (AetherBridge.filesDuplicatesBusy) {
+            AetherBridge.requestFilesFindDuplicatesCancel(filesWindow.lastDupReqId)
         }
         AetherBridge.requestSetFilesWatches([])
     }
@@ -834,6 +912,16 @@ PanelWindow {
             }
             if (event.key === Qt.Key_F4) {
                 AetherBridge.requestFilesOpenTerminal(filesWindow.activePanePath())
+                event.accepted = true
+                return
+            }
+            if (event.key === Qt.Key_F5 && (event.modifiers & Qt.ShiftModifier) && filesWindow.dualPane && !filesWindow.anyInputFocused) {
+                filesWindow.openDryRun(filesWindow.activePaneSelection(), filesWindow.oppositePanePath(), false)
+                event.accepted = true
+                return
+            }
+            if (event.key === Qt.Key_F6 && (event.modifiers & Qt.ShiftModifier) && filesWindow.dualPane && !filesWindow.anyInputFocused) {
+                filesWindow.openDryRun(filesWindow.activePaneSelection(), filesWindow.oppositePanePath(), true)
                 event.accepted = true
                 return
             }
@@ -1113,6 +1201,9 @@ PanelWindow {
                         dualPane: filesWindow.dualPane
                         shelfOpen: filesWindow.shelfOpen
                         shelfCount: filesWindow.shelfPaths.length
+                        showGit: filesWindow.showGit
+                        gitStatus: AetherBridge.filesGitStatus
+                        termLogOpen: filesWindow.termLogOpen
                         safeAccent: filesWindow.safeAccent
                         rowRadius: filesWindow.rowRadius
                         onTabSelected: function(idx) { filesWindow.switchToTab(idx) }
@@ -1120,6 +1211,12 @@ PanelWindow {
                         onNewTabRequested: filesWindow.addNewTab(filesWindow.currentPath)
                         onToggleDualPaneRequested: filesWindow.toggleDualPane()
                         onToggleShelfRequested: filesWindow.shelfOpen = !filesWindow.shelfOpen
+                        onToggleGitRequested: {
+                            filesWindow.showGit = !filesWindow.showGit
+                            if (filesWindow.showGit) filesWindow.refreshGitForActive()
+                        }
+                        onFindDuplicatesRequested: filesWindow.openDuplicatesDialog()
+                        onToggleTermLogRequested: filesWindow.termLogOpen = !filesWindow.termLogOpen
                         onOpenTerminalRequested: AetherBridge.requestFilesOpenTerminal(filesWindow.activePanePath())
                     }
 
@@ -1550,6 +1647,28 @@ PanelWindow {
                                         font.bold: fileRow.modelData.kind === "directory"
                                     }
 
+                                    Rectangle {
+                                        readonly property string gCode: filesWindow.gitStatusMap[String(fileRow.modelData.name || "")]
+                                            ? String(filesWindow.gitStatusMap[String(fileRow.modelData.name || "")])
+                                            : ""
+                                        visible: gCode.length > 0
+                                        implicitWidth: 18
+                                        implicitHeight: 16
+                                        radius: 3
+                                        color: gCode === "D"
+                                            ? Qt.rgba(AetherBridge.dangerColor.r, AetherBridge.dangerColor.g, AetherBridge.dangerColor.b, 0.2)
+                                            : (gCode === "A"
+                                                ? Qt.rgba(filesWindow.safeAccent.r, filesWindow.safeAccent.g, filesWindow.safeAccent.b, 0.26)
+                                                : Qt.rgba(filesWindow.safeAccent.r, filesWindow.safeAccent.g, filesWindow.safeAccent.b, 0.14))
+                                        Text {
+                                            anchors.centerIn: parent
+                                            text: parent.gCode
+                                            color: parent.gCode === "D" ? AetherBridge.dangerColor : filesWindow.safeAccent
+                                            font.pixelSize: 9
+                                            font.bold: true
+                                        }
+                                    }
+
                                     Text {
                                         Layout.preferredWidth: 74
                                         horizontalAlignment: Text.AlignRight
@@ -1773,6 +1892,7 @@ PanelWindow {
                         parentPath: filesWindow.secondaryParentPath
                         entries: filesWindow.secondaryEntries
                         selectedPaths: filesWindow.secondarySelectedPaths
+                        gitStatusMap: filesWindow.secondaryPath === filesWindow.currentPath ? filesWindow.gitStatusMap : ({})
                         activePane: filesWindow.activePane === 1
                         safeAccent: filesWindow.safeAccent
                         rowRadius: filesWindow.rowRadius
@@ -1799,6 +1919,7 @@ PanelWindow {
                         safeAccent: filesWindow.safeAccent
                         rowRadius: filesWindow.rowRadius
                         onRemovePath: function(p) { filesWindow.removeShelfPath(p) }
+                        onDryRunRequested: filesWindow.openDryRun(filesWindow.shelfPaths, filesWindow.activePanePath(), false)
                         onCopyHereRequested: AetherBridge.requestFilesEnqueueTransfer(filesWindow.shelfPaths, filesWindow.activePanePath(), false)
                         onMoveHereRequested: {
                             AetherBridge.requestFilesEnqueueTransfer(filesWindow.shelfPaths, filesWindow.activePanePath(), true)
@@ -1827,6 +1948,14 @@ PanelWindow {
                         onResumeJob: function(jobId) { AetherBridge.requestFilesJobResume(jobId) }
                         onCancelJob: function(jobId) { AetherBridge.requestFilesJobCancel(jobId) }
                         onDismissAll: AetherBridge.requestFilesJobsDismiss(0)
+                    }
+
+                    FilesTerminalLogDrawer {
+                        open: filesWindow.termLogOpen
+                        entries: AetherBridge.filesTerminalHistory
+                        safeAccent: filesWindow.safeAccent
+                        rowRadius: filesWindow.rowRadius
+                        onCloseRequested: filesWindow.termLogOpen = false
                     }
 
                     RowLayout {
@@ -1894,6 +2023,11 @@ PanelWindow {
                 onRenameSelected: filesWindow.beginRenameSelected()
                 onBatchRenameSelected: filesWindow.openBatchRename()
                 onAddToShelfSelected: filesWindow.addPathsToShelf(filesWindow.activeSelectionPaths())
+                onSimulateTransferSelected: {
+                    const dest = filesWindow.dualPane ? filesWindow.oppositePanePath() : filesWindow.currentPath
+                    filesWindow.openDryRun(filesWindow.activeSelectionPaths(), dest, false)
+                }
+                onFindDuplicatesSelected: filesWindow.openDuplicatesDialog()
                 onOpenTerminalSelected: AetherBridge.requestFilesOpenTerminal(filesWindow.activePanePath())
                 onCopyPathSelected: function(asUri) {
                     const entry = filesWindow.primarySelectedEntry()
@@ -1967,13 +2101,18 @@ PanelWindow {
             FilesPropertiesDialog {
                 id: propsDialog
                 properties: AetherBridge.filesProperties
+                hashResult: AetherBridge.filesHashResult
                 safeAccent: filesWindow.safeAccent
                 onClosed: {
                     AetherBridge.clearFilesProperties()
+                    AetherBridge.clearFilesHashResult()
                     filesShell.forceActiveFocus()
                 }
                 onApplyPermissions: function(path, modeOctal) {
                     AetherBridge.requestFilesSetPermissions(path, modeOctal)
+                }
+                onComputeHashRequested: function(path) {
+                    AetherBridge.requestFilesComputeHash(path)
                 }
             }
 
@@ -2006,6 +2145,48 @@ PanelWindow {
                 onClosed: {
                     filesWindow.batchRenameOpen = false
                     AetherBridge.clearFilesBatchRenamePreview()
+                    filesShell.forceActiveFocus()
+                }
+            }
+
+            FilesDryRunDialog {
+                id: dryRunDialog
+                simulation: AetherBridge.filesTransferSimulation
+                pendingSources: filesWindow.pendingSimSources
+                safeAccent: filesWindow.safeAccent
+                onCancelled: {
+                    AetherBridge.clearFilesTransferSimulation()
+                    filesWindow.pendingSimSources = []
+                    filesShell.forceActiveFocus()
+                }
+                onExecuteRequested: function(sources, destDir, isMove) {
+                    AetherBridge.clearFilesTransferSimulation()
+                    filesWindow.pendingSimSources = []
+                    AetherBridge.requestFilesEnqueueTransfer(sources, destDir, isMove)
+                    filesShell.forceActiveFocus()
+                }
+            }
+
+            FilesDuplicatesDialog {
+                id: dupDialog
+                open: filesWindow.dupOpen
+                rootDir: filesWindow.activePanePath()
+                busy: AetherBridge.filesDuplicatesBusy
+                result: AetherBridge.filesDuplicates
+                safeAccent: filesWindow.safeAccent
+                onStartRequested: function(dir) {
+                    filesWindow.lastDupReqId = AetherBridge.requestFilesFindDuplicatesStart(dir, filesWindow.showHidden, 1)
+                }
+                onCancelRequested: AetherBridge.requestFilesFindDuplicatesCancel(filesWindow.lastDupReqId)
+                onQuickLookRequested: function(p) { AetherBridge.requestQuickLook(p) }
+                onTrashRequested: function(paths) {
+                    for (let i = 0; i < paths.length; i++) {
+                        AetherBridge.requestTrashFileEntry(paths[i])
+                    }
+                }
+                onClosed: {
+                    filesWindow.dupOpen = false
+                    AetherBridge.clearFilesDuplicates()
                     filesShell.forceActiveFocus()
                 }
             }

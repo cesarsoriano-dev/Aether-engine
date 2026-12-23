@@ -303,6 +303,13 @@ pub(super) async fn handle_files_batch_rename_apply(
 
         match outcome {
             Ok(pairs) => {
+                let eq = aether_core::format_equivalent_command(
+                    &aether_core::FileEquivalentOp::BatchRename {
+                        pairs: pairs.clone(),
+                    },
+                );
+                super::files_p4_handlers::record_terminal_command(&task_ctx, "batch rename", eq)
+                    .await;
                 record_undo_action(&task_ctx, FileUndoAction::BatchRename { pairs }).await;
                 emit_action_result(&task_ctx, Ok(())).await;
                 refresh_current_dir(&task_ctx, dir_for_refresh).await;

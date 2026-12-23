@@ -81,6 +81,32 @@ pub(super) async fn handle_files_get_user_dirs(ctx: &ServerContext) -> Option<Ip
     None
 }
 
+async fn record_transfer_history(
+    ctx: &ServerContext,
+    sources: &[String],
+    dest_path: &Path,
+    cut: bool,
+) {
+    let eq_sources: Vec<PathBuf> = sources.iter().map(PathBuf::from).collect();
+    let eq_op = if cut {
+        aether_core::FileEquivalentOp::Move {
+            sources: eq_sources,
+            dest_dir: dest_path.to_path_buf(),
+        }
+    } else {
+        aether_core::FileEquivalentOp::Copy {
+            sources: eq_sources,
+            dest_dir: dest_path.to_path_buf(),
+        }
+    };
+    super::files_p4_handlers::record_terminal_command(
+        ctx,
+        if cut { "move" } else { "copy" },
+        aether_core::format_equivalent_command(&eq_op),
+    )
+    .await;
+}
+
 pub(super) async fn handle_files_enqueue_transfer(
     ctx: &ServerContext,
     sources: Vec<String>,
@@ -145,6 +171,7 @@ pub(super) async fn handle_files_enqueue_transfer(
                 if let Some(undo_act) = undo_action_for_transfer(cut, &done) {
                     record_undo_action(&task_ctx, undo_act).await;
                 }
+                record_transfer_history(&task_ctx, &sources, &dest_path, cut).await;
                 let final_state = if done.cancelled {
                     FileJobState::Cancelled
                 } else if done.error.is_some() {

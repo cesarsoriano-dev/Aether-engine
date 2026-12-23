@@ -14,6 +14,7 @@ Rectangle {
     property int rowRadius: AetherBridge.isPixelArtTheme ? 3 : 8
 
     signal removePath(string pathStr)
+    signal dryRunRequested()
     signal copyHereRequested()
     signal moveHereRequested()
     signal compressRequested()
@@ -66,6 +67,12 @@ Rectangle {
 
             Item { Layout.fillWidth: true }
 
+            AetherButton {
+                visible: shelf.paths.length > 0
+                implicitHeight: 24; horizontalPadding: 8; fontSize: 10; variant: "ghost"
+                icon: "\uf0e7"; text: AetherI18n.t("files_dryrun_btn")
+                onClicked: shelf.dryRunRequested()
+            }
             AetherButton {
                 visible: shelf.paths.length > 0
                 implicitHeight: 24; horizontalPadding: 8; fontSize: 10; variant: "primary"
