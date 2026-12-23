@@ -182,7 +182,9 @@ Item {
                     delegate: Rectangle {
                         id: gCard
                         required property var modelData
+                        readonly property var groupPaths: (gCard.modelData && gCard.modelData.paths) ? gCard.modelData.paths : []
                         width: ListView.view.width
+                        height: gCol.implicitHeight + 12
                         implicitHeight: gCol.implicitHeight + 12
                         radius: Math.max(2, dupLayer.rowRadius - 2)
                         color: AetherBridge.surfaceColor
@@ -195,13 +197,13 @@ Item {
                             anchors.right: parent.right
                             anchors.top: parent.top
                             anchors.margins: 6
-                            spacing: 3
+                            spacing: 4
 
                             Text {
                                 Layout.fillWidth: true
                                 elide: Text.ElideRight
                                 text: dupLayer.formatBytes(gCard.modelData.size_bytes)
-                                    + " × " + String((gCard.modelData.paths || []).length)
+                                    + " × " + String(gCard.groupPaths.length)
                                     + "  ·  blake3: " + String(gCard.modelData.blake3 || "").slice(0, 16) + "…"
                                 color: dupLayer.safeAccent
                                 font.pixelSize: 10
@@ -210,11 +212,12 @@ Item {
                             }
 
                             Repeater {
-                                model: Array.isArray(gCard.modelData.paths) ? gCard.modelData.paths : []
+                                model: gCard.groupPaths
                                 RowLayout {
                                     id: fRow
                                     required property var modelData
                                     Layout.fillWidth: true
+                                    Layout.preferredHeight: 22
                                     spacing: 6
 
                                     Item {

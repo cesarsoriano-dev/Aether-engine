@@ -136,6 +136,9 @@ pub enum FileUndoAction {
     CreateDir {
         path: PathBuf,
     },
+    CreateFile {
+        path: PathBuf,
+    },
     Rename {
         from: PathBuf,
         to: PathBuf,
@@ -143,6 +146,12 @@ pub enum FileUndoAction {
     Trash {
         original_path: PathBuf,
         trash_id: String,
+    },
+    TrashBatch {
+        entries: Vec<(PathBuf, String)>,
+    },
+    RestoreToTrash {
+        paths: Vec<PathBuf>,
     },
     Move {
         moves: Vec<(PathBuf, PathBuf)>,
@@ -160,8 +169,11 @@ impl FileUndoAction {
     pub fn label(&self) -> String {
         match self {
             Self::CreateDir { path } => format!("mkdir {}", short_name(path)),
+            Self::CreateFile { path } => format!("touch {}", short_name(path)),
             Self::Rename { to, .. } => format!("rename {}", short_name(to)),
             Self::Trash { original_path, .. } => format!("trash {}", short_name(original_path)),
+            Self::TrashBatch { entries } => format!("trash ({})", entries.len()),
+            Self::RestoreToTrash { paths } => format!("restore ({})", paths.len()),
             Self::Move { moves } => format!("move ({})", moves.len()),
             Self::DuplicateCopy { created_paths } => format!("copy ({})", created_paths.len()),
             Self::BatchRename { pairs } => format!("batch rename ({})", pairs.len()),

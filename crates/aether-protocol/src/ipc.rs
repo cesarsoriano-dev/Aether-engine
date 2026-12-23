@@ -1178,6 +1178,13 @@ pub enum IpcCommand {
         parent: String,
         name: String,
     },
+    FilesCreateFile {
+        dir: String,
+        name: String,
+    },
+    FilesTrashBatch {
+        paths: Vec<String>,
+    },
     RenameFileEntry {
         path: String,
         new_name: String,

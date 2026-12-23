@@ -59,6 +59,9 @@ pub enum FileEquivalentOp {
     Mkdir {
         path: PathBuf,
     },
+    CreateFile {
+        path: PathBuf,
+    },
     Rename {
         from: PathBuf,
         to: PathBuf,
@@ -106,6 +109,9 @@ pub fn format_equivalent_command(op: &FileEquivalentOp) -> String {
         }
         FileEquivalentOp::Mkdir { path } => {
             format!("mkdir -p -- {}", shell_quote_posix(&path.to_string_lossy()))
+        }
+        FileEquivalentOp::CreateFile { path } => {
+            format!("touch -- {}", shell_quote_posix(&path.to_string_lossy()))
         }
         FileEquivalentOp::Rename { from, to } => format!(
             "mv -- {} {}",

@@ -632,6 +632,19 @@ pub fn is_video_extension(ext_lower: &str) -> bool {
 
 #[must_use]
 pub fn detect_quicklook_language(path: &Path) -> Option<&'static str> {
+    let file_name = path
+        .file_name()
+        .and_then(|n| n.to_str())
+        .map(str::to_ascii_lowercase)
+        .unwrap_or_default();
+    match file_name.as_str() {
+        "makefile" | "gnumakefile" => return Some("makefile"),
+        "dockerfile" => return Some("dockerfile"),
+        "cmakelists.txt" => return Some("cmake"),
+        "justfile" => return Some("just"),
+        ".env" => return Some("dotenv"),
+        _ => {}
+    }
     let ext = file_ext_lower(path);
     match ext.as_str() {
         "rs" => Some("rust"),
@@ -643,21 +656,25 @@ pub fn detect_quicklook_language(path: &Path) -> Option<&'static str> {
         "json" | "jsonc" => Some("json"),
         "toml" => Some("toml"),
         "yaml" | "yml" => Some("yaml"),
-        "sh" | "bash" | "zsh" => Some("shell"),
-        "css" | "scss" => Some("css"),
+        "sh" | "bash" | "zsh" | "fish" => Some("shell"),
+        "css" | "scss" | "sass" | "less" => Some("css"),
         "html" | "htm" => Some("html"),
         "xml" | "svg" => Some("xml"),
         "sql" => Some("sql"),
         "go" => Some("go"),
         "c" | "h" => Some("c"),
-        "cpp" | "cc" | "cxx" | "hpp" => Some("cpp"),
+        "cpp" | "cc" | "cxx" | "hpp" | "hh" | "hxx" => Some("cpp"),
+        "tex" | "sty" | "cls" | "bib" => Some("latex"),
+        "typ" => Some("typst"),
         "java" => Some("java"),
-        "kt" => Some("kotlin"),
+        "kt" | "kts" => Some("kotlin"),
         "nix" => Some("nix"),
         "lua" => Some("lua"),
         "zig" => Some("zig"),
+        "cmake" => Some("cmake"),
+        "env" => Some("dotenv"),
         "ini" | "conf" | "cfg" => Some("ini"),
-        "md" | "markdown" => Some("markdown"),
+        "md" | "markdown" | "mdx" => Some("markdown"),
         _ => None,
     }
 }
@@ -680,7 +697,7 @@ pub fn classify_quicklook_kind(path: &Path, is_dir: bool, is_binary: bool) -> Qu
     if is_binary {
         return QuickLookKind::Binary;
     }
-    if matches!(ext.as_str(), "md" | "markdown") {
+    if matches!(ext.as_str(), "md" | "markdown" | "mdx") {
         return QuickLookKind::Markdown;
     }
     if detect_quicklook_language(path).is_some() {

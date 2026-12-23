@@ -15,6 +15,7 @@ ColumnLayout {
     property var results: null
     property color safeAccent: AetherBridge.accentLabel
     property int rowRadius: AetherBridge.isPixelArtTheme ? 3 : 8
+    readonly property bool inputActiveFocus: searchField.activeFocus || extField.activeFocus || minSizeField.activeFocus
 
     signal localQueryChanged(string text)
     signal recursiveSearchRequested(string query, bool contentMode, string extText, string minKibText)

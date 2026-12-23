@@ -42,6 +42,7 @@ Item {
     signal propertiesSelected()
     signal trashSelected()
     signal deletePermanentSelected()
+    signal newFileSelected()
     signal newFolderSelected()
     signal toggleHiddenSelected()
     signal refreshSelected()
@@ -237,6 +238,12 @@ Item {
                 Layout.fillWidth: true; implicitHeight: 28; fontSize: 11; variant: "ghost"
                 icon: "\uf0ea"; text: AetherI18n.t("files_paste")
                 onClicked: { menuLayer.hideMenu(); menuLayer.pasteSelected() }
+            }
+            AetherButton {
+                visible: !menuLayer.onEntry && !menuLayer.openWithVisible
+                Layout.fillWidth: true; implicitHeight: 28; fontSize: 11; variant: "ghost"
+                icon: "\uf15b"; text: AetherI18n.t("files_new_file")
+                onClicked: { menuLayer.hideMenu(); menuLayer.newFileSelected() }
             }
             AetherButton {
                 visible: !menuLayer.onEntry && !menuLayer.openWithVisible

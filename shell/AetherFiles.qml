@@ -8,6 +8,7 @@ import Quickshell.Wayland
 import "bridge"
 import "components"
 import "files"
+import "files/FilesFormatHelper.js" as FormatHelper
 
 PanelWindow {
     id: filesWindow
@@ -25,8 +26,11 @@ PanelWindow {
     property var selectedPaths: []
     property int anchorIndex: -1
     property int cursorIndex: 0
+    property bool newFileOpen: false
     property bool newFolderOpen: false
     property string renamingPath: ""
+    property bool renamingIsDir: false
+    property string pendingSelectPath: ""
     property var pendingDeletePaths: []
     property var pendingArchivePaths: []
     property string statusBanner: ""
@@ -118,12 +122,25 @@ PanelWindow {
         : AetherBridge.accentLabel
     readonly property color safeAccentSubtle: Qt.rgba(filesWindow.safeAccent.r, filesWindow.safeAccent.g, filesWindow.safeAccent.b, 0.14)
     readonly property color safeOutline: Qt.rgba(filesWindow.safeAccent.r, filesWindow.safeAccent.g, filesWindow.safeAccent.b, 0.24)
-    readonly property bool anyInputFocused: breadcrumbs.editMode || searchPanel.activeFocus || newFolderInput.activeFocus || renameInput.activeFocus || batchRenameDialog.visible || dryRunDialog.visible || dupDialog.visible
+    readonly property bool anyInputFocused: breadcrumbs.inputActiveFocus
+        || searchPanel.inputActiveFocus
+        || propsDialog.inputActiveFocus
+        || newFileInput.activeFocus
+        || newFolderInput.activeFocus
+        || renameInput.activeFocus
+        || batchRenameDialog.visible
+        || archiveDialog.visible
+        || dryRunDialog.visible
+        || dupDialog.visible
+        || confirmDelete.visible
+        || conflictDialog.visible
     readonly property int selectedTotalBytes: {
+        const list = (filesWindow.dualPane && filesWindow.activePane === 1) ? filesWindow.secondaryEntries : filesWindow.entries
+        const sel = (filesWindow.dualPane && filesWindow.activePane === 1) ? filesWindow.secondarySelectedPaths : filesWindow.selectedPaths
         let sum = 0
-        for (let i = 0; i < filesWindow.entries.length; i++) {
-            const item = filesWindow.entries[i]
-            if (item && filesWindow.isPathSelected(String(item.path))) {
+        for (let i = 0; i < list.length; i++) {
+            const item = list[i]
+            if (item && sel.indexOf(String(item.path)) !== -1) {
                 sum += Number(item.size_bytes || 0)
             }
         }
@@ -157,26 +174,11 @@ PanelWindow {
         if (!entry) {
             return "\uf15b"
         }
-        if (entry.kind === "directory") {
-            return "\uf07b"
-        }
-        if (entry.kind === "symlink") {
-            return "\uf0c1"
-        }
-        const ext = String(entry.ext || "").toLowerCase()
-        if (ext === "png" || ext === "jpg" || ext === "jpeg" || ext === "webp" || ext === "gif") {
-            return "\uf03e"
-        }
-        if (ext === "rs" || ext === "qml" || ext === "js" || ext === "ts" || ext === "py" || ext === "json" || ext === "toml") {
-            return "\uf121"
-        }
-        if (ext === "mp4" || ext === "webm" || ext === "mkv") {
-            return "\uf03d"
-        }
-        if (ext === "mp3" || ext === "flac" || ext === "ogg" || ext === "wav") {
-            return "\uf001"
-        }
-        return "\uf15b"
+        return FormatHelper.detectFormatInfo(
+            entry.name,
+            entry.kind === "directory",
+            entry.kind === "symlink"
+        ).icon
     }
 
     function isPathSelected(pathStr) {
@@ -242,22 +244,39 @@ PanelWindow {
             filesWindow.selectedPaths = [pathStr]
             filesWindow.anchorIndex = idx
         }
-        filesShell.forceActiveFocus()
+        filesWindow.focusKeyboardRoot()
+    }
+
+    function focusKeyboardRoot() {
+        keySink.forceActiveFocus()
     }
 
     function selectAllEntries() {
+        const list = filesWindow.activePaneEntries()
         const all = []
-        for (let i = 0; i < filesWindow.entries.length; i++) {
-            if (filesWindow.entries[i] && filesWindow.entries[i].path) {
-                all.push(String(filesWindow.entries[i].path))
+        for (let i = 0; i < list.length; i++) {
+            if (list[i] && list[i].path) {
+                all.push(String(list[i].path))
             }
         }
-        filesWindow.selectedPaths = all
+        if (filesWindow.dualPane && filesWindow.activePane === 1) {
+            filesWindow.secondarySelectedPaths = all
+        } else {
+            filesWindow.selectedPaths = all
+        }
     }
 
     function clearSelection() {
         filesWindow.selectedPaths = []
         filesWindow.anchorIndex = -1
+    }
+
+    function clearActiveSelection() {
+        if (filesWindow.dualPane && filesWindow.activePane === 1) {
+            filesWindow.secondarySelectedPaths = []
+        } else {
+            filesWindow.clearSelection()
+        }
     }
 
     function requestReload(offsetVal) {
@@ -436,6 +455,33 @@ PanelWindow {
             : filesWindow.currentPath
     }
 
+    function activePaneParentPath() {
+        return (filesWindow.dualPane && filesWindow.activePane === 1)
+            ? filesWindow.secondaryParentPath
+            : filesWindow.parentPath
+    }
+
+    function activePaneEntries() {
+        return (filesWindow.dualPane && filesWindow.activePane === 1)
+            ? filesWindow.secondaryEntries
+            : filesWindow.entries
+    }
+
+    function activePanePrimaryEntry() {
+        if (filesWindow.dualPane && filesWindow.activePane === 1) {
+            if (filesWindow.secondarySelectedPaths.length > 0) {
+                const first = filesWindow.secondarySelectedPaths[0]
+                for (let i = 0; i < filesWindow.secondaryEntries.length; i++) {
+                    if (filesWindow.secondaryEntries[i] && String(filesWindow.secondaryEntries[i].path) === first) {
+                        return filesWindow.secondaryEntries[i]
+                    }
+                }
+            }
+            return filesWindow.secondaryEntries.length > 0 ? filesWindow.secondaryEntries[0] : null
+        }
+        return filesWindow.primarySelectedEntry()
+    }
+
     function oppositePanePath() {
         if (!filesWindow.dualPane) return ""
         return filesWindow.activePane === 1 ? filesWindow.currentPath : filesWindow.secondaryPath
@@ -446,6 +492,47 @@ PanelWindow {
             return filesWindow.secondarySelectedPaths.slice()
         }
         return filesWindow.activeSelectionPaths()
+    }
+
+    function navigateActivePane(targetPath) {
+        if (filesWindow.dualPane && filesWindow.activePane === 1) {
+            filesWindow.navigateSecondary(targetPath)
+        } else {
+            filesWindow.navigate(targetPath, true)
+        }
+    }
+
+    function beginNewFile() {
+        if (filesWindow.showTrash) {
+            return
+        }
+        filesWindow.newFolderOpen = false
+        filesWindow.renamingPath = ""
+        filesWindow.newFileOpen = true
+        const suggested = FormatHelper.defaultNewFileName(filesWindow.activePaneEntries())
+        newFileInput.text = suggested
+        newFileInput.forceActiveFocus()
+        newFileInput.select(0, FormatHelper.stemEndIndex(suggested))
+    }
+
+    function submitNewFile() {
+        const name = newFileInput.text.trim()
+        if (name.length > 0) {
+            AetherBridge.requestFilesCreateFile(filesWindow.activePanePath(), name)
+        }
+        filesWindow.newFileOpen = false
+        filesWindow.focusKeyboardRoot()
+    }
+
+    function beginNewFolder() {
+        if (filesWindow.showTrash) {
+            return
+        }
+        filesWindow.newFileOpen = false
+        filesWindow.renamingPath = ""
+        filesWindow.newFolderOpen = true
+        newFolderInput.text = ""
+        newFolderInput.forceActiveFocus()
     }
 
     function transferAcrossPanes(cut) {
@@ -477,7 +564,7 @@ PanelWindow {
     }
 
     function openBatchRename() {
-        const paths = filesWindow.activeSelectionPaths()
+        const paths = filesWindow.activePaneSelection()
         if (paths.length === 0 || filesWindow.showTrash) return
         filesWindow.batchRenamePaths = paths
         filesWindow.batchRenameOpen = true
@@ -511,6 +598,7 @@ PanelWindow {
     function openDuplicatesDialog() {
         filesWindow.dupOpen = true
         AetherBridge.clearFilesDuplicates()
+        dupDialog.forceActiveFocus()
     }
 
     function navigate(pathStr, recordHistory) {
@@ -519,6 +607,7 @@ PanelWindow {
             filesWindow.pushHistory(clean)
         }
         filesWindow.showTrash = false
+        filesWindow.newFileOpen = false
         filesWindow.newFolderOpen = false
         filesWindow.renamingPath = ""
         filesWindow.filterQuery = ""
@@ -571,6 +660,7 @@ PanelWindow {
 
     function openTrashView() {
         filesWindow.showTrash = true
+        filesWindow.newFileOpen = false
         filesWindow.newFolderOpen = false
         filesWindow.renamingPath = ""
         filesWindow.filterOpen = false
@@ -599,9 +689,10 @@ PanelWindow {
         }
         if (filesWindow.quickLook) {
             AetherBridge.clearFilesQuickLook()
+            filesWindow.focusKeyboardRoot()
             return
         }
-        const entry = filesWindow.primarySelectedEntry()
+        const entry = filesWindow.activePanePrimaryEntry()
         if (entry && entry.path) {
             AetherBridge.requestQuickLook(String(entry.path))
         }
@@ -612,32 +703,39 @@ PanelWindow {
             return
         }
         if (entry.kind === "directory") {
-            filesWindow.navigate(String(entry.path), true)
+            filesWindow.navigateActivePane(String(entry.path))
         } else {
             AetherBridge.requestOpenFileEntry(String(entry.path))
         }
     }
 
     function beginRenameSelected() {
-        const entry = filesWindow.primarySelectedEntry()
+        const entry = filesWindow.activePanePrimaryEntry()
         if (entry && entry.path) {
+            filesWindow.newFileOpen = false
+            filesWindow.newFolderOpen = false
             filesWindow.renamingPath = String(entry.path)
+            filesWindow.renamingIsDir = entry.kind === "directory"
             renameInput.text = String(entry.name || "")
             renameInput.forceActiveFocus()
-            renameInput.selectAll()
+            if (entry.kind === "directory") {
+                renameInput.selectAll()
+            } else {
+                renameInput.select(0, FormatHelper.stemEndIndex(renameInput.text))
+            }
         }
     }
 
     function requestTrashSelected() {
-        const paths = filesWindow.activeSelectionPaths()
-        for (let i = 0; i < paths.length; i++) {
-            AetherBridge.requestTrashFileEntry(paths[i])
+        const paths = filesWindow.activePaneSelection()
+        if (paths.length > 0) {
+            AetherBridge.requestFilesTrashBatch(paths)
         }
-        filesWindow.clearSelection()
+        filesWindow.clearActiveSelection()
     }
 
     function requestPermanentDeletePrompt() {
-        const paths = filesWindow.activeSelectionPaths()
+        const paths = filesWindow.activePaneSelection()
         if (paths.length > 0) {
             filesWindow.pendingDeletePaths = paths
         }
@@ -671,7 +769,7 @@ PanelWindow {
         if (dryRunDialog.visible) {
             AetherBridge.clearFilesTransferSimulation()
             filesWindow.pendingSimSources = []
-            filesShell.forceActiveFocus()
+            filesWindow.focusKeyboardRoot()
             return
         }
         if (filesWindow.dupOpen) {
@@ -680,13 +778,13 @@ PanelWindow {
             }
             filesWindow.dupOpen = false
             AetherBridge.clearFilesDuplicates()
-            filesShell.forceActiveFocus()
+            filesWindow.focusKeyboardRoot()
             return
         }
         if (filesWindow.batchRenameOpen) {
             filesWindow.batchRenameOpen = false
             AetherBridge.clearFilesBatchRenamePreview()
-            filesShell.forceActiveFocus()
+            filesWindow.focusKeyboardRoot()
             return
         }
         if (filesWindow.activeConflictJob !== null) {
@@ -695,17 +793,17 @@ PanelWindow {
         }
         if (AetherBridge.filesProperties !== null) {
             AetherBridge.clearFilesProperties()
-            filesShell.forceActiveFocus()
+            filesWindow.focusKeyboardRoot()
             return
         }
         if (filesWindow.pendingArchivePaths.length > 0) {
             filesWindow.pendingArchivePaths = []
-            filesShell.forceActiveFocus()
+            filesWindow.focusKeyboardRoot()
             return
         }
         if (confirmDelete.visible) {
             filesWindow.pendingDeletePaths = []
-            filesShell.forceActiveFocus()
+            filesWindow.focusKeyboardRoot()
             return
         }
         if (contextMenu.open) {
@@ -718,7 +816,7 @@ PanelWindow {
         }
         if (breadcrumbs.editMode) {
             breadcrumbs.endEdit()
-            filesShell.forceActiveFocus()
+            filesWindow.focusKeyboardRoot()
             return
         }
         if (filesWindow.filterOpen) {
@@ -730,30 +828,65 @@ PanelWindow {
             searchPanel.clearInput()
             AetherBridge.clearFilesSearchResults()
             filesWindow.requestReload(0)
-            filesShell.forceActiveFocus()
+            filesWindow.focusKeyboardRoot()
             return
         }
         if (filesWindow.shelfOpen) {
             filesWindow.shelfOpen = false
-            filesShell.forceActiveFocus()
+            filesWindow.focusKeyboardRoot()
             return
         }
         if (filesWindow.termLogOpen) {
             filesWindow.termLogOpen = false
-            filesShell.forceActiveFocus()
+            filesWindow.focusKeyboardRoot()
+            return
+        }
+        if (filesWindow.newFileOpen) {
+            filesWindow.newFileOpen = false
+            filesWindow.focusKeyboardRoot()
             return
         }
         if (filesWindow.newFolderOpen) {
             filesWindow.newFolderOpen = false
-            filesShell.forceActiveFocus()
+            filesWindow.focusKeyboardRoot()
             return
         }
         if (filesWindow.renamingPath.length > 0) {
             filesWindow.renamingPath = ""
-            filesShell.forceActiveFocus()
+            filesWindow.focusKeyboardRoot()
+            return
+        }
+        if (filesWindow.dualPane && filesWindow.activePane === 1 && filesWindow.secondarySelectedPaths.length > 1) {
+            filesWindow.secondarySelectedPaths = []
+            filesWindow.focusKeyboardRoot()
+            return
+        }
+        if (filesWindow.selectedPaths.length > 1) {
+            filesWindow.clearSelection()
+            filesWindow.focusKeyboardRoot()
             return
         }
         filesWindow.closeRequested()
+    }
+
+    function applyPendingSelection(entriesList, isSecondary) {
+        if (filesWindow.pendingSelectPath.length === 0 || !Array.isArray(entriesList)) {
+            return
+        }
+        const target = filesWindow.pendingSelectPath
+        for (let i = 0; i < entriesList.length; i++) {
+            if (entriesList[i] && String(entriesList[i].path || "") === target) {
+                if (isSecondary) {
+                    filesWindow.secondarySelectedPaths = [target]
+                } else {
+                    filesWindow.selectedPaths = [target]
+                    filesWindow.cursorIndex = i
+                    filesWindow.anchorIndex = i
+                }
+                filesWindow.pendingSelectPath = ""
+                return
+            }
+        }
     }
 
     Connections {
@@ -761,6 +894,22 @@ PanelWindow {
         function onFilesActionRevisionChanged() {
             filesWindow.statusBanner = AetherBridge.filesActionError
             filesWindow.statusIsError = AetherBridge.filesActionError.length > 0
+        }
+        function onFilesActionReportChanged() {
+            const rep = AetherBridge.filesActionReport
+            if (!rep || !rep.ok) {
+                return
+            }
+            if ((rep.action === "create_file" || rep.action === "create_dir")
+                && Array.isArray(rep.created_paths) && rep.created_paths.length > 0) {
+                filesWindow.pendingSelectPath = String(rep.created_paths[0])
+            } else if (rep.action === "rename" && Array.isArray(rep.moved_paths) && rep.moved_paths.length > 0) {
+                const dst = String(rep.moved_paths[0])
+                filesWindow.pendingSelectPath = dst
+                if (filesWindow.quickLook) {
+                    AetherBridge.requestQuickLook(dst)
+                }
+            }
         }
         function onFilesSnapshotChanged() {
             const snap = AetherBridge.filesSnapshot
@@ -774,11 +923,13 @@ PanelWindow {
                 filesWindow.secondaryParentPath = snap.parent_path ? String(snap.parent_path) : ""
                 filesWindow.secondaryEntries = Array.isArray(snap.entries) ? snap.entries : []
                 filesWindow.pendingSnapshotTarget = ""
+                filesWindow.applyPendingSelection(filesWindow.secondaryEntries, true)
                 return
             }
             if (filesWindow.dualPane && snapPath === filesWindow.secondaryPath && snapPath !== filesWindow.currentPath) {
                 filesWindow.secondaryParentPath = snap.parent_path ? String(snap.parent_path) : ""
                 filesWindow.secondaryEntries = Array.isArray(snap.entries) ? snap.entries : []
+                filesWindow.applyPendingSelection(filesWindow.secondaryEntries, true)
                 return
             }
             filesWindow.primarySnapshot = snap
@@ -797,13 +948,14 @@ PanelWindow {
             if (filesWindow.navHistory.length === 0 && snapPath.length > 0) {
                 filesWindow.pushHistory(snapPath)
             }
+            filesWindow.applyPendingSelection(filesWindow.entries, false)
             filesWindow.syncWatches()
         }
     }
 
     exclusionMode: ExclusionMode.Ignore
     WlrLayershell.layer: WlrLayer.Overlay
-    WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
+    WlrLayershell.keyboardFocus: AetherBridge.filesVisible ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
     WlrLayershell.namespace: "aether:files"
     color: Qt.rgba(0, 0, 0, 0)
 
@@ -816,7 +968,11 @@ PanelWindow {
 
     Component.onCompleted: {
         AetherBridge.clearFilesQuickLook()
+        AetherBridge.clearFilesOpenWith()
         AetherBridge.clearFilesProperties()
+        AetherBridge.clearFilesHashResult()
+        AetherBridge.clearFilesTransferSimulation()
+        AetherBridge.clearFilesDuplicates()
         AetherBridge.clearFilesSearchResults()
         AetherBridge.clearFilesBatchRenamePreview()
         AetherBridge.requestFilesGetUserDirs()
@@ -834,7 +990,7 @@ PanelWindow {
         filesWindow.pendingSnapshotTarget = "primary"
         AetherBridge.requestListFilesDir(filesWindow.homePath, filesWindow.showHidden, filesWindow.sortBy, filesWindow.descending, "", 0, filesWindow.pageLimit)
         AetherBridge.requestListTrash()
-        filesShell.forceActiveFocus()
+        filesWindow.focusKeyboardRoot()
     }
 
     Component.onDestruction: {
@@ -870,7 +1026,7 @@ PanelWindow {
         }
     }
 
-    Item {
+    FocusScope {
         id: filesShell
         width: filesWindow.dualPane
             ? Math.min(1380, Math.max(820, filesWindow.width - 48))
@@ -879,48 +1035,73 @@ PanelWindow {
         anchors.centerIn: parent
         focus: true
 
+        Item {
+            id: keySink
+            focus: true
+        }
+
         Keys.onEscapePressed: filesWindow.handleEscape()
         Keys.onPressed: function(event) {
-            if (event.key === Qt.Key_T && (event.modifiers & Qt.ControlModifier)) {
+            const ctrl = Boolean(event.modifiers & Qt.ControlModifier)
+            const shift = Boolean(event.modifiers & Qt.ShiftModifier)
+            const alt = Boolean(event.modifiers & Qt.AltModifier)
+            if (event.key === Qt.Key_T && ctrl && !shift && !filesWindow.anyInputFocused) {
                 filesWindow.addNewTab(filesWindow.currentPath)
                 event.accepted = true
                 return
             }
-            if (event.key === Qt.Key_W && (event.modifiers & Qt.ControlModifier)) {
+            if (event.key === Qt.Key_W && ctrl && !shift && !filesWindow.anyInputFocused) {
                 filesWindow.closeTabAt(filesWindow.activeTabIndex)
                 event.accepted = true
                 return
             }
-            if ((event.key === Qt.Key_Tab || event.key === Qt.Key_Backtab) && (event.modifiers & Qt.ControlModifier)) {
+            if ((event.key === Qt.Key_Tab || event.key === Qt.Key_Backtab) && ctrl) {
                 if (filesWindow.tabs.length > 1) {
-                    const step = (event.key === Qt.Key_Backtab || (event.modifiers & Qt.ShiftModifier)) ? -1 : 1
+                    const step = (event.key === Qt.Key_Backtab || shift) ? -1 : 1
                     const nextIdx = (filesWindow.activeTabIndex + step + filesWindow.tabs.length) % filesWindow.tabs.length
                     filesWindow.switchToTab(nextIdx)
                 }
                 event.accepted = true
                 return
             }
-            if (event.key === Qt.Key_B && (event.modifiers & Qt.ControlModifier) && !filesWindow.anyInputFocused) {
+            if (event.key === Qt.Key_B && ctrl && !filesWindow.anyInputFocused) {
                 filesWindow.shelfOpen = !filesWindow.shelfOpen
                 event.accepted = true
                 return
             }
-            if (event.key === Qt.Key_F3) {
+            if (event.key === Qt.Key_J && ctrl && !filesWindow.anyInputFocused) {
+                filesWindow.termLogOpen = !filesWindow.termLogOpen
+                event.accepted = true
+                return
+            }
+            if (((event.key === Qt.Key_D && ctrl && shift) || (event.key === Qt.Key_D && alt))
+                && !filesWindow.anyInputFocused) {
+                filesWindow.openDuplicatesDialog()
+                event.accepted = true
+                return
+            }
+            if (((event.key === Qt.Key_N && ctrl && shift) || (event.key === Qt.Key_N && alt))
+                && !filesWindow.anyInputFocused && !filesWindow.showTrash) {
+                filesWindow.beginNewFile()
+                event.accepted = true
+                return
+            }
+            if (event.key === Qt.Key_F3 && !filesWindow.anyInputFocused) {
                 filesWindow.toggleDualPane()
                 event.accepted = true
                 return
             }
-            if (event.key === Qt.Key_F4) {
+            if (event.key === Qt.Key_F4 && !filesWindow.anyInputFocused) {
                 AetherBridge.requestFilesOpenTerminal(filesWindow.activePanePath())
                 event.accepted = true
                 return
             }
-            if (event.key === Qt.Key_F5 && (event.modifiers & Qt.ShiftModifier) && filesWindow.dualPane && !filesWindow.anyInputFocused) {
+            if (event.key === Qt.Key_F5 && shift && filesWindow.dualPane && !filesWindow.anyInputFocused) {
                 filesWindow.openDryRun(filesWindow.activePaneSelection(), filesWindow.oppositePanePath(), false)
                 event.accepted = true
                 return
             }
-            if (event.key === Qt.Key_F6 && (event.modifiers & Qt.ShiftModifier) && filesWindow.dualPane && !filesWindow.anyInputFocused) {
+            if (event.key === Qt.Key_F6 && shift && filesWindow.dualPane && !filesWindow.anyInputFocused) {
                 filesWindow.openDryRun(filesWindow.activePaneSelection(), filesWindow.oppositePanePath(), true)
                 event.accepted = true
                 return
@@ -935,50 +1116,53 @@ PanelWindow {
                 event.accepted = true
                 return
             }
-            if (event.key === Qt.Key_L && (event.modifiers & Qt.ControlModifier) && !filesWindow.showTrash) {
+            if (event.key === Qt.Key_L && ctrl && !filesWindow.showTrash) {
                 breadcrumbs.beginEdit()
                 event.accepted = true
                 return
             }
-            if (event.key === Qt.Key_F && (event.modifiers & Qt.ControlModifier) && !filesWindow.showTrash) {
+            if (event.key === Qt.Key_F && ctrl && !filesWindow.showTrash) {
                 filesWindow.filterOpen = true
                 searchPanel.focusInput()
                 event.accepted = true
                 return
             }
-            if (event.key === Qt.Key_H && (event.modifiers & Qt.ControlModifier) && !filesWindow.showTrash) {
+            if (event.key === Qt.Key_H && ctrl && !filesWindow.showTrash && !filesWindow.anyInputFocused) {
                 filesWindow.showHidden = !filesWindow.showHidden
                 filesWindow.requestReload(0)
                 event.accepted = true
                 return
             }
-            if (event.key === Qt.Key_Left && (event.modifiers & Qt.AltModifier)) {
+            if (event.key === Qt.Key_Left && alt && !filesWindow.anyInputFocused) {
                 filesWindow.goBack()
                 event.accepted = true
                 return
             }
-            if (event.key === Qt.Key_Right && (event.modifiers & Qt.AltModifier)) {
+            if (event.key === Qt.Key_Right && alt && !filesWindow.anyInputFocused) {
                 filesWindow.goForward()
                 event.accepted = true
                 return
             }
-            if (event.key === Qt.Key_Up && (event.modifiers & Qt.AltModifier) && !filesWindow.showTrash && filesWindow.parentPath.length > 0) {
-                filesWindow.navigate(filesWindow.parentPath, true)
+            if (event.key === Qt.Key_Up && alt && !filesWindow.showTrash && !filesWindow.anyInputFocused) {
+                const upTarget = filesWindow.activePaneParentPath()
+                if (upTarget.length > 0) {
+                    filesWindow.navigateActivePane(upTarget)
+                }
                 event.accepted = true
                 return
             }
-            if (event.key === Qt.Key_Z && (event.modifiers & Qt.ControlModifier) && !filesWindow.anyInputFocused) {
+            if (event.key === Qt.Key_Z && ctrl && !filesWindow.anyInputFocused) {
                 AetherBridge.requestFilesUndo()
                 event.accepted = true
                 return
             }
-            if (event.key === Qt.Key_Y && (event.modifiers & Qt.ControlModifier) && !filesWindow.anyInputFocused) {
+            if (event.key === Qt.Key_Y && ctrl && !filesWindow.anyInputFocused) {
                 AetherBridge.requestFilesRedo()
                 event.accepted = true
                 return
             }
-            if ((event.key === Qt.Key_Return || event.key === Qt.Key_Enter) && (event.modifiers & Qt.AltModifier) && !filesWindow.showTrash) {
-                const entry = filesWindow.primarySelectedEntry()
+            if ((event.key === Qt.Key_Return || event.key === Qt.Key_Enter) && alt && !filesWindow.showTrash && !filesWindow.anyInputFocused) {
+                const entry = filesWindow.activePanePrimaryEntry()
                 if (entry && entry.path) {
                     AetherBridge.requestFilesGetProperties(String(entry.path))
                 }
@@ -988,28 +1172,28 @@ PanelWindow {
             if (filesWindow.anyInputFocused || filesWindow.showTrash || contextMenu.open || confirmDelete.visible || archiveDialog.visible || propsDialog.visible || conflictDialog.visible) {
                 return
             }
-            if (event.key === Qt.Key_A && (event.modifiers & Qt.ControlModifier)) {
+            if ((event.key === Qt.Key_A || event.key === Qt.Key_E) && ctrl && !shift && !alt) {
                 filesWindow.selectAllEntries()
                 event.accepted = true
-            } else if (event.key === Qt.Key_C && (event.modifiers & Qt.ControlModifier)) {
-                AetherBridge.requestFilesClipboardSet(filesWindow.activeSelectionPaths(), false)
+            } else if (event.key === Qt.Key_C && ctrl && !shift) {
+                AetherBridge.requestFilesClipboardSet(filesWindow.activePaneSelection(), false)
                 event.accepted = true
-            } else if (event.key === Qt.Key_X && (event.modifiers & Qt.ControlModifier)) {
-                AetherBridge.requestFilesClipboardSet(filesWindow.activeSelectionPaths(), true)
+            } else if (event.key === Qt.Key_X && ctrl && !shift) {
+                AetherBridge.requestFilesClipboardSet(filesWindow.activePaneSelection(), true)
                 event.accepted = true
-            } else if (event.key === Qt.Key_V && (event.modifiers & Qt.ControlModifier)) {
-                AetherBridge.requestFilesClipboardPaste(filesWindow.currentPath)
+            } else if (event.key === Qt.Key_V && ctrl && !shift) {
+                AetherBridge.requestFilesClipboardPaste(filesWindow.activePanePath())
                 event.accepted = true
-            } else if (event.key === Qt.Key_D && (event.modifiers & Qt.ControlModifier)) {
-                AetherBridge.requestFilesDuplicate(filesWindow.activeSelectionPaths())
+            } else if (event.key === Qt.Key_D && ctrl && !shift) {
+                AetherBridge.requestFilesDuplicate(filesWindow.activePaneSelection())
                 event.accepted = true
-            } else if (event.key === Qt.Key_F2 && (event.modifiers & Qt.ShiftModifier)) {
+            } else if (event.key === Qt.Key_F2 && shift) {
                 filesWindow.openBatchRename()
                 event.accepted = true
             } else if (event.key === Qt.Key_F2) {
                 filesWindow.beginRenameSelected()
                 event.accepted = true
-            } else if (event.key === Qt.Key_Delete && (event.modifiers & Qt.ShiftModifier)) {
+            } else if (event.key === Qt.Key_Delete && shift) {
                 filesWindow.requestPermanentDeletePrompt()
                 event.accepted = true
             } else if (event.key === Qt.Key_Delete) {
@@ -1019,9 +1203,9 @@ PanelWindow {
                 filesWindow.triggerQuickLookSelected()
                 event.accepted = true
             } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
-                filesWindow.activateEntry(filesWindow.primarySelectedEntry())
+                filesWindow.activateEntry(filesWindow.activePanePrimaryEntry())
                 event.accepted = true
-            } else if (event.key === Qt.Key_Up && filesWindow.cursorIndex > 0) {
+            } else if (event.key === Qt.Key_Up && filesWindow.activePane === 0 && filesWindow.cursorIndex > 0) {
                 filesWindow.cursorIndex -= 1
                 const item = filesWindow.entries[filesWindow.cursorIndex]
                 if (item && item.path) {
@@ -1029,7 +1213,7 @@ PanelWindow {
                     filesWindow.anchorIndex = filesWindow.cursorIndex
                 }
                 event.accepted = true
-            } else if (event.key === Qt.Key_Down && filesWindow.cursorIndex + 1 < filesWindow.entries.length) {
+            } else if (event.key === Qt.Key_Down && filesWindow.activePane === 0 && filesWindow.cursorIndex + 1 < filesWindow.entries.length) {
                 filesWindow.cursorIndex += 1
                 const item = filesWindow.entries[filesWindow.cursorIndex]
                 if (item && item.path) {
@@ -1043,7 +1227,7 @@ PanelWindow {
         MouseArea {
             anchors.fill: parent
             acceptedButtons: Qt.AllButtons
-            onClicked: {}
+            onClicked: filesWindow.focusKeyboardRoot()
         }
 
         AetherGlassCard {
@@ -1107,6 +1291,7 @@ PanelWindow {
                                     if (placeBtn.targetDir.length > 0) {
                                         filesWindow.navigate(placeBtn.targetDir, true)
                                     }
+                                    filesWindow.focusKeyboardRoot()
                                 }
                             }
                         }
@@ -1206,18 +1391,19 @@ PanelWindow {
                         termLogOpen: filesWindow.termLogOpen
                         safeAccent: filesWindow.safeAccent
                         rowRadius: filesWindow.rowRadius
-                        onTabSelected: function(idx) { filesWindow.switchToTab(idx) }
-                        onTabClosed: function(idx) { filesWindow.closeTabAt(idx) }
-                        onNewTabRequested: filesWindow.addNewTab(filesWindow.currentPath)
-                        onToggleDualPaneRequested: filesWindow.toggleDualPane()
-                        onToggleShelfRequested: filesWindow.shelfOpen = !filesWindow.shelfOpen
+                        onTabSelected: function(idx) { filesWindow.switchToTab(idx); filesWindow.focusKeyboardRoot() }
+                        onTabClosed: function(idx) { filesWindow.closeTabAt(idx); filesWindow.focusKeyboardRoot() }
+                        onNewTabRequested: { filesWindow.addNewTab(filesWindow.currentPath); filesWindow.focusKeyboardRoot() }
+                        onToggleDualPaneRequested: { filesWindow.toggleDualPane(); filesWindow.focusKeyboardRoot() }
+                        onToggleShelfRequested: { filesWindow.shelfOpen = !filesWindow.shelfOpen; filesWindow.focusKeyboardRoot() }
                         onToggleGitRequested: {
                             filesWindow.showGit = !filesWindow.showGit
                             if (filesWindow.showGit) filesWindow.refreshGitForActive()
+                            filesWindow.focusKeyboardRoot()
                         }
                         onFindDuplicatesRequested: filesWindow.openDuplicatesDialog()
-                        onToggleTermLogRequested: filesWindow.termLogOpen = !filesWindow.termLogOpen
-                        onOpenTerminalRequested: AetherBridge.requestFilesOpenTerminal(filesWindow.activePanePath())
+                        onToggleTermLogRequested: { filesWindow.termLogOpen = !filesWindow.termLogOpen; filesWindow.focusKeyboardRoot() }
+                        onOpenTerminalRequested: { AetherBridge.requestFilesOpenTerminal(filesWindow.activePanePath()); filesWindow.focusKeyboardRoot() }
                     }
 
                     RowLayout {
@@ -1256,9 +1442,9 @@ PanelWindow {
                             rowRadius: filesWindow.rowRadius
                             onNavigateRequested: function(targetPath) {
                                 filesWindow.navigate(targetPath, true)
-                                filesShell.forceActiveFocus()
+                                filesWindow.focusKeyboardRoot()
                             }
-                            onEditCancelled: filesShell.forceActiveFocus()
+                            onEditCancelled: filesWindow.focusKeyboardRoot()
                         }
 
                         AetherButton {
@@ -1278,7 +1464,7 @@ PanelWindow {
                                     searchPanel.clearInput()
                                     AetherBridge.clearFilesSearchResults()
                                     filesWindow.requestReload(0)
-                                    filesShell.forceActiveFocus()
+                                    filesWindow.focusKeyboardRoot()
                                 }
                             }
                         }
@@ -1312,12 +1498,28 @@ PanelWindow {
                         AetherButton {
                             visible: !filesWindow.showTrash
                             implicitWidth: 28; implicitHeight: 30; horizontalPadding: 4; variant: "ghost"
-                            icon: "\uf65e"
+                            icon: "\uf15b"
+                            active: filesWindow.newFileOpen
                             onClicked: {
-                                filesWindow.newFolderOpen = !filesWindow.newFolderOpen
+                                if (filesWindow.newFileOpen) {
+                                    filesWindow.newFileOpen = false
+                                    filesWindow.focusKeyboardRoot()
+                                } else {
+                                    filesWindow.beginNewFile()
+                                }
+                            }
+                        }
+                        AetherButton {
+                            visible: !filesWindow.showTrash
+                            implicitWidth: 28; implicitHeight: 30; horizontalPadding: 4; variant: "ghost"
+                            icon: "\uf65e"
+                            active: filesWindow.newFolderOpen
+                            onClicked: {
                                 if (filesWindow.newFolderOpen) {
-                                    newFolderInput.text = ""
-                                    newFolderInput.forceActiveFocus()
+                                    filesWindow.newFolderOpen = false
+                                    filesWindow.focusKeyboardRoot()
+                                } else {
+                                    filesWindow.beginNewFolder()
                                 }
                             }
                         }
@@ -1401,6 +1603,85 @@ PanelWindow {
                     }
 
                     RowLayout {
+                        id: newFileBar
+                        visible: filesWindow.newFileOpen && !filesWindow.showTrash
+                        Layout.fillWidth: true
+                        spacing: 6
+                        readonly property var detectedFmt: FormatHelper.detectFormatInfo(newFileInput.text, false, false)
+
+                        Rectangle {
+                            Layout.fillWidth: true
+                            implicitHeight: 30
+                            radius: filesWindow.rowRadius
+                            color: AetherBridge.surfaceContainer
+                            border.width: 1
+                            border.color: newFileInput.activeFocus ? filesWindow.safeAccent : AetherBridge.outline
+
+                            RowLayout {
+                                anchors.fill: parent
+                                anchors.leftMargin: 8
+                                anchors.rightMargin: 6
+                                spacing: 6
+
+                                Text {
+                                    text: newFileBar.detectedFmt.icon
+                                    color: filesWindow.safeAccent
+                                    font.pixelSize: 12
+                                }
+
+                                Controls.TextField {
+                                    id: newFileInput
+                                    Layout.fillWidth: true
+                                    Layout.fillHeight: true
+                                    placeholderText: AetherI18n.t("files_new_file_ph")
+                                    color: AetherBridge.onSurface
+                                    placeholderTextColor: AetherBridge.onSurfaceMuted
+                                    font.pixelSize: 11
+                                    background: null
+                                    onAccepted: filesWindow.submitNewFile()
+                                    Keys.onEscapePressed: {
+                                        filesWindow.newFileOpen = false
+                                        filesWindow.focusKeyboardRoot()
+                                    }
+                                }
+
+                                Rectangle {
+                                    implicitHeight: 20
+                                    implicitWidth: newFileBadgeText.implicitWidth + 12
+                                    radius: Math.max(2, filesWindow.rowRadius - 3)
+                                    color: filesWindow.safeAccentSubtle
+                                    border.width: 1
+                                    border.color: Qt.rgba(filesWindow.safeAccent.r, filesWindow.safeAccent.g, filesWindow.safeAccent.b, 0.45)
+
+                                    Text {
+                                        id: newFileBadgeText
+                                        anchors.centerIn: parent
+                                        text: String(newFileBar.detectedFmt.badge)
+                                        color: filesWindow.safeAccent
+                                        font.pixelSize: 9
+                                        font.bold: true
+                                    }
+                                }
+                            }
+                        }
+
+                        AetherButton {
+                            implicitHeight: 30; fontSize: 11; variant: "primary"
+                            icon: "\uf15b"
+                            text: AetherI18n.t("files_new_file")
+                            onClicked: filesWindow.submitNewFile()
+                        }
+
+                        AetherButton {
+                            implicitHeight: 30; fontSize: 11; variant: "ghost"; icon: "\uf00d"
+                            onClicked: {
+                                filesWindow.newFileOpen = false
+                                filesWindow.focusKeyboardRoot()
+                            }
+                        }
+                    }
+
+                    RowLayout {
                         visible: filesWindow.newFolderOpen && !filesWindow.showTrash
                         Layout.fillWidth: true
                         spacing: 6
@@ -1426,10 +1707,14 @@ PanelWindow {
                                 onAccepted: {
                                     const name = text.trim()
                                     if (name.length > 0) {
-                                        AetherBridge.requestCreateFilesDir(filesWindow.currentPath, name)
+                                        AetherBridge.requestCreateFilesDir(filesWindow.activePanePath(), name)
                                     }
                                     filesWindow.newFolderOpen = false
-                                    filesShell.forceActiveFocus()
+                                    filesWindow.focusKeyboardRoot()
+                                }
+                                Keys.onEscapePressed: {
+                                    filesWindow.newFolderOpen = false
+                                    filesWindow.focusKeyboardRoot()
                                 }
                             }
                         }
@@ -1440,18 +1725,20 @@ PanelWindow {
                             onClicked: {
                                 const name = newFolderInput.text.trim()
                                 if (name.length > 0) {
-                                    AetherBridge.requestCreateFilesDir(filesWindow.currentPath, name)
+                                    AetherBridge.requestCreateFilesDir(filesWindow.activePanePath(), name)
                                 }
                                 filesWindow.newFolderOpen = false
-                                filesShell.forceActiveFocus()
+                                filesWindow.focusKeyboardRoot()
                             }
                         }
                     }
 
                     RowLayout {
+                        id: renameBar
                         visible: filesWindow.renamingPath.length > 0 && !filesWindow.showTrash
                         Layout.fillWidth: true
                         spacing: 6
+                        readonly property var detectedFmt: FormatHelper.detectFormatInfo(renameInput.text, filesWindow.renamingIsDir, false)
 
                         Rectangle {
                             Layout.fillWidth: true
@@ -1461,23 +1748,58 @@ PanelWindow {
                             border.width: 1
                             border.color: AetherBridge.primary
 
-                            Controls.TextField {
-                                id: renameInput
+                            RowLayout {
                                 anchors.fill: parent
                                 anchors.leftMargin: 8
-                                anchors.rightMargin: 8
-                                placeholderText: AetherI18n.t("files_rename_ph")
-                                color: AetherBridge.onSurface
-                                placeholderTextColor: AetherBridge.onSurfaceMuted
-                                font.pixelSize: 11
-                                background: null
-                                onAccepted: {
-                                    const name = text.trim()
-                                    if (name.length > 0) {
-                                        AetherBridge.requestRenameFileEntry(filesWindow.renamingPath, name)
+                                anchors.rightMargin: 6
+                                spacing: 6
+
+                                Text {
+                                    text: renameBar.detectedFmt.icon
+                                    color: filesWindow.safeAccent
+                                    font.pixelSize: 12
+                                }
+
+                                Controls.TextField {
+                                    id: renameInput
+                                    Layout.fillWidth: true
+                                    Layout.fillHeight: true
+                                    placeholderText: AetherI18n.t("files_rename_ph")
+                                    color: AetherBridge.onSurface
+                                    placeholderTextColor: AetherBridge.onSurfaceMuted
+                                    font.pixelSize: 11
+                                    background: null
+                                    onAccepted: {
+                                        const name = text.trim()
+                                        if (name.length > 0) {
+                                            AetherBridge.requestRenameFileEntry(filesWindow.renamingPath, name)
+                                        }
+                                        filesWindow.renamingPath = ""
+                                        filesWindow.focusKeyboardRoot()
                                     }
-                                    filesWindow.renamingPath = ""
-                                    filesShell.forceActiveFocus()
+                                    Keys.onEscapePressed: {
+                                        filesWindow.renamingPath = ""
+                                        filesWindow.focusKeyboardRoot()
+                                    }
+                                }
+
+                                Rectangle {
+                                    visible: !filesWindow.renamingIsDir
+                                    implicitHeight: 20
+                                    implicitWidth: renameBadgeText.implicitWidth + 12
+                                    radius: Math.max(2, filesWindow.rowRadius - 3)
+                                    color: filesWindow.safeAccentSubtle
+                                    border.width: 1
+                                    border.color: Qt.rgba(filesWindow.safeAccent.r, filesWindow.safeAccent.g, filesWindow.safeAccent.b, 0.45)
+
+                                    Text {
+                                        id: renameBadgeText
+                                        anchors.centerIn: parent
+                                        text: String(renameBar.detectedFmt.badge)
+                                        color: filesWindow.safeAccent
+                                        font.pixelSize: 9
+                                        font.bold: true
+                                    }
                                 }
                             }
                         }
@@ -1486,7 +1808,7 @@ PanelWindow {
                             implicitHeight: 30; fontSize: 11; variant: "ghost"; icon: "\uf00d"
                             onClicked: {
                                 filesWindow.renamingPath = ""
-                                filesShell.forceActiveFocus()
+                                filesWindow.focusKeyboardRoot()
                             }
                         }
                     }
@@ -1549,7 +1871,7 @@ PanelWindow {
                                     filesWindow.handleContextMenu(pt.x, pt.y, -1, null)
                                 } else {
                                     filesWindow.clearSelection()
-                                    filesShell.forceActiveFocus()
+                                    filesWindow.focusKeyboardRoot()
                                 }
                             }
                         }
@@ -1885,6 +2207,7 @@ PanelWindow {
                     }
 
                     FilesPaneView {
+                        id: secondaryPaneView
                         visible: filesWindow.dualPane && !filesWindow.showTrash
                         Layout.fillWidth: true
                         Layout.fillHeight: true
@@ -1896,8 +2219,14 @@ PanelWindow {
                         activePane: filesWindow.activePane === 1
                         safeAccent: filesWindow.safeAccent
                         rowRadius: filesWindow.rowRadius
-                        onActivated: filesWindow.activePane = 1
-                        onNavigateRequested: function(targetPath) { filesWindow.navigateSecondary(targetPath) }
+                        onActivated: {
+                            filesWindow.activePane = 1
+                            filesWindow.focusKeyboardRoot()
+                        }
+                        onNavigateRequested: function(targetPath) {
+                            filesWindow.navigateSecondary(targetPath)
+                            filesWindow.focusKeyboardRoot()
+                        }
                         onSelectionChanged: function(paths) { filesWindow.secondarySelectedPaths = paths }
                         onEntryActivated: function(entry) {
                             if (!entry || !entry.path) return
@@ -1910,6 +2239,15 @@ PanelWindow {
                         onCopyToOppositeRequested: filesWindow.transferAcrossPanes(false)
                         onMoveToOppositeRequested: filesWindow.transferAcrossPanes(true)
                         onQuickLookRequested: function(p) { AetherBridge.requestQuickLook(p) }
+                        onContextMenuRequested: function(px, py, idx, entry) {
+                            const pt = secondaryPaneView.mapToItem(rootCard, px, py)
+                            if (entry && entry.path) {
+                                const cnt = filesWindow.secondarySelectedPaths.length
+                                contextMenu.showAt(pt.x, pt.y, true, cnt === 1, filesWindow.isArchiveEntry(entry), cnt)
+                            } else {
+                                contextMenu.showAt(pt.x, pt.y, false, false, false, 0)
+                            }
+                        }
                     }
                     }
 
@@ -1931,13 +2269,16 @@ PanelWindow {
                             }
                         }
                         onTrashRequested: {
-                            for (let i = 0; i < filesWindow.shelfPaths.length; i++) {
-                                AetherBridge.requestTrashFileEntry(filesWindow.shelfPaths[i])
+                            if (filesWindow.shelfPaths.length > 0) {
+                                AetherBridge.requestFilesTrashBatch(filesWindow.shelfPaths)
                             }
                             filesWindow.shelfPaths = []
                         }
                         onClearRequested: filesWindow.shelfPaths = []
-                        onCloseRequested: filesWindow.shelfOpen = false
+                        onCloseRequested: {
+                            filesWindow.shelfOpen = false
+                            filesWindow.focusKeyboardRoot()
+                        }
                     }
 
                     FilesJobsDrawer {
@@ -1955,7 +2296,10 @@ PanelWindow {
                         entries: AetherBridge.filesTerminalHistory
                         safeAccent: filesWindow.safeAccent
                         rowRadius: filesWindow.rowRadius
-                        onCloseRequested: filesWindow.termLogOpen = false
+                        onCloseRequested: {
+                            filesWindow.termLogOpen = false
+                            filesWindow.focusKeyboardRoot()
+                        }
                     }
 
                     RowLayout {
@@ -1969,11 +2313,16 @@ PanelWindow {
                                 if (filesWindow.showTrash) {
                                     return String(filesWindow.trashEntries.length) + " " + AetherI18n.t("files_items_label")
                                 }
-                                const sel = filesWindow.selectedPaths.length
+                                const sel = (filesWindow.dualPane && filesWindow.activePane === 1)
+                                    ? filesWindow.secondarySelectedPaths.length
+                                    : filesWindow.selectedPaths.length
+                                const tot = (filesWindow.dualPane && filesWindow.activePane === 1)
+                                    ? filesWindow.secondaryEntries.length
+                                    : filesWindow.totalEntries
                                 if (sel > 0) {
                                     return String(sel) + " " + AetherI18n.t("files_selected_label")
                                         + " · " + filesWindow.formatSize(filesWindow.selectedTotalBytes)
-                                        + " · " + String(filesWindow.totalEntries) + " " + AetherI18n.t("files_items_label")
+                                        + " · " + String(tot) + " " + AetherI18n.t("files_items_label")
                                 }
                                 return String(filesWindow.entries.length) + " / " + String(filesWindow.totalEntries) + " " + AetherI18n.t("files_items_label")
                             }
@@ -2001,65 +2350,62 @@ PanelWindow {
                 showHiddenState: filesWindow.showHidden
                 openWithApps: AetherBridge.filesOpenWithApps
                 openWithMime: AetherBridge.filesOpenWithMime
-                onDismissed: filesShell.forceActiveFocus()
-                onOpenSelected: filesWindow.activateEntry(filesWindow.primarySelectedEntry())
+                onDismissed: filesWindow.focusKeyboardRoot()
+                onOpenSelected: filesWindow.activateEntry(filesWindow.activePanePrimaryEntry())
                 onOpenWithRequested: {
-                    const entry = filesWindow.primarySelectedEntry()
+                    const entry = filesWindow.activePanePrimaryEntry()
                     if (entry && entry.path) {
                         AetherBridge.requestFilesOpenWithList(String(entry.path))
                     }
                 }
                 onOpenWithAppChosen: function(desktopId) {
-                    const entry = filesWindow.primarySelectedEntry()
+                    const entry = filesWindow.activePanePrimaryEntry()
                     if (entry && entry.path) {
                         AetherBridge.requestFilesOpenWithApp(String(entry.path), desktopId)
                     }
                 }
                 onQuickLookSelected: filesWindow.triggerQuickLookSelected()
-                onCutSelected: AetherBridge.requestFilesClipboardSet(filesWindow.activeSelectionPaths(), true)
-                onCopySelected: AetherBridge.requestFilesClipboardSet(filesWindow.activeSelectionPaths(), false)
-                onPasteSelected: AetherBridge.requestFilesClipboardPaste(filesWindow.currentPath)
-                onDuplicateSelected: AetherBridge.requestFilesDuplicate(filesWindow.activeSelectionPaths())
+                onCutSelected: AetherBridge.requestFilesClipboardSet(filesWindow.activePaneSelection(), true)
+                onCopySelected: AetherBridge.requestFilesClipboardSet(filesWindow.activePaneSelection(), false)
+                onPasteSelected: AetherBridge.requestFilesClipboardPaste(filesWindow.activePanePath())
+                onDuplicateSelected: AetherBridge.requestFilesDuplicate(filesWindow.activePaneSelection())
                 onRenameSelected: filesWindow.beginRenameSelected()
                 onBatchRenameSelected: filesWindow.openBatchRename()
-                onAddToShelfSelected: filesWindow.addPathsToShelf(filesWindow.activeSelectionPaths())
+                onAddToShelfSelected: filesWindow.addPathsToShelf(filesWindow.activePaneSelection())
                 onSimulateTransferSelected: {
-                    const dest = filesWindow.dualPane ? filesWindow.oppositePanePath() : filesWindow.currentPath
-                    filesWindow.openDryRun(filesWindow.activeSelectionPaths(), dest, false)
+                    const dest = filesWindow.dualPane ? filesWindow.oppositePanePath() : filesWindow.activePanePath()
+                    filesWindow.openDryRun(filesWindow.activePaneSelection(), dest, false)
                 }
                 onFindDuplicatesSelected: filesWindow.openDuplicatesDialog()
                 onOpenTerminalSelected: AetherBridge.requestFilesOpenTerminal(filesWindow.activePanePath())
                 onCopyPathSelected: function(asUri) {
-                    const entry = filesWindow.primarySelectedEntry()
+                    const entry = filesWindow.activePanePrimaryEntry()
                     if (entry && entry.path) {
                         AetherBridge.requestFilesCopyPath(String(entry.path), asUri)
                     }
                 }
                 onCompressSelected: {
-                    const paths = filesWindow.activeSelectionPaths()
+                    const paths = filesWindow.activePaneSelection()
                     if (paths.length > 0) {
                         filesWindow.pendingArchivePaths = paths
                     }
                 }
                 onExtractSelected: {
-                    const entry = filesWindow.primarySelectedEntry()
+                    const entry = filesWindow.activePanePrimaryEntry()
                     if (entry && entry.path) {
-                        AetherBridge.requestFilesExtractArchive(String(entry.path), filesWindow.currentPath)
+                        AetherBridge.requestFilesExtractArchive(String(entry.path), filesWindow.activePanePath())
                     }
                 }
                 onPropertiesSelected: {
-                    const entry = filesWindow.primarySelectedEntry()
+                    const entry = filesWindow.activePanePrimaryEntry()
                     if (entry && entry.path) {
                         AetherBridge.requestFilesGetProperties(String(entry.path))
                     }
                 }
                 onTrashSelected: filesWindow.requestTrashSelected()
                 onDeletePermanentSelected: filesWindow.requestPermanentDeletePrompt()
-                onNewFolderSelected: {
-                    filesWindow.newFolderOpen = true
-                    newFolderInput.text = ""
-                    newFolderInput.forceActiveFocus()
-                }
+                onNewFileSelected: filesWindow.beginNewFile()
+                onNewFolderSelected: filesWindow.beginNewFolder()
                 onToggleHiddenSelected: {
                     filesWindow.showHidden = !filesWindow.showHidden
                     filesWindow.requestReload(0)
@@ -2072,13 +2418,13 @@ PanelWindow {
                 targetPaths: filesWindow.pendingDeletePaths
                 onCancelled: {
                     filesWindow.pendingDeletePaths = []
-                    filesShell.forceActiveFocus()
+                    filesWindow.focusKeyboardRoot()
                 }
                 onConfirmed: function(paths) {
                     filesWindow.pendingDeletePaths = []
                     AetherBridge.requestFilesDeletePermanent(paths)
                     filesWindow.clearSelection()
-                    filesShell.forceActiveFocus()
+                    filesWindow.focusKeyboardRoot()
                 }
             }
 
@@ -2089,12 +2435,12 @@ PanelWindow {
                 safeAccent: filesWindow.safeAccent
                 onCancelled: {
                     filesWindow.pendingArchivePaths = []
-                    filesShell.forceActiveFocus()
+                    filesWindow.focusKeyboardRoot()
                 }
                 onCreateRequested: function(sources, archiveName, format) {
                     filesWindow.pendingArchivePaths = []
-                    AetherBridge.requestFilesCreateArchive(sources, filesWindow.currentPath, archiveName, format)
-                    filesShell.forceActiveFocus()
+                    AetherBridge.requestFilesCreateArchive(sources, filesWindow.activePanePath(), archiveName, format)
+                    filesWindow.focusKeyboardRoot()
                 }
             }
 
@@ -2106,7 +2452,7 @@ PanelWindow {
                 onClosed: {
                     AetherBridge.clearFilesProperties()
                     AetherBridge.clearFilesHashResult()
-                    filesShell.forceActiveFocus()
+                    filesWindow.focusKeyboardRoot()
                 }
                 onApplyPermissions: function(path, modeOctal) {
                     AetherBridge.requestFilesSetPermissions(path, modeOctal)
@@ -2131,7 +2477,7 @@ PanelWindow {
             FilesBatchRenameDialog {
                 id: batchRenameDialog
                 open: filesWindow.batchRenameOpen
-                dirPath: filesWindow.currentPath
+                dirPath: filesWindow.activePanePath()
                 targetPaths: filesWindow.batchRenamePaths
                 preview: AetherBridge.filesBatchRenamePreview
                 safeAccent: filesWindow.safeAccent
@@ -2140,12 +2486,12 @@ PanelWindow {
                     AetherBridge.requestFilesBatchRenameApply(spec)
                     filesWindow.batchRenameOpen = false
                     AetherBridge.clearFilesBatchRenamePreview()
-                    filesShell.forceActiveFocus()
+                    filesWindow.focusKeyboardRoot()
                 }
                 onClosed: {
                     filesWindow.batchRenameOpen = false
                     AetherBridge.clearFilesBatchRenamePreview()
-                    filesShell.forceActiveFocus()
+                    filesWindow.focusKeyboardRoot()
                 }
             }
 
@@ -2157,13 +2503,13 @@ PanelWindow {
                 onCancelled: {
                     AetherBridge.clearFilesTransferSimulation()
                     filesWindow.pendingSimSources = []
-                    filesShell.forceActiveFocus()
+                    filesWindow.focusKeyboardRoot()
                 }
                 onExecuteRequested: function(sources, destDir, isMove) {
                     AetherBridge.clearFilesTransferSimulation()
                     filesWindow.pendingSimSources = []
                     AetherBridge.requestFilesEnqueueTransfer(sources, destDir, isMove)
-                    filesShell.forceActiveFocus()
+                    filesWindow.focusKeyboardRoot()
                 }
             }
 
@@ -2180,14 +2526,14 @@ PanelWindow {
                 onCancelRequested: AetherBridge.requestFilesFindDuplicatesCancel(filesWindow.lastDupReqId)
                 onQuickLookRequested: function(p) { AetherBridge.requestQuickLook(p) }
                 onTrashRequested: function(paths) {
-                    for (let i = 0; i < paths.length; i++) {
-                        AetherBridge.requestTrashFileEntry(paths[i])
+                    if (Array.isArray(paths) && paths.length > 0) {
+                        AetherBridge.requestFilesTrashBatch(paths)
                     }
                 }
                 onClosed: {
                     filesWindow.dupOpen = false
                     AetherBridge.clearFilesDuplicates()
-                    filesShell.forceActiveFocus()
+                    filesWindow.focusKeyboardRoot()
                 }
             }
         }

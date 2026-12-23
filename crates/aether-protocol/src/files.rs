@@ -60,6 +60,7 @@ pub enum FileActionKind {
     DeletePermanent,
     CopyPath,
     CreateDir,
+    CreateFile,
     Rename,
     Trash,
     Restore,

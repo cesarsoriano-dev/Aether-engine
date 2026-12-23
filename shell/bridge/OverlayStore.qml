@@ -747,6 +747,13 @@ QtObject {
         }
     }
 
+    function requestFilesCreateFile(dirPath, name) {
+        const clean = String(name || "").trim()
+        if (clean.length > 0 && store.isConnected()) {
+            store.emitCommand({ type: "files_create_file", dir: String(dirPath || ""), name: clean })
+        }
+    }
+
     function requestRenameFileEntry(pathStr, newName) {
         const clean = String(newName || "").trim()
         if (clean.length > 0 && store.isConnected()) {
@@ -758,6 +765,16 @@ QtObject {
         if (store.isConnected()) {
             store.emitCommand({ type: "trash_file_entry", path: String(pathStr || "") })
         }
+    }
+
+    function requestFilesTrashBatch(pathsList) {
+        if (!store.isConnected() || !Array.isArray(pathsList) || pathsList.length === 0) {
+            return
+        }
+        store.emitCommand({
+            type: "files_trash_batch",
+            paths: pathsList.map(function(p) { return String(p) })
+        })
     }
 
     function requestListTrash() {

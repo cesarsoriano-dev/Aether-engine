@@ -199,13 +199,37 @@ async fn run_gio_c(args: &[&str], path_arg: Option<&Path>) -> Option<String> {
 }
 
 pub async fn query_open_with_apps(path: &Path) -> (String, Vec<OpenWithAppEntry>) {
-    let mime = run_gio_c(&["info", "-a", "standard::content-type"], Some(path))
+    let raw_mime = run_gio_c(&["info", "-a", "standard::content-type"], Some(path))
         .await
-        .and_then(|out| parse_gio_content_type(&out))
-        .unwrap_or_else(|| "application/octet-stream".to_owned());
+        .and_then(|out| parse_gio_content_type(&out));
+    let mime = match raw_mime.as_deref() {
+        Some("application/x-zerosize" | "application/octet-stream") | None => {
+            aether_core::mime_for_path_extension(path)
+                .map(str::to_owned)
+                .or(raw_mime)
+                .unwrap_or_else(|| "application/octet-stream".to_owned())
+        }
+        Some(detected) => detected.to_owned(),
+    };
 
     let mime_out = run_gio_c(&["mime", &mime], None).await.unwrap_or_default();
-    let ids = parse_gio_mime_desktop_ids(&mime_out);
+    let mut ids = parse_gio_mime_desktop_ids(&mime_out);
+    if ids.is_empty()
+        && (mime.starts_with("text/")
+            || matches!(
+                mime.as_str(),
+                "application/json"
+                    | "application/toml"
+                    | "application/yaml"
+                    | "application/xml"
+                    | "application/sql"
+            ))
+    {
+        let fallback_out = run_gio_c(&["mime", "text/plain"], None)
+            .await
+            .unwrap_or_default();
+        ids = parse_gio_mime_desktop_ids(&fallback_out);
+    }
     let mut apps = Vec::new();
     for (desktop_id, is_default) in ids.into_iter().take(MAX_OPEN_WITH_APPS) {
         let mut name = desktop_id

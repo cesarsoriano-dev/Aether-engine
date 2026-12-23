@@ -19,6 +19,7 @@ use crate::files_clipboard::{
 
 use super::ServerContext;
 use super::files_handlers::refresh_current_dir;
+use super::files_p4_handlers::record_terminal_command;
 
 async fn emit_report(ctx: &ServerContext, report: FileActionReport) {
     let ok = report.ok;
@@ -170,9 +171,44 @@ pub(super) async fn handle_files_clipboard_paste(
         let dest_for_refresh = dest.clone();
         let outcome = tokio::task::spawn_blocking(move || execute_paste(&dest, content)).await;
         match outcome {
-            Ok(report) => {
-                let should_clear_cut = !report.moved_paths.is_empty();
-                emit_report(&task_ctx, report).await;
+            Ok(done) => {
+                if !done.moved_pairs.is_empty() {
+                    let eq_sources: Vec<PathBuf> =
+                        done.moved_pairs.iter().map(|(s, _)| s.clone()).collect();
+                    let eq = aether_core::format_equivalent_command(
+                        &aether_core::FileEquivalentOp::Move {
+                            sources: eq_sources,
+                            dest_dir: dest_for_refresh.clone(),
+                        },
+                    );
+                    record_terminal_command(&task_ctx, "move", eq).await;
+                    super::files_p2_handlers::record_undo_action(
+                        &task_ctx,
+                        aether_core::FileUndoAction::Move {
+                            moves: done.moved_pairs,
+                        },
+                    )
+                    .await;
+                } else if !done.created_targets.is_empty() {
+                    if !done.copied_sources.is_empty() {
+                        let eq = aether_core::format_equivalent_command(
+                            &aether_core::FileEquivalentOp::Copy {
+                                sources: done.copied_sources,
+                                dest_dir: dest_for_refresh.clone(),
+                            },
+                        );
+                        record_terminal_command(&task_ctx, "copy", eq).await;
+                    }
+                    super::files_p2_handlers::record_undo_action(
+                        &task_ctx,
+                        aether_core::FileUndoAction::DuplicateCopy {
+                            created_paths: done.created_targets,
+                        },
+                    )
+                    .await;
+                }
+                let should_clear_cut = !done.report.moved_paths.is_empty();
+                emit_report(&task_ctx, done.report).await;
                 if should_clear_cut {
                     clear_cut_clipboard(&task_ctx).await;
                 }
@@ -197,10 +233,20 @@ pub(super) async fn handle_files_clipboard_paste(
     None
 }
 
-fn execute_paste(dest: &Path, content: ClipboardPasteContent) -> FileActionReport {
+struct PasteOutcome {
+    report: FileActionReport,
+    moved_pairs: Vec<(PathBuf, PathBuf)>,
+    copied_sources: Vec<PathBuf>,
+    created_targets: Vec<PathBuf>,
+}
+
+fn execute_paste(dest: &Path, content: ClipboardPasteContent) -> PasteOutcome {
     let mut created_paths = Vec::new();
     let mut moved_paths = Vec::new();
     let mut skipped_paths = Vec::new();
+    let mut moved_pairs = Vec::new();
+    let mut copied_sources = Vec::new();
+    let mut created_targets = Vec::new();
     let mut first_error: Option<String> = None;
 
     match content {
@@ -225,8 +271,11 @@ fn execute_paste(dest: &Path, content: ClipboardPasteContent) -> FileActionRepor
                     Ok(()) => {
                         if mode == FileClipboardMode::Cut {
                             moved_paths.push(target.display().to_string());
+                            moved_pairs.push((src, target));
                         } else {
                             created_paths.push(target.display().to_string());
+                            copied_sources.push(src);
+                            created_targets.push(target);
                         }
                     }
                     Err(err) => {
@@ -242,7 +291,10 @@ fn execute_paste(dest: &Path, content: ClipboardPasteContent) -> FileActionRepor
             let name = paste_timestamped_filename("png", current_unix_secs());
             let target = next_collision_safe_path(dest, &name, false, false);
             match write_atomic(&target, &bytes) {
-                Ok(()) => created_paths.push(target.display().to_string()),
+                Ok(()) => {
+                    created_paths.push(target.display().to_string());
+                    created_targets.push(target);
+                }
                 Err(err) => first_error = Some(err.to_string()),
             }
         }
@@ -250,7 +302,10 @@ fn execute_paste(dest: &Path, content: ClipboardPasteContent) -> FileActionRepor
             let name = paste_timestamped_filename("txt", current_unix_secs());
             let target = next_collision_safe_path(dest, &name, false, false);
             match write_atomic(&target, &bytes) {
-                Ok(()) => created_paths.push(target.display().to_string()),
+                Ok(()) => {
+                    created_paths.push(target.display().to_string());
+                    created_targets.push(target);
+                }
                 Err(err) => first_error = Some(err.to_string()),
             }
         }
@@ -260,13 +315,18 @@ fn execute_paste(dest: &Path, content: ClipboardPasteContent) -> FileActionRepor
     }
 
     let ok = first_error.is_none() && (!created_paths.is_empty() || !moved_paths.is_empty());
-    FileActionReport {
-        action: FileActionKind::Paste,
-        ok,
-        created_paths,
-        moved_paths,
-        skipped_paths,
-        error: first_error,
+    PasteOutcome {
+        report: FileActionReport {
+            action: FileActionKind::Paste,
+            ok,
+            created_paths,
+            moved_paths,
+            skipped_paths,
+            error: first_error,
+        },
+        moved_pairs,
+        copied_sources,
+        created_targets,
     }
 }
 
@@ -277,6 +337,7 @@ pub(super) async fn handle_files_duplicate(
     let task_ctx = ctx.clone();
     tokio::spawn(async move {
         let (valid, mut skipped_paths) = validate_paths(&paths);
+        let eq_sources = valid.clone();
         let refresh_dir = valid.first().and_then(|p| p.parent()).map(PathBuf::from);
         let report = tokio::task::spawn_blocking(move || {
             let mut created_paths = Vec::new();
@@ -316,6 +377,15 @@ pub(super) async fn handle_files_duplicate(
         .await;
         if let Ok(rep) = report {
             if !rep.created_paths.is_empty() {
+                if let Some(dir) = refresh_dir.as_ref() {
+                    let eq = aether_core::format_equivalent_command(
+                        &aether_core::FileEquivalentOp::Copy {
+                            sources: eq_sources,
+                            dest_dir: dir.clone(),
+                        },
+                    );
+                    record_terminal_command(&task_ctx, "duplicate", eq).await;
+                }
                 super::files_p2_handlers::record_undo_action(
                     &task_ctx,
                     aether_core::FileUndoAction::DuplicateCopy {
@@ -373,6 +443,14 @@ pub(super) async fn handle_files_delete_permanent(
         .await;
         if let Ok(rep) = report {
             let had_deletes = !rep.moved_paths.is_empty();
+            if had_deletes {
+                let eq = aether_core::format_equivalent_command(
+                    &aether_core::FileEquivalentOp::DeletePermanent {
+                        paths: rep.moved_paths.iter().map(PathBuf::from).collect(),
+                    },
+                );
+                record_terminal_command(&task_ctx, "rm", eq).await;
+            }
             emit_report(&task_ctx, rep).await;
             if had_deletes
                 && let Some(dir) = refresh_dir

@@ -1,5 +1,5 @@
 use std::cmp::Ordering;
-use std::fs::{self, File};
+use std::fs::{self, File, OpenOptions};
 use std::io::Read;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Component, Path, PathBuf};
@@ -430,6 +430,92 @@ pub fn create_directory(parent: &Path, raw_name: &str) -> Result<PathBuf, FilesE
     Ok(target)
 }
 
+#[must_use]
+pub fn default_new_file_name(parent: &Path) -> String {
+    let base = "new file.txt";
+    if fs::symlink_metadata(parent.join(base)).is_err() {
+        return base.to_owned();
+    }
+    for n in 2..=9999u32 {
+        let candidate = format!("new file ({n}).txt");
+        if fs::symlink_metadata(parent.join(&candidate)).is_err() {
+            return candidate;
+        }
+    }
+    format!("new file ({}).txt", current_unix_secs())
+}
+
+pub fn create_empty_file(parent: &Path, raw_name: &str) -> Result<PathBuf, FilesError> {
+    let name = validate_single_entry_name(raw_name)?;
+    if !parent.is_dir() {
+        return Err(FilesError::NotFound(parent.display().to_string()));
+    }
+    let target = parent.join(name);
+    match OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(&target)
+    {
+        Ok(_) => Ok(target),
+        Err(source) if source.kind() == std::io::ErrorKind::AlreadyExists => {
+            Err(FilesError::AlreadyExists(target.display().to_string()))
+        }
+        Err(source) => Err(io_err(&target, source)),
+    }
+}
+
+#[must_use]
+pub fn mime_for_path_extension(path: &Path) -> Option<&'static str> {
+    let file_name = path
+        .file_name()
+        .and_then(|n| n.to_str())
+        .map(str::to_ascii_lowercase)
+        .unwrap_or_default();
+    match file_name.as_str() {
+        "makefile" | "gnumakefile" => return Some("text/x-makefile"),
+        "dockerfile" => return Some("text/x-dockerfile"),
+        "cmakelists.txt" => return Some("text/x-cmake"),
+        ".env" => return Some("text/plain"),
+        _ => {}
+    }
+    if file_name.starts_with(".env.") {
+        return Some("text/plain");
+    }
+    let ext = path
+        .extension()
+        .and_then(|e| e.to_str())
+        .map(str::to_ascii_lowercase)?;
+    match ext.as_str() {
+        "txt" | "log" | "csv" | "tsv" | "ini" | "cfg" | "conf" | "env" => Some("text/plain"),
+        "md" | "markdown" | "mdx" => Some("text/markdown"),
+        "cpp" | "cc" | "cxx" => Some("text/x-c++src"),
+        "hpp" | "hh" | "hxx" => Some("text/x-c++hdr"),
+        "c" => Some("text/x-csrc"),
+        "h" => Some("text/x-chdr"),
+        "tex" | "sty" | "cls" => Some("text/x-tex"),
+        "bib" => Some("text/x-bibtex"),
+        "typ" => Some("text/plain"),
+        "rs" => Some("text/rust"),
+        "py" => Some("text/x-python"),
+        "js" | "mjs" | "cjs" => Some("text/javascript"),
+        "ts" | "tsx" => Some("text/typescript"),
+        "qml" => Some("text/x-qml"),
+        "json" => Some("application/json"),
+        "toml" => Some("application/toml"),
+        "yaml" | "yml" => Some("application/yaml"),
+        "sh" | "bash" | "zsh" | "fish" => Some("text/x-shellscript"),
+        "css" | "scss" | "sass" | "less" => Some("text/css"),
+        "html" | "htm" => Some("text/html"),
+        "xml" => Some("application/xml"),
+        "svg" => Some("image/svg+xml"),
+        "sql" => Some("application/sql"),
+        "lua" => Some("text/x-lua"),
+        "zig" | "nix" | "go" | "rb" | "php" | "kt" | "kts" | "cmake" => Some("text/plain"),
+        "java" => Some("text/x-java"),
+        _ => None,
+    }
+}
+
 pub fn rename_entry(path: &Path, raw_new_name: &str) -> Result<PathBuf, FilesError> {
     let new_name = validate_single_entry_name(raw_new_name)?;
     if fs::symlink_metadata(path).is_err() {
@@ -777,11 +863,16 @@ pub fn build_quicklook_payload(
     }
     let truncated = meta.len() > u64::try_from(buf.len()).unwrap_or(0);
     let kind = crate::files_phase3::classify_quicklook_kind(path, false, false);
-    let mime = if ext.is_empty() {
-        "text/plain".to_owned()
-    } else {
-        format!("text/{ext}")
-    };
+    let mime = mime_for_path_extension(path).map_or_else(
+        || {
+            if ext.is_empty() {
+                "text/plain".to_owned()
+            } else {
+                format!("text/{ext}")
+            }
+        },
+        str::to_owned,
+    );
     let mut payload = quicklook_stub(path, name, &meta, kind, mime, None);
     payload.text_preview = Some(String::from_utf8_lossy(&buf).into_owned());
     payload.truncated = truncated;
@@ -922,5 +1013,94 @@ mod tests {
         assert!(is_relevant_gio_monitor_line("/tmp/a: /tmp/a/x: created"));
         assert!(is_relevant_gio_monitor_line("/tmp/a: /tmp/a/x: deleted"));
         assert!(!is_relevant_gio_monitor_line("monitoring /tmp/a"));
+    }
+
+    #[test]
+    fn default_new_file_name_disambiguates_collisions() -> Result<(), Box<dyn std::error::Error>> {
+        let dir = tempdir()?;
+        assert_eq!(default_new_file_name(dir.path()), "new file.txt");
+        let first = create_empty_file(dir.path(), "new file.txt")?;
+        assert!(first.is_file());
+        assert_eq!(default_new_file_name(dir.path()), "new file (2).txt");
+        let second = create_empty_file(dir.path(), "new file (2).txt")?;
+        assert!(second.is_file());
+        assert_eq!(default_new_file_name(dir.path()), "new file (3).txt");
+        Ok(())
+    }
+
+    #[test]
+    fn create_empty_file_preserves_extensions_and_rejects_collisions()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let dir = tempdir()?;
+        let cpp = create_empty_file(dir.path(), "main.cpp")?;
+        assert_eq!(cpp.file_name().and_then(|n| n.to_str()), Some("main.cpp"));
+        let tex = create_empty_file(dir.path(), "paper.tex")?;
+        assert_eq!(tex.file_name().and_then(|n| n.to_str()), Some("paper.tex"));
+        let env_file = create_empty_file(dir.path(), ".env")?;
+        assert_eq!(env_file.file_name().and_then(|n| n.to_str()), Some(".env"));
+        assert!(matches!(
+            create_empty_file(dir.path(), "main.cpp"),
+            Err(FilesError::AlreadyExists(_))
+        ));
+        assert!(matches!(
+            create_empty_file(dir.path(), "../escape.cpp"),
+            Err(FilesError::InvalidName(_))
+        ));
+        assert!(matches!(
+            create_empty_file(dir.path(), "sub/file.tex"),
+            Err(FilesError::InvalidName(_))
+        ));
+        let ql_cpp = build_quicklook_payload(&cpp, None)?;
+        assert_eq!(ql_cpp.kind, QuickLookKind::Code);
+        assert_eq!(ql_cpp.language.as_deref(), Some("cpp"));
+        assert_eq!(ql_cpp.mime_hint, "text/x-c++src");
+
+        let ql_tex = build_quicklook_payload(&tex, None)?;
+        assert_eq!(ql_tex.kind, QuickLookKind::Code);
+        assert_eq!(ql_tex.language.as_deref(), Some("latex"));
+        assert_eq!(ql_tex.mime_hint, "text/x-tex");
+        Ok(())
+    }
+
+    #[test]
+    fn rename_extension_adapts_quicklook_format_and_mime() -> Result<(), Box<dyn std::error::Error>>
+    {
+        let dir = tempdir()?;
+        let created = create_empty_file(dir.path(), "new file.txt")?;
+        let ql_txt = build_quicklook_payload(&created, None)?;
+        assert_eq!(ql_txt.kind, QuickLookKind::Text);
+        assert_eq!(ql_txt.mime_hint, "text/plain");
+
+        let as_cpp = rename_entry(&created, "main.cpp")?;
+        let ql_cpp = build_quicklook_payload(&as_cpp, None)?;
+        assert_eq!(ql_cpp.kind, QuickLookKind::Code);
+        assert_eq!(ql_cpp.language.as_deref(), Some("cpp"));
+        assert_eq!(ql_cpp.mime_hint, "text/x-c++src");
+
+        let as_tex = rename_entry(&as_cpp, "thesis.tex")?;
+        let ql_tex = build_quicklook_payload(&as_tex, None)?;
+        assert_eq!(ql_tex.kind, QuickLookKind::Code);
+        assert_eq!(ql_tex.language.as_deref(), Some("latex"));
+        assert_eq!(ql_tex.mime_hint, "text/x-tex");
+
+        let as_md = rename_entry(&as_tex, "README.md")?;
+        let ql_md = build_quicklook_payload(&as_md, None)?;
+        assert_eq!(ql_md.kind, QuickLookKind::Markdown);
+        assert_eq!(ql_md.mime_hint, "text/markdown");
+        Ok(())
+    }
+
+    #[test]
+    fn create_file_undo_stack_and_equivalent_command_work() {
+        let mut stack = crate::FileUndoStack::new();
+        let target = PathBuf::from("/tmp/my docs/paper.tex");
+        stack.record(crate::FileUndoAction::CreateFile {
+            path: target.clone(),
+        });
+        assert!(stack.state().can_undo);
+        assert_eq!(stack.state().undo_label.as_deref(), Some("touch paper.tex"));
+        let cmd =
+            crate::format_equivalent_command(&crate::FileEquivalentOp::CreateFile { path: target });
+        assert_eq!(cmd, "touch -- '/tmp/my docs/paper.tex'");
     }
 }

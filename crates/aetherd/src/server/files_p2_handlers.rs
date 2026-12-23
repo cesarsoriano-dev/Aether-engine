@@ -22,7 +22,8 @@ use crate::files_system::{
 };
 
 use super::ServerContext;
-use super::files_handlers::refresh_current_dir;
+use super::files_handlers::{broadcast_trash_list, refresh_current_dir};
+use super::files_p4_handlers::record_terminal_command;
 
 fn home_path() -> PathBuf {
     env::var("HOME")
@@ -242,21 +243,64 @@ pub(super) async fn handle_files_jobs_dismiss(
     None
 }
 
+fn trash_paths_batch(
+    paths: &[PathBuf],
+    trash_root: Option<&Path>,
+) -> Result<(Option<PathBuf>, FileUndoAction), FilesError> {
+    let trash = trash_root.ok_or(FilesError::TrashUnavailable)?;
+    let mut entries = Vec::new();
+    let mut refresh = None;
+    for p in paths {
+        if fs::symlink_metadata(p).is_ok() {
+            let tid = move_to_trash(p, trash, current_unix_secs())?;
+            if refresh.is_none() {
+                refresh = p.parent().map(PathBuf::from);
+            }
+            entries.push((p.clone(), tid));
+        }
+    }
+    if entries.is_empty() {
+        return Err(FilesError::NotFound(
+            "target paths already moved or deleted".to_owned(),
+        ));
+    }
+    Ok((refresh, FileUndoAction::TrashBatch { entries }))
+}
+
+fn restore_trash_batch(
+    entries: &[(PathBuf, String)],
+    trash_root: Option<&Path>,
+) -> Result<(Option<PathBuf>, FileUndoAction), FilesError> {
+    let trash = trash_root.ok_or(FilesError::TrashUnavailable)?;
+    let mut restored_paths = Vec::new();
+    let mut refresh = None;
+    for (_, tid) in entries.iter().rev() {
+        let restored = restore_trash_entry(tid, trash)?;
+        if refresh.is_none() {
+            refresh = restored.parent().map(PathBuf::from);
+        }
+        restored_paths.push(restored);
+    }
+    if restored_paths.is_empty() {
+        return Err(FilesError::NotFound(
+            "trash entries no longer available".to_owned(),
+        ));
+    }
+    Ok((
+        refresh,
+        FileUndoAction::RestoreToTrash {
+            paths: restored_paths,
+        },
+    ))
+}
+
 fn execute_undo_step(
     action: &FileUndoAction,
     trash_root: Option<&Path>,
 ) -> Result<(Option<PathBuf>, FileUndoAction), FilesError> {
     match action {
-        FileUndoAction::CreateDir { path } => {
-            let trash = trash_root.ok_or(FilesError::TrashUnavailable)?;
-            let tid = move_to_trash(path, trash, current_unix_secs())?;
-            Ok((
-                path.parent().map(PathBuf::from),
-                FileUndoAction::Trash {
-                    original_path: path.clone(),
-                    trash_id: tid,
-                },
-            ))
+        FileUndoAction::CreateDir { path } | FileUndoAction::CreateFile { path } => {
+            trash_paths_batch(std::slice::from_ref(path), trash_root)
         }
         FileUndoAction::Rename { from, to } => {
             move_entry_to(to, from)?;
@@ -271,17 +315,9 @@ fn execute_undo_step(
         FileUndoAction::Trash {
             original_path,
             trash_id,
-        } => {
-            let trash = trash_root.ok_or(FilesError::TrashUnavailable)?;
-            let restored = restore_trash_entry(trash_id, trash)?;
-            Ok((
-                restored.parent().map(PathBuf::from),
-                FileUndoAction::Trash {
-                    original_path: original_path.clone(),
-                    trash_id: trash_id.clone(),
-                },
-            ))
-        }
+        } => restore_trash_batch(&[(original_path.clone(), trash_id.clone())], trash_root),
+        FileUndoAction::TrashBatch { entries } => restore_trash_batch(entries, trash_root),
+        FileUndoAction::RestoreToTrash { paths } => trash_paths_batch(paths, trash_root),
         FileUndoAction::Move { moves } => {
             let mut reverse = Vec::new();
             let mut refresh = None;
@@ -295,31 +331,7 @@ fn execute_undo_step(
             Ok((refresh, FileUndoAction::Move { moves: reverse }))
         }
         FileUndoAction::DuplicateCopy { created_paths } => {
-            let trash = trash_root.ok_or(FilesError::TrashUnavailable)?;
-            let mut trashed = Vec::new();
-            let mut refresh = None;
-            for p in created_paths {
-                if fs::symlink_metadata(p).is_ok() {
-                    let tid = move_to_trash(p, trash, current_unix_secs())?;
-                    if refresh.is_none() {
-                        refresh = p.parent().map(PathBuf::from);
-                    }
-                    trashed.push((p.clone(), tid));
-                }
-            }
-            if let Some((orig, tid)) = trashed.first() {
-                Ok((
-                    refresh,
-                    FileUndoAction::Trash {
-                        original_path: orig.clone(),
-                        trash_id: tid.clone(),
-                    },
-                ))
-            } else {
-                Err(FilesError::NotFound(
-                    "copied files already moved".to_owned(),
-                ))
-            }
+            trash_paths_batch(created_paths, trash_root)
         }
         FileUndoAction::BatchRename { pairs } => {
             let reverse: Vec<(PathBuf, PathBuf)> = pairs
@@ -386,6 +398,7 @@ pub(super) async fn handle_files_undo(ctx: &ServerContext) -> Option<IpcEvent> {
             if let Some(dir) = refresh_dir {
                 refresh_current_dir(&task_ctx, dir).await;
             }
+            broadcast_trash_list(&task_ctx).await;
         }
         Err(err) => {
             emit_undo_state(&task_ctx).await;
@@ -430,33 +443,10 @@ pub(super) async fn handle_files_redo(ctx: &ServerContext) -> Option<IpcEvent> {
     };
     let task_ctx = ctx.clone();
     let trash_root = current_trash_root();
-    let res = tokio::task::spawn_blocking(move || match action {
-        FileUndoAction::Trash {
-            original_path,
-            trash_id,
-        } => {
-            let trash = trash_root.ok_or(FilesError::TrashUnavailable)?;
-            if original_path.exists() {
-                let tid = move_to_trash(&original_path, &trash, current_unix_secs())?;
-                Ok((
-                    original_path.parent().map(PathBuf::from),
-                    FileUndoAction::Trash {
-                        original_path,
-                        trash_id: tid,
-                    },
-                ))
-            } else {
-                let restored = restore_trash_entry(&trash_id, &trash)?;
-                Ok((
-                    restored.parent().map(PathBuf::from),
-                    FileUndoAction::CreateDir { path: restored },
-                ))
-            }
-        }
-        other => execute_undo_step(&other, trash_root.as_deref()),
-    })
-    .await
-    .unwrap_or(Err(FilesError::TrashUnavailable));
+    let res =
+        tokio::task::spawn_blocking(move || execute_undo_step(&action, trash_root.as_deref()))
+            .await
+            .unwrap_or(Err(FilesError::TrashUnavailable));
     match res {
         Ok((refresh_dir, inverse)) => {
             task_ctx
@@ -480,6 +470,7 @@ pub(super) async fn handle_files_redo(ctx: &ServerContext) -> Option<IpcEvent> {
             if let Some(dir) = refresh_dir {
                 refresh_current_dir(&task_ctx, dir).await;
             }
+            broadcast_trash_list(&task_ctx).await;
         }
         Err(err) => {
             emit_undo_state(&task_ctx).await;
@@ -554,6 +545,14 @@ pub(super) async fn handle_files_create_archive(
         match create_archive_command(&valid_sources, &valid_dest, &archive_name, format).await {
             Ok(out_path) => {
                 let out_str = out_path.display().to_string();
+                let eq = aether_core::format_equivalent_command(
+                    &aether_core::FileEquivalentOp::ArchiveCreate {
+                        format,
+                        output: out_path,
+                        sources: valid_sources,
+                    },
+                );
+                record_terminal_command(&task_ctx, "archive", eq).await;
                 task_ctx.files_jobs.finish_job(
                     reg.id,
                     FileJobState::Completed,
@@ -601,6 +600,26 @@ pub(super) async fn handle_files_create_archive(
     None
 }
 
+fn resolve_extract_targets(
+    path: &str,
+    dest_dir: Option<&str>,
+) -> Result<(PathBuf, PathBuf), (Vec<String>, String)> {
+    let archive_path = validate_fs_path(path).map_err(|_| {
+        (
+            vec![path.to_owned()],
+            FilesError::InvalidPath(path.to_owned()).to_string(),
+        )
+    })?;
+    let target_dir = match dest_dir {
+        Some(raw) if !raw.is_empty() => validate_fs_path(raw).ok(),
+        _ => archive_path.parent().map(PathBuf::from),
+    };
+    let dest = target_dir
+        .filter(|p| p.is_dir())
+        .ok_or_else(|| (Vec::new(), "invalid destination directory".to_owned()))?;
+    Ok((archive_path, dest))
+}
+
 pub(super) async fn handle_files_extract_archive(
     ctx: &ServerContext,
     path: String,
@@ -608,39 +627,23 @@ pub(super) async fn handle_files_extract_archive(
 ) -> Option<IpcEvent> {
     let task_ctx = ctx.clone();
     tokio::spawn(async move {
-        let Ok(archive_path) = validate_fs_path(&path) else {
-            emit_report(
-                &task_ctx,
-                FileActionReport {
-                    action: FileActionKind::Paste,
-                    ok: false,
-                    created_paths: Vec::new(),
-                    moved_paths: Vec::new(),
-                    skipped_paths: vec![path.clone()],
-                    error: Some(FilesError::InvalidPath(path).to_string()),
-                },
-            )
-            .await;
-            return;
-        };
-        let target_dir = match dest_dir.as_deref() {
-            Some(raw) if !raw.is_empty() => validate_fs_path(raw).ok(),
-            _ => archive_path.parent().map(PathBuf::from),
-        };
-        let Some(dest) = target_dir.filter(|p| p.is_dir()) else {
-            emit_report(
-                &task_ctx,
-                FileActionReport {
-                    action: FileActionKind::Paste,
-                    ok: false,
-                    created_paths: Vec::new(),
-                    moved_paths: Vec::new(),
-                    skipped_paths: Vec::new(),
-                    error: Some("invalid destination directory".to_owned()),
-                },
-            )
-            .await;
-            return;
+        let (archive_path, dest) = match resolve_extract_targets(&path, dest_dir.as_deref()) {
+            Ok(pair) => pair,
+            Err((skipped_paths, err)) => {
+                emit_report(
+                    &task_ctx,
+                    FileActionReport {
+                        action: FileActionKind::Paste,
+                        ok: false,
+                        created_paths: Vec::new(),
+                        moved_paths: Vec::new(),
+                        skipped_paths,
+                        error: Some(err),
+                    },
+                )
+                .await;
+                return;
+            }
         };
         let label = archive_path
             .file_name()
@@ -660,6 +663,13 @@ pub(super) async fn handle_files_extract_archive(
 
         match extract_archive_command(&archive_path, &dest).await {
             Ok(out_dir) => {
+                let eq = aether_core::format_equivalent_command(
+                    &aether_core::FileEquivalentOp::ArchiveExtract {
+                        archive: archive_path,
+                        dest_dir: dest.clone(),
+                    },
+                );
+                record_terminal_command(&task_ctx, "extract", eq).await;
                 task_ctx.files_jobs.finish_job(
                     reg.id,
                     FileJobState::Completed,
@@ -762,6 +772,7 @@ pub(super) async fn handle_files_set_permissions(
 ) -> Option<IpcEvent> {
     let task_ctx = ctx.clone();
     tokio::spawn(async move {
+        let mode_for_log = mode_octal.clone();
         let res = tokio::task::spawn_blocking(move || {
             let validated = validate_fs_path(&path)?;
             apply_file_permissions(&validated, &mode_octal)?;
@@ -771,6 +782,12 @@ pub(super) async fn handle_files_set_permissions(
         .unwrap_or(Err(FilesError::TrashUnavailable));
         match res {
             Ok(validated) => {
+                let eq =
+                    aether_core::format_equivalent_command(&aether_core::FileEquivalentOp::Chmod {
+                        path: validated.clone(),
+                        mode_octal: mode_for_log,
+                    });
+                record_terminal_command(&task_ctx, "chmod", eq).await;
                 emit_report(
                     &task_ctx,
                     FileActionReport {

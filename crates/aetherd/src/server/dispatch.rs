@@ -18,9 +18,10 @@ use super::clipboard_handlers::{
 use super::dev_hud_handlers::{handle_get_dev_hud_snapshot, handle_set_dev_hud_watch};
 use super::files_handlers::{
     ListFilesDirParams, handle_create_files_dir, handle_delete_trash_entry, handle_empty_trash,
-    handle_list_files_dir, handle_list_trash, handle_open_file_entry, handle_rename_file_entry,
-    handle_request_quicklook, handle_restore_trash_entry, handle_set_files_watch,
-    handle_toggle_files, handle_trash_file_entry,
+    handle_files_create_file, handle_files_trash_batch, handle_list_files_dir, handle_list_trash,
+    handle_open_file_entry, handle_rename_file_entry, handle_request_quicklook,
+    handle_restore_trash_entry, handle_set_files_watch, handle_toggle_files,
+    handle_trash_file_entry,
 };
 use super::files_ops_handlers::{
     handle_files_clipboard_paste, handle_files_clipboard_set, handle_files_copy_path_to_clipboard,
@@ -535,10 +536,12 @@ async fn dispatch_files_command(command: IpcCommand, ctx: &ServerContext) -> Opt
         IpcCommand::CreateFilesDir { parent, name } => {
             handle_create_files_dir(ctx, parent, name).await
         }
+        IpcCommand::FilesCreateFile { dir, name } => handle_files_create_file(ctx, dir, name).await,
         IpcCommand::RenameFileEntry { path, new_name } => {
             handle_rename_file_entry(ctx, path, new_name).await
         }
         IpcCommand::TrashFileEntry { path } => handle_trash_file_entry(ctx, path).await,
+        IpcCommand::FilesTrashBatch { paths } => handle_files_trash_batch(ctx, paths).await,
         IpcCommand::ListTrash => handle_list_trash(ctx).await,
         IpcCommand::RestoreTrashEntry { trash_id } => {
             handle_restore_trash_entry(ctx, trash_id).await

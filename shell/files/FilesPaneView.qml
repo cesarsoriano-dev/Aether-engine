@@ -4,6 +4,7 @@ import QtQuick
 import QtQuick.Layouts
 import "../bridge"
 import "../components"
+import "FilesFormatHelper.js" as FormatHelper
 
 Rectangle {
     id: pane
@@ -24,6 +25,7 @@ Rectangle {
     signal copyToOppositeRequested()
     signal moveToOppositeRequested()
     signal quickLookRequested(string pathStr)
+    signal contextMenuRequested(real px, real py, int idx, var entry)
 
     function isSelected(pathStr) {
         return pane.selectedPaths.indexOf(String(pathStr || "")) !== -1
@@ -31,9 +33,7 @@ Rectangle {
 
     function iconFor(entry) {
         if (!entry) return "\uf15b"
-        if (entry.kind === "directory") return "\uf07b"
-        if (entry.kind === "symlink") return "\uf0c1"
-        return "\uf15b"
+        return FormatHelper.detectFormatInfo(entry.name, entry.kind === "directory", entry.kind === "symlink").icon
     }
 
     function formatSize(bytes) {
@@ -54,8 +54,15 @@ Rectangle {
 
     MouseArea {
         anchors.fill: parent
-        acceptedButtons: Qt.LeftButton
-        onClicked: pane.activated()
+        acceptedButtons: Qt.LeftButton | Qt.RightButton
+        onClicked: function(mouse) {
+            pane.activated()
+            if (mouse.button === Qt.RightButton) {
+                pane.contextMenuRequested(mouse.x, mouse.y, -1, null)
+            } else {
+                pane.selectionChanged([])
+            }
+        }
     }
 
     ColumnLayout {
@@ -192,10 +199,19 @@ Rectangle {
                     id: rowMouse
                     anchors.fill: parent
                     hoverEnabled: true
+                    acceptedButtons: Qt.LeftButton | Qt.RightButton
                     cursorShape: Qt.PointingHandCursor
                     onClicked: function(mouse) {
                         pane.activated()
                         const p = String(rowItem.modelData.path || "")
+                        if (mouse.button === Qt.RightButton) {
+                            if (!pane.isSelected(p)) {
+                                pane.selectionChanged([p])
+                            }
+                            const pt = rowItem.mapToItem(pane, mouse.x, mouse.y)
+                            pane.contextMenuRequested(pt.x, pt.y, rowItem.index, rowItem.modelData)
+                            return
+                        }
                         if (mouse.modifiers & Qt.ControlModifier) {
                             const copy = pane.selectedPaths.slice()
                             const pos = copy.indexOf(p)

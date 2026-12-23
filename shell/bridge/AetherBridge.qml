@@ -508,8 +508,10 @@ Singleton {
     function clearFilesDuplicates() { overlayStore.clearFilesDuplicates() }
     function requestFilesGetTerminalHistory() { overlayStore.requestFilesGetTerminalHistory() }
     function requestCreateFilesDir(parentPath, name) { overlayStore.requestCreateFilesDir(parentPath, name) }
+    function requestFilesCreateFile(dirPath, name) { overlayStore.requestFilesCreateFile(dirPath, name) }
     function requestRenameFileEntry(pathStr, newName) { overlayStore.requestRenameFileEntry(pathStr, newName) }
     function requestTrashFileEntry(pathStr) { overlayStore.requestTrashFileEntry(pathStr) }
+    function requestFilesTrashBatch(pathsList) { overlayStore.requestFilesTrashBatch(pathsList) }
     function requestListTrash() { overlayStore.requestListTrash() }
     function requestRestoreTrashEntry(trashId) { overlayStore.requestRestoreTrashEntry(trashId) }
     function requestDeleteTrashEntry(trashId) { overlayStore.requestDeleteTrashEntry(trashId) }

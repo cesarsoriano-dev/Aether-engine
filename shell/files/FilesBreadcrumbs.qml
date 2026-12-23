@@ -14,6 +14,7 @@ Rectangle {
     property bool readOnlyMode: false
     property string readOnlyLabel: ""
     property int rowRadius: AetherBridge.isPixelArtTheme ? 3 : 8
+    readonly property bool inputActiveFocus: crumbsRoot.editMode || pathField.activeFocus
 
     signal navigateRequested(string targetPath)
     signal editCancelled()

@@ -23,7 +23,7 @@ Rectangle {
 
     visible: termDrawer.open
     Layout.fillWidth: true
-    implicitHeight: termDrawer.open ? Math.min(168, col.implicitHeight + 16) : 0
+    implicitHeight: termDrawer.open ? Math.min(180, col.implicitHeight + 16) : 0
     radius: termDrawer.rowRadius
     color: AetherBridge.surfaceContainer
     border.width: 1
@@ -73,7 +73,7 @@ Rectangle {
         ListView {
             visible: Array.isArray(termDrawer.entries) && termDrawer.entries.length > 0
             Layout.fillWidth: true
-            Layout.preferredHeight: Math.min(110, (Array.isArray(termDrawer.entries) ? termDrawer.entries.length : 0) * 24)
+            Layout.preferredHeight: Math.min(120, (Array.isArray(termDrawer.entries) ? termDrawer.entries.length : 0) * 24)
             clip: true
             spacing: 2
             model: Array.isArray(termDrawer.entries) ? termDrawer.entries : []

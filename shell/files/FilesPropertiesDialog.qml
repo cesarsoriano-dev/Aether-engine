@@ -14,6 +14,7 @@ Item {
     property color safeAccent: AetherBridge.accentLabel
     property int modeBits: 420
     property int cardRadius: AetherBridge.isPixelArtTheme ? 4 : Math.max(10, AetherBridge.effectiveRounding)
+    readonly property bool inputActiveFocus: compareInput.activeFocus || octalInput.activeFocus
 
     signal closed()
     signal applyPermissions(string path, string modeOctal)

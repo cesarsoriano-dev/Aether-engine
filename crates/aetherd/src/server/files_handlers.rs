@@ -2,12 +2,12 @@ use std::path::PathBuf;
 
 use aether_core::{
     FilesError, ListDirOptions, build_quicklook_payload, count_trash_entries, create_directory,
-    current_unix_secs, delete_trash_entry, empty_trash, list_directory, list_trash_entries,
-    move_to_trash, rename_entry, restore_trash_entry, validate_fs_path,
+    create_empty_file, current_unix_secs, delete_trash_entry, empty_trash, list_directory,
+    list_trash_entries, move_to_trash, rename_entry, restore_trash_entry, validate_fs_path,
 };
 use aether_protocol::{
-    FileDirectorySnapshot, FileSortField, IpcEvent, IpcEventPayload, OverlayVisibility,
-    QuickLookKind,
+    FileActionKind, FileActionReport, FileDirectorySnapshot, FileSortField, IpcEvent,
+    IpcEventPayload, OverlayVisibility, QuickLookKind,
 };
 
 use crate::files_phase3::probe_media_metadata;
@@ -28,6 +28,14 @@ async fn emit_action_result(ctx: &ServerContext, res: Result<(), FilesError>) {
         .lock()
         .await
         .broadcast_ephemeral(IpcEventPayload::FilesActionResult { ok, error });
+}
+
+async fn emit_action_report(ctx: &ServerContext, report: FileActionReport) {
+    let ok = report.ok;
+    let error = report.error.clone();
+    let mut guard = ctx.state.lock().await;
+    guard.broadcast_ephemeral(IpcEventPayload::FilesActionReportReady { report });
+    guard.broadcast_ephemeral(IpcEventPayload::FilesActionResult { ok, error });
 }
 
 pub(super) async fn refresh_current_dir(ctx: &ServerContext, target: PathBuf) {
@@ -76,7 +84,7 @@ async fn broadcast_directory_snapshot(
     }
 }
 
-async fn broadcast_trash_list(ctx: &ServerContext) {
+pub(super) async fn broadcast_trash_list(ctx: &ServerContext) {
     let trash_root = current_trash_root();
     let entries = tokio::task::spawn_blocking(move || {
         trash_root
@@ -175,6 +183,7 @@ pub(super) async fn handle_create_files_dir(
             .and_then(|dir| create_directory(&dir, &name).map(|created| (dir, created)));
         match res {
             Ok((dir, created)) => {
+                let created_str = created.display().to_string();
                 let eq =
                     aether_core::format_equivalent_command(&aether_core::FileEquivalentOp::Mkdir {
                         path: created.clone(),
@@ -185,8 +194,167 @@ pub(super) async fn handle_create_files_dir(
                     aether_core::FileUndoAction::CreateDir { path: created },
                 )
                 .await;
-                emit_action_result(&task_ctx, Ok(())).await;
+                emit_action_report(
+                    &task_ctx,
+                    FileActionReport {
+                        action: FileActionKind::CreateDir,
+                        ok: true,
+                        created_paths: vec![created_str],
+                        moved_paths: Vec::new(),
+                        skipped_paths: Vec::new(),
+                        error: None,
+                    },
+                )
+                .await;
                 refresh_current_dir(&task_ctx, dir).await;
+            }
+            Err(err) => emit_action_result(&task_ctx, Err(err)).await,
+        }
+    });
+    None
+}
+
+pub(super) async fn handle_files_create_file(
+    ctx: &ServerContext,
+    dir: String,
+    name: String,
+) -> Option<IpcEvent> {
+    let task_ctx = ctx.clone();
+    tokio::spawn(async move {
+        let outcome = tokio::task::spawn_blocking(move || {
+            let parent = validate_fs_path(&dir)?;
+            let created = create_empty_file(&parent, &name)?;
+            Ok::<(PathBuf, PathBuf), FilesError>((parent, created))
+        })
+        .await
+        .unwrap_or(Err(FilesError::TrashUnavailable));
+        match outcome {
+            Ok((parent, created)) => {
+                let created_str = created.display().to_string();
+                let eq = aether_core::format_equivalent_command(
+                    &aether_core::FileEquivalentOp::CreateFile {
+                        path: created.clone(),
+                    },
+                );
+                record_terminal_command(&task_ctx, "touch", eq).await;
+                super::files_p2_handlers::record_undo_action(
+                    &task_ctx,
+                    aether_core::FileUndoAction::CreateFile { path: created },
+                )
+                .await;
+                emit_action_report(
+                    &task_ctx,
+                    FileActionReport {
+                        action: FileActionKind::CreateFile,
+                        ok: true,
+                        created_paths: vec![created_str],
+                        moved_paths: Vec::new(),
+                        skipped_paths: Vec::new(),
+                        error: None,
+                    },
+                )
+                .await;
+                refresh_current_dir(&task_ctx, parent).await;
+            }
+            Err(err) => {
+                emit_action_report(
+                    &task_ctx,
+                    FileActionReport {
+                        action: FileActionKind::CreateFile,
+                        ok: false,
+                        created_paths: Vec::new(),
+                        moved_paths: Vec::new(),
+                        skipped_paths: Vec::new(),
+                        error: Some(err.to_string()),
+                    },
+                )
+                .await;
+            }
+        }
+    });
+    None
+}
+
+pub(super) async fn handle_files_trash_batch(
+    ctx: &ServerContext,
+    paths: Vec<String>,
+) -> Option<IpcEvent> {
+    let task_ctx = ctx.clone();
+    tokio::spawn(async move {
+        let trash_root = current_trash_root();
+        let outcome = tokio::task::spawn_blocking(move || {
+            let trash = trash_root.ok_or(FilesError::TrashUnavailable)?;
+            let mut trashed = Vec::new();
+            let mut moved_paths = Vec::new();
+            let mut skipped_paths = Vec::new();
+            let mut refresh_dir = None;
+            let mut first_error = None;
+            for raw in paths {
+                match validate_fs_path(&raw) {
+                    Ok(src) => match move_to_trash(&src, &trash, current_unix_secs()) {
+                        Ok(tid) => {
+                            if refresh_dir.is_none() {
+                                refresh_dir = src.parent().map(PathBuf::from);
+                            }
+                            moved_paths.push(src.display().to_string());
+                            trashed.push((src, tid));
+                        }
+                        Err(err) => {
+                            if first_error.is_none() {
+                                first_error = Some(err.to_string());
+                            }
+                            skipped_paths.push(raw);
+                        }
+                    },
+                    Err(err) => {
+                        if first_error.is_none() {
+                            first_error = Some(err.to_string());
+                        }
+                        skipped_paths.push(raw);
+                    }
+                }
+            }
+            Ok::<_, FilesError>((
+                refresh_dir,
+                trashed,
+                moved_paths,
+                skipped_paths,
+                first_error,
+            ))
+        })
+        .await
+        .unwrap_or(Err(FilesError::TrashUnavailable));
+        match outcome {
+            Ok((refresh_dir, trashed, moved_paths, skipped_paths, first_error)) => {
+                let ok = first_error.is_none() && !trashed.is_empty();
+                if !trashed.is_empty() {
+                    let eq_paths: Vec<PathBuf> = trashed.iter().map(|(p, _)| p.clone()).collect();
+                    let eq = aether_core::format_equivalent_command(
+                        &aether_core::FileEquivalentOp::Trash { paths: eq_paths },
+                    );
+                    record_terminal_command(&task_ctx, "trash", eq).await;
+                    super::files_p2_handlers::record_undo_action(
+                        &task_ctx,
+                        aether_core::FileUndoAction::TrashBatch { entries: trashed },
+                    )
+                    .await;
+                }
+                emit_action_report(
+                    &task_ctx,
+                    FileActionReport {
+                        action: FileActionKind::Trash,
+                        ok,
+                        created_paths: Vec::new(),
+                        moved_paths,
+                        skipped_paths,
+                        error: first_error,
+                    },
+                )
+                .await;
+                if let Some(dir) = refresh_dir {
+                    refresh_current_dir(&task_ctx, dir).await;
+                }
+                broadcast_trash_list(&task_ctx).await;
             }
             Err(err) => emit_action_result(&task_ctx, Err(err)).await,
         }
@@ -207,6 +375,7 @@ pub(super) async fn handle_rename_file_entry(
         });
         match res {
             Ok((parent, src, dst)) => {
+                let dst_str = dst.display().to_string();
                 let eq = aether_core::format_equivalent_command(
                     &aether_core::FileEquivalentOp::Rename {
                         from: src.clone(),
@@ -219,7 +388,18 @@ pub(super) async fn handle_rename_file_entry(
                     aether_core::FileUndoAction::Rename { from: src, to: dst },
                 )
                 .await;
-                emit_action_result(&task_ctx, Ok(())).await;
+                emit_action_report(
+                    &task_ctx,
+                    FileActionReport {
+                        action: FileActionKind::Rename,
+                        ok: true,
+                        created_paths: Vec::new(),
+                        moved_paths: vec![dst_str],
+                        skipped_paths: Vec::new(),
+                        error: None,
+                    },
+                )
+                .await;
                 if let Some(dir) = parent {
                     refresh_current_dir(&task_ctx, dir).await;
                 }
