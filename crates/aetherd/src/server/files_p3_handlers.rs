@@ -11,7 +11,7 @@ use aether_protocol::{IpcEvent, IpcEventPayload};
 use tokio::io::{AsyncBufReadExt, BufReader};
 use tokio::sync::watch;
 
-use crate::files_phase3::{open_terminal_in_dir, run_ripgrep_search};
+use crate::files_phase3::run_ripgrep_search;
 use crate::files_runtime::{FILES_WATCH_DEBOUNCE, spawn_gio_monitor};
 
 use super::ServerContext;
@@ -324,7 +324,9 @@ pub(super) async fn handle_files_open_terminal(
     ctx: &ServerContext,
     dir: String,
 ) -> Option<IpcEvent> {
-    let res = validate_fs_path(&dir).and_then(|p| open_terminal_in_dir(&p).map(|_| ()));
+    let pref = ctx.state.lock().await.preferred_terminal().clone();
+    let res = validate_fs_path(&dir)
+        .and_then(|p| crate::files_phase3::open_terminal_in_dir_with_pref(&p, &pref).map(|_| ()));
     emit_action_result(ctx, res).await;
     None
 }

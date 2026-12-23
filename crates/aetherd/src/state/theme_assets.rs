@@ -500,6 +500,12 @@ pub(super) fn default_active_state() -> Result<ActiveState, DaemonError> {
         auth_failures: AuthFailureTelemetry::default(),
         welcome_overlay: OverlayVisibility::Hidden,
         onboarding_completed: false,
+        welcome_version: 0,
+        welcome_launch_mode: aether_protocol::WelcomeLaunchMode::Hidden,
+        welcome_profile_preset: aether_protocol::WelcomeProfilePreset::Daily,
+        preferred_file_manager: aether_protocol::PreferredFileManager::AetherFiles,
+        preferred_terminal: aether_protocol::PreferredTerminal::Auto,
+        dev_hud_repo_path: None,
         regional_format: aether_protocol::RegionalFormatSettings::default(),
     })
 }

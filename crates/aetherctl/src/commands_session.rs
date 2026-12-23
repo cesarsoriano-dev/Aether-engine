@@ -7,7 +7,7 @@ use aether_protocol::{
 use crate::cli::{
     AppsCommand, BarCommand, BarMaterialModeArg, BarPositionArg, BarStyleArg, BarSurfaceArgs,
     ClipboardCommand, DockCommand, DockModeArg, FilesCommand, LauncherCommand, PaletteCommand,
-    ScreenshotCommand, SessionCommand, SessionTargetArg, WelcomeCommand,
+    ScreenshotCommand, SessionCommand, SessionTargetArg, WelcomeCommand, WelcomeModeArg,
 };
 use crate::client::{CliError, send_ipc_request};
 use crate::print_json;
@@ -50,12 +50,14 @@ pub(crate) async fn execute_welcome_command(
     action: WelcomeCommand,
 ) -> Result<(), CliError> {
     match action {
-        WelcomeCommand::Open => {
+        WelcomeCommand::Open { mode } => {
+            let mode_override = match mode {
+                Some(WelcomeModeArg::Delta) => Some(aether_protocol::WelcomeLaunchMode::Delta),
+                Some(WelcomeModeArg::Full) | None => Some(aether_protocol::WelcomeLaunchMode::Full),
+            };
             let reply = send_ipc_request(
                 socket_path,
-                &IpcRequest::new(IpcCommand::SetWelcomeOverlay {
-                    state: OverlayVisibility::Visible,
-                }),
+                &IpcRequest::new(IpcCommand::OpenWelcome { mode_override }),
             )
             .await?;
             print_json(&reply)
@@ -78,6 +80,14 @@ pub(crate) async fn execute_welcome_command(
             .await?;
             print_json(&reply)
         }
+        WelcomeCommand::Reset { version } => {
+            let reply = send_ipc_request(
+                socket_path,
+                &IpcRequest::new(IpcCommand::ResetWelcome { version }),
+            )
+            .await?;
+            print_json(&reply)
+        }
         WelcomeCommand::Status => {
             let reply =
                 send_ipc_request(socket_path, &IpcRequest::new(IpcCommand::GetState)).await?;
@@ -85,6 +95,12 @@ pub(crate) async fn execute_welcome_command(
                 let summary = serde_json::json!({
                     "welcome_overlay": state.welcome_overlay,
                     "onboarding_completed": state.onboarding_completed,
+                    "welcome_version": state.welcome_version,
+                    "welcome_launch_mode": state.welcome_launch_mode,
+                    "welcome_profile_preset": state.welcome_profile_preset,
+                    "preferred_file_manager": state.preferred_file_manager,
+                    "preferred_terminal": state.preferred_terminal,
+                    "dev_hud_repo_path": state.dev_hud_repo_path,
                 });
                 let rendered = serde_json::to_string_pretty(&summary)
                     .map_err(aether_protocol::ProtocolError::from)?;
@@ -225,6 +241,7 @@ pub(crate) async fn execute_files_command(
 ) -> Result<(), CliError> {
     let request = match action {
         FilesCommand::Toggle => IpcRequest::new(IpcCommand::ToggleFiles),
+        FilesCommand::Open => IpcRequest::new(IpcCommand::OpenPreferredFileManager),
     };
     let reply = send_ipc_request(socket_path, &request).await?;
     print_json(&reply)

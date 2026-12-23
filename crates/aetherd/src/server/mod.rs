@@ -13,6 +13,7 @@ mod net_bt_handlers;
 mod notification_handlers;
 mod shell_handlers;
 mod transport;
+mod welcome_handlers;
 
 use std::env;
 use std::fs;

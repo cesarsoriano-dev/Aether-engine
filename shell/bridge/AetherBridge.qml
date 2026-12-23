@@ -314,6 +314,15 @@ Singleton {
     property alias widgetEditModeActive: overlayStore.widgetEditModeActive
     property alias welcomeOverlayVisible: overlayStore.welcomeOverlayVisible
     property alias onboardingCompleted: overlayStore.onboardingCompleted
+    property alias welcomeVersion: overlayStore.welcomeVersion
+    property alias welcomeLaunchMode: overlayStore.welcomeLaunchMode
+    property alias welcomeProfilePreset: overlayStore.welcomeProfilePreset
+    property alias preferredFileManager: overlayStore.preferredFileManager
+    property alias preferredTerminal: overlayStore.preferredTerminal
+    property alias devHudRepoPath: overlayStore.devHudRepoPath
+    property alias welcomeCapabilities: overlayStore.welcomeCapabilities
+    property alias welcomeCapabilitiesLoading: overlayStore.welcomeCapabilitiesLoading
+    property alias preferredFileManagerNotice: overlayStore.preferredFileManagerNotice
     property alias activeWidgetPopoverKind: overlayStore.activeWidgetPopoverKind
     property alias activeWidgetPopoverData: overlayStore.activeWidgetPopoverData
     property alias osdVisible: overlayStore.osdVisible
@@ -538,8 +547,15 @@ Singleton {
     function requestUnpinScreenshot(pinId) { overlayStore.requestUnpinScreenshot(pinId) }
     function requestCopyPinnedScreenshot(pinId) { overlayStore.requestCopyPinnedScreenshot(pinId) }
     function requestOpenWelcome() { overlayStore.requestOpenWelcome() }
+    function requestOpenWelcomeMode(modeStr) { overlayStore.requestOpenWelcomeMode(modeStr) }
     function requestCloseWelcome() { overlayStore.requestCloseWelcome() }
+    function requestDismissWelcome(targetVersion) { overlayStore.requestDismissWelcome(targetVersion) }
     function requestCompleteOnboarding() { overlayStore.requestCompleteOnboarding() }
+    function requestGetWelcomeCapabilities() { overlayStore.requestGetWelcomeCapabilities() }
+    function clearWelcomeCapabilities() { overlayStore.clearWelcomeCapabilities() }
+    function requestApplyWelcomeSetup(setupObj) { overlayStore.requestApplyWelcomeSetup(setupObj) }
+    function requestSetDefaultApps(fmObj, termObj, registerMime) { overlayStore.requestSetDefaultApps(fmObj, termObj, registerMime) }
+    function requestOpenPreferredFileManager() { overlayStore.requestOpenPreferredFileManager() }
 
     function hydrateSnapshot(state) {
         let total = 0

@@ -52,6 +52,11 @@ const SEARCH_CATALOG = [
             keywords: "idioma language langue espanol english portugues francais i18n"
         },
         {
+            titleKey: "hub_default_apps_title",
+            section: "input_dev",
+            keywords: "welcome onboarding asistente archivos files dolphin thunar nautilus terminal kitty alacritty ghostty default apps"
+        },
+        {
             titleKey: "installed_themes",
             section: "appearance",
             keywords: "temas themes wallpaper fondos galeria theme studio"

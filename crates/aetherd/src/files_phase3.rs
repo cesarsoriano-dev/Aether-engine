@@ -9,7 +9,6 @@ use std::time::Duration;
 use aether_core::{
     FileSearchFilter, FilesError, MAX_FILES_SEARCH_DEPTH, MAX_FILES_SEARCH_RESULTS,
     normalize_search_extensions, paginate_search_results, parse_ffprobe_json, parse_rg_json_line,
-    resolve_terminal_candidate,
 };
 use aether_protocol::{FileSearchResultsPayload, QuickLookMediaMeta};
 use tokio::io::{AsyncBufReadExt, BufReader};
@@ -126,6 +125,13 @@ pub async fn run_ripgrep_search(
 }
 
 pub fn open_terminal_in_dir(dir: &Path) -> Result<String, FilesError> {
+    open_terminal_in_dir_with_pref(dir, &aether_protocol::PreferredTerminal::Auto)
+}
+
+pub fn open_terminal_in_dir_with_pref(
+    dir: &Path,
+    pref: &aether_protocol::PreferredTerminal,
+) -> Result<String, FilesError> {
     if !dir.exists() {
         return Err(FilesError::NotFound(dir.display().to_string()));
     }
@@ -133,9 +139,11 @@ pub fn open_terminal_in_dir(dir: &Path) -> Result<String, FilesError> {
         return Err(FilesError::InvalidPath(dir.display().to_string()));
     }
     let env_term = env::var("TERMINAL").ok();
-    let Some((name, bin)) =
-        resolve_terminal_candidate(env_term.as_deref(), find_executable_in_path)
-    else {
+    let Some((name, bin)) = aether_core::validate_preferred_terminal(
+        pref,
+        env_term.as_deref(),
+        find_executable_in_path,
+    ) else {
         return Err(FilesError::InvalidName(
             "no supported terminal emulator found".to_owned(),
         ));

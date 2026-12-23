@@ -61,6 +61,15 @@ QtObject {
     property bool widgetEditModeActive: false
     property bool welcomeOverlayVisible: false
     property bool onboardingCompleted: true
+    property int welcomeVersion: 0
+    property string welcomeLaunchMode: "hidden"
+    property string welcomeProfilePreset: "daily"
+    property var preferredFileManager: ({ kind: "aether_files" })
+    property var preferredTerminal: ({ kind: "auto" })
+    property string devHudRepoPath: ""
+    property var welcomeCapabilities: null
+    property bool welcomeCapabilitiesLoading: false
+    property string preferredFileManagerNotice: ""
 
     property bool screenshotBarOpen: false
     property string screenshotBarMode: "region_editor"
@@ -139,26 +148,83 @@ QtObject {
     }
 
     function requestOpenWelcome() {
+        store.requestOpenWelcomeMode("full")
+    }
+
+    function requestOpenWelcomeMode(modeStr) {
         if (!store.isConnected()) {
+            store.welcomeLaunchMode = modeStr || "full"
             store.welcomeOverlayVisible = true
             return
         }
-        store.emitCommand({ type: "set_welcome_overlay", state: "visible" })
+        store.emitCommand({ type: "open_welcome", mode_override: modeStr || "full" })
     }
 
     function requestCloseWelcome() {
         if (!store.isConnected()) {
             store.welcomeOverlayVisible = false
+            store.welcomeLaunchMode = "hidden"
             return
         }
         store.emitCommand({ type: "set_welcome_overlay", state: "hidden" })
     }
 
+    function requestDismissWelcome(targetVersion) {
+        const ver = Math.max(2, Math.round(Number(targetVersion || 2)))
+        StateDiff.setInt(store, "welcomeVersion", ver, 2, 0, 99)
+        StateDiff.setBool(store, "onboardingCompleted", true)
+        StateDiff.setString(store, "welcomeLaunchMode", "hidden", "hidden")
+        StateDiff.setBool(store, "welcomeOverlayVisible", false)
+        if (store.isConnected()) {
+            store.emitCommand({ type: "dismiss_welcome", target_version: ver })
+        }
+    }
+
     function requestCompleteOnboarding() {
-        StateDiff.setScalar(store, "onboardingCompleted", true)
-        StateDiff.setScalar(store, "welcomeOverlayVisible", false)
+        StateDiff.setInt(store, "welcomeVersion", 2, 2, 0, 99)
+        StateDiff.setBool(store, "onboardingCompleted", true)
+        StateDiff.setString(store, "welcomeLaunchMode", "hidden", "hidden")
+        StateDiff.setBool(store, "welcomeOverlayVisible", false)
         if (store.isConnected()) {
             store.emitCommand({ type: "complete_onboarding" })
+        }
+    }
+
+    function requestGetWelcomeCapabilities() {
+        if (!store.isConnected()) {
+            return
+        }
+        store.welcomeCapabilitiesLoading = true
+        store.emitCommand({ type: "get_welcome_capabilities" })
+    }
+
+    function clearWelcomeCapabilities() {
+        store.welcomeCapabilities = null
+        store.welcomeCapabilitiesLoading = false
+    }
+
+    function requestApplyWelcomeSetup(setupObj) {
+        if (!store.isConnected() || !setupObj) {
+            return
+        }
+        store.emitCommand({ type: "apply_welcome_setup", setup: setupObj })
+    }
+
+    function requestSetDefaultApps(fmObj, termObj, registerMime) {
+        if (!store.isConnected()) {
+            return
+        }
+        store.emitCommand({
+            type: "set_default_apps",
+            preferred_file_manager: fmObj || ({ kind: "aether_files" }),
+            preferred_terminal: termObj || ({ kind: "auto" }),
+            register_xdg_mime: Boolean(registerMime)
+        })
+    }
+
+    function requestOpenPreferredFileManager() {
+        if (store.isConnected()) {
+            store.emitCommand({ type: "open_preferred_file_manager" })
         }
     }
 
@@ -1109,6 +1175,24 @@ QtObject {
         if (state.onboarding_completed !== undefined) {
             changed += StateDiff.setBool(store, "onboardingCompleted", Boolean(state.onboarding_completed))
         }
+        if (state.welcome_version !== undefined) {
+            changed += StateDiff.setInt(store, "welcomeVersion", state.welcome_version, 0, 0, 99)
+        }
+        if (state.welcome_launch_mode) {
+            changed += StateDiff.setString(store, "welcomeLaunchMode", state.welcome_launch_mode, "hidden")
+        }
+        if (state.welcome_profile_preset) {
+            changed += StateDiff.setString(store, "welcomeProfilePreset", state.welcome_profile_preset, "daily")
+        }
+        if (state.preferred_file_manager) {
+            changed += StateDiff.setDeep(store, "preferredFileManager", state.preferred_file_manager)
+        }
+        if (state.preferred_terminal) {
+            changed += StateDiff.setDeep(store, "preferredTerminal", state.preferred_terminal)
+        }
+        if (state.dev_hud_repo_path !== undefined) {
+            changed += StateDiff.setString(store, "devHudRepoPath", state.dev_hud_repo_path || "", "")
+        }
         return changed
     }
 
@@ -1355,6 +1439,30 @@ QtObject {
                 changed += StateDiff.setBool(store, "onboardingCompleted", Boolean(payload.onboarding_completed))
             }
             return { handled: true, mutations: changed }
+        }
+        if (payload.type === "welcome_state_changed") {
+            let changed = StateDiff.setBool(store, "welcomeOverlayVisible", payload.state === "visible")
+            changed += StateDiff.setString(store, "welcomeLaunchMode", payload.mode, "hidden")
+            changed += StateDiff.setInt(store, "welcomeVersion", payload.welcome_version, 0, 0, 99)
+            changed += StateDiff.setBool(store, "onboardingCompleted", Boolean(payload.onboarding_completed))
+            changed += StateDiff.setString(store, "welcomeProfilePreset", payload.profile_preset, "daily")
+            if (payload.preferred_file_manager) {
+                changed += StateDiff.setDeep(store, "preferredFileManager", payload.preferred_file_manager)
+            }
+            if (payload.preferred_terminal) {
+                changed += StateDiff.setDeep(store, "preferredTerminal", payload.preferred_terminal)
+            }
+            changed += StateDiff.setString(store, "devHudRepoPath", payload.dev_hud_repo_path || "", "")
+            return { handled: true, mutations: changed }
+        }
+        if (payload.type === "welcome_capabilities_ready" && payload.capabilities) {
+            let changed = StateDiff.setBool(store, "welcomeCapabilitiesLoading", false)
+            changed += StateDiff.setDeep(store, "welcomeCapabilities", payload.capabilities)
+            return { handled: true, mutations: changed }
+        }
+        if (payload.type === "preferred_file_manager_launched") {
+            const msg = payload.notice ? String(payload.notice) : ""
+            return { handled: true, mutations: StateDiff.setString(store, "preferredFileManagerNotice", msg, "") }
         }
         if (payload.type === "osd_triggered") {
             const changed = StateDiff.setBool(store, "osdMuted", payload.muted)

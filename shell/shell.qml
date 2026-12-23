@@ -187,12 +187,28 @@ ShellRoot {
         asynchronous: true
         onActiveChanged: {
             if (!active) {
+                AetherBridge.clearWelcomeCapabilities()
                 gc()
             }
         }
         sourceComponent: AetherWelcome {
             onCloseRequested: AetherBridge.requestCloseWelcome()
-            onCompleteRequested: AetherBridge.requestCompleteOnboarding()
+            onSkipRequested: AetherBridge.requestDismissWelcome(2)
+            onCompleteRequested: function (setupPatch) {
+                if (setupPatch) {
+                    AetherBridge.requestApplyWelcomeSetup(setupPatch)
+                } else {
+                    AetherBridge.requestCompleteOnboarding()
+                }
+            }
+            onOpenHubRequested: function (setupPatch) {
+                if (setupPatch) {
+                    AetherBridge.requestApplyWelcomeSetup(setupPatch)
+                } else {
+                    AetherBridge.requestCompleteOnboarding()
+                }
+                AetherBridge.requestOpenSettingsSection("dashboard")
+            }
         }
     }
 

@@ -2,7 +2,6 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import QtQuick.Layouts
-import Quickshell.Io
 import "../bridge"
 import "../bridge/i18n/I18nRuntime.js" as I18nRuntime
 import "../components"
@@ -10,54 +9,32 @@ import "../components"
 ColumnLayout {
     id: langStep
 
-    spacing: 14
+    property color safeAccent: AetherBridge.accentLabel
+    property color safeAccentSubtle: Qt.rgba(AetherBridge.accentLabel.r, AetherBridge.accentLabel.g, AetherBridge.accentLabel.b, 0.14)
+    property color accentBadgeBg: AetherBridge.primary
+    property color accentBadgeFg: AetherBridge.surfaceColor
+    property int rowRadius: AetherBridge.isPixelArtTheme ? 3 : 8
 
-    property var languageCodes: I18nRuntime.FALLBACK_LANG_CODES.slice()
-
-    function applyDiscoveredFiles(rawOutput) {
-        const lines = String(rawOutput || "").split(/\r?\n/)
-        const discovered = []
-        for (let i = 0; i < lines.length; i++) {
-            const name = lines[i].trim()
-            if (name.endsWith(".json")) {
-                const code = name.slice(0, name.length - 5)
-                if (code.length > 0 && discovered.indexOf(code) < 0) {
-                    discovered.push(code)
-                }
-            }
-        }
-        if (discovered.length > 0) {
-            discovered.sort(function (a, b) {
-                const ia = I18nRuntime.FALLBACK_LANG_CODES.indexOf(a)
-                const ib = I18nRuntime.FALLBACK_LANG_CODES.indexOf(b)
-                if (ia >= 0 && ib >= 0) {
-                    return ia - ib
-                }
-                if (ia >= 0) {
-                    return -1
-                }
-                if (ib >= 0) {
-                    return 1
-                }
-                return a.localeCompare(b)
-            })
-            langStep.languageCodes = discovered
-        }
+    readonly property var sampleDate: new Date(2026, 11, 24, 21, 30, 0)
+    readonly property bool isRegionalAuto: AetherBridge.regionalTimeFormat === "auto"
+        && AetherBridge.regionalTempUnit === "auto"
+        && AetherBridge.regionalWeekStart === "auto"
+    readonly property string livePreviewText: {
+        const weekLabel = AetherBridge.effectiveWeekStart === "sunday"
+            ? AetherI18n.t("regional_sunday")
+            : AetherI18n.t("regional_monday")
+        const dayPart = AetherI18n.formatDateLong(langStep.sampleDate)
+        const timePart = AetherBridge.formatClockShort(langStep.sampleDate)
+        const tempPart = AetherBridge.formatTemp(22)
+        return dayPart + "  ·  " + timePart + "  ·  " + tempPart + "  ·  " + AetherI18n.t("regional_week_start") + ": " + weekLabel
     }
 
-    Process {
-        id: langScanner
-        running: true
-        command: ["ls", "-1", I18nRuntime.langDirectoryPath(AetherI18n.i18nBaseUrl)]
-        stdout: StdioCollector {
-            onStreamFinished: langStep.applyDiscoveredFiles(this.text)
-        }
-    }
+    spacing: 12
 
     Text {
         Layout.fillWidth: true
         text: AetherI18n.t("welcome.lang_heading")
-        font.pixelSize: 18
+        font.pixelSize: 17
         font.bold: true
         color: AetherBridge.onSurface
     }
@@ -65,69 +42,217 @@ ColumnLayout {
     Text {
         Layout.fillWidth: true
         text: AetherI18n.t("welcome.lang_subtitle")
-        font.pixelSize: 13
+        font.pixelSize: 12
         color: AetherBridge.onSurfaceMuted
         wrapMode: Text.WordWrap
     }
 
-    GridView {
-        id: langGrid
+    GridLayout {
         Layout.fillWidth: true
-        Layout.fillHeight: true
-        clip: true
-        cellWidth: Math.max(180, Math.floor(width / 2))
-        cellHeight: 68
-        model: langStep.languageCodes
+        columns: 4
+        columnSpacing: 8
+        rowSpacing: 8
 
-        delegate: Item {
-            id: langDelegate
-            required property var modelData
-            readonly property string code: String(modelData || "")
-            readonly property bool selected: AetherI18n.activeCode === I18nRuntime.normalizeLangCode(code)
-            width: langGrid.cellWidth
-            height: langGrid.cellHeight
+        Repeater {
+            model: I18nRuntime.FALLBACK_LANG_CODES
 
-            AetherGlassCard {
-                anchors.fill: parent
-                anchors.margins: 6
+            delegate: AetherGlassCard {
+                id: langCard
+                required property var modelData
+                readonly property string code: String(modelData || "")
+                readonly property bool selected: AetherI18n.activeCode === I18nRuntime.normalizeLangCode(code)
+
+                Layout.fillWidth: true
+                implicitHeight: 54
                 interactive: true
-                active: langDelegate.selected
-                padding: 12
-                onClicked: AetherBridge.requestSetUiLanguage(langDelegate.code)
+                active: langCard.selected
+                cardRadius: langStep.rowRadius
+                padding: 10
+                onClicked: AetherBridge.requestSetUiLanguage(langCard.code)
 
                 RowLayout {
                     anchors.fill: parent
-                    spacing: 10
+                    spacing: 8
 
                     Rectangle {
-                        Layout.preferredWidth: 34
-                        Layout.preferredHeight: 26
-                        radius: 6
-                        color: langDelegate.selected ? AetherBridge.primary : AetherBridge.primarySubtle
+                        Layout.preferredWidth: 36
+                        Layout.preferredHeight: 24
+                        radius: Math.max(2, langStep.rowRadius - 2)
+                        color: langCard.selected ? langStep.accentBadgeBg : langStep.safeAccentSubtle
+
                         Text {
                             anchors.centerIn: parent
-                            text: langDelegate.code.toUpperCase()
-                            font.pixelSize: 10
+                            text: langCard.code.toUpperCase()
+                            font.pixelSize: 9
                             font.bold: true
-                            color: langDelegate.selected ? AetherBridge.surfaceColor : AetherBridge.primary
+                            color: langCard.selected ? langStep.accentBadgeFg : langStep.safeAccent
                         }
                     }
 
                     Text {
                         Layout.fillWidth: true
-                        text: I18nRuntime.languageDisplayName(langDelegate.code)
-                        font.pixelSize: 13
-                        font.bold: langDelegate.selected
+                        text: I18nRuntime.languageDisplayName(langCard.code)
+                        font.pixelSize: 12
+                        font.bold: langCard.selected
                         color: AetherBridge.onSurface
                         elide: Text.ElideRight
                     }
 
                     Text {
-                        visible: langDelegate.selected
-                        text: "✓"
-                        font.pixelSize: 14
+                        visible: langCard.selected
+                        text: "\uf00c"
+                        font.pixelSize: 11
+                        color: langStep.safeAccent
+                    }
+                }
+            }
+        }
+    }
+
+    AetherGlassCard {
+        Layout.fillWidth: true
+        implicitHeight: regionalCol.implicitHeight + 24
+        cardRadius: langStep.rowRadius
+        padding: 12
+
+        ColumnLayout {
+            id: regionalCol
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.top: parent.top
+            spacing: 10
+
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 8
+
+                AetherIconLabel {
+                    icon: "\uf0ac"
+                    text: AetherI18n.t("regional_title")
+                    iconColor: langStep.safeAccent
+                    textColor: AetherBridge.onSurface
+                    iconSize: 13
+                    fontSize: 12
+                    bold: true
+                    fillText: true
+                    Layout.fillWidth: true
+                }
+
+                AetherButton {
+                    implicitHeight: 26
+                    fontSize: 10
+                    active: langStep.isRegionalAuto
+                    text: AetherI18n.t("welcome.regional_auto_btn")
+                    onClicked: AetherBridge.requestSetRegionalFormat("auto", "auto", "auto")
+                }
+            }
+
+            Rectangle {
+                Layout.fillWidth: true
+                implicitHeight: 38
+                radius: langStep.rowRadius
+                color: langStep.safeAccentSubtle
+                border.width: 1
+                border.color: Qt.rgba(langStep.safeAccent.r, langStep.safeAccent.g, langStep.safeAccent.b, 0.36)
+
+                RowLayout {
+                    anchors.fill: parent
+                    anchors.leftMargin: 12
+                    anchors.rightMargin: 12
+                    spacing: 8
+
+                    Text {
+                        text: AetherI18n.t("welcome.regional_preview_label")
+                        color: langStep.safeAccent
+                        font.pixelSize: 10
                         font.bold: true
-                        color: AetherBridge.primary
+                    }
+
+                    Text {
+                        Layout.fillWidth: true
+                        text: langStep.livePreviewText
+                        color: AetherBridge.onSurface
+                        font.pixelSize: 12
+                        font.bold: true
+                        font.features: ({ "tnum": 1 })
+                        elide: Text.ElideRight
+                    }
+                }
+            }
+
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 10
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 4
+                    Text {
+                        text: AetherI18n.t("regional_clock_format")
+                        color: AetherBridge.onSurfaceMuted
+                        font.pixelSize: 10
+                        Layout.fillWidth: true
+                        elide: Text.ElideRight
+                    }
+                    AetherButton {
+                        implicitHeight: 24; fontSize: 10; horizontalPadding: 8
+                        text: "12h"
+                        active: AetherBridge.effectiveTimeFormat === "hour12"
+                        onClicked: AetherBridge.requestSetRegionalFormat("hour12", AetherBridge.regionalTempUnit, AetherBridge.regionalWeekStart)
+                    }
+                    AetherButton {
+                        implicitHeight: 24; fontSize: 10; horizontalPadding: 8
+                        text: "24h"
+                        active: AetherBridge.effectiveTimeFormat === "hour24"
+                        onClicked: AetherBridge.requestSetRegionalFormat("hour24", AetherBridge.regionalTempUnit, AetherBridge.regionalWeekStart)
+                    }
+                }
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 4
+                    Text {
+                        text: AetherI18n.t("regional_temp_unit")
+                        color: AetherBridge.onSurfaceMuted
+                        font.pixelSize: 10
+                        Layout.fillWidth: true
+                        elide: Text.ElideRight
+                    }
+                    AetherButton {
+                        implicitHeight: 24; fontSize: 10; horizontalPadding: 8
+                        text: "°C"
+                        active: AetherBridge.effectiveTempUnit === "celsius"
+                        onClicked: AetherBridge.requestSetRegionalFormat(AetherBridge.regionalTimeFormat, "celsius", AetherBridge.regionalWeekStart)
+                    }
+                    AetherButton {
+                        implicitHeight: 24; fontSize: 10; horizontalPadding: 8
+                        text: "°F"
+                        active: AetherBridge.effectiveTempUnit === "fahrenheit"
+                        onClicked: AetherBridge.requestSetRegionalFormat(AetherBridge.regionalTimeFormat, "fahrenheit", AetherBridge.regionalWeekStart)
+                    }
+                }
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 4
+                    Text {
+                        text: AetherI18n.t("regional_week_start")
+                        color: AetherBridge.onSurfaceMuted
+                        font.pixelSize: 10
+                        Layout.fillWidth: true
+                        elide: Text.ElideRight
+                    }
+                    AetherButton {
+                        implicitHeight: 24; fontSize: 10; horizontalPadding: 8
+                        text: AetherI18n.t("regional_monday")
+                        active: AetherBridge.effectiveWeekStart === "monday"
+                        onClicked: AetherBridge.requestSetRegionalFormat(AetherBridge.regionalTimeFormat, AetherBridge.regionalTempUnit, "monday")
+                    }
+                    AetherButton {
+                        implicitHeight: 24; fontSize: 10; horizontalPadding: 8
+                        text: AetherI18n.t("regional_sunday")
+                        active: AetherBridge.effectiveWeekStart === "sunday"
+                        onClicked: AetherBridge.requestSetRegionalFormat(AetherBridge.regionalTimeFormat, AetherBridge.regionalTempUnit, "sunday")
                     }
                 }
             }

@@ -394,8 +394,8 @@ pub enum PaletteCommand {
 
 #[derive(Debug, Subcommand)]
 pub enum FilesCommand {
-    /// Toggle visibility of `AetherFiles.qml` via `aetherd`.
     Toggle,
+    Open,
 }
 
 #[derive(Debug, Subcommand)]
@@ -831,14 +831,23 @@ pub enum BenchReportArg {
     Markdown,
 }
 
+#[derive(Debug, Clone, Copy, ValueEnum)]
+pub enum WelcomeModeArg {
+    Full,
+    Delta,
+}
+
 #[derive(Debug, Subcommand)]
 pub enum WelcomeCommand {
-    /// Open `AetherWelcome` on demand.
-    Open,
-    /// Close `AetherWelcome` without changing preferences.
+    Open {
+        #[arg(long, value_enum)]
+        mode: Option<WelcomeModeArg>,
+    },
     Close,
-    /// Mark onboarding completed atomically and close `AetherWelcome`.
     Complete,
-    /// Print current `welcome_overlay` and `onboarding_completed` status.
+    Reset {
+        #[arg(long, default_value_t = 0)]
+        version: u32,
+    },
     Status,
 }

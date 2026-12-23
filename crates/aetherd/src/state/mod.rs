@@ -114,6 +114,21 @@ impl DaemonState {
     pub fn config_home_dir(&self) -> &Path {
         &self.config_home
     }
+
+    #[must_use]
+    pub fn preferred_file_manager(&self) -> &aether_protocol::PreferredFileManager {
+        &self.active.preferred_file_manager
+    }
+
+    #[must_use]
+    pub fn preferred_terminal(&self) -> &aether_protocol::PreferredTerminal {
+        &self.active.preferred_terminal
+    }
+
+    #[must_use]
+    pub fn dev_hud_repo_path(&self) -> Option<&str> {
+        self.active.dev_hud_repo_path.as_deref()
+    }
 }
 
 impl DaemonState {
@@ -124,7 +139,14 @@ impl DaemonState {
     ) -> Result<Self, DaemonError> {
         let persisted = load_persisted_state(&xdg);
         let has_existing_state = persisted.is_some();
-        let onboarding_done = overlays::read_onboarding_completed(&xdg) || has_existing_state;
+        let persisted_welcome_version = persisted.as_ref().map_or(0, |s| s.welcome_version);
+        let welcome_version =
+            overlays::read_onboarding_version(&xdg, has_existing_state, persisted_welcome_version);
+        let welcome_mode = aether_core::resolve_welcome_launch_mode(
+            welcome_version,
+            aether_protocol::CURRENT_WELCOME_VERSION,
+        );
+        let onboarding_done = welcome_version >= aether_protocol::CURRENT_WELCOME_VERSION;
         let mut active = persisted.unwrap_or(default_active_state()?);
         active.settings_hub = SettingsHubState::Hidden;
         active.launcher = OverlayVisibility::Hidden;
@@ -137,8 +159,10 @@ impl DaemonState {
         active.widget_gallery = OverlayVisibility::Hidden;
         active.widget_edit_mode = EditModeState::Inactive;
         active.game_mode = GameModeState::Inactive;
+        active.welcome_version = welcome_version;
+        active.welcome_launch_mode = welcome_mode;
         active.onboarding_completed = onboarding_done;
-        active.welcome_overlay = if onboarding_done {
+        active.welcome_overlay = if welcome_mode == aether_protocol::WelcomeLaunchMode::Hidden {
             OverlayVisibility::Hidden
         } else {
             OverlayVisibility::Visible

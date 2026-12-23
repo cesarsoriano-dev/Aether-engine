@@ -11,6 +11,7 @@ pub mod net_bt;
 pub mod screenshot;
 pub mod settings;
 pub mod types;
+pub mod welcome;
 
 pub use audio::{AudioAppStream, AudioDevice, AudioDeviceKind, AudioMixerState, RnnoiseState};
 
@@ -84,6 +85,11 @@ pub use settings::{
     default_widget_placements,
 };
 pub use types::{HexColor, MonitorName, SafeRelativePath, ThemeId, WidgetId, WindowId};
+pub use welcome::{
+    CURRENT_WELCOME_VERSION, DetectedDesktopApp, HostCapabilityItem, HostCapabilityStatus,
+    PreferredFileManager, PreferredTerminal, WelcomeCapabilitiesPayload, WelcomeLaunchMode,
+    WelcomeProfilePreset, WelcomeSetupPatch,
+};
 
 #[cfg(test)]
 mod tests {
@@ -335,6 +341,12 @@ mod tests {
             auth_failures: AuthFailureTelemetry::default(),
             welcome_overlay: OverlayVisibility::Hidden,
             onboarding_completed: false,
+            welcome_version: 0,
+            welcome_launch_mode: WelcomeLaunchMode::Hidden,
+            welcome_profile_preset: WelcomeProfilePreset::Daily,
+            preferred_file_manager: PreferredFileManager::AetherFiles,
+            preferred_terminal: PreferredTerminal::Auto,
+            dev_hud_repo_path: None,
         })
     }
 

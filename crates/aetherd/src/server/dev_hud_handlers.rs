@@ -2,7 +2,7 @@ use aether_protocol::{IpcEvent, IpcEventPayload};
 use tokio::sync::watch;
 use tokio::time::MissedTickBehavior;
 
-use crate::dev_hud_runtime::{DEV_HUD_REFRESH_INTERVAL, collect_dev_hud_payload};
+use crate::dev_hud_runtime::{DEV_HUD_REFRESH_INTERVAL, collect_dev_hud_payload_for_repo};
 
 use super::ServerContext;
 
@@ -17,7 +17,13 @@ fn cancel_slot(slot_mutex: &std::sync::Mutex<Option<watch::Sender<bool>>>) {
 }
 
 pub(super) async fn broadcast_dev_hud_snapshot(ctx: &ServerContext) {
-    let snapshot = collect_dev_hud_payload().await;
+    let configured = ctx
+        .state
+        .lock()
+        .await
+        .dev_hud_repo_path()
+        .map(str::to_owned);
+    let snapshot = collect_dev_hud_payload_for_repo(configured.as_deref()).await;
     ctx.state
         .lock()
         .await

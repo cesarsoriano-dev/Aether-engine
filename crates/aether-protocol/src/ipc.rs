@@ -323,6 +323,18 @@ pub struct ActiveState {
     pub welcome_overlay: OverlayVisibility,
     #[serde(default)]
     pub onboarding_completed: bool,
+    #[serde(default)]
+    pub welcome_version: u32,
+    #[serde(default)]
+    pub welcome_launch_mode: crate::welcome::WelcomeLaunchMode,
+    #[serde(default)]
+    pub welcome_profile_preset: crate::welcome::WelcomeProfilePreset,
+    #[serde(default)]
+    pub preferred_file_manager: crate::welcome::PreferredFileManager,
+    #[serde(default)]
+    pub preferred_terminal: crate::welcome::PreferredTerminal,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub dev_hud_repo_path: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -877,6 +889,28 @@ pub enum IpcCommand {
         state: OverlayVisibility,
     },
     CompleteOnboarding,
+    GetWelcomeCapabilities,
+    ApplyWelcomeSetup {
+        setup: Box<crate::welcome::WelcomeSetupPatch>,
+    },
+    DismissWelcome {
+        target_version: u32,
+    },
+    OpenWelcome {
+        #[serde(default)]
+        mode_override: Option<crate::welcome::WelcomeLaunchMode>,
+    },
+    ResetWelcome {
+        #[serde(default)]
+        version: u32,
+    },
+    OpenPreferredFileManager,
+    SetDefaultApps {
+        preferred_file_manager: crate::welcome::PreferredFileManager,
+        preferred_terminal: crate::welcome::PreferredTerminal,
+        #[serde(default)]
+        register_xdg_mime: bool,
+    },
     GetBluetoothState,
     ToggleBluetoothPower {
         powered: bool,
@@ -1487,6 +1521,27 @@ pub enum IpcEventPayload {
     WelcomeOverlayChanged {
         state: OverlayVisibility,
         onboarding_completed: bool,
+    },
+    WelcomeCapabilitiesReady {
+        capabilities: Box<crate::welcome::WelcomeCapabilitiesPayload>,
+    },
+    WelcomeStateChanged {
+        state: OverlayVisibility,
+        mode: crate::welcome::WelcomeLaunchMode,
+        welcome_version: u32,
+        onboarding_completed: bool,
+        profile_preset: crate::welcome::WelcomeProfilePreset,
+        preferred_file_manager: crate::welcome::PreferredFileManager,
+        preferred_terminal: crate::welcome::PreferredTerminal,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        dev_hud_repo_path: Option<String>,
+    },
+    PreferredFileManagerLaunched {
+        used_aether_files: bool,
+        launched_app: String,
+        fallback_triggered: bool,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        notice: Option<String>,
     },
     BluetoothStateUpdated {
         state: BluetoothState,

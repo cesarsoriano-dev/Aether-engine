@@ -2,11 +2,15 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use aether_core::{XdgPaths, write_atomic};
+use aether_core::{
+    XdgPaths, resolve_welcome_launch_mode, resolve_welcome_profile_preset,
+    sync_placements_from_toggles, write_atomic_with_mode,
+};
 use aether_protocol::{
-    CropRect, IpcEvent, IpcEventPayload, NotificationDisposition, NotificationRule,
-    NotificationUrgency, OverlayVisibility, ScreenshotCaptureMode, ScreenshotSessionInfo,
-    SettingsHubState, StoredNotification,
+    CURRENT_WELCOME_VERSION, CropRect, IpcEvent, IpcEventPayload, NotificationDisposition,
+    NotificationRule, NotificationUrgency, OverlayVisibility, PreferredFileManager,
+    PreferredTerminal, ScreenshotCaptureMode, ScreenshotSessionInfo, SettingsHubState,
+    StoredNotification, WelcomeLaunchMode, WelcomeSetupPatch, WidgetToggle,
 };
 
 use crate::error::DaemonError;
@@ -23,15 +27,53 @@ pub(super) fn onboarding_marker_path(xdg: &XdgPaths) -> PathBuf {
         .join("onboarding.json")
 }
 
-pub(super) fn read_onboarding_completed(xdg: &XdgPaths) -> bool {
+pub(super) fn read_onboarding_version(
+    xdg: &XdgPaths,
+    has_existing_state: bool,
+    persisted_version: u32,
+) -> u32 {
     let path = onboarding_marker_path(xdg);
-    let Ok(raw) = fs::read_to_string(&path) else {
-        return false;
-    };
-    serde_json::from_str::<serde_json::Value>(&raw)
-        .ok()
-        .and_then(|val| val.get("completed").and_then(serde_json::Value::as_bool))
-        .unwrap_or(false)
+    if let Ok(raw) = fs::read_to_string(&path)
+        && let Ok(val) = serde_json::from_str::<serde_json::Value>(&raw)
+    {
+        if let Some(ver) = val
+            .get("welcome_version")
+            .and_then(serde_json::Value::as_u64)
+            .and_then(|v| u32::try_from(v).ok())
+        {
+            return ver;
+        }
+        if val
+            .get("completed")
+            .and_then(serde_json::Value::as_bool)
+            .unwrap_or(false)
+        {
+            return 1;
+        }
+    }
+    if persisted_version > 0 {
+        return persisted_version;
+    }
+    if has_existing_state {
+        return CURRENT_WELCOME_VERSION;
+    }
+    0
+}
+
+fn write_onboarding_marker(xdg: &XdgPaths, welcome_version: u32) -> Result<(), DaemonError> {
+    let completed = welcome_version >= CURRENT_WELCOME_VERSION;
+    let updated_at_unix = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs());
+    let marker = serde_json::json!({
+        "completed": completed,
+        "welcome_version": welcome_version,
+        "completed_at_unix": updated_at_unix,
+    });
+    let encoded =
+        serde_json::to_vec_pretty(&marker).map_err(aether_protocol::ProtocolError::from)?;
+    write_atomic_with_mode(&onboarding_marker_path(xdg), &encoded, 0o600)?;
+    Ok(())
 }
 
 pub struct OpenScreenshotSessionParams {
@@ -336,16 +378,35 @@ impl DaemonState {
         event
     }
 
+    fn build_welcome_state_event(&self) -> IpcEvent {
+        IpcEvent::new(
+            self.active.state_revision,
+            IpcEventPayload::WelcomeStateChanged {
+                state: self.active.welcome_overlay,
+                mode: self.active.welcome_launch_mode,
+                welcome_version: self.active.welcome_version,
+                onboarding_completed: self.active.onboarding_completed,
+                profile_preset: self.active.welcome_profile_preset,
+                preferred_file_manager: self.active.preferred_file_manager.clone(),
+                preferred_terminal: self.active.preferred_terminal.clone(),
+                dev_hud_repo_path: self.active.dev_hud_repo_path.clone(),
+            },
+        )
+    }
+
     pub(super) fn hide_welcome_overlay_if_visible(&mut self) {
         if self.active.welcome_overlay == OverlayVisibility::Visible {
             self.active.welcome_overlay = OverlayVisibility::Hidden;
-            let event = IpcEvent::new(
+            self.active.welcome_launch_mode = WelcomeLaunchMode::Hidden;
+            let legacy = IpcEvent::new(
                 self.active.state_revision,
                 IpcEventPayload::WelcomeOverlayChanged {
                     state: OverlayVisibility::Hidden,
                     onboarding_completed: self.active.onboarding_completed,
                 },
             );
+            self.broadcast(&legacy);
+            let event = self.build_welcome_state_event();
             self.broadcast(&event);
         }
     }
@@ -362,6 +423,11 @@ impl DaemonState {
             self.hide_widget_gallery_if_visible();
             self.hide_session_overlay_if_visible();
             self.exit_widget_edit_mode_if_active();
+            if self.active.welcome_launch_mode == WelcomeLaunchMode::Hidden {
+                self.active.welcome_launch_mode = WelcomeLaunchMode::Full;
+            }
+        } else {
+            self.active.welcome_launch_mode = WelcomeLaunchMode::Hidden;
         }
         self.active.state_revision = self.active.state_revision.saturating_add(1);
         let event = IpcEvent::new(
@@ -372,22 +438,206 @@ impl DaemonState {
             },
         );
         self.broadcast(&event);
+        let state_ev = self.build_welcome_state_event();
+        self.broadcast(&state_ev);
+        event
+    }
+
+    pub fn open_welcome(&mut self, mode_override: Option<WelcomeLaunchMode>) -> IpcEvent {
+        let mode = match mode_override {
+            Some(WelcomeLaunchMode::Delta) => WelcomeLaunchMode::Delta,
+            Some(WelcomeLaunchMode::Full) => WelcomeLaunchMode::Full,
+            Some(WelcomeLaunchMode::Hidden) | None => {
+                match resolve_welcome_launch_mode(
+                    self.active.welcome_version,
+                    CURRENT_WELCOME_VERSION,
+                ) {
+                    WelcomeLaunchMode::Delta => WelcomeLaunchMode::Delta,
+                    WelcomeLaunchMode::Full | WelcomeLaunchMode::Hidden => WelcomeLaunchMode::Full,
+                }
+            }
+        };
+        self.active.welcome_launch_mode = mode;
+        self.active.welcome_overlay = OverlayVisibility::Visible;
+        self.hide_settings_hub_if_visible();
+        self.hide_launcher_if_visible();
+        self.hide_command_palette_if_visible();
+        self.hide_clipboard_if_visible();
+        self.hide_files_if_visible();
+        self.hide_wallpaper_picker_if_visible();
+        self.hide_widget_gallery_if_visible();
+        self.hide_session_overlay_if_visible();
+        self.exit_widget_edit_mode_if_active();
+        self.active.state_revision = self.active.state_revision.saturating_add(1);
+        let legacy = IpcEvent::new(
+            self.active.state_revision,
+            IpcEventPayload::WelcomeOverlayChanged {
+                state: OverlayVisibility::Visible,
+                onboarding_completed: self.active.onboarding_completed,
+            },
+        );
+        self.broadcast(&legacy);
+        let event = self.build_welcome_state_event();
+        self.broadcast(&event);
+        event
+    }
+
+    pub fn dismiss_welcome(&mut self, target_version: u32) -> Result<IpcEvent, DaemonError> {
+        let next_ver = target_version.max(CURRENT_WELCOME_VERSION);
+        self.active.welcome_version = next_ver;
+        self.active.onboarding_completed = next_ver >= CURRENT_WELCOME_VERSION;
+        self.active.welcome_overlay = OverlayVisibility::Hidden;
+        self.active.welcome_launch_mode = WelcomeLaunchMode::Hidden;
+        write_onboarding_marker(&self.xdg, next_ver)?;
+        self.bump_and_persist()?;
+        let legacy = IpcEvent::new(
+            self.active.state_revision,
+            IpcEventPayload::WelcomeOverlayChanged {
+                state: OverlayVisibility::Hidden,
+                onboarding_completed: self.active.onboarding_completed,
+            },
+        );
+        self.broadcast(&legacy);
+        let event = self.build_welcome_state_event();
+        self.broadcast(&event);
+        Ok(event)
+    }
+
+    pub fn reset_welcome(&mut self, version: u32) -> Result<IpcEvent, DaemonError> {
+        let mode = resolve_welcome_launch_mode(version, CURRENT_WELCOME_VERSION);
+        self.active.welcome_version = version;
+        self.active.onboarding_completed = version >= CURRENT_WELCOME_VERSION;
+        self.active.welcome_launch_mode = mode;
+        self.active.welcome_overlay = if mode == WelcomeLaunchMode::Hidden {
+            OverlayVisibility::Hidden
+        } else {
+            self.hide_settings_hub_if_visible();
+            self.hide_launcher_if_visible();
+            self.hide_command_palette_if_visible();
+            self.hide_clipboard_if_visible();
+            self.hide_files_if_visible();
+            self.hide_wallpaper_picker_if_visible();
+            self.hide_widget_gallery_if_visible();
+            self.hide_session_overlay_if_visible();
+            self.exit_widget_edit_mode_if_active();
+            OverlayVisibility::Visible
+        };
+        write_onboarding_marker(&self.xdg, version)?;
+        self.bump_and_persist()?;
+        let legacy = IpcEvent::new(
+            self.active.state_revision,
+            IpcEventPayload::WelcomeOverlayChanged {
+                state: self.active.welcome_overlay,
+                onboarding_completed: self.active.onboarding_completed,
+            },
+        );
+        self.broadcast(&legacy);
+        let event = self.build_welcome_state_event();
+        self.broadcast(&event);
+        Ok(event)
+    }
+
+    pub fn apply_welcome_setup(
+        &mut self,
+        setup: &WelcomeSetupPatch,
+    ) -> Result<IpcEvent, DaemonError> {
+        if let Some(preset) = setup.profile_preset {
+            self.active.welcome_profile_preset = preset;
+            let targets = resolve_welcome_profile_preset(preset);
+            self.active.eco_mode = targets.eco_mode;
+            if targets.disable_heavy_widgets {
+                self.active.desktop_widgets.visualizer_widget = WidgetToggle::Disabled;
+                self.active.desktop_widgets.pet_widget.enabled = WidgetToggle::Disabled;
+            }
+            if setup.enable_dev_hud.is_none() {
+                self.active.desktop_widgets.dev_hud_widget = if targets.enable_dev_hud {
+                    WidgetToggle::Enabled
+                } else {
+                    WidgetToggle::Disabled
+                };
+            }
+        }
+        if let Some(enable_dev) = setup.enable_dev_hud {
+            self.active.desktop_widgets.dev_hud_widget = if enable_dev {
+                WidgetToggle::Enabled
+            } else {
+                WidgetToggle::Disabled
+            };
+        }
+        if setup.profile_preset.is_some() || setup.enable_dev_hud.is_some() {
+            sync_placements_from_toggles(&mut self.active.desktop_widgets);
+            self.recompute_desktop_widgets_state();
+        }
+        if let Some(fm) = setup.preferred_file_manager.clone() {
+            self.active.preferred_file_manager = fm;
+        }
+        if let Some(term) = setup.preferred_terminal.clone() {
+            self.active.preferred_terminal = term;
+        }
+        if let Some(repo) = setup.dev_hud_repo_path.as_ref() {
+            let trimmed = repo.trim();
+            self.active.dev_hud_repo_path = if trimmed.is_empty() {
+                None
+            } else {
+                Some(trimmed.to_owned())
+            };
+        }
+        if setup.mark_complete {
+            self.active.welcome_version = CURRENT_WELCOME_VERSION;
+            self.active.onboarding_completed = true;
+            self.active.welcome_overlay = OverlayVisibility::Hidden;
+            self.active.welcome_launch_mode = WelcomeLaunchMode::Hidden;
+            write_onboarding_marker(&self.xdg, CURRENT_WELCOME_VERSION)?;
+        }
+        self.bump_and_persist()?;
+        let snapshot = self.snapshot_event();
+        self.broadcast(&snapshot);
+        let event = self.build_welcome_state_event();
+        self.broadcast(&event);
+        Ok(event)
+    }
+
+    pub fn set_default_apps(
+        &mut self,
+        preferred_file_manager: PreferredFileManager,
+        preferred_terminal: PreferredTerminal,
+    ) -> Result<IpcEvent, DaemonError> {
+        self.active.preferred_file_manager = preferred_file_manager;
+        self.active.preferred_terminal = preferred_terminal;
+        self.bump_and_persist()?;
+        let event = self.build_welcome_state_event();
+        self.broadcast(&event);
+        Ok(event)
+    }
+
+    pub fn ensure_files_visible(&mut self) -> IpcEvent {
+        self.active.files_overlay = OverlayVisibility::Visible;
+        self.hide_settings_hub_if_visible();
+        self.hide_launcher_if_visible();
+        self.hide_command_palette_if_visible();
+        self.hide_clipboard_if_visible();
+        self.hide_wallpaper_picker_if_visible();
+        self.hide_widget_gallery_if_visible();
+        self.hide_session_overlay_if_visible();
+        self.hide_welcome_overlay_if_visible();
+        self.exit_widget_edit_mode_if_active();
+        self.active.state_revision = self.active.state_revision.saturating_add(1);
+        let event = IpcEvent::new(
+            self.active.state_revision,
+            IpcEventPayload::FilesOverlayToggled {
+                state: OverlayVisibility::Visible,
+            },
+        );
+        self.broadcast(&event);
         event
     }
 
     pub fn complete_onboarding(&mut self) -> Result<IpcEvent, DaemonError> {
+        self.active.welcome_version = CURRENT_WELCOME_VERSION;
         self.active.onboarding_completed = true;
         self.active.welcome_overlay = OverlayVisibility::Hidden;
-        let completed_at_unix = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .map_or(0, |d| d.as_secs());
-        let marker = serde_json::json!({
-            "completed": true,
-            "completed_at_unix": completed_at_unix,
-        });
-        let encoded =
-            serde_json::to_vec_pretty(&marker).map_err(aether_protocol::ProtocolError::from)?;
-        write_atomic(&onboarding_marker_path(&self.xdg), &encoded)?;
+        self.active.welcome_launch_mode = WelcomeLaunchMode::Hidden;
+        write_onboarding_marker(&self.xdg, CURRENT_WELCOME_VERSION)?;
         self.bump_and_persist()?;
         let event = IpcEvent::new(
             self.active.state_revision,
@@ -397,6 +647,8 @@ impl DaemonState {
             },
         );
         self.broadcast(&event);
+        let state_ev = self.build_welcome_state_event();
+        self.broadcast(&state_ev);
         Ok(event)
     }
 
@@ -660,6 +912,8 @@ impl DaemonState {
 
 #[cfg(test)]
 mod onboarding_tests {
+    use aether_core::write_atomic;
+    use aether_protocol::WelcomeProfilePreset;
     use tempfile::tempdir;
 
     use super::*;
@@ -739,6 +993,68 @@ mod onboarding_tests {
         let _ = state.toggle_clipboard();
         assert_eq!(state.clipboard_state(), OverlayVisibility::Visible);
         assert_eq!(state.command_palette_state(), OverlayVisibility::Hidden);
+        Ok(())
+    }
+
+    #[test]
+    fn welcome_v2_versioned_modes_delta_and_setup_persist() -> Result<(), Box<dyn std::error::Error>>
+    {
+        let dir = tempdir()?;
+        let xdg = XdgPaths::from_roots(dir.path().join("state"), dir.path().join("cache"));
+        let themes = dir.path().join("themes");
+        let cfg = dir.path().join("config");
+
+        let mut state = DaemonState::load_or_default(xdg.clone(), themes.clone(), cfg.clone())?;
+        assert_eq!(state.active.welcome_version, 0);
+        assert_eq!(state.active.welcome_launch_mode, WelcomeLaunchMode::Full);
+
+        let _ = state.reset_welcome(1)?;
+        assert_eq!(state.active.welcome_version, 1);
+        assert_eq!(state.active.welcome_launch_mode, WelcomeLaunchMode::Delta);
+        assert_eq!(state.active.welcome_overlay, OverlayVisibility::Visible);
+
+        let patch = WelcomeSetupPatch {
+            profile_preset: Some(WelcomeProfilePreset::Developer),
+            preferred_file_manager: Some(PreferredFileManager::External {
+                desktop_id: "thunar.desktop".to_owned(),
+                name: "Thunar".to_owned(),
+            }),
+            preferred_terminal: Some(PreferredTerminal::Command {
+                command: "kitty".to_owned(),
+            }),
+            register_xdg_mime: false,
+            enable_dev_hud: Some(true),
+            dev_hud_repo_path: Some("/tmp/repo".to_owned()),
+            mark_complete: true,
+        };
+        let _ = state.apply_welcome_setup(&patch)?;
+        assert_eq!(state.active.welcome_version, CURRENT_WELCOME_VERSION);
+        assert_eq!(state.active.welcome_launch_mode, WelcomeLaunchMode::Hidden);
+        assert_eq!(state.active.welcome_overlay, OverlayVisibility::Hidden);
+        assert_eq!(
+            state.active.desktop_widgets.dev_hud_widget,
+            WidgetToggle::Enabled
+        );
+
+        let reloaded = DaemonState::load_or_default(xdg, themes, cfg)?;
+        assert_eq!(reloaded.active.welcome_version, CURRENT_WELCOME_VERSION);
+        assert_eq!(
+            reloaded.active.preferred_file_manager,
+            PreferredFileManager::External {
+                desktop_id: "thunar.desktop".to_owned(),
+                name: "Thunar".to_owned(),
+            }
+        );
+        assert_eq!(
+            reloaded.active.preferred_terminal,
+            PreferredTerminal::Command {
+                command: "kitty".to_owned(),
+            }
+        );
+        assert_eq!(
+            reloaded.active.dev_hud_repo_path.as_deref(),
+            Some("/tmp/repo")
+        );
         Ok(())
     }
 }

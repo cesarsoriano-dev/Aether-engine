@@ -26,6 +26,7 @@ pub mod sound_runtime;
 pub mod state;
 pub mod systemd;
 pub mod weather;
+pub mod welcome_runtime;
 
 #[cfg(test)]
 mod tests {

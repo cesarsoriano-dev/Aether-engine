@@ -37,10 +37,21 @@ fn resolve_repo_candidate_from(
 }
 
 #[must_use]
-pub fn resolve_dev_hud_repo_dir() -> Option<PathBuf> {
+pub fn resolve_dev_hud_repo_dir_with_override(configured: Option<&str>) -> Option<PathBuf> {
+    if let Some(raw) = configured.map(str::trim).filter(|s| !s.is_empty()) {
+        let candidate = PathBuf::from(raw);
+        if validate_repo_dir(&candidate) {
+            return Some(candidate);
+        }
+    }
     let override_env = env::var("AETHER_DEV_HUD_REPO").ok();
     let home_env = env::var("HOME").ok();
     resolve_repo_candidate_from(override_env.as_deref(), home_env.as_deref())
+}
+
+#[must_use]
+pub fn resolve_dev_hud_repo_dir() -> Option<PathBuf> {
+    resolve_dev_hud_repo_dir_with_override(None)
 }
 
 async fn run_command_stdout(program: &str, args: &[&str]) -> Option<String> {
@@ -98,6 +109,10 @@ async fn query_git_status(repo_dir: &Path) -> Option<DevHudGitStatus> {
 }
 
 pub async fn collect_dev_hud_payload() -> DevHudPayload {
+    collect_dev_hud_payload_for_repo(None).await
+}
+
+pub async fn collect_dev_hud_payload_for_repo(configured_repo: Option<&str>) -> DevHudPayload {
     let snapshot = tokio::task::spawn_blocking(collect_dev_hud_snapshot)
         .await
         .ok();
@@ -124,7 +139,7 @@ pub async fn collect_dev_hud_payload() -> DevHudPayload {
         None => (Vec::new(), false, false),
     };
 
-    let repo_dir = resolve_dev_hud_repo_dir();
+    let repo_dir = resolve_dev_hud_repo_dir_with_override(configured_repo);
     let git_future = async {
         match repo_dir.as_deref() {
             Some(dir) => query_git_status(dir).await,

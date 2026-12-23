@@ -141,7 +141,7 @@ pub async fn read_clipboard_for_paste(
     ClipboardPasteContent::Empty
 }
 
-fn xdg_application_dirs() -> Vec<PathBuf> {
+pub(crate) fn xdg_application_dirs() -> Vec<PathBuf> {
     let mut dirs = Vec::new();
     if let Ok(data_home) = env::var("XDG_DATA_HOME")
         && !data_home.is_empty()

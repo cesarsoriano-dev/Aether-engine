@@ -454,4 +454,160 @@ ColumnLayout {
             }
         }
     }
+
+    AetherGlassCard {
+        id: defaultAppsCard
+        Layout.fillWidth: true
+        implicitHeight: appsMirrorCol.implicitHeight + 28
+        padding: 14
+
+        readonly property bool isNativeFm: !AetherBridge.preferredFileManager
+            || AetherBridge.preferredFileManager.kind === "aether_files"
+        readonly property string extFmId: (AetherBridge.preferredFileManager && AetherBridge.preferredFileManager.kind === "external")
+            ? String(AetherBridge.preferredFileManager.desktop_id || "")
+            : ""
+        readonly property string termCmd: (AetherBridge.preferredTerminal && AetherBridge.preferredTerminal.kind === "command")
+            ? String(AetherBridge.preferredTerminal.command || "")
+            : ""
+        readonly property var detectedManagers: (AetherBridge.welcomeCapabilities && AetherBridge.welcomeCapabilities.file_managers)
+            ? AetherBridge.welcomeCapabilities.file_managers
+            : []
+        readonly property var detectedTerms: (AetherBridge.welcomeCapabilities && AetherBridge.welcomeCapabilities.terminals)
+            ? AetherBridge.welcomeCapabilities.terminals
+            : []
+
+        Component.onCompleted: {
+            if (!AetherBridge.welcomeCapabilities) {
+                AetherBridge.requestGetWelcomeCapabilities()
+            }
+        }
+
+        ColumnLayout {
+            id: appsMirrorCol
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.top: parent.top
+            spacing: 10
+
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 8
+
+                AetherIconLabel {
+                    icon: "\uf07c"
+                    text: AetherI18n.t("hub_default_apps_title")
+                    iconColor: AetherBridge.primary
+                    textColor: AetherBridge.accentLabel
+                    iconSize: 13
+                    fontSize: 12
+                    bold: true
+                    gap: 7
+                    fillText: true
+                    Layout.fillWidth: true
+                }
+
+                AetherButton {
+                    implicitHeight: 26
+                    fontSize: 10
+                    variant: "ghost"
+                    icon: "\uf0e7"
+                    text: AetherI18n.t("hub_reopen_welcome")
+                    onClicked: {
+                        inputDevTab.closeRequested()
+                        AetherBridge.requestOpenWelcomeMode("full")
+                    }
+                }
+            }
+
+            Text {
+                Layout.fillWidth: true
+                text: AetherI18n.t("hub_default_fm_label")
+                color: AetherBridge.onSurfaceMuted
+                font.pixelSize: 11
+            }
+
+            Flow {
+                Layout.fillWidth: true
+                spacing: 6
+
+                AetherButton {
+                    implicitHeight: 26
+                    fontSize: 10
+                    icon: "\uf07c"
+                    text: "AetherFiles"
+                    active: defaultAppsCard.isNativeFm
+                    onClicked: AetherBridge.requestSetDefaultApps(
+                        { kind: "aether_files" },
+                        AetherBridge.preferredTerminal,
+                        false
+                    )
+                }
+
+                Repeater {
+                    model: defaultAppsCard.detectedManagers
+
+                    delegate: AetherButton {
+                        id: hubExtFmBtn
+                        required property var modelData
+                        readonly property string did: String(modelData && modelData.desktop_id ? modelData.desktop_id : "")
+                        readonly property string dname: String(modelData && modelData.name ? modelData.name : did)
+                        implicitHeight: 26
+                        fontSize: 10
+                        icon: "\uf07b"
+                        text: hubExtFmBtn.dname
+                        active: !defaultAppsCard.isNativeFm && defaultAppsCard.extFmId === hubExtFmBtn.did
+                        onClicked: AetherBridge.requestSetDefaultApps(
+                            { kind: "external", desktop_id: hubExtFmBtn.did, name: hubExtFmBtn.dname },
+                            AetherBridge.preferredTerminal,
+                            false
+                        )
+                    }
+                }
+            }
+
+            Text {
+                Layout.fillWidth: true
+                text: AetherI18n.t("hub_default_term_label")
+                color: AetherBridge.onSurfaceMuted
+                font.pixelSize: 11
+            }
+
+            Flow {
+                Layout.fillWidth: true
+                spacing: 6
+
+                AetherButton {
+                    implicitHeight: 26
+                    fontSize: 10
+                    text: AetherI18n.t("regional_auto")
+                    active: defaultAppsCard.termCmd.length === 0
+                    onClicked: AetherBridge.requestSetDefaultApps(
+                        AetherBridge.preferredFileManager,
+                        { kind: "auto" },
+                        false
+                    )
+                }
+
+                Repeater {
+                    model: defaultAppsCard.detectedTerms
+
+                    delegate: AetherButton {
+                        id: hubTermBtn
+                        required property var modelData
+                        readonly property string cmd: String(modelData || "")
+                        implicitHeight: 26
+                        fontSize: 10
+                        icon: "\uf120"
+                        text: hubTermBtn.cmd
+                        active: defaultAppsCard.termCmd === hubTermBtn.cmd
+                        onClicked: AetherBridge.requestSetDefaultApps(
+                            AetherBridge.preferredFileManager,
+                            { kind: "command", command: hubTermBtn.cmd },
+                            false
+                        )
+                    }
+                }
+            }
+        }
+    }
 }

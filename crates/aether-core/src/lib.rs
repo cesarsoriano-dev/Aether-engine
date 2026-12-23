@@ -30,6 +30,7 @@ pub mod supply_chain;
 pub mod telemetry;
 pub mod templates;
 pub mod theme_catalog;
+pub mod welcome;
 
 pub use app_integrations::{
     AppAdapter, inspect_app_integrations, inspect_app_integrations_in, resolve_config_home,
@@ -183,7 +184,7 @@ pub use signing::{
 pub use sound::{
     SoundPlaybackDecision, ensure_cached_sound_file, evaluate_sound_playback, synthesize_wav_bytes,
 };
-pub use storage::{XdgPaths, write_atomic};
+pub use storage::{XdgPaths, write_atomic, write_atomic_with_mode};
 pub use studio::{
     COMPOSITOR_GEOMETRY_MIN_INTERVAL, ExportedThemeBundle, GeometryThrottleGate, StudioApcaReport,
     ThemeBundleEntry, ThrottleDecision, build_verified_theme_bundle, evaluate_studio_apca,
@@ -209,6 +210,13 @@ pub use theme_catalog::{
     DEFAULT_ESTIMATED_THEME_BYTES, DiskEstimate, RegistryThemeEntry, ThemePackSpec, ThemeRegistry,
     build_theme_packs, detect_installed_theme_ids, estimate_selection_disk_usage,
     format_bytes_human, load_theme_registry, parse_theme_registry_str, resolve_pack_theme_ids,
+};
+pub use welcome::{
+    FileManagerLaunchPlan, SAFE_WELCOME_IPC_BYTES, WelcomeProfileTargets,
+    detect_installed_terminals, parse_desktop_file_for_directory_handler,
+    resolve_preferred_file_manager_target, resolve_welcome_launch_mode,
+    resolve_welcome_profile_preset, scan_installed_file_managers,
+    truncate_welcome_capabilities_for_ipc, validate_preferred_terminal,
 };
 
 #[cfg(test)]

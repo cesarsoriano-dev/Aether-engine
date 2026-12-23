@@ -344,6 +344,18 @@ async fn dispatch_studio_and_widget_layout_command(
         IpcCommand::CopyPinnedScreenshot { pin_id } => {
             handle_copy_pinned_screenshot(ctx, pin_id).await
         }
+        cmd @ (IpcCommand::RefreshMonitors
+        | IpcCommand::ApplyMonitorConfig { .. }
+        | IpcCommand::ConfirmMonitorConfig
+        | IpcCommand::RevertMonitorConfig) => {
+            dispatch_monitor_command(cmd, Arc::clone(&ctx.state)).await
+        }
+        other => dispatch_welcome_command(other, ctx).await,
+    }
+}
+
+async fn dispatch_welcome_command(command: IpcCommand, ctx: &ServerContext) -> Option<IpcEvent> {
+    match command {
         IpcCommand::SetWelcomeOverlay { state } => {
             Some(ctx.state.lock().await.set_welcome_overlay(state))
         }
@@ -355,11 +367,36 @@ async fn dispatch_studio_and_widget_layout_command(
                 "complete_onboarding_failed",
             )
         }
-        cmd @ (IpcCommand::RefreshMonitors
-        | IpcCommand::ApplyMonitorConfig { .. }
-        | IpcCommand::ConfirmMonitorConfig
-        | IpcCommand::RevertMonitorConfig) => {
-            dispatch_monitor_command(cmd, Arc::clone(&ctx.state)).await
+        IpcCommand::GetWelcomeCapabilities => {
+            super::welcome_handlers::handle_get_welcome_capabilities(ctx).await
+        }
+        IpcCommand::OpenWelcome { mode_override } => {
+            super::welcome_handlers::handle_open_welcome(ctx, mode_override).await
+        }
+        IpcCommand::DismissWelcome { target_version } => {
+            super::welcome_handlers::handle_dismiss_welcome(ctx, target_version).await
+        }
+        IpcCommand::ResetWelcome { version } => {
+            super::welcome_handlers::handle_reset_welcome(ctx, version).await
+        }
+        IpcCommand::ApplyWelcomeSetup { setup } => {
+            super::welcome_handlers::handle_apply_welcome_setup(ctx, *setup).await
+        }
+        IpcCommand::OpenPreferredFileManager => {
+            super::welcome_handlers::handle_open_preferred_file_manager(ctx).await
+        }
+        IpcCommand::SetDefaultApps {
+            preferred_file_manager,
+            preferred_terminal,
+            register_xdg_mime,
+        } => {
+            super::welcome_handlers::handle_set_default_apps(
+                ctx,
+                preferred_file_manager,
+                preferred_terminal,
+                register_xdg_mime,
+            )
+            .await
         }
         other => dispatch_net_bt_command(other, ctx).await,
     }
