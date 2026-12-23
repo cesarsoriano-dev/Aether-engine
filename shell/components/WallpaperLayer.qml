@@ -129,22 +129,22 @@ PanelWindow {
         wallpaperWindow.transitionProgress = 0.0
 
         if (!hadPrevious || !wallpaperWindow.transitionsEnabled) {
-            frontLayer.sourceUrl = nextUrl
             frontLayer.wallpaperKind = nextKind
             frontLayer.fallbackThumbUrl = nextThumb
+            frontLayer.sourceUrl = nextUrl
             wallpaperWindow.finishTransition()
             return
         }
 
-        backLayer.sourceUrl = prevUrl
         backLayer.wallpaperKind = prevKind
         backLayer.fallbackThumbUrl = prevThumb
+        backLayer.sourceUrl = prevUrl
         backLayer.visible = true
 
         frontLayer.opacity = 0.0
-        frontLayer.sourceUrl = nextUrl
         frontLayer.wallpaperKind = nextKind
         frontLayer.fallbackThumbUrl = nextThumb
+        frontLayer.sourceUrl = nextUrl
         wallpaperWindow.transitionPending = true
 
         if (frontLayer.mediaReady) {
@@ -248,8 +248,9 @@ PanelWindow {
         property real dpr: Math.max(1.0, Screen.devicePixelRatio || 1.0)
         property int decodeWidth: Math.max(1, Math.ceil(width * dpr))
         property int decodeHeight: Math.max(1, Math.ceil(height * dpr))
-        readonly property bool isVideoKind: wallpaperKind === "video"
-        readonly property bool isAnimKind: wallpaperKind === "animated_webp" || wallpaperKind === "animated_gif"
+        readonly property bool isVideoUrl: /\.(webm|mp4|mkv|mov)$/i.test(sourceUrl)
+        readonly property bool isVideoKind: wallpaperKind === "video" || isVideoUrl
+        readonly property bool isAnimKind: !isVideoKind && (wallpaperKind === "animated_webp" || wallpaperKind === "animated_gif")
         readonly property bool isStaticKind: !isVideoKind && !isAnimKind
         readonly property bool mediaReady: {
             if (previewSurface) {
