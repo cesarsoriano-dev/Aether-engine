@@ -31,7 +31,7 @@ pub use manifest::{
 };
 pub use net_bt::{
     BluetoothDevice, BluetoothDeviceKind, BluetoothState, ExternalManagerKind, NetworkState,
-    WifiNetwork,
+    PeripheralBattery, TailscaleState, VpnProfile, VpnTunnelKind, WifiNetwork,
 };
 pub use screenshot::{
     AnnotationColor, AnnotationOp, AnnotationStrokeWidth, CropRect, ImagePoint,

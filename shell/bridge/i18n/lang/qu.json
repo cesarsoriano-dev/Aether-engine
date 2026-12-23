@@ -568,6 +568,17 @@
     "wp_transition_pixel": "Pixel Chulluy",
     "wp_transition_preview": "Ñawpaq Rikuy",
     "wp_transition_prismatic": "K'uychi P'ichay",
-    "wp_transition_title": "Wallpaper Tikray"
+    "wp_transition_title": "Wallpaper Tikray",
+    "net_qr_button": "QR",
+    "net_qr_title": "Wi-Fi QR rakinakuy",
+    "net_qr_loading": "QR rurashkan...",
+    "net_qr_hide": "QR pakay",
+    "net_qr_error": "Mana QR rurayta atiranchu",
+    "net_vpn_section": "VPN wan túnel",
+    "net_vpn_tailscale": "Tailscale",
+    "net_vpn_active": "Kachkan",
+    "net_vpn_inactive": "Wañusqa",
+    "bt_peripherals_section": "Periférico batería (UPower)",
+    "bt_charging": "Huntachkan"
   }
 }

@@ -739,6 +739,7 @@ IP4.ADDRESS[1]:10.0.0.5/24
                     rssi: Some(-55),
                 })
                 .collect(),
+            peripherals: Vec::new(),
             error: None,
         };
         sort_and_truncate_bluetooth_state(&mut bt);
@@ -769,6 +770,8 @@ IP4.ADDRESS[1]:10.0.0.5/24
                     saved: i % 3 == 0,
                 })
                 .collect(),
+            vpn_profiles: Vec::new(),
+            tailscale: aether_protocol::TailscaleState::default(),
             error: None,
         };
         truncate_network_state_for_ipc(&mut net);

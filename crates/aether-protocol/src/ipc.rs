@@ -9,7 +9,9 @@ use crate::manifest::{
     AccentMode, BarMaterial, BarMaterialIntensity, GeometryConfig, PaletteHarmony, RenderingStyle,
     ThemeMode,
 };
-use crate::net_bt::{BluetoothState, ExternalManagerKind, NetworkState};
+use crate::net_bt::{
+    BluetoothState, ExternalManagerKind, NetworkState, PeripheralBattery, VpnTunnelKind,
+};
 use crate::screenshot::{
     AnnotationOp, CropRect, ScreenshotCaptureMode, ScreenshotExportAction, ScreenshotSessionInfo,
 };
@@ -853,6 +855,17 @@ pub enum IpcCommand {
     WifiDisconnect {
         iface_or_ssid: String,
     },
+    GetWifiQr {
+        ssid: String,
+    },
+    ToggleVpnProfile {
+        id: String,
+        enable: bool,
+    },
+    SetTailscaleActive {
+        enable: bool,
+    },
+    GetPeripheralBatteries,
     OpenExternalManager {
         manager: ExternalManagerKind,
     },
@@ -1155,6 +1168,24 @@ pub enum IpcEventPayload {
         auth_failed: bool,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         error: Option<String>,
+    },
+    WifiQrGenerated {
+        ssid: String,
+        ok: bool,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        svg_data_uri: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        error: Option<String>,
+    },
+    VpnActionResult {
+        id: String,
+        kind: VpnTunnelKind,
+        ok: bool,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        error: Option<String>,
+    },
+    PeripheralBatteriesUpdated {
+        peripherals: Vec<PeripheralBattery>,
     },
     Pong,
     Error {

@@ -9,10 +9,10 @@ use std::time::Duration;
 
 use aether_core::{
     BluetoothDevice, BluetoothState, ExternalManagerKind, MAX_BLUETOOTH_DEVICES, NetBtError,
-    NetworkState, parse_bluetoothctl_devices, parse_bluetoothctl_info, parse_bluetoothctl_show,
-    parse_nmcli_general_and_device, parse_nmcli_saved_wifi_connections, parse_nmcli_wifi_list,
-    sort_and_truncate_bluetooth_state, truncate_network_state_for_ipc, validate_iface_or_ssid,
-    validate_mac_address, validate_ssid,
+    NetworkState, merge_upower_batteries_into_bt, parse_bluetoothctl_devices,
+    parse_bluetoothctl_info, parse_bluetoothctl_show, parse_nmcli_general_and_device,
+    parse_nmcli_saved_wifi_connections, parse_nmcli_wifi_list, sort_and_truncate_bluetooth_state,
+    truncate_network_state_for_ipc, validate_iface_or_ssid, validate_mac_address, validate_ssid,
 };
 use tokio::process::Command;
 use zeroize::Zeroizing;
@@ -179,10 +179,14 @@ pub async fn query_bluetooth_state(scanning_active: bool) -> BluetoothState {
         scanning: scanning_active || show.scanning,
         adapter_name: show.adapter_name,
         devices: Vec::new(),
+        peripherals: Vec::new(),
         error: None,
     };
 
+    let upower = crate::net_bt_v2_runtime::query_upower_peripheral_batteries().await;
+
     if !state.powered {
+        merge_upower_batteries_into_bt(&mut state, &upower);
         return state;
     }
 
@@ -222,6 +226,7 @@ pub async fn query_bluetooth_state(scanning_active: bool) -> BluetoothState {
     }
 
     state.devices = devices;
+    merge_upower_batteries_into_bt(&mut state, &upower);
     sort_and_truncate_bluetooth_state(&mut state);
     state
 }
@@ -352,6 +357,8 @@ pub async fn query_network_state(rescan: bool) -> NetworkState {
     } else {
         (Vec::new(), None)
     };
+    let vpn_profiles = crate::net_bt_v2_runtime::query_vpn_profiles().await;
+    let tailscale = crate::net_bt_v2_runtime::query_tailscale_state().await;
 
     let mut state = NetworkState {
         available: true,
@@ -361,6 +368,8 @@ pub async fn query_network_state(rescan: bool) -> NetworkState {
         ethernet_connected: summary.ethernet_connected,
         ipv4: summary.ipv4,
         networks,
+        vpn_profiles,
+        tailscale,
         error: scan_error,
     };
     truncate_network_state_for_ipc(&mut state);

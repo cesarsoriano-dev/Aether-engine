@@ -568,6 +568,17 @@
     "wp_transition_pixel": "Pixel-Auflösung",
     "wp_transition_preview": "Vorschau",
     "wp_transition_prismatic": "Prisma-Wisch",
-    "wp_transition_title": "Hintergrund-Übergang"
+    "wp_transition_title": "Hintergrund-Übergang",
+    "net_qr_button": "QR",
+    "net_qr_title": "WLAN-QR teilen",
+    "net_qr_loading": "QR wird erstellt...",
+    "net_qr_hide": "QR ausblenden",
+    "net_qr_error": "QR konnte nicht erstellt werden",
+    "net_vpn_section": "VPN & Tunnel",
+    "net_vpn_tailscale": "Tailscale",
+    "net_vpn_active": "Aktiv",
+    "net_vpn_inactive": "Inaktiv",
+    "bt_peripherals_section": "Peripherie-Akkus (UPower)",
+    "bt_charging": "Lädt"
   }
 }

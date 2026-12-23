@@ -7,6 +7,7 @@ pub mod inhibitor;
 pub mod lockscreen;
 pub mod monitor_guard;
 pub mod net_bt_runtime;
+pub mod net_bt_v2_runtime;
 pub mod notifications;
 pub mod pause_engine;
 pub mod portals;

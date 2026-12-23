@@ -26,8 +26,10 @@ use super::media_widget_handlers::{
 };
 use super::net_bt_handlers::{
     handle_bluetooth_device_action, handle_bluetooth_scan, handle_get_bluetooth_state,
-    handle_get_network_state, handle_open_external_manager, handle_toggle_bluetooth_power,
-    handle_toggle_wifi_power, handle_wifi_connect, handle_wifi_disconnect,
+    handle_get_network_state, handle_get_peripheral_batteries, handle_get_wifi_qr,
+    handle_open_external_manager, handle_set_tailscale_active, handle_toggle_bluetooth_power,
+    handle_toggle_vpn_profile, handle_toggle_wifi_power, handle_wifi_connect,
+    handle_wifi_disconnect,
 };
 use super::shell_handlers::{
     handle_add_quick_note, handle_get_system_details, handle_move_window_to_workspace,
@@ -357,9 +359,24 @@ async fn dispatch_net_bt_command(command: IpcCommand, ctx: &ServerContext) -> Op
         IpcCommand::WifiDisconnect { iface_or_ssid } => {
             handle_wifi_disconnect(ctx, iface_or_ssid).await
         }
+        IpcCommand::GetWifiQr { ssid } => handle_get_wifi_qr(ctx, ssid).await,
+        IpcCommand::ToggleVpnProfile { id, enable } => {
+            handle_toggle_vpn_profile(ctx, id, enable).await
+        }
+        IpcCommand::SetTailscaleActive { enable } => handle_set_tailscale_active(ctx, enable).await,
+        IpcCommand::GetPeripheralBatteries => handle_get_peripheral_batteries(ctx).await,
         IpcCommand::OpenExternalManager { manager } => {
             handle_open_external_manager(ctx, manager).await
         }
+        other => dispatch_clipboard_and_palette_command(other, ctx).await,
+    }
+}
+
+async fn dispatch_clipboard_and_palette_command(
+    command: IpcCommand,
+    ctx: &ServerContext,
+) -> Option<IpcEvent> {
+    match command {
         IpcCommand::ToggleCommandPalette => {
             let _ = ctx.state.lock().await.toggle_command_palette();
             None

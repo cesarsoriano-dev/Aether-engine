@@ -34,6 +34,61 @@ pub struct BluetoothDevice {
     pub rssi: Option<i16>,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum VpnTunnelKind {
+    WireGuard,
+    Tailscale,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct VpnProfile {
+    pub id: String,
+    pub name: String,
+    pub kind: VpnTunnelKind,
+    #[serde(default)]
+    pub active: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub iface: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub endpoint: Option<String>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct TailscaleState {
+    #[serde(default)]
+    pub available: bool,
+    #[serde(default)]
+    pub active: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub backend_state: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub self_ip: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tailnet_name: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub exit_node: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct PeripheralBattery {
+    pub id: String,
+    pub model: String,
+    #[serde(default)]
+    pub kind: String,
+    #[serde(default)]
+    pub percent: u8,
+    #[serde(default)]
+    pub charging: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub serial: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub native_path: Option<String>,
+}
+
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct BluetoothState {
@@ -47,6 +102,8 @@ pub struct BluetoothState {
     pub adapter_name: String,
     #[serde(default)]
     pub devices: Vec<BluetoothDevice>,
+    #[serde(default)]
+    pub peripherals: Vec<PeripheralBattery>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub error: Option<String>,
 }
@@ -88,6 +145,10 @@ pub struct NetworkState {
     pub ipv4: Option<String>,
     #[serde(default)]
     pub networks: Vec<WifiNetwork>,
+    #[serde(default)]
+    pub vpn_profiles: Vec<VpnProfile>,
+    #[serde(default)]
+    pub tailscale: TailscaleState,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub error: Option<String>,
 }

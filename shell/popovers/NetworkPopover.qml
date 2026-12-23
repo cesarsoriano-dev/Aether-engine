@@ -11,11 +11,12 @@ AetherPopoverHost {
     property string expandedSsid: ""
     property string passwordDraft: ""
     property bool showPassword: false
+    property bool qrExpanded: false
 
     horizontalAlign: "end"
     verticalAlign: "end"
     cardWidth: 396
-    cardHeight: Math.min(580, Math.max(270, netCol.implicitHeight + 36))
+    cardHeight: Math.min(640, Math.max(270, netCol.implicitHeight + 36))
     cardPadding: 16
     cardRadius: AetherBridge.isPixelArtTheme ? 4 : Math.max(16, Math.min(22, AetherBridge.geometryRounding))
 
@@ -23,7 +24,9 @@ AetherPopoverHost {
         netPopup.passwordDraft = ""
         netPopup.showPassword = false
         netPopup.expandedSsid = ""
+        netPopup.qrExpanded = false
         AetherBridge.clearWifiAuthError()
+        AetherBridge.clearWifiQr()
     }
 
     function signalLevel(sig) {
@@ -258,12 +261,223 @@ AetherPopoverHost {
 
                 AetherButton {
                     visible: AetherBridge.wifiActiveSsid.length > 0
+                    icon: "\uf029"
+                    text: netPopup.qrExpanded ? AetherI18n.t("net_qr_hide") : AetherI18n.t("net_qr_button")
+                    implicitHeight: 26
+                    fontSize: 10
+                    horizontalPadding: 8
+                    active: netPopup.qrExpanded
+                    onClicked: {
+                        if (netPopup.qrExpanded) {
+                            netPopup.qrExpanded = false
+                            AetherBridge.clearWifiQr()
+                        } else {
+                            netPopup.qrExpanded = true
+                            AetherBridge.requestWifiQr(AetherBridge.wifiActiveSsid)
+                        }
+                    }
+                }
+
+                AetherButton {
+                    visible: AetherBridge.wifiActiveSsid.length > 0
                     text: AetherI18n.t("net_disconnect")
                     implicitHeight: 26
                     fontSize: 10
                     horizontalPadding: 9
                     enabledState: AetherBridge.wifiConnectingSsid.length === 0
-                    onClicked: AetherBridge.requestWifiDisconnect(AetherBridge.wifiActiveSsid)
+                    onClicked: {
+                        netPopup.qrExpanded = false
+                        AetherBridge.clearWifiQr()
+                        AetherBridge.requestWifiDisconnect(AetherBridge.wifiActiveSsid)
+                    }
+                }
+            }
+        }
+
+        AetherGlassCard {
+            visible: netPopup.qrExpanded && AetherBridge.wifiActiveSsid.length > 0
+            Layout.fillWidth: true
+            implicitHeight: qrCol.implicitHeight + 22
+            cardRadius: 11
+            padding: 11
+            active: true
+
+            ColumnLayout {
+                id: qrCol
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.top: parent.top
+                spacing: 8
+
+                Text {
+                    Layout.fillWidth: true
+                    horizontalAlignment: Text.AlignHCenter
+                    text: AetherI18n.t("net_qr_title") + " · " + AetherBridge.wifiActiveSsid
+                    color: AetherBridge.onSurface
+                    font.pixelSize: 11
+                    font.weight: Font.Bold
+                    elide: Text.ElideRight
+                }
+
+                Rectangle {
+                    Layout.alignment: Qt.AlignHCenter
+                    Layout.preferredWidth: 176
+                    Layout.preferredHeight: 176
+                    radius: AetherBridge.isPixelArtTheme ? 2 : 10
+                    color: "#ffffff"
+                    border.width: 1
+                    border.color: AetherBridge.outline
+
+                    Text {
+                        visible: AetherBridge.wifiQrLoading
+                        anchors.centerIn: parent
+                        text: AetherI18n.t("net_qr_loading")
+                        color: "#333333"
+                        font.pixelSize: 11
+                    }
+
+                    Text {
+                        visible: !AetherBridge.wifiQrLoading && AetherBridge.wifiQrError.length > 0
+                        anchors.centerIn: parent
+                        width: parent.width - 20
+                        horizontalAlignment: Text.AlignHCenter
+                        wrapMode: Text.WordWrap
+                        text: AetherBridge.wifiQrError.length > 0 ? AetherBridge.wifiQrError : AetherI18n.t("net_qr_error")
+                        color: "#991b1b"
+                        font.pixelSize: 10
+                    }
+
+                    Image {
+                        visible: !AetherBridge.wifiQrLoading && AetherBridge.wifiQrSvgUri.length > 0
+                        anchors.fill: parent
+                        anchors.margins: 8
+                        source: AetherBridge.wifiQrSvgUri
+                        fillMode: Image.PreserveAspectFit
+                        smooth: false
+                        cache: false
+                        asynchronous: true
+                    }
+                }
+            }
+        }
+
+        AetherGlassCard {
+            readonly property bool hasTailscale: Boolean(AetherBridge.tailscaleState && AetherBridge.tailscaleState.available)
+            readonly property bool hasWireGuard: Array.isArray(AetherBridge.vpnProfiles) && AetherBridge.vpnProfiles.length > 0
+            visible: hasTailscale || hasWireGuard
+            Layout.fillWidth: true
+            implicitHeight: vpnCol.implicitHeight + 18
+            cardRadius: 11
+            padding: 9
+
+            ColumnLayout {
+                id: vpnCol
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.top: parent.top
+                spacing: 6
+
+                Text {
+                    Layout.fillWidth: true
+                    text: AetherI18n.t("net_vpn_section")
+                    color: AetherBridge.onSurfaceMuted
+                    font.pixelSize: 10
+                    font.weight: Font.Bold
+                }
+
+                RowLayout {
+                    visible: Boolean(AetherBridge.tailscaleState && AetherBridge.tailscaleState.available)
+                    Layout.fillWidth: true
+                    spacing: 8
+
+                    Text {
+                        text: "\uf3ed"
+                        color: (AetherBridge.tailscaleState && AetherBridge.tailscaleState.active) ? AetherBridge.primary : AetherBridge.onSurfaceMuted
+                        font.pixelSize: 11
+                    }
+
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        spacing: 0
+
+                        Text {
+                            Layout.fillWidth: true
+                            text: AetherI18n.t("net_vpn_tailscale")
+                            color: AetherBridge.onSurface
+                            font.pixelSize: 11
+                            font.weight: Font.DemiBold
+                            elide: Text.ElideRight
+                        }
+
+                        Text {
+                            Layout.fillWidth: true
+                            text: (AetherBridge.tailscaleState && AetherBridge.tailscaleState.active)
+                                ? ((AetherBridge.tailscaleState.self_ip || AetherI18n.t("net_vpn_active")))
+                                : AetherI18n.t("net_vpn_inactive")
+                            color: AetherBridge.onSurfaceMuted
+                            font.pixelSize: 9
+                            elide: Text.ElideRight
+                        }
+                    }
+
+                    AetherSwitch {
+                        enabledState: AetherBridge.vpnBusyId.length === 0
+                        checked: Boolean(AetherBridge.tailscaleState && AetherBridge.tailscaleState.active)
+                        onToggled: function (checked) {
+                            AetherBridge.requestSetTailscaleActive(checked)
+                        }
+                    }
+                }
+
+                Repeater {
+                    model: AetherBridge.vpnProfiles
+
+                    RowLayout {
+                        id: vpnRow
+                        required property var modelData
+                        readonly property string profileId: String(vpnRow.modelData.id || "")
+                        readonly property bool profileActive: Boolean(vpnRow.modelData.active)
+                        Layout.fillWidth: true
+                        spacing: 8
+
+                        Text {
+                            text: "\uf023"
+                            color: vpnRow.profileActive ? AetherBridge.primary : AetherBridge.onSurfaceMuted
+                            font.pixelSize: 11
+                        }
+
+                        ColumnLayout {
+                            Layout.fillWidth: true
+                            spacing: 0
+
+                            Text {
+                                Layout.fillWidth: true
+                                text: String(vpnRow.modelData.name || vpnRow.profileId)
+                                color: AetherBridge.onSurface
+                                font.pixelSize: 11
+                                font.weight: Font.DemiBold
+                                elide: Text.ElideRight
+                            }
+
+                            Text {
+                                Layout.fillWidth: true
+                                text: vpnRow.profileActive
+                                    ? (vpnRow.modelData.iface ? String(vpnRow.modelData.iface) : AetherI18n.t("net_vpn_active"))
+                                    : AetherI18n.t("net_vpn_inactive")
+                                color: AetherBridge.onSurfaceMuted
+                                font.pixelSize: 9
+                                elide: Text.ElideRight
+                            }
+                        }
+
+                        AetherSwitch {
+                            enabledState: AetherBridge.vpnBusyId.length === 0
+                            checked: vpnRow.profileActive
+                            onToggled: function (checked) {
+                                AetherBridge.requestToggleVpnProfile(vpnRow.profileId, checked)
+                            }
+                        }
+                    }
                 }
             }
         }

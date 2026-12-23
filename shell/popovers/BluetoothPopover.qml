@@ -347,6 +347,72 @@ AetherPopoverHost {
         }
 
         Rectangle {
+            visible: Array.isArray(AetherBridge.btPeripherals) && AetherBridge.btPeripherals.length > 0
+            Layout.fillWidth: true
+            implicitHeight: 1
+            color: AetherBridge.outline
+        }
+
+        ColumnLayout {
+            visible: Array.isArray(AetherBridge.btPeripherals) && AetherBridge.btPeripherals.length > 0
+            Layout.fillWidth: true
+            spacing: 6
+
+            Text {
+                Layout.fillWidth: true
+                text: AetherI18n.t("bt_peripherals_section")
+                color: AetherBridge.onSurfaceMuted
+                font.pixelSize: 10
+                font.weight: Font.Bold
+            }
+
+            Repeater {
+                model: AetherBridge.btPeripherals
+
+                AetherGlassCard {
+                    id: periphCard
+                    required property var modelData
+                    readonly property bool isCharging: Boolean(periphCard.modelData.charging)
+                    Layout.fillWidth: true
+                    implicitHeight: periphRow.implicitHeight + 14
+                    cardRadius: 10
+                    padding: 7
+
+                    RowLayout {
+                        id: periphRow
+                        anchors.left: parent.left
+                        anchors.right: parent.right
+                        anchors.top: parent.top
+                        spacing: 8
+
+                        Text {
+                            text: btPopup.iconForKind(periphCard.modelData.kind)
+                            color: AetherBridge.primary
+                            font.pixelSize: 11
+                        }
+
+                        Text {
+                            Layout.fillWidth: true
+                            text: String(periphCard.modelData.model || periphCard.modelData.kind || "")
+                            color: AetherBridge.onSurface
+                            font.pixelSize: 11
+                            elide: Text.ElideRight
+                        }
+
+                        Text {
+                            text: (periphCard.isCharging ? "\uf0e7 " : "\uf240 ") + String(periphCard.modelData.percent || 0) + "%"
+                                + (periphCard.isCharging ? " · " + AetherI18n.t("bt_charging") : "")
+                            color: AetherBridge.primary
+                            font.pixelSize: 10
+                            font.bold: true
+                            font.features: ({ "tnum": 1 })
+                        }
+                    }
+                }
+            }
+        }
+
+        Rectangle {
             Layout.fillWidth: true
             implicitHeight: 1
             color: AetherBridge.outline

@@ -85,6 +85,7 @@ QtObject {
         return n
     }
 
+    property var btPeripherals: []
     property bool netAvailable: true
     property bool wifiEnabled: true
     property string wifiActiveSsid: ""
@@ -92,6 +93,13 @@ QtObject {
     property bool ethernetConnected: false
     property string netIpv4: ""
     property var wifiNetworks: []
+    property var vpnProfiles: []
+    property var tailscaleState: ({ available: false, active: false })
+    property string vpnBusyId: ""
+    property string wifiQrSsid: ""
+    property string wifiQrSvgUri: ""
+    property string wifiQrError: ""
+    property bool wifiQrLoading: false
     property string netError: ""
     property bool wifiLoading: false
     property string wifiConnectingSsid: ""
@@ -519,6 +527,39 @@ QtObject {
         StateDiff.setScalar(store, "wifiAuthErrorMessage", "")
     }
 
+    function requestWifiQr(ssid) {
+        const clean = String(ssid || "")
+        if (clean.length === 0) return
+        StateDiff.setScalar(store, "wifiQrSsid", clean)
+        StateDiff.setScalar(store, "wifiQrSvgUri", "")
+        StateDiff.setScalar(store, "wifiQrError", "")
+        StateDiff.setScalar(store, "wifiQrLoading", true)
+        store.emitCommand({ type: "get_wifi_qr", ssid: clean })
+    }
+
+    function clearWifiQr() {
+        StateDiff.setScalar(store, "wifiQrSsid", "")
+        StateDiff.setScalar(store, "wifiQrSvgUri", "")
+        StateDiff.setScalar(store, "wifiQrError", "")
+        StateDiff.setScalar(store, "wifiQrLoading", false)
+    }
+
+    function requestToggleVpnProfile(id, enable) {
+        const clean = String(id || "").trim()
+        if (clean.length === 0) return
+        StateDiff.setScalar(store, "vpnBusyId", clean)
+        store.emitCommand({ type: "toggle_vpn_profile", id: clean, enable: Boolean(enable) })
+    }
+
+    function requestSetTailscaleActive(enable) {
+        StateDiff.setScalar(store, "vpnBusyId", "tailscale")
+        store.emitCommand({ type: "set_tailscale_active", enable: Boolean(enable) })
+    }
+
+    function requestPeripheralBatteries() {
+        store.emitCommand({ type: "get_peripheral_batteries" })
+    }
+
     function requestOpenExternalManager(kind) {
         const safe = String(kind || "") === "bluetooth" ? "bluetooth" : "network"
         store.emitCommand({ type: "open_external_manager", manager: safe })
@@ -787,6 +828,7 @@ QtObject {
             changed += StateDiff.setBool(store, "btScanning", st.scanning)
             changed += StateDiff.setString(store, "btAdapterName", st.adapter_name, "")
             changed += StateDiff.setDeep(store, "btDevices", Array.isArray(st.devices) ? st.devices : [])
+            changed += StateDiff.setDeep(store, "btPeripherals", Array.isArray(st.peripherals) ? st.peripherals : [])
             changed += StateDiff.setString(store, "btError", st.error, "")
             changed += StateDiff.setScalar(store, "btLoading", false)
             return { handled: true, mutations: changed }
@@ -811,6 +853,8 @@ QtObject {
             changed += StateDiff.setBool(store, "ethernetConnected", st.ethernet_connected)
             changed += StateDiff.setString(store, "netIpv4", st.ipv4, "")
             changed += StateDiff.setDeep(store, "wifiNetworks", Array.isArray(st.networks) ? st.networks : [])
+            changed += StateDiff.setDeep(store, "vpnProfiles", Array.isArray(st.vpn_profiles) ? st.vpn_profiles : [])
+            changed += StateDiff.setDeep(store, "tailscaleState", st.tailscale || ({ available: false, active: false }))
             changed += StateDiff.setString(store, "netError", st.error, "")
             changed += StateDiff.setScalar(store, "wifiLoading", false)
             return { handled: true, mutations: changed }
@@ -827,6 +871,29 @@ QtObject {
             }
             store.wifiActionRevision = store.wifiActionRevision + 1
             return { handled: true, mutations: changed + 1 }
+        }
+        if (payload.type === "wifi_qr_generated") {
+            let changed = StateDiff.setScalar(store, "wifiQrLoading", false)
+            if (payload.ok && payload.svg_data_uri) {
+                changed += StateDiff.setString(store, "wifiQrSsid", payload.ssid, "")
+                changed += StateDiff.setString(store, "wifiQrSvgUri", payload.svg_data_uri, "")
+                changed += StateDiff.setScalar(store, "wifiQrError", "")
+            } else {
+                changed += StateDiff.setScalar(store, "wifiQrSvgUri", "")
+                changed += StateDiff.setString(store, "wifiQrError", payload.error, "QR unavailable")
+            }
+            return { handled: true, mutations: changed }
+        }
+        if (payload.type === "vpn_action_result") {
+            let changed = StateDiff.setScalar(store, "vpnBusyId", "")
+            if (!payload.ok && payload.error) {
+                changed += StateDiff.setString(store, "netError", payload.error, "")
+            }
+            return { handled: true, mutations: changed }
+        }
+        if (payload.type === "peripheral_batteries_updated") {
+            const list = Array.isArray(payload.peripherals) ? payload.peripherals : []
+            return { handled: true, mutations: StateDiff.setDeep(store, "btPeripherals", list) }
         }
         if (payload.type === "error") {
             return {

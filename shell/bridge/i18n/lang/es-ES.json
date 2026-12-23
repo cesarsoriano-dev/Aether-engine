@@ -568,6 +568,17 @@
     "wp_transition_pixel": "Disolución Pixel",
     "wp_transition_preview": "Vista previa",
     "wp_transition_prismatic": "Barrido Prismático",
-    "wp_transition_title": "Transición de Wallpaper"
+    "wp_transition_title": "Transición de Wallpaper",
+    "net_qr_button": "QR",
+    "net_qr_title": "Compartir Wi-Fi QR",
+    "net_qr_loading": "Generando QR...",
+    "net_qr_hide": "Ocultar QR",
+    "net_qr_error": "No se pudo generar el QR",
+    "net_vpn_section": "VPN y túneles",
+    "net_vpn_tailscale": "Tailscale",
+    "net_vpn_active": "Activo",
+    "net_vpn_inactive": "Inactivo",
+    "bt_peripherals_section": "Batería de periféricos (UPower)",
+    "bt_charging": "Cargando"
   }
 }

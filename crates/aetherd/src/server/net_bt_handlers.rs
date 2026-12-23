@@ -1,7 +1,7 @@
 use std::sync::atomic::Ordering;
 
 use aether_core::NetBtError;
-use aether_protocol::{ExternalManagerKind, IpcEvent, IpcEventPayload};
+use aether_protocol::{ExternalManagerKind, IpcEvent, IpcEventPayload, VpnTunnelKind};
 use tokio::sync::watch;
 use zeroize::Zeroizing;
 
@@ -10,6 +10,10 @@ use crate::net_bt_runtime::{
     query_bluetooth_state, query_network_state, run_bluetooth_device_action, set_bluetooth_power,
     set_wifi_power, spawn_bluetooth_scan_process, spawn_external_manager,
     stop_bluetooth_scan_command,
+};
+use crate::net_bt_v2_runtime::{
+    generate_wifi_qr_data_uri, query_upower_peripheral_batteries, set_tailscale_active,
+    toggle_vpn_profile,
 };
 
 use super::ServerContext;
@@ -269,6 +273,91 @@ pub(super) async fn handle_wifi_disconnect(
                 error,
             });
         broadcast_net_state(&task_ctx, false).await;
+    });
+    None
+}
+
+pub(super) async fn handle_get_wifi_qr(ctx: &ServerContext, ssid: String) -> Option<IpcEvent> {
+    let task_ctx = ctx.clone();
+    tokio::spawn(async move {
+        let (ok, svg_data_uri, error) = match generate_wifi_qr_data_uri(&ssid).await {
+            Ok(uri) => (true, Some(uri), None),
+            Err(err) => (false, None, Some(err.to_string())),
+        };
+        task_ctx
+            .state
+            .lock()
+            .await
+            .broadcast_ephemeral(IpcEventPayload::WifiQrGenerated {
+                ssid,
+                ok,
+                svg_data_uri,
+                error,
+            });
+    });
+    None
+}
+
+pub(super) async fn handle_toggle_vpn_profile(
+    ctx: &ServerContext,
+    id: String,
+    enable: bool,
+) -> Option<IpcEvent> {
+    let task_ctx = ctx.clone();
+    tokio::spawn(async move {
+        let (ok, error) = match toggle_vpn_profile(&id, enable).await {
+            Ok(()) => (true, None),
+            Err(err) => (false, Some(err.to_string())),
+        };
+        task_ctx
+            .state
+            .lock()
+            .await
+            .broadcast_ephemeral(IpcEventPayload::VpnActionResult {
+                id,
+                kind: VpnTunnelKind::WireGuard,
+                ok,
+                error,
+            });
+        broadcast_net_state(&task_ctx, false).await;
+    });
+    None
+}
+
+pub(super) async fn handle_set_tailscale_active(
+    ctx: &ServerContext,
+    enable: bool,
+) -> Option<IpcEvent> {
+    let task_ctx = ctx.clone();
+    tokio::spawn(async move {
+        let (ok, error) = match set_tailscale_active(enable).await {
+            Ok(()) => (true, None),
+            Err(err) => (false, Some(err.to_string())),
+        };
+        task_ctx
+            .state
+            .lock()
+            .await
+            .broadcast_ephemeral(IpcEventPayload::VpnActionResult {
+                id: "tailscale".to_owned(),
+                kind: VpnTunnelKind::Tailscale,
+                ok,
+                error,
+            });
+        broadcast_net_state(&task_ctx, false).await;
+    });
+    None
+}
+
+pub(super) async fn handle_get_peripheral_batteries(ctx: &ServerContext) -> Option<IpcEvent> {
+    let task_ctx = ctx.clone();
+    tokio::spawn(async move {
+        let peripherals = query_upower_peripheral_batteries().await;
+        task_ctx
+            .state
+            .lock()
+            .await
+            .broadcast_ephemeral(IpcEventPayload::PeripheralBatteriesUpdated { peripherals });
     });
     None
 }

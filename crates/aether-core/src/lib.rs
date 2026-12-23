@@ -10,6 +10,7 @@ pub mod media;
 pub mod media_cache;
 pub mod monitors;
 pub mod net_bt;
+pub mod net_bt_v2;
 pub mod rollback;
 pub mod rules;
 pub mod screenshot_editor;
@@ -87,6 +88,12 @@ pub use net_bt::{
     parse_nmcli_general_and_device, parse_nmcli_saved_wifi_connections, parse_nmcli_wifi_list,
     sort_and_truncate_bluetooth_state, split_nmcli_terse_fields, truncate_network_state_for_ipc,
     validate_iface_or_ssid, validate_mac_address, validate_ssid,
+};
+pub use net_bt_v2::{
+    MAX_PERIPHERAL_BATTERIES, MAX_VPN_PROFILES, encode_svg_data_uri, escape_wifi_qr_field,
+    format_wifi_qr_payload, merge_upower_batteries_into_bt, normalize_wifi_qr_security,
+    parse_nmcli_vpn_profiles, parse_tailscale_status_json, upower_device_type_name,
+    validate_vpn_profile_id,
 };
 pub use rollback::{create_state_snapshot, find_latest_snapshot, restore_state_snapshot};
 pub use rules::{

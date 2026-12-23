@@ -204,6 +204,7 @@ Singleton {
     property alias btScanning: systemStore.btScanning
     property alias btAdapterName: systemStore.btAdapterName
     property alias btDevices: systemStore.btDevices
+    property alias btPeripherals: systemStore.btPeripherals
     property alias btError: systemStore.btError
     property alias btLoading: systemStore.btLoading
     property alias btBusyMac: systemStore.btBusyMac
@@ -217,6 +218,13 @@ Singleton {
     property alias ethernetConnected: systemStore.ethernetConnected
     property alias netIpv4: systemStore.netIpv4
     property alias wifiNetworks: systemStore.wifiNetworks
+    property alias vpnProfiles: systemStore.vpnProfiles
+    property alias tailscaleState: systemStore.tailscaleState
+    property alias vpnBusyId: systemStore.vpnBusyId
+    property alias wifiQrSsid: systemStore.wifiQrSsid
+    property alias wifiQrSvgUri: systemStore.wifiQrSvgUri
+    property alias wifiQrError: systemStore.wifiQrError
+    property alias wifiQrLoading: systemStore.wifiQrLoading
     property alias netError: systemStore.netError
     property alias wifiLoading: systemStore.wifiLoading
     property alias wifiConnectingSsid: systemStore.wifiConnectingSsid
@@ -357,6 +365,11 @@ Singleton {
     function requestWifiConnect(ssid, password) { systemStore.requestWifiConnect(ssid, password) }
     function requestWifiDisconnect(target) { systemStore.requestWifiDisconnect(target) }
     function clearWifiAuthError() { systemStore.clearWifiAuthError() }
+    function requestWifiQr(ssid) { systemStore.requestWifiQr(ssid) }
+    function clearWifiQr() { systemStore.clearWifiQr() }
+    function requestToggleVpnProfile(id, enable) { systemStore.requestToggleVpnProfile(id, enable) }
+    function requestSetTailscaleActive(enable) { systemStore.requestSetTailscaleActive(enable) }
+    function requestPeripheralBatteries() { systemStore.requestPeripheralBatteries() }
     function requestOpenExternalManager(kind) { systemStore.requestOpenExternalManager(kind) }
 
     function triggerOsd(kind, percent) { overlayStore.triggerOsd(kind, percent) }
