@@ -107,6 +107,8 @@ QtObject {
     property var audioStreams: []
     property var rnnoiseState: ({ available: false, active: false })
     property string audioError: ""
+    property var notificationRules: []
+    property real notificationSnoozeUntilUnix: 0
     property bool wifiLoading: false
     property string wifiConnectingSsid: ""
     property string wifiAuthErrorSsid: ""
@@ -323,6 +325,44 @@ QtObject {
             return
         }
         store.emitCommand({ type: "mark_notifications_read" })
+    }
+
+    function requestGetNotificationRules() {
+        store.emitCommand({ type: "get_notification_rules" })
+    }
+
+    function requestUpsertNotificationRule(appFilter, keyword, action) {
+        const cleanKw = String(keyword || "").trim()
+        if (cleanKw.length === 0) return
+        const cleanApp = String(appFilter || "").trim()
+        const cmd = {
+            type: "upsert_notification_rule",
+            keyword: cleanKw,
+            action: String(action || "store_silently") === "drop" ? "drop" : "store_silently"
+        }
+        if (cleanApp.length > 0) {
+            cmd.app_filter = cleanApp
+        }
+        store.emitCommand(cmd)
+    }
+
+    function requestRemoveNotificationRule(id) {
+        store.emitCommand({ type: "remove_notification_rule", id: Number(id) })
+    }
+
+    function requestSetNotificationRuleEnabled(id, enabled) {
+        store.emitCommand({ type: "set_notification_rule_enabled", id: Number(id), enabled: Boolean(enabled) })
+    }
+
+    function requestDismissNotificationGroup(appName) {
+        const clean = String(appName || "").trim()
+        if (clean.length === 0) return
+        store.emitCommand({ type: "dismiss_notification_group", app_name: clean })
+    }
+
+    function requestSetNotificationSnooze(minutes) {
+        const clamped = Math.max(0, Math.min(240, Math.round(Number(minutes || 0))))
+        store.emitCommand({ type: "set_notification_snooze", minutes: clamped })
     }
 
     function requestToggleFavoriteApp(appId) {
@@ -970,6 +1010,14 @@ QtObject {
                 return { handled: true, mutations: StateDiff.setString(store, "audioError", payload.error, "") }
             }
             return { handled: true, mutations: StateDiff.setScalar(store, "audioError", "") }
+        }
+        if (payload.type === "notification_rules_updated") {
+            const list = Array.isArray(payload.rules) ? payload.rules : []
+            return { handled: true, mutations: StateDiff.setDeep(store, "notificationRules", list) }
+        }
+        if (payload.type === "notification_snooze_updated") {
+            const untilVal = Number(payload.until_unix || 0)
+            return { handled: true, mutations: StateDiff.setScalar(store, "notificationSnoozeUntilUnix", untilVal > 0 ? untilVal : 0) }
         }
         if (payload.type === "error") {
             return {

@@ -11,7 +11,7 @@
 
 **Prioridades:** `[P0]` Pre-Release v1.0 · `[P1]` Alto Impacto v2.0 · `[P2]` Supernova v3.0
 
-**Resumen de las 100 mejoras (`#1`–`#100`):** `29` `[x]` completadas · `0` `[~]` parcial · `71` `[ ]` pendientes *(actualizado: 2026-12-23)*.
+**Resumen de las 100 mejoras (`#1`–`#100`):** `30` `[x]` completadas · `0` `[~]` parcial · `70` `[ ]` pendientes *(actualizado: 2026-12-23)*.
 
 ---
 
@@ -118,7 +118,7 @@ Orden ejecutable inmediato para desbloquear v1.0 sin perder disciplina Zero-Idle
 ### Pilar 5 — Widgets
 - [ ] **#27 `[P1]`** SDK Público `aether-ipc` + Widgets Externos Declarativos (NDJSON seguro: `Metric`, `Sparkline`, `ActionButton`).
 - [ ] **#28 `[P1]`** Dev HUD Unificado como 11.° Widget Nativo (puertos TCP, Docker/Podman, rama Git y `aetherctl watch` OSC 133).
-- [ ] **#32 `[P1]`** Centro de Notificaciones v2 (agrupación por app, reglas/silenciamiento por palabra clave, acciones nativas y Snooze).
+- [x] **#32 `[P1]`** Centro de Notificaciones v2 (agrupación por app, reglas/silenciamiento por palabra clave, acciones nativas y Snooze) *(verificado: `crates/aether-core/src/notifications_v2.rs` + `crates/aetherd/src/server/notification_handlers.rs` + `NotificationOverlay.qml` + `ControlCenterPopover.qml`; reglas literales case-insensitive con persistencia atómica `0600` en `notification_rules.json` (`store_silently`/`drop`), Snooze cancelable con `tokio::time::sleep` Zero-Idle (`15m`/`30m`/`1h`), acciones nativas `notif.actions` en toasts con liberación al cerrar/expirar, agrupación y descarte por app, 9 claves i18n nuevas → 552 claves en paridad 8 idiomas, `cargo nextest run` 383/383 PASS, `bench --offline --check-budgets` PASS y smoke test IPC en vivo PASS con `CLEAN_LOGS=0`)*.
 
 ### Pilar 6 — Modo Juego Quirúrgico v2
 - [ ] **#34 `[P1]`** Perfiles Gaming por `SteamAppId` (VRR, tearing, Performance) + Game Keyboard Lock (restauración `< 20 ms`).

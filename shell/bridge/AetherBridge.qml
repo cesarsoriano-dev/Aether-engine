@@ -232,6 +232,8 @@ Singleton {
     property alias audioStreams: systemStore.audioStreams
     property alias rnnoiseState: systemStore.rnnoiseState
     property alias audioError: systemStore.audioError
+    property alias notificationRules: systemStore.notificationRules
+    property alias notificationSnoozeUntilUnix: systemStore.notificationSnoozeUntilUnix
     property alias wifiLoading: systemStore.wifiLoading
     property alias wifiConnectingSsid: systemStore.wifiConnectingSsid
     property alias wifiAuthErrorSsid: systemStore.wifiAuthErrorSsid
@@ -385,6 +387,12 @@ Singleton {
     function requestSetStreamMute(id, muted) { systemStore.requestSetStreamMute(id, muted) }
     function requestMoveStreamToSink(streamId, sinkName) { systemStore.requestMoveStreamToSink(streamId, sinkName) }
     function requestSetRnnoiseEnabled(enabled) { systemStore.requestSetRnnoiseEnabled(enabled) }
+    function requestGetNotificationRules() { systemStore.requestGetNotificationRules() }
+    function requestUpsertNotificationRule(appFilter, keyword, action) { systemStore.requestUpsertNotificationRule(appFilter, keyword, action) }
+    function requestRemoveNotificationRule(id) { systemStore.requestRemoveNotificationRule(id) }
+    function requestSetNotificationRuleEnabled(id, enabled) { systemStore.requestSetNotificationRuleEnabled(id, enabled) }
+    function requestDismissNotificationGroup(appName) { systemStore.requestDismissNotificationGroup(appName) }
+    function requestSetNotificationSnooze(minutes) { systemStore.requestSetNotificationSnooze(minutes) }
     function requestOpenExternalManager(kind) { systemStore.requestOpenExternalManager(kind) }
 
     function triggerOsd(kind, percent) { overlayStore.triggerOsd(kind, percent) }

@@ -4,8 +4,9 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use aether_core::{XdgPaths, write_atomic};
 use aether_protocol::{
-    CropRect, IpcEvent, IpcEventPayload, NotificationUrgency, OverlayVisibility,
-    ScreenshotCaptureMode, ScreenshotSessionInfo, SettingsHubState, StoredNotification,
+    CropRect, IpcEvent, IpcEventPayload, NotificationDisposition, NotificationRule,
+    NotificationUrgency, OverlayVisibility, ScreenshotCaptureMode, ScreenshotSessionInfo,
+    SettingsHubState, StoredNotification,
 };
 
 use crate::error::DaemonError;
@@ -494,10 +495,33 @@ impl DaemonState {
         body: &str,
         urgency: NotificationUrgency,
     ) -> IpcEvent {
+        self.record_notification_with_rules(app_name, summary, body, urgency, false, &[])
+    }
+
+    pub fn record_notification_with_rules(
+        &mut self,
+        app_name: &str,
+        summary: &str,
+        body: &str,
+        urgency: NotificationUrgency,
+        snooze_active: bool,
+        rules: &[NotificationRule],
+    ) -> IpcEvent {
+        let disposition = aether_core::evaluate_notification_disposition(
+            app_name,
+            summary,
+            body,
+            self.active.notification_mode,
+            snooze_active,
+            rules,
+        );
+        if disposition == NotificationDisposition::Drop {
+            return self.notification_history_event(self.active.state_revision);
+        }
         let now_unix = SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .map_or(0, |d| d.as_secs());
-        let (stored, disposition) = self.notification_history.record(
+        let (stored, _) = self.notification_history.record(
             app_name,
             summary,
             body,
@@ -519,6 +543,16 @@ impl DaemonState {
         self.broadcast(&received);
         self.broadcast(&history_event);
         history_event
+    }
+
+    pub fn dismiss_notification_group(&mut self, app_name: &str) -> IpcEvent {
+        if self.notification_history.dismiss_group(app_name) == HistoryMutation::Changed {
+            self.sync_notification_snapshot();
+            self.active.state_revision = self.active.state_revision.saturating_add(1);
+        }
+        let event = self.notification_history_event(self.active.state_revision);
+        self.broadcast(&event);
+        event
     }
 
     pub fn dismiss_notification_history_item(&mut self, id: u64) -> IpcEvent {

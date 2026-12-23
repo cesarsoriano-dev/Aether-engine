@@ -592,6 +592,15 @@
     "audio_rnnoise_title": "RNNoise Cancellation",
     "audio_rnnoise_desc": "Suppress mic background noise",
     "audio_rnnoise_active": "Filtering microphone input",
-    "audio_rnnoise_unavailable": "Plugin not installed"
+    "audio_rnnoise_unavailable": "Plugin not installed",
+    "notif_snooze_label": "Snooze",
+    "notif_snooze_active": "Snoozed",
+    "notif_snooze_cancel": "Resume",
+    "notif_rules_title": "Keyword rules",
+    "notif_rule_keyword_ph": "Keyword to mute/drop...",
+    "notif_rule_app_ph": "App filter (optional)",
+    "notif_rule_mute": "Mute",
+    "notif_rule_drop": "Drop",
+    "notif_group_collapse": "Hide"
   }
 }

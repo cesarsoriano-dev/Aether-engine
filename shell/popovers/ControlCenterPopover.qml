@@ -15,6 +15,44 @@ AetherPopoverHost {
     property bool bluetoothPowered: false
     property real audioVolume: 65
     property real screenBrightness: 80
+    property var expandedNotifGroups: ({})
+    property bool notifRulesExpanded: false
+    property string notifRuleKeyword: ""
+    property string notifRuleApp: ""
+    property string notifRuleAction: "store_silently"
+    readonly property bool notifSnoozeActive: Number(AetherBridge.notificationSnoozeUntilUnix || 0) > Math.floor(Date.now() / 1000)
+    readonly property var groupedNotifications: {
+        const list = AetherBridge.notificationHistory
+        if (!Array.isArray(list) || list.length === 0) {
+            return []
+        }
+        const map = {}
+        const order = []
+        for (let i = 0; i < list.length; i++) {
+            const item = list[i]
+            if (!item) continue
+            const app = String(item.app_name || "System")
+            const key = app.toLowerCase()
+            if (!map[key]) {
+                map[key] = { key: key, app_name: app, items: [], latest_unix: Number(item.timestamp_unix || 0) }
+                order.push(key)
+            }
+            map[key].items.push(item)
+            const ts = Number(item.timestamp_unix || 0)
+            if (ts > map[key].latest_unix) {
+                map[key].latest_unix = ts
+            }
+        }
+        const groups = order.map(function (k) { return map[k] })
+        groups.sort(function (a, b) { return b.latest_unix - a.latest_unix })
+        return groups
+    }
+
+    function toggleNotifGroup(groupKey) {
+        const next = Object.assign({}, controlPopup.expandedNotifGroups)
+        next[groupKey] = !Boolean(next[groupKey])
+        controlPopup.expandedNotifGroups = next
+    }
 
     horizontalAlign: "end"
     verticalAlign: "end"
@@ -40,6 +78,7 @@ AetherPopoverHost {
 
     Component.onCompleted: {
         AetherBridge.requestFullSnapshot()
+        AetherBridge.requestGetNotificationRules()
         if (AetherBridge.unreadNotifications > 0) {
             AetherBridge.requestMarkNotificationsRead()
         }
@@ -609,6 +648,15 @@ AetherPopoverHost {
                 Item { Layout.fillWidth: true }
 
                 AetherButton {
+                    icon: "\uf0b0"
+                    variant: "ghost"
+                    active: controlPopup.notifRulesExpanded
+                    implicitHeight: 24
+                    horizontalPadding: 7
+                    onClicked: controlPopup.notifRulesExpanded = !controlPopup.notifRulesExpanded
+                }
+
+                AetherButton {
                     visible: AetherBridge.notificationHistory.length > 0
                     text: AetherI18n.t("notifications_clear_all")
                     variant: "ghost"
@@ -618,9 +666,171 @@ AetherPopoverHost {
                 }
             }
 
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 6
+
+                Text {
+                    text: controlPopup.notifSnoozeActive
+                        ? AetherI18n.t("notif_snooze_active")
+                        : AetherI18n.t("notif_snooze_label")
+                    color: controlPopup.notifSnoozeActive ? AetherBridge.primary : AetherBridge.onSurfaceMuted
+                    font.pixelSize: 10
+                    font.bold: controlPopup.notifSnoozeActive
+                    Layout.fillWidth: true
+                    elide: Text.ElideRight
+                }
+
+                AetherButton {
+                    visible: !controlPopup.notifSnoozeActive
+                    text: "15m"
+                    implicitHeight: 22
+                    fontSize: 9
+                    horizontalPadding: 7
+                    onClicked: AetherBridge.requestSetNotificationSnooze(15)
+                }
+
+                AetherButton {
+                    visible: !controlPopup.notifSnoozeActive
+                    text: "30m"
+                    implicitHeight: 22
+                    fontSize: 9
+                    horizontalPadding: 7
+                    onClicked: AetherBridge.requestSetNotificationSnooze(30)
+                }
+
+                AetherButton {
+                    visible: !controlPopup.notifSnoozeActive
+                    text: "1h"
+                    implicitHeight: 22
+                    fontSize: 9
+                    horizontalPadding: 7
+                    onClicked: AetherBridge.requestSetNotificationSnooze(60)
+                }
+
+                AetherButton {
+                    visible: controlPopup.notifSnoozeActive
+                    text: AetherI18n.t("notif_snooze_cancel")
+                    implicitHeight: 22
+                    fontSize: 9
+                    horizontalPadding: 8
+                    active: true
+                    onClicked: AetherBridge.requestSetNotificationSnooze(0)
+                }
+            }
+
+            AetherGlassCard {
+                visible: controlPopup.notifRulesExpanded
+                Layout.fillWidth: true
+                implicitHeight: rulesCol.implicitHeight + 16
+                cardRadius: 10
+                padding: 8
+
+                ColumnLayout {
+                    id: rulesCol
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.top: parent.top
+                    spacing: 6
+
+                    Text {
+                        Layout.fillWidth: true
+                        text: AetherI18n.t("notif_rules_title")
+                        color: AetherBridge.onSurface
+                        font.pixelSize: 10
+                        font.weight: Font.Bold
+                    }
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: 6
+
+                        AetherSearchField {
+                            Layout.fillWidth: true
+                            placeholderText: AetherI18n.t("notif_rule_keyword_ph")
+                            text: controlPopup.notifRuleKeyword
+                            onTextChanged: controlPopup.notifRuleKeyword = text
+                        }
+
+                        AetherButton {
+                            text: controlPopup.notifRuleAction === "drop"
+                                ? AetherI18n.t("notif_rule_drop")
+                                : AetherI18n.t("notif_rule_mute")
+                            implicitHeight: 28
+                            fontSize: 9
+                            horizontalPadding: 7
+                            onClicked: controlPopup.notifRuleAction = controlPopup.notifRuleAction === "drop"
+                                ? "store_silently"
+                                : "drop"
+                        }
+
+                        AetherButton {
+                            icon: "\uf067"
+                            implicitHeight: 28
+                            horizontalPadding: 8
+                            active: true
+                            enabledState: controlPopup.notifRuleKeyword.trim().length > 0
+                            onClicked: {
+                                AetherBridge.requestUpsertNotificationRule(
+                                    controlPopup.notifRuleApp,
+                                    controlPopup.notifRuleKeyword,
+                                    controlPopup.notifRuleAction
+                                )
+                                controlPopup.notifRuleKeyword = ""
+                                controlPopup.notifRuleApp = ""
+                            }
+                        }
+                    }
+
+                    AetherSearchField {
+                        Layout.fillWidth: true
+                        placeholderText: AetherI18n.t("notif_rule_app_ph")
+                        text: controlPopup.notifRuleApp
+                        onTextChanged: controlPopup.notifRuleApp = text
+                    }
+
+                    Repeater {
+                        model: AetherBridge.notificationRules
+
+                        RowLayout {
+                            id: ruleRow
+                            required property var modelData
+                            Layout.fillWidth: true
+                            spacing: 6
+
+                            Text {
+                                Layout.fillWidth: true
+                                text: (ruleRow.modelData.app_filter ? (String(ruleRow.modelData.app_filter) + " · ") : "")
+                                    + "\"" + String(ruleRow.modelData.keyword || "") + "\""
+                                    + " (" + (String(ruleRow.modelData.action) === "drop"
+                                        ? AetherI18n.t("notif_rule_drop")
+                                        : AetherI18n.t("notif_rule_mute")) + ")"
+                                color: ruleRow.modelData.enabled ? AetherBridge.onSurface : AetherBridge.onSurfaceMuted
+                                font.pixelSize: 10
+                                elide: Text.ElideRight
+                            }
+
+                            AetherSwitch {
+                                checked: Boolean(ruleRow.modelData.enabled)
+                                onToggled: function (checked) {
+                                    AetherBridge.requestSetNotificationRuleEnabled(ruleRow.modelData.id, checked)
+                                }
+                            }
+
+                            AetherButton {
+                                icon: "\uf1f8"
+                                variant: "ghost"
+                                implicitHeight: 22
+                                horizontalPadding: 5
+                                onClicked: AetherBridge.requestRemoveNotificationRule(ruleRow.modelData.id)
+                            }
+                        }
+                    }
+                }
+            }
+
             Text {
-                visible: !Array.isArray(AetherBridge.notificationHistory)
-                    || AetherBridge.notificationHistory.length === 0
+                visible: controlPopup.groupedNotifications.length === 0
                 text: AetherI18n.t("notifications_empty")
                 color: AetherBridge.onSurfaceMuted
                 font.pixelSize: 11
@@ -628,10 +838,9 @@ AetherPopoverHost {
             }
 
             Flickable {
-                visible: Array.isArray(AetherBridge.notificationHistory)
-                    && AetherBridge.notificationHistory.length > 0
+                visible: controlPopup.groupedNotifications.length > 0
                 Layout.fillWidth: true
-                implicitHeight: Math.min(184, notifHistoryCol.implicitHeight)
+                implicitHeight: Math.min(200, notifHistoryCol.implicitHeight)
                 clip: true
                 boundsBehavior: Flickable.StopAtBounds
                 flickableDirection: Flickable.VerticalFlick
@@ -644,52 +853,52 @@ AetherPopoverHost {
                     spacing: 6
 
                     Repeater {
-                        model: AetherBridge.notificationHistory
+                        model: controlPopup.groupedNotifications
 
                         AetherGlassCard {
-                            id: notifCard
+                            id: groupCard
                             required property var modelData
-                            readonly property bool isCritical: String(notifCard.modelData.urgency || "") === "critical"
+                            readonly property string gKey: String(groupCard.modelData.key || "")
+                            readonly property string gApp: String(groupCard.modelData.app_name || "System")
+                            readonly property var gItems: Array.isArray(groupCard.modelData.items) ? groupCard.modelData.items : []
+                            readonly property bool isExpanded: Boolean(controlPopup.expandedNotifGroups[groupCard.gKey])
+                            readonly property var visibleItems: groupCard.isExpanded ? groupCard.gItems : groupCard.gItems.slice(0, 1)
 
                             Layout.fillWidth: true
-                            implicitHeight: notifCardCol.implicitHeight + 18
+                            implicitHeight: groupCol.implicitHeight + 16
                             cardRadius: 11
-                            active: notifCard.isCritical
-                            customBorderColor: notifCard.isCritical ? AetherBridge.dangerColor : "transparent"
-                            padding: 9
+                            padding: 8
 
                             ColumnLayout {
-                                id: notifCardCol
+                                id: groupCol
                                 anchors.left: parent.left
                                 anchors.right: parent.right
                                 anchors.top: parent.top
-                                spacing: 2
+                                spacing: 4
 
                                 RowLayout {
                                     Layout.fillWidth: true
                                     spacing: 6
 
-                                    Rectangle {
-                                        implicitWidth: 6
-                                        implicitHeight: 6
-                                        radius: 3
-                                        color: notifCard.isCritical ? AetherBridge.dangerColor : AetherBridge.primary
-                                    }
-
                                     Text {
-                                        text: String(notifCard.modelData.app_name || "System")
-                                        color: notifCard.isCritical ? AetherBridge.dangerColor : AetherBridge.primary
+                                        text: groupCard.gApp + (groupCard.gItems.length > 1 ? " (" + groupCard.gItems.length + ")" : "")
+                                        color: AetherBridge.primary
                                         font.pixelSize: 10
                                         font.bold: true
                                         elide: Text.ElideRight
                                         Layout.fillWidth: true
                                     }
 
-                                    Text {
-                                        text: controlPopup.formatNotifTime(notifCard.modelData.timestamp_unix)
-                                        color: AetherBridge.onSurfaceMuted
-                                        font.pixelSize: 9
-                                        font.features: ({ "tnum": 1 })
+                                    AetherButton {
+                                        visible: groupCard.gItems.length > 1
+                                        text: groupCard.isExpanded
+                                            ? AetherI18n.t("notif_group_collapse")
+                                            : ("+" + (groupCard.gItems.length - 1))
+                                        variant: "ghost"
+                                        implicitHeight: 20
+                                        fontSize: 9
+                                        horizontalPadding: 6
+                                        onClicked: controlPopup.toggleNotifGroup(groupCard.gKey)
                                     }
 
                                     AetherButton {
@@ -697,31 +906,52 @@ AetherPopoverHost {
                                         variant: "ghost"
                                         implicitHeight: 20
                                         horizontalPadding: 5
-                                        onClicked: AetherBridge.requestDismissNotificationHistoryItem(
-                                            notifCard.modelData.id
-                                        )
+                                        onClicked: AetherBridge.requestDismissNotificationGroup(groupCard.gApp)
                                     }
                                 }
 
-                                Text {
-                                    visible: String(notifCard.modelData.summary || "").length > 0
-                                    text: String(notifCard.modelData.summary || "")
-                                    color: AetherBridge.onSurface
-                                    font.pixelSize: 11
-                                    font.weight: Font.DemiBold
-                                    elide: Text.ElideRight
-                                    Layout.fillWidth: true
-                                }
+                                Repeater {
+                                    model: groupCard.visibleItems
 
-                                Text {
-                                    visible: String(notifCard.modelData.body || "").length > 0
-                                    text: String(notifCard.modelData.body || "")
-                                    color: AetherBridge.onSurfaceMuted
-                                    font.pixelSize: 10
-                                    elide: Text.ElideRight
-                                    maximumLineCount: 2
-                                    wrapMode: Text.WordWrap
-                                    Layout.fillWidth: true
+                                    ColumnLayout {
+                                        id: notifItemCol
+                                        required property var modelData
+                                        Layout.fillWidth: true
+                                        spacing: 1
+
+                                        RowLayout {
+                                            Layout.fillWidth: true
+                                            spacing: 6
+
+                                            Text {
+                                                visible: String(notifItemCol.modelData.summary || "").length > 0
+                                                text: String(notifItemCol.modelData.summary || "")
+                                                color: AetherBridge.onSurface
+                                                font.pixelSize: 11
+                                                font.weight: Font.DemiBold
+                                                elide: Text.ElideRight
+                                                Layout.fillWidth: true
+                                            }
+
+                                            Text {
+                                                text: controlPopup.formatNotifTime(notifItemCol.modelData.timestamp_unix)
+                                                color: AetherBridge.onSurfaceMuted
+                                                font.pixelSize: 9
+                                                font.features: ({ "tnum": 1 })
+                                            }
+                                        }
+
+                                        Text {
+                                            visible: String(notifItemCol.modelData.body || "").length > 0
+                                            text: String(notifItemCol.modelData.body || "")
+                                            color: AetherBridge.onSurfaceMuted
+                                            font.pixelSize: 10
+                                            elide: Text.ElideRight
+                                            maximumLineCount: 2
+                                            wrapMode: Text.WordWrap
+                                            Layout.fillWidth: true
+                                        }
+                                    }
                                 }
                             }
                         }

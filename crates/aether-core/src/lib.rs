@@ -12,6 +12,7 @@ pub mod media_cache;
 pub mod monitors;
 pub mod net_bt;
 pub mod net_bt_v2;
+pub mod notifications_v2;
 pub mod rollback;
 pub mod rules;
 pub mod screenshot_editor;
@@ -102,6 +103,12 @@ pub use net_bt_v2::{
     format_wifi_qr_payload, merge_upower_batteries_into_bt, normalize_wifi_qr_security,
     parse_nmcli_vpn_profiles, parse_tailscale_status_json, upower_device_type_name,
     validate_vpn_profile_id,
+};
+pub use notifications_v2::{
+    MAX_RULE_APP_CHARS, MAX_RULE_KEYWORD_CHARS, MAX_SNOOZE_MINUTES, NotificationGroup,
+    SAFE_NOTIFICATION_RULES_IPC_BYTES, clamp_snooze_minutes, evaluate_notification_disposition,
+    group_notifications_by_app, rule_matches, sanitize_rule_app_filter, sanitize_rule_keyword,
+    truncate_notification_rules_for_ipc,
 };
 pub use rollback::{create_state_snapshot, find_latest_snapshot, restore_state_snapshot};
 pub use rules::{

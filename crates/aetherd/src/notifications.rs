@@ -99,6 +99,21 @@ impl NotificationHistory {
         }
     }
 
+    pub fn dismiss_group(&mut self, app_name: &str) -> HistoryMutation {
+        let target = app_name.trim().to_ascii_lowercase();
+        if target.is_empty() {
+            return HistoryMutation::Unchanged;
+        }
+        let before = self.entries.len();
+        self.entries
+            .retain(|item| item.app_name.to_ascii_lowercase() != target);
+        if self.entries.len() == before {
+            HistoryMutation::Unchanged
+        } else {
+            HistoryMutation::Changed
+        }
+    }
+
     pub fn clear(&mut self) -> HistoryMutation {
         if self.entries.is_empty() {
             return HistoryMutation::Unchanged;

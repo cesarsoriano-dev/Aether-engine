@@ -36,6 +36,11 @@ use super::net_bt_handlers::{
     handle_toggle_vpn_profile, handle_toggle_wifi_power, handle_wifi_connect,
     handle_wifi_disconnect,
 };
+use super::notification_handlers::{
+    handle_get_notification_rules, handle_remove_notification_rule,
+    handle_set_notification_rule_enabled, handle_set_notification_snooze,
+    handle_upsert_notification_rule, is_snooze_active, load_rules,
+};
 use super::shell_handlers::{
     handle_add_quick_note, handle_get_system_details, handle_move_window_to_workspace,
     handle_refresh_weather, handle_remove_calendar_event, handle_remove_quick_note,
@@ -248,11 +253,11 @@ async fn dispatch_bar_notes_weather_command(
             body,
             urgency,
         } => {
-            let _ = ctx
-                .state
-                .lock()
-                .await
-                .record_notification(&app_name, &summary, &body, urgency);
+            let rules = load_rules(&ctx.notification_rules_path);
+            let snooze = is_snooze_active(ctx);
+            let _ = ctx.state.lock().await.record_notification_with_rules(
+                &app_name, &summary, &body, urgency, snooze, &rules,
+            );
             None
         }
         IpcCommand::DismissNotificationHistoryItem { id } => {
@@ -432,6 +437,23 @@ async fn dispatch_audio_mixer_command(
             sink_name,
         } => handle_move_stream_to_sink(ctx, stream_id, sink_name).await,
         IpcCommand::SetRnnoiseEnabled { enabled } => handle_set_rnnoise_enabled(ctx, enabled).await,
+        IpcCommand::GetNotificationRules => handle_get_notification_rules(ctx).await,
+        IpcCommand::UpsertNotificationRule {
+            app_filter,
+            keyword,
+            action,
+        } => handle_upsert_notification_rule(ctx, app_filter, keyword, action).await,
+        IpcCommand::RemoveNotificationRule { id } => handle_remove_notification_rule(ctx, id).await,
+        IpcCommand::SetNotificationRuleEnabled { id, enabled } => {
+            handle_set_notification_rule_enabled(ctx, id, enabled).await
+        }
+        IpcCommand::DismissNotificationGroup { app_name } => {
+            let _ = ctx.state.lock().await.dismiss_notification_group(&app_name);
+            None
+        }
+        IpcCommand::SetNotificationSnooze { minutes } => {
+            handle_set_notification_snooze(ctx, minutes).await
+        }
         _ => None,
     }
 }

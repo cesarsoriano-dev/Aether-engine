@@ -19,9 +19,9 @@ pub use productivity::{
 pub use shell_apps::{
     AppIntegrationEntry, AppIntegrationTarget, AuthFailureTelemetry, DesktopAppId,
     DockVisibilityMode, GameModeState, GpuPowerState, IntegrationPresence, IntegrationTier,
-    MAX_NOTIFICATION_HISTORY, MotionPreference, NotificationDisposition, NotificationUrgency,
-    OverlayVisibility, ReadStatus, SoundEffectsMode, StoredNotification, SystemSoundEvent,
-    WallpaperTransition,
+    MAX_NOTIFICATION_HISTORY, MAX_NOTIFICATION_RULES, MotionPreference, NotificationDisposition,
+    NotificationRule, NotificationRuleAction, NotificationUrgency, OverlayVisibility, ReadStatus,
+    SoundEffectsMode, StoredNotification, SystemSoundEvent, WallpaperTransition,
 };
 pub use system::{
     BarMaterialMode, BarPosition, BarStyle, CaffeineMode, ColorTemperature, KeyboardLayout,

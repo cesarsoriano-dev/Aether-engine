@@ -10,6 +10,37 @@ import "../bridge"
 PanelWindow {
     id: notificationWindow
 
+    property var trackedNotifs: ({})
+
+    function notifLookupKey(appName, summary) {
+        return String(appName || "").trim().toLowerCase() + "\u001f" + String(summary || "").trim()
+    }
+
+    function nativeActionsFor(item) {
+        if (!item) return []
+        const key = notificationWindow.notifLookupKey(item.app_name, item.summary)
+        const obj = notificationWindow.trackedNotifs[key]
+        if (!obj || !obj.actions) return []
+        const out = []
+        const len = Math.min(3, obj.actions.length)
+        for (let i = 0; i < len; i++) {
+            const a = obj.actions[i]
+            if (a && a.text) out.push(a)
+        }
+        return out
+    }
+
+    function releaseTrackedFor(item) {
+        if (!item) return
+        const key = notificationWindow.notifLookupKey(item.app_name, item.summary)
+        const next = Object.assign({}, notificationWindow.trackedNotifs)
+        if (next[key]) {
+            try { next[key].tracked = false } catch (_err) {}
+            delete next[key]
+            notificationWindow.trackedNotifs = next
+        }
+    }
+
     function urgencyToken(level) {
         if (level === NotificationUrgency.Low) {
             return "low"
@@ -40,6 +71,7 @@ PanelWindow {
     NotificationServer {
         id: notifServer
         bodySupported: true
+        actionsSupported: true
         persistenceSupported: true
         keepOnReload: false
         onNotification: function (notif) {
@@ -49,7 +81,21 @@ PanelWindow {
                 notif.body,
                 notificationWindow.urgencyToken(notif.urgency)
             )
-            notif.tracked = false
+            if (notif.actions && notif.actions.length > 0 && !AetherBridge.doNotDisturb) {
+                notif.tracked = true
+                const key = notificationWindow.notifLookupKey(notif.appName, notif.summary)
+                const next = Object.assign({}, notificationWindow.trackedNotifs)
+                next[key] = notif
+                const keys = Object.keys(next)
+                if (keys.length > 6) {
+                    const oldest = keys[0]
+                    try { next[oldest].tracked = false } catch (_err) {}
+                    delete next[oldest]
+                }
+                notificationWindow.trackedNotifs = next
+            } else {
+                notif.tracked = false
+            }
         }
     }
 
@@ -60,7 +106,9 @@ PanelWindow {
         onTriggered: {
             const list = AetherBridge.activeToasts
             if (list.length > 0) {
-                AetherBridge.dismissActiveToast(list[list.length - 1].id)
+                const doomed = list[list.length - 1]
+                notificationWindow.releaseTrackedFor(doomed)
+                AetherBridge.dismissActiveToast(doomed.id)
             }
         }
     }
@@ -208,7 +256,10 @@ PanelWindow {
                                 variant: "ghost"
                                 implicitHeight: 22
                                 horizontalPadding: 6
-                                onClicked: AetherBridge.dismissActiveToast(toastCard.modelData.id)
+                                onClicked: {
+                                    notificationWindow.releaseTrackedFor(toastCard.modelData)
+                                    AetherBridge.dismissActiveToast(toastCard.modelData.id)
+                                }
                             }
                         }
 
@@ -231,6 +282,33 @@ PanelWindow {
                             maximumLineCount: 3
                             elide: Text.ElideRight
                             Layout.fillWidth: true
+                        }
+
+                        RowLayout {
+                            readonly property var toastActions: notificationWindow.nativeActionsFor(toastCard.modelData)
+                            visible: toastActions.length > 0
+                            Layout.fillWidth: true
+                            Layout.topMargin: 4
+                            spacing: 6
+
+                            Repeater {
+                                model: parent ? parent.toastActions : []
+
+                                AetherButton {
+                                    id: actionBtn
+                                    required property var modelData
+                                    text: String(actionBtn.modelData.text || "")
+                                    implicitHeight: 24
+                                    fontSize: 10
+                                    horizontalPadding: 9
+                                    active: true
+                                    onClicked: {
+                                        try { actionBtn.modelData.invoke() } catch (_err) {}
+                                        notificationWindow.releaseTrackedFor(toastCard.modelData)
+                                        AetherBridge.dismissActiveToast(toastCard.modelData.id)
+                                    }
+                                }
+                            }
                         }
                     }
                 }

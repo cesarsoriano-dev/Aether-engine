@@ -378,11 +378,39 @@ pub enum ReadStatus {
     Read,
 }
 
+pub const MAX_NOTIFICATION_RULES: usize = 32;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum NotificationDisposition {
     DisplayAndStore,
     StoreSilently,
+    Drop,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum NotificationRuleAction {
+    #[default]
+    StoreSilently,
+    Drop,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct NotificationRule {
+    pub id: u64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub app_filter: Option<String>,
+    pub keyword: String,
+    #[serde(default)]
+    pub action: NotificationRuleAction,
+    #[serde(default = "default_rule_enabled")]
+    pub enabled: bool,
+}
+
+const fn default_rule_enabled() -> bool {
+    true
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]

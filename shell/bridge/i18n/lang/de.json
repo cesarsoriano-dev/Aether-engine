@@ -592,6 +592,15 @@
     "audio_rnnoise_title": "RNNoise-Unterdrückung",
     "audio_rnnoise_desc": "Hintergrundgeräusche im Mikrofon reduzieren",
     "audio_rnnoise_active": "Mikrofoneingang wird gefiltert",
-    "audio_rnnoise_unavailable": "Plugin nicht installiert"
+    "audio_rnnoise_unavailable": "Plugin nicht installiert",
+    "notif_snooze_label": "Schlummern",
+    "notif_snooze_active": "Pausiert",
+    "notif_snooze_cancel": "Fortsetzen",
+    "notif_rules_title": "Schlüsselwortregeln",
+    "notif_rule_keyword_ph": "Wort zum Stummschalten...",
+    "notif_rule_app_ph": "App-Filter (optional)",
+    "notif_rule_mute": "Stumm",
+    "notif_rule_drop": "Verwerfen",
+    "notif_group_collapse": "Ausblenden"
   }
 }

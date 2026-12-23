@@ -22,12 +22,13 @@ use crate::settings::{
     ClockFormat, ClockQuote, CursorSize, CursorThemeSource, DesktopAppId, DesktopWidgetsConfig,
     DesktopWidgetsSuspendReason, DockVisibilityMode, EditModeState, GameModeState, GpuPowerState,
     KeyboardLayout, MotionPreference, NetworkConnectionState, NightLightState,
-    NotificationDisposition, NotificationMode, NotificationUrgency, OverlayVisibility,
-    PerformanceProfile, PetAssetSource, PointerAccelProfile, QuickNoteDraft, QuickNoteItem,
-    QuickNoteText, ResolvedWidgetAppearance, SettingsHubState, SoundEffectsMode,
-    StoredNotification, SystemSoundEvent, UiLanguage, VisualizerStyle, WallpaperTransition,
-    WeatherFetchState, WeatherLocation, WeatherSnapshot, WidgetGaugeStyle, WidgetGlowLevel,
-    WidgetKind, WidgetLayoutPreset, WidgetPlacement, WidgetSurfaceStyle,
+    NotificationDisposition, NotificationMode, NotificationRule, NotificationRuleAction,
+    NotificationUrgency, OverlayVisibility, PerformanceProfile, PetAssetSource,
+    PointerAccelProfile, QuickNoteDraft, QuickNoteItem, QuickNoteText, ResolvedWidgetAppearance,
+    SettingsHubState, SoundEffectsMode, StoredNotification, SystemSoundEvent, UiLanguage,
+    VisualizerStyle, WallpaperTransition, WeatherFetchState, WeatherLocation, WeatherSnapshot,
+    WidgetGaugeStyle, WidgetGlowLevel, WidgetKind, WidgetLayoutPreset, WidgetPlacement,
+    WidgetSurfaceStyle,
 };
 use crate::types::{HexColor, MonitorName, SafeRelativePath, ThemeId, WidgetId, WindowId};
 
@@ -900,6 +901,26 @@ pub enum IpcCommand {
     SetRnnoiseEnabled {
         enabled: bool,
     },
+    GetNotificationRules,
+    UpsertNotificationRule {
+        #[serde(default)]
+        app_filter: Option<String>,
+        keyword: String,
+        action: NotificationRuleAction,
+    },
+    RemoveNotificationRule {
+        id: u64,
+    },
+    SetNotificationRuleEnabled {
+        id: u64,
+        enabled: bool,
+    },
+    DismissNotificationGroup {
+        app_name: String,
+    },
+    SetNotificationSnooze {
+        minutes: u32,
+    },
     OpenExternalManager {
         manager: ExternalManagerKind,
     },
@@ -1228,6 +1249,13 @@ pub enum IpcEventPayload {
         ok: bool,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         error: Option<String>,
+    },
+    NotificationRulesUpdated {
+        rules: Vec<NotificationRule>,
+    },
+    NotificationSnoozeUpdated {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        until_unix: Option<u64>,
     },
     Pong,
     Error {

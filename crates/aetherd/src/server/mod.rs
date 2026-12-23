@@ -4,6 +4,7 @@ mod dispatch;
 mod lockscreen_handlers;
 mod media_widget_handlers;
 mod net_bt_handlers;
+mod notification_handlers;
 mod shell_handlers;
 mod transport;
 
@@ -47,6 +48,9 @@ struct ServerContext {
     audio_watch_cancel: Arc<std::sync::Mutex<Option<watch::Sender<bool>>>>,
     rnnoise_cancel: Arc<std::sync::Mutex<Option<watch::Sender<bool>>>>,
     rnnoise_active: Arc<AtomicBool>,
+    notification_rules_path: PathBuf,
+    notification_snooze_cancel: Arc<std::sync::Mutex<Option<watch::Sender<bool>>>>,
+    notification_snooze_until: Arc<std::sync::atomic::AtomicU64>,
     owner_uid: u32,
     live_reloads_enabled: bool,
 }
@@ -154,6 +158,8 @@ pub async fn run_server(
     let initial_theme = state.lock().await.active_theme_id();
     let clipboard_pins_path =
         crate::clipboard_runtime::resolve_clipboard_pins_path(config.xdg.state_generated_dir());
+    let notification_rules_path =
+        notification_handlers::resolve_rules_path(config.xdg.state_generated_dir());
     spawn_thumbnail_warmup(
         Arc::clone(&state),
         config.themes_root,
@@ -185,25 +191,16 @@ pub async fn run_server(
             );
         }
     }
-    let ctx = ServerContext {
+    let ctx = build_server_context(ServerContextInit {
         state,
         controllers,
         compositor: compositor.clone(),
         socket_path: config.socket_path.clone(),
-        auth_backoff: Arc::new(Mutex::new(AuthBackoffGuard::new())),
-        lockscreen_ready: Arc::new(Notify::new()),
-        preload_cancel: Arc::new(std::sync::Mutex::new(None)),
-        screenshot_countdown_cancel: Arc::new(std::sync::Mutex::new(None)),
-        bt_scan_cancel: Arc::new(std::sync::Mutex::new(None)),
-        bt_scanning: Arc::new(AtomicBool::new(false)),
-        clipboard_secret_cancel: Arc::new(std::sync::Mutex::new(None)),
         clipboard_pins_path,
-        audio_watch_cancel: Arc::new(std::sync::Mutex::new(None)),
-        rnnoise_cancel: Arc::new(std::sync::Mutex::new(None)),
-        rnnoise_active: Arc::new(AtomicBool::new(false)),
+        notification_rules_path,
         owner_uid: expected_uid,
         live_reloads_enabled,
-    };
+    });
 
     info!(
         socket = %config.socket_path.display(),
@@ -247,6 +244,42 @@ pub async fn run_server(
     Ok(())
 }
 
+struct ServerContextInit {
+    state: Arc<Mutex<DaemonState>>,
+    controllers: Arc<Mutex<RuntimeControllers>>,
+    compositor: Option<Arc<dyn CompositorBackend>>,
+    socket_path: PathBuf,
+    clipboard_pins_path: PathBuf,
+    notification_rules_path: PathBuf,
+    owner_uid: u32,
+    live_reloads_enabled: bool,
+}
+
+fn build_server_context(init: ServerContextInit) -> ServerContext {
+    ServerContext {
+        state: init.state,
+        controllers: init.controllers,
+        compositor: init.compositor,
+        socket_path: init.socket_path,
+        auth_backoff: Arc::new(Mutex::new(AuthBackoffGuard::new())),
+        lockscreen_ready: Arc::new(Notify::new()),
+        preload_cancel: Arc::new(std::sync::Mutex::new(None)),
+        screenshot_countdown_cancel: Arc::new(std::sync::Mutex::new(None)),
+        bt_scan_cancel: Arc::new(std::sync::Mutex::new(None)),
+        bt_scanning: Arc::new(AtomicBool::new(false)),
+        clipboard_secret_cancel: Arc::new(std::sync::Mutex::new(None)),
+        clipboard_pins_path: init.clipboard_pins_path,
+        audio_watch_cancel: Arc::new(std::sync::Mutex::new(None)),
+        rnnoise_cancel: Arc::new(std::sync::Mutex::new(None)),
+        rnnoise_active: Arc::new(AtomicBool::new(false)),
+        notification_rules_path: init.notification_rules_path,
+        notification_snooze_cancel: Arc::new(std::sync::Mutex::new(None)),
+        notification_snooze_until: Arc::new(std::sync::atomic::AtomicU64::new(0)),
+        owner_uid: init.owner_uid,
+        live_reloads_enabled: init.live_reloads_enabled,
+    }
+}
+
 async fn shutdown_background_tasks(ctx: &ServerContext) {
     if let Some(tx) = ctx
         .clipboard_secret_cancel
@@ -257,6 +290,7 @@ async fn shutdown_background_tasks(ctx: &ServerContext) {
         let _ = tx.send(true);
     }
     audio_handlers::shutdown_audio_mixer(ctx);
+    notification_handlers::shutdown_notification_snooze(ctx);
     shutdown_net_bt(ctx).await;
     ctx.controllers.lock().await.night_light.stop();
 }
