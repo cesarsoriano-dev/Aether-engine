@@ -25,8 +25,8 @@ use crate::client::{CliError, resolve_socket_path, send_ipc_request};
 use crate::commands_osd::execute_osd_command;
 use crate::commands_session::{
     execute_apps_command, execute_bar_command, execute_clipboard_command, execute_dock_command,
-    execute_launcher_command, execute_screenshot_command, execute_session_command,
-    execute_welcome_command,
+    execute_launcher_command, execute_palette_command, execute_screenshot_command,
+    execute_session_command, execute_welcome_command,
 };
 use crate::commands_system::{
     BenchCommandArgs, execute_bench_command, execute_dnd_command, execute_keyboard_command,
@@ -160,6 +160,7 @@ async fn execute_runtime_command(
         Command::Language { action } => execute_language_command(socket_path, action).await,
         Command::Bar { action, surface } => execute_bar_command(socket_path, action, surface).await,
         Command::Launcher { action } => execute_launcher_command(socket_path, action).await,
+        Command::Palette { action } => execute_palette_command(socket_path, action).await,
         Command::Clipboard { action } => execute_clipboard_command(socket_path, action).await,
         Command::Dock { action } => execute_dock_command(socket_path, action).await,
         Command::Osd { action } => execute_osd_command(socket_path, action).await,

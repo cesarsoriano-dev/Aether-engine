@@ -128,6 +128,7 @@ impl DaemonState {
         let mut active = persisted.unwrap_or(default_active_state()?);
         active.settings_hub = SettingsHubState::Hidden;
         active.launcher = OverlayVisibility::Hidden;
+        active.command_palette = OverlayVisibility::Hidden;
         active.clipboard = OverlayVisibility::Hidden;
         active.wallpaper_picker = OverlayVisibility::Hidden;
         active.session_overlay = OverlayVisibility::Hidden;

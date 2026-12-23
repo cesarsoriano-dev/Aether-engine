@@ -12,6 +12,7 @@ QtObject {
     property bool settingsHubVisible: false
     property string requestedHubSection: ""
     property bool launcherVisible: false
+    property bool commandPaletteVisible: false
     property bool clipboardVisible: false
     property bool wallpaperPickerVisible: false
     property bool sessionOverlayVisible: false
@@ -86,6 +87,7 @@ QtObject {
         let changed = 0
         changed += StateDiff.setScalar(store, "settingsHubVisible", false)
         changed += StateDiff.setScalar(store, "launcherVisible", false)
+        changed += StateDiff.setScalar(store, "commandPaletteVisible", false)
         changed += StateDiff.setScalar(store, "clipboardVisible", false)
         changed += StateDiff.setScalar(store, "wallpaperPickerVisible", false)
         changed += StateDiff.setScalar(store, "sessionOverlayVisible", false)
@@ -172,6 +174,30 @@ QtObject {
             return
         }
         store.emitCommand({ type: "toggle_launcher" })
+    }
+
+    function toggleCommandPalette() {
+        if (!store.isConnected()) {
+            store.commandPaletteVisible = !store.commandPaletteVisible
+            if (store.commandPaletteVisible) {
+                store.settingsHubVisible = false
+                store.launcherVisible = false
+                store.clipboardVisible = false
+            }
+            return
+        }
+        store.emitCommand({ type: "toggle_command_palette" })
+    }
+
+    function requestCloseCommandPalette() {
+        if (!store.commandPaletteVisible) {
+            return
+        }
+        if (!store.isConnected()) {
+            store.commandPaletteVisible = false
+            return
+        }
+        store.emitCommand({ type: "toggle_command_palette" })
     }
 
     function toggleClipboard() {
@@ -402,6 +428,9 @@ QtObject {
         if (state.launcher) {
             changed += StateDiff.setBool(store, "launcherVisible", state.launcher === "visible")
         }
+        if (state.command_palette) {
+            changed += StateDiff.setBool(store, "commandPaletteVisible", state.command_palette === "visible")
+        }
         if (state.clipboard) {
             changed += StateDiff.setBool(store, "clipboardVisible", state.clipboard === "visible")
         }
@@ -447,6 +476,9 @@ QtObject {
         }
         if (payload.type === "launcher_toggled") {
             return { handled: true, mutations: StateDiff.setBool(store, "launcherVisible", payload.state === "visible") }
+        }
+        if (payload.type === "command_palette_toggled") {
+            return { handled: true, mutations: StateDiff.setBool(store, "commandPaletteVisible", payload.state === "visible") }
         }
         if (payload.type === "clipboard_toggled") {
             return { handled: true, mutations: StateDiff.setBool(store, "clipboardVisible", payload.state === "visible") }

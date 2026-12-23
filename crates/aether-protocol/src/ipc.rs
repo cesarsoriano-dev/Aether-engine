@@ -195,6 +195,8 @@ pub struct ActiveState {
     #[serde(default)]
     pub launcher: OverlayVisibility,
     #[serde(default)]
+    pub command_palette: OverlayVisibility,
+    #[serde(default)]
     pub clipboard: OverlayVisibility,
     #[serde(default)]
     pub wallpaper_picker: OverlayVisibility,
@@ -615,6 +617,7 @@ pub enum IpcCommand {
         language: UiLanguage,
     },
     ToggleLauncher,
+    ToggleCommandPalette,
     ToggleFavoriteApp {
         app_id: DesktopAppId,
     },
@@ -916,6 +919,9 @@ pub enum IpcEventPayload {
         language: UiLanguage,
     },
     LauncherToggled {
+        state: OverlayVisibility,
+    },
+    CommandPaletteToggled {
         state: OverlayVisibility,
     },
     FavoriteAppsChanged {

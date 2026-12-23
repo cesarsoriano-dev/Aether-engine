@@ -50,6 +50,7 @@ impl DaemonState {
         self.active.settings_hub = next_state;
         if next_state == SettingsHubState::Visible {
             self.hide_launcher_if_visible();
+            self.hide_command_palette_if_visible();
             self.hide_clipboard_if_visible();
             self.hide_wallpaper_picker_if_visible();
             self.hide_widget_gallery_if_visible();
@@ -70,6 +71,7 @@ impl DaemonState {
         self.active.launcher = next_state;
         if next_state == OverlayVisibility::Visible {
             self.hide_settings_hub_if_visible();
+            self.hide_command_palette_if_visible();
             self.hide_clipboard_if_visible();
             self.hide_wallpaper_picker_if_visible();
             self.hide_widget_gallery_if_visible();
@@ -85,12 +87,34 @@ impl DaemonState {
         event
     }
 
+    pub fn toggle_command_palette(&mut self) -> IpcEvent {
+        let next_state = self.active.command_palette.toggled();
+        self.active.command_palette = next_state;
+        if next_state == OverlayVisibility::Visible {
+            self.hide_settings_hub_if_visible();
+            self.hide_launcher_if_visible();
+            self.hide_clipboard_if_visible();
+            self.hide_wallpaper_picker_if_visible();
+            self.hide_widget_gallery_if_visible();
+            self.hide_session_overlay_if_visible();
+            self.exit_widget_edit_mode_if_active();
+        }
+        self.active.state_revision = self.active.state_revision.saturating_add(1);
+        let event = IpcEvent::new(
+            self.active.state_revision,
+            IpcEventPayload::CommandPaletteToggled { state: next_state },
+        );
+        self.broadcast(&event);
+        event
+    }
+
     pub fn toggle_clipboard(&mut self) -> IpcEvent {
         let next_state = self.active.clipboard.toggled();
         self.active.clipboard = next_state;
         if next_state == OverlayVisibility::Visible {
             self.hide_settings_hub_if_visible();
             self.hide_launcher_if_visible();
+            self.hide_command_palette_if_visible();
             self.hide_wallpaper_picker_if_visible();
             self.hide_widget_gallery_if_visible();
             self.hide_session_overlay_if_visible();
@@ -113,6 +137,11 @@ impl DaemonState {
     #[must_use]
     pub const fn launcher_state(&self) -> OverlayVisibility {
         self.active.launcher
+    }
+
+    #[must_use]
+    pub const fn command_palette_state(&self) -> OverlayVisibility {
+        self.active.command_palette
     }
 
     #[must_use]
@@ -143,6 +172,19 @@ impl DaemonState {
                 },
             );
             self.broadcast(&hide_launcher);
+        }
+    }
+
+    pub(super) fn hide_command_palette_if_visible(&mut self) {
+        if self.active.command_palette == OverlayVisibility::Visible {
+            self.active.command_palette = OverlayVisibility::Hidden;
+            let hide_palette = IpcEvent::new(
+                self.active.state_revision,
+                IpcEventPayload::CommandPaletteToggled {
+                    state: OverlayVisibility::Hidden,
+                },
+            );
+            self.broadcast(&hide_palette);
         }
     }
 
@@ -178,6 +220,7 @@ impl DaemonState {
         if next_state == OverlayVisibility::Visible {
             self.hide_settings_hub_if_visible();
             self.hide_launcher_if_visible();
+            self.hide_command_palette_if_visible();
             self.hide_clipboard_if_visible();
             self.hide_widget_gallery_if_visible();
             self.hide_session_overlay_if_visible();
@@ -230,6 +273,7 @@ impl DaemonState {
         if next_state == OverlayVisibility::Visible {
             self.hide_settings_hub_if_visible();
             self.hide_launcher_if_visible();
+            self.hide_command_palette_if_visible();
             self.hide_clipboard_if_visible();
             self.hide_wallpaper_picker_if_visible();
             self.hide_widget_gallery_if_visible();
@@ -264,6 +308,7 @@ impl DaemonState {
         if state == OverlayVisibility::Visible {
             self.hide_settings_hub_if_visible();
             self.hide_launcher_if_visible();
+            self.hide_command_palette_if_visible();
             self.hide_clipboard_if_visible();
             self.hide_wallpaper_picker_if_visible();
             self.hide_widget_gallery_if_visible();
@@ -319,6 +364,7 @@ impl DaemonState {
         }
         self.hide_settings_hub_if_visible();
         self.hide_launcher_if_visible();
+        self.hide_command_palette_if_visible();
         self.hide_clipboard_if_visible();
         self.hide_widget_gallery_if_visible();
         self.hide_session_overlay_if_visible();
@@ -584,6 +630,34 @@ mod onboarding_tests {
                 onboarding_completed: true
             }
         ));
+        Ok(())
+    }
+
+    #[test]
+    fn toggle_command_palette_is_mutually_exclusive_with_other_overlays()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let dir = tempdir()?;
+        let xdg = XdgPaths::from_roots(dir.path().join("state"), dir.path().join("cache"));
+        let themes = dir.path().join("themes");
+        let cfg = dir.path().join("config");
+
+        let mut state = DaemonState::load_or_default(xdg, themes, cfg)?;
+        let _ = state.toggle_launcher();
+        assert_eq!(state.launcher_state(), OverlayVisibility::Visible);
+
+        let opened = state.toggle_command_palette();
+        assert_eq!(state.command_palette_state(), OverlayVisibility::Visible);
+        assert_eq!(state.launcher_state(), OverlayVisibility::Hidden);
+        assert!(matches!(
+            opened.payload,
+            IpcEventPayload::CommandPaletteToggled {
+                state: OverlayVisibility::Visible
+            }
+        ));
+
+        let _ = state.toggle_clipboard();
+        assert_eq!(state.clipboard_state(), OverlayVisibility::Visible);
+        assert_eq!(state.command_palette_state(), OverlayVisibility::Hidden);
         Ok(())
     }
 }

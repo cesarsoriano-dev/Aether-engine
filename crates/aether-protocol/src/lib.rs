@@ -257,6 +257,7 @@ mod tests {
             active_window_class: None,
             ui_language: UiLanguage::EsLatam,
             launcher: OverlayVisibility::Hidden,
+            command_palette: OverlayVisibility::Hidden,
             clipboard: OverlayVisibility::Hidden,
             wallpaper_picker: OverlayVisibility::Hidden,
             session_overlay: OverlayVisibility::Hidden,

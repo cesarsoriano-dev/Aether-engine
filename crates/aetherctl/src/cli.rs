@@ -174,6 +174,11 @@ pub enum Command {
         #[command(subcommand)]
         action: LauncherCommand,
     },
+    /// Control the Universal Command Palette (`Super + K`: apps, `>`, `@`, `=`, HEX ↔ OKLCH).
+    Palette {
+        #[command(subcommand)]
+        action: PaletteCommand,
+    },
     /// Control the Zero-Idle Clipboard History modal (`Super + V`).
     Clipboard {
         #[command(subcommand)]
@@ -373,6 +378,12 @@ pub enum AppsCommand {
 #[derive(Debug, Subcommand)]
 pub enum LauncherCommand {
     /// Toggle visibility of `AetherLauncher.qml` via `aetherd`.
+    Toggle,
+}
+
+#[derive(Debug, Subcommand)]
+pub enum PaletteCommand {
+    /// Toggle visibility of `AetherPalette.qml` via `aetherd`.
     Toggle,
 }
 

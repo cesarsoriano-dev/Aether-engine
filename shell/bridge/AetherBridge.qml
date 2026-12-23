@@ -229,6 +229,7 @@ Singleton {
     property alias settingsHubVisible: overlayStore.settingsHubVisible
     property alias requestedHubSection: overlayStore.requestedHubSection
     property alias launcherVisible: overlayStore.launcherVisible
+    property alias commandPaletteVisible: overlayStore.commandPaletteVisible
     property alias clipboardVisible: overlayStore.clipboardVisible
     property alias wallpaperPickerVisible: overlayStore.wallpaperPickerVisible
     property alias sessionOverlayVisible: overlayStore.sessionOverlayVisible
@@ -361,6 +362,8 @@ Singleton {
     function requestCloseSettingsHub() { overlayStore.requestCloseSettingsHub() }
     function toggleLauncher() { overlayStore.toggleLauncher() }
     function requestCloseLauncher() { overlayStore.requestCloseLauncher() }
+    function toggleCommandPalette() { overlayStore.toggleCommandPalette() }
+    function requestCloseCommandPalette() { overlayStore.requestCloseCommandPalette() }
     function toggleClipboard() { overlayStore.toggleClipboard() }
     function requestCloseClipboard() { overlayStore.requestCloseClipboard() }
     function toggleWallpaperPicker() { overlayStore.toggleWallpaperPicker() }

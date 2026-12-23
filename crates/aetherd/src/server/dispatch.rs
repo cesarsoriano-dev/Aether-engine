@@ -355,6 +355,10 @@ async fn dispatch_net_bt_command(command: IpcCommand, ctx: &ServerContext) -> Op
         IpcCommand::OpenExternalManager { manager } => {
             handle_open_external_manager(ctx, manager).await
         }
+        IpcCommand::ToggleCommandPalette => {
+            let _ = ctx.state.lock().await.toggle_command_palette();
+            None
+        }
         _ => None,
     }
 }

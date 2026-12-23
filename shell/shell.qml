@@ -61,6 +61,20 @@ ShellRoot {
     }
 
     Loader {
+        id: paletteLoader
+        active: AetherBridge.commandPaletteVisible
+        asynchronous: true
+        onActiveChanged: {
+            if (!active) {
+                gc()
+            }
+        }
+        sourceComponent: AetherPalette {
+            onCloseRequested: AetherBridge.requestCloseCommandPalette()
+        }
+    }
+
+    Loader {
         id: clipboardLoader
         active: AetherBridge.clipboardVisible
         asynchronous: true
