@@ -601,6 +601,13 @@
     "notif_rule_app_ph": "Filtre d'app (optionnel)",
     "notif_rule_mute": "Muet",
     "notif_rule_drop": "Ignorer",
-    "notif_group_collapse": "Réduire"
+    "notif_group_collapse": "Réduire",
+    "regional_title": "Format régional",
+    "regional_auto": "Auto",
+    "regional_clock_format": "Format d'heure",
+    "regional_temp_unit": "Unité de température",
+    "regional_week_start": "Début de semaine",
+    "regional_monday": "Lun",
+    "regional_sunday": "Dim"
   }
 }

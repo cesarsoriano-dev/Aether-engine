@@ -321,4 +321,137 @@ ColumnLayout {
             }
         }
     }
+
+    AetherGlassCard {
+        Layout.fillWidth: true
+        implicitHeight: regionalCol.implicitHeight + 28
+        padding: 14
+
+        ColumnLayout {
+            id: regionalCol
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.top: parent.top
+            spacing: 10
+
+            AetherIconLabel {
+                icon: "\uf0ac"
+                text: AetherI18n.t("regional_title")
+                iconColor: AetherBridge.primary
+                textColor: AetherBridge.accentLabel
+                iconSize: 13
+                fontSize: 12
+                bold: true
+                gap: 7
+            }
+
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 6
+
+                Text {
+                    Layout.fillWidth: true
+                    text: AetherI18n.t("regional_clock_format")
+                    color: AetherBridge.onSurfaceMuted
+                    font.pixelSize: 11
+                }
+
+                AetherButton {
+                    text: AetherI18n.t("regional_auto")
+                    implicitHeight: 26
+                    fontSize: 10
+                    active: AetherBridge.regionalTimeFormat === "auto"
+                    onClicked: AetherBridge.requestSetRegionalFormat("auto", AetherBridge.regionalTempUnit, AetherBridge.regionalWeekStart)
+                }
+
+                AetherButton {
+                    text: "12h"
+                    implicitHeight: 26
+                    fontSize: 10
+                    active: AetherBridge.regionalTimeFormat === "hour12"
+                    onClicked: AetherBridge.requestSetRegionalFormat("hour12", AetherBridge.regionalTempUnit, AetherBridge.regionalWeekStart)
+                }
+
+                AetherButton {
+                    text: "24h"
+                    implicitHeight: 26
+                    fontSize: 10
+                    active: AetherBridge.regionalTimeFormat === "hour24"
+                    onClicked: AetherBridge.requestSetRegionalFormat("hour24", AetherBridge.regionalTempUnit, AetherBridge.regionalWeekStart)
+                }
+            }
+
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 6
+
+                Text {
+                    Layout.fillWidth: true
+                    text: AetherI18n.t("regional_temp_unit")
+                    color: AetherBridge.onSurfaceMuted
+                    font.pixelSize: 11
+                }
+
+                AetherButton {
+                    text: AetherI18n.t("regional_auto")
+                    implicitHeight: 26
+                    fontSize: 10
+                    active: AetherBridge.regionalTempUnit === "auto"
+                    onClicked: AetherBridge.requestSetRegionalFormat(AetherBridge.regionalTimeFormat, "auto", AetherBridge.regionalWeekStart)
+                }
+
+                AetherButton {
+                    text: "°C"
+                    implicitHeight: 26
+                    fontSize: 10
+                    active: AetherBridge.regionalTempUnit === "celsius"
+                    onClicked: AetherBridge.requestSetRegionalFormat(AetherBridge.regionalTimeFormat, "celsius", AetherBridge.regionalWeekStart)
+                }
+
+                AetherButton {
+                    text: "°F"
+                    implicitHeight: 26
+                    fontSize: 10
+                    active: AetherBridge.regionalTempUnit === "fahrenheit"
+                    onClicked: AetherBridge.requestSetRegionalFormat(AetherBridge.regionalTimeFormat, "fahrenheit", AetherBridge.regionalWeekStart)
+                }
+            }
+
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 6
+
+                Text {
+                    Layout.fillWidth: true
+                    text: AetherI18n.t("regional_week_start")
+                    color: AetherBridge.onSurfaceMuted
+                    font.pixelSize: 11
+                }
+
+                AetherButton {
+                    text: AetherI18n.t("regional_auto")
+                    implicitHeight: 26
+                    fontSize: 10
+                    active: AetherBridge.regionalWeekStart === "auto"
+                    onClicked: AetherBridge.requestSetRegionalFormat(AetherBridge.regionalTimeFormat, AetherBridge.regionalTempUnit, "auto")
+                }
+
+                AetherButton {
+                    text: AetherI18n.t("regional_monday")
+                    implicitHeight: 26
+                    fontSize: 10
+                    active: AetherBridge.regionalWeekStart === "monday"
+                    onClicked: AetherBridge.requestSetRegionalFormat(AetherBridge.regionalTimeFormat, AetherBridge.regionalTempUnit, "monday")
+                }
+
+                AetherButton {
+                    text: AetherI18n.t("regional_sunday")
+                    implicitHeight: 26
+                    fontSize: 10
+                    active: AetherBridge.regionalWeekStart === "sunday"
+                    onClicked: AetherBridge.requestSetRegionalFormat(AetherBridge.regionalTimeFormat, AetherBridge.regionalTempUnit, "sunday")
+                }
+            }
+        }
+    }
 }

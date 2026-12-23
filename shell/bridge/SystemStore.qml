@@ -109,6 +109,48 @@ QtObject {
     property string audioError: ""
     property var notificationRules: []
     property real notificationSnoozeUntilUnix: 0
+    property string regionalTimeFormat: "auto"
+    property string regionalTempUnit: "auto"
+    property string regionalWeekStart: "auto"
+    readonly property string effectiveTimeFormat: {
+        if (store.regionalTimeFormat === "hour12" || store.regionalTimeFormat === "hour24") {
+            return store.regionalTimeFormat
+        }
+        return String(store.uiLanguage || "").toLowerCase() === "en" ? "hour12" : "hour24"
+    }
+    readonly property string effectiveTempUnit: {
+        if (store.regionalTempUnit === "celsius" || store.regionalTempUnit === "fahrenheit") {
+            return store.regionalTempUnit
+        }
+        return String(store.uiLanguage || "").toLowerCase() === "en" ? "fahrenheit" : "celsius"
+    }
+    readonly property string effectiveWeekStart: {
+        if (store.regionalWeekStart === "monday" || store.regionalWeekStart === "sunday") {
+            return store.regionalWeekStart
+        }
+        return String(store.uiLanguage || "").toLowerCase() === "en" ? "sunday" : "monday"
+    }
+
+    function formatTemp(tempC, includeLetter) {
+        const n = Number(tempC)
+        if (!isFinite(n)) return "--"
+        const isF = store.effectiveTempUnit === "fahrenheit"
+        const val = isF ? Math.round((n * 9.0 / 5.0) + 32.0) : Math.round(n)
+        if (includeLetter === false) return val + "°"
+        return val + (isF ? "°F" : "°C")
+    }
+
+    function formatClockShort(dateObj) {
+        if (!dateObj) return "--:--"
+        const h = dateObj.getHours()
+        const mm = String(dateObj.getMinutes()).padStart(2, "0")
+        if (store.effectiveTimeFormat === "hour12") {
+            const ap = h >= 12 ? "PM" : "AM"
+            const h12 = h % 12 === 0 ? 12 : (h % 12)
+            return String(h12).padStart(2, "0") + ":" + mm + " " + ap
+        }
+        return String(h).padStart(2, "0") + ":" + mm
+    }
     property bool wifiLoading: false
     property string wifiConnectingSsid: ""
     property string wifiAuthErrorSsid: ""
@@ -363,6 +405,20 @@ QtObject {
     function requestSetNotificationSnooze(minutes) {
         const clamped = Math.max(0, Math.min(240, Math.round(Number(minutes || 0))))
         store.emitCommand({ type: "set_notification_snooze", minutes: clamped })
+    }
+
+    function requestSetRegionalFormat(timeFmt, tempUnit, weekStart) {
+        const tf = (timeFmt === "hour12" || timeFmt === "hour24") ? timeFmt : "auto"
+        const tu = (tempUnit === "celsius" || tempUnit === "fahrenheit") ? tempUnit : "auto"
+        const ws = (weekStart === "monday" || weekStart === "sunday") ? weekStart : "auto"
+        StateDiff.setScalar(store, "regionalTimeFormat", tf)
+        StateDiff.setScalar(store, "regionalTempUnit", tu)
+        StateDiff.setScalar(store, "regionalWeekStart", ws)
+        const settings = {}
+        if (tf !== "auto") settings.time_format = tf
+        if (tu !== "auto") settings.temp_unit = tu
+        if (ws !== "auto") settings.week_start = ws
+        store.emitCommand({ type: "set_regional_format", settings: settings })
     }
 
     function requestToggleFavoriteApp(appId) {
@@ -739,6 +795,12 @@ QtObject {
         if (state.ui_language) {
             changed += StateDiff.setString(store, "uiLanguage", state.ui_language, store.uiLanguage)
         }
+        if (state.regional_format && typeof state.regional_format === "object") {
+            const rf = state.regional_format
+            changed += StateDiff.setString(store, "regionalTimeFormat", rf.time_format || "auto", "auto")
+            changed += StateDiff.setString(store, "regionalTempUnit", rf.temp_unit || "auto", "auto")
+            changed += StateDiff.setString(store, "regionalWeekStart", rf.week_start || "auto", "auto")
+        }
         if (Array.isArray(state.notifications)) {
             changed += StateDiff.setDeep(store, "notificationHistory", state.notifications)
         }
@@ -822,6 +884,13 @@ QtObject {
         }
         if (payload.type === "ui_language_changed" && payload.language) {
             return { handled: true, mutations: StateDiff.setString(store, "uiLanguage", payload.language, store.uiLanguage) }
+        }
+        if (payload.type === "regional_format_changed" && payload.settings) {
+            const rf = payload.settings
+            let changed = StateDiff.setString(store, "regionalTimeFormat", rf.time_format || "auto", "auto")
+            changed += StateDiff.setString(store, "regionalTempUnit", rf.temp_unit || "auto", "auto")
+            changed += StateDiff.setString(store, "regionalWeekStart", rf.week_start || "auto", "auto")
+            return { handled: true, mutations: changed }
         }
         if (payload.type === "session_unlocked" || payload.type === "lock_auth_status") {
             let changed = 0

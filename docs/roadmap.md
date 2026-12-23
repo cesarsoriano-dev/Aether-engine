@@ -11,7 +11,7 @@
 
 **Prioridades:** `[P0]` Pre-Release v1.0 · `[P1]` Alto Impacto v2.0 · `[P2]` Supernova v3.0
 
-**Resumen de las 100 mejoras (`#1`–`#100`):** `30` `[x]` completadas · `0` `[~]` parcial · `70` `[ ]` pendientes *(actualizado: 2026-12-23)*.
+**Resumen de las 100 mejoras (`#1`–`#100`):** `31` `[x]` completadas · `0` `[~]` parcial · `69` `[ ]` pendientes *(actualizado: 2026-12-23)*.
 
 ---
 
@@ -106,7 +106,7 @@ Orden ejecutable inmediato para desbloquear v1.0 sin perder disciplina Zero-Idle
 ### Pilar 3 — Internacionalización (i18n) Global y Accesibilidad
 - [ ] **#15 `[P1]`** Expansión a 15 Idiomas Oficiales (`ja`, `zh-CN`, `ko`, `ru`, `pl`, `tr`, `ar`) + Soporte RTL (`LayoutMirroring.enabled`).
 - [ ] **#17 `[P1]`** Localización Nativa del CLI `aetherctl` y Mensajes de `aetherd` (`UiLanguage`/`$LC_ALL`).
-- [ ] **#18 `[P1]`** Formateo Regional Inteligente (12h/24h, primer día de semana y °C/°F).
+- [x] **#18 `[P1]`** Formateo Regional Inteligente (12h/24h, primer día de semana y °C/°F) *(verificado: `TemperatureUnit`, `WeekStartDay`, `RegionalFormatSettings` en `aether-protocol`, `crates/aether-core/src/regional.rs` con defaults automáticos por `UiLanguage`, persistencia atómica en `aetherd`, cableado en `I18nRuntime.js`, `AetherI18n.qml`, `Bar.qml`, `CalendarDesktopWidget.qml`, `DesktopWidgetsLayer.qml` y `HubInputDevTab.qml`, 7 claves i18n nuevas → 559 claves en paridad 8 idiomas, `cargo nextest run` 386/386 PASS, `bench --offline --check-budgets` PASS y smoke test IPC en vivo PASS con `CLEAN_LOGS=0`)*.
 
 ### Pilar 4 — Aplicaciones Nativas Adaptive Glassmorphism
 - [ ] **#20 `[P1]`** `AetherFiles` — Gestor de Archivos Zero-Idle (`files.rs` con `inotify`, miniaturas BLAKE3, papelera XDG) + QuickLook.

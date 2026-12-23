@@ -454,6 +454,14 @@ async fn dispatch_audio_mixer_command(
         IpcCommand::SetNotificationSnooze { minutes } => {
             handle_set_notification_snooze(ctx, minutes).await
         }
+        IpcCommand::SetRegionalFormat { settings } => {
+            let mut guard = ctx.state.lock().await;
+            map_mutation_error(
+                guard.set_regional_format(settings),
+                guard.state_revision(),
+                "set_regional_format_failed",
+            )
+        }
         _ => None,
     }
 }

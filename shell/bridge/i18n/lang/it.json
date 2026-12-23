@@ -601,6 +601,13 @@
     "notif_rule_app_ph": "Filtro app (opzionale)",
     "notif_rule_mute": "Silenzia",
     "notif_rule_drop": "Scarta",
-    "notif_group_collapse": "Nascondi"
+    "notif_group_collapse": "Nascondi",
+    "regional_title": "Formato regionale",
+    "regional_auto": "Auto",
+    "regional_clock_format": "Formato ora",
+    "regional_temp_unit": "Unità di temperatura",
+    "regional_week_start": "Inizio settimana",
+    "regional_monday": "Lun",
+    "regional_sunday": "Dom"
   }
 }

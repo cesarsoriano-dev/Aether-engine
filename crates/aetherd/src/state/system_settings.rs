@@ -341,6 +341,37 @@ impl DaemonState {
             IpcEventPayload::UiLanguageChanged { language },
         );
         self.broadcast(&event);
+        let eff = aether_core::resolve_regional_format(language, self.active.regional_format);
+        let reg_event = IpcEvent::new(
+            self.active.state_revision,
+            IpcEventPayload::RegionalFormatChanged {
+                settings: self.active.regional_format,
+                effective_time_format: eff.time_format,
+                effective_temp_unit: eff.temp_unit,
+                effective_week_start: eff.week_start,
+            },
+        );
+        self.broadcast(&reg_event);
+        Ok(event)
+    }
+
+    pub fn set_regional_format(
+        &mut self,
+        settings: aether_protocol::RegionalFormatSettings,
+    ) -> Result<IpcEvent, DaemonError> {
+        self.active.regional_format = settings;
+        self.bump_and_persist()?;
+        let eff = aether_core::resolve_regional_format(self.active.ui_language, settings);
+        let event = IpcEvent::new(
+            self.active.state_revision,
+            IpcEventPayload::RegionalFormatChanged {
+                settings,
+                effective_time_format: eff.time_format,
+                effective_temp_unit: eff.temp_unit,
+                effective_week_start: eff.week_start,
+            },
+        );
+        self.broadcast(&event);
         Ok(event)
     }
 }

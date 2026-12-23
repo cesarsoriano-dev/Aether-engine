@@ -234,6 +234,12 @@ Singleton {
     property alias audioError: systemStore.audioError
     property alias notificationRules: systemStore.notificationRules
     property alias notificationSnoozeUntilUnix: systemStore.notificationSnoozeUntilUnix
+    property alias regionalTimeFormat: systemStore.regionalTimeFormat
+    property alias regionalTempUnit: systemStore.regionalTempUnit
+    property alias regionalWeekStart: systemStore.regionalWeekStart
+    property alias effectiveTimeFormat: systemStore.effectiveTimeFormat
+    property alias effectiveTempUnit: systemStore.effectiveTempUnit
+    property alias effectiveWeekStart: systemStore.effectiveWeekStart
     property alias wifiLoading: systemStore.wifiLoading
     property alias wifiConnectingSsid: systemStore.wifiConnectingSsid
     property alias wifiAuthErrorSsid: systemStore.wifiAuthErrorSsid
@@ -393,6 +399,9 @@ Singleton {
     function requestSetNotificationRuleEnabled(id, enabled) { systemStore.requestSetNotificationRuleEnabled(id, enabled) }
     function requestDismissNotificationGroup(appName) { systemStore.requestDismissNotificationGroup(appName) }
     function requestSetNotificationSnooze(minutes) { systemStore.requestSetNotificationSnooze(minutes) }
+    function requestSetRegionalFormat(timeFmt, tempUnit, weekStart) { systemStore.requestSetRegionalFormat(timeFmt, tempUnit, weekStart) }
+    function formatTemp(tempC, includeLetter) { return systemStore.formatTemp(tempC, includeLetter) }
+    function formatClockShort(dateObj) { return systemStore.formatClockShort(dateObj) }
     function requestOpenExternalManager(kind) { systemStore.requestOpenExternalManager(kind) }
 
     function triggerOsd(kind, percent) { overlayStore.triggerOsd(kind, percent) }

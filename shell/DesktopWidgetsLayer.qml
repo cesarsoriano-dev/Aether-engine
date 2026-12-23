@@ -525,7 +525,7 @@ PanelWindow {
                     Text {
                         text: AetherBridge.gpuState === "suspended_rtd3"
                             ? "RTD3 0W"
-                            : (AetherBridge.gpuTempC >= 0 ? ("GPU " + AetherBridge.gpuTempC + "°C") : "GPU")
+                            : (AetherBridge.gpuTempC >= 0 ? ("GPU " + AetherBridge.formatTemp(AetherBridge.gpuTempC, true)) : "GPU")
                         color: AetherBridge.gpuState === "suspended_rtd3"
                             ? AetherBridge.tertiary
                             : AetherBridge.onSurfaceMuted
@@ -573,7 +573,7 @@ PanelWindow {
                         value: AetherBridge.cpuTempC >= 0 ? AetherBridge.cpuTempC : 0
                         maxValue: 100
                         label: "TEMP"
-                        displayValue: AetherBridge.cpuTempC >= 0 ? (AetherBridge.cpuTempC + "°") : "--"
+                        displayValue: AetherBridge.cpuTempC >= 0 ? AetherBridge.formatTemp(AetherBridge.cpuTempC, false) : "--"
                         accentColor: AetherBridge.cpuTempC >= 85
                             ? AetherBridge.dangerColor
                             : (AetherBridge.cpuTempC >= 75 ? AetherBridge.warningColor : AetherBridge.accentAt(3))
@@ -628,7 +628,7 @@ PanelWindow {
                             Layout.fillWidth: true
                             Text { text: "TEMP"; color: AetherBridge.onSurfaceMuted; font.pixelSize: 10; font.bold: true }
                             Item { Layout.fillWidth: true }
-                            Text { text: AetherBridge.cpuTempC >= 0 ? (AetherBridge.cpuTempC + "°C") : "--"; color: AetherBridge.onSurface; font.pixelSize: 10; font.bold: true; font.features: ({ "tnum": 1 }) }
+                            Text { text: AetherBridge.cpuTempC >= 0 ? AetherBridge.formatTemp(AetherBridge.cpuTempC, true) : "--"; color: AetherBridge.onSurface; font.pixelSize: 10; font.bold: true; font.features: ({ "tnum": 1 }) }
                         }
                         AetherProgressBar { Layout.fillWidth: true; value: AetherBridge.cpuTempC >= 0 ? AetherBridge.cpuTempC : 0; accentColor: AetherBridge.tertiary }
                     }
@@ -706,7 +706,7 @@ PanelWindow {
                             Text { text: "TEMP"; color: AetherBridge.onSurfaceMuted; font.pixelSize: 10; font.bold: true }
                             Item { Layout.fillWidth: true }
                             Text {
-                                text: AetherBridge.cpuTempC >= 0 ? (AetherBridge.cpuTempC + "°") : "--"
+                                text: AetherBridge.cpuTempC >= 0 ? AetherBridge.formatTemp(AetherBridge.cpuTempC, false) : "--"
                                 color: AetherBridge.cpuTempC >= 80 ? AetherBridge.warningColor : AetherBridge.onSurface
                                 font.pixelSize: 12
                                 font.bold: true
@@ -1472,7 +1472,7 @@ PanelWindow {
                         Text {
                             text: {
                                 if (AetherBridge.weatherStatus === "ready" && AetherBridge.weatherData) {
-                                    return AetherBridge.weatherData.temp_c + "°C · " + String(AetherBridge.weatherData.condition || "")
+                                    return AetherBridge.formatTemp(AetherBridge.weatherData.temp_c, true) + " · " + String(AetherBridge.weatherData.condition || "")
                                 }
                                 if (AetherBridge.weatherStatus === "unavailable") {
                                     return AetherI18n.t("weather_unavailable")

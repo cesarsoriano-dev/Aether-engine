@@ -86,16 +86,29 @@ function formatDateLong(dateTable, dateObj) {
     return dayName + ", " + dayNum + prep + monthName
 }
 
-function formatBarDateTime(dateTable, dateObj) {
+function formatClockTime(dateObj, use12h) {
+    if (!dateObj) {
+        return "--:--"
+    }
+    var h = dateObj.getHours()
+    var mm = pad2(dateObj.getMinutes())
+    if (use12h) {
+        var suffix = h >= 12 ? "PM" : "AM"
+        var h12 = h % 12
+        if (h12 === 0) h12 = 12
+        return pad2(h12) + ":" + mm + " " + suffix
+    }
+    return pad2(h) + ":" + mm
+}
+
+function formatBarDateTime(dateTable, dateObj, use12h) {
     if (!dateObj || !dateTable || !dateTable.daysShort || !dateTable.monthsShort) {
         return ""
     }
     var dayShort = dateTable.daysShort[dateObj.getDay()] || ""
     var dayNum = pad2(dateObj.getDate())
     var monthShort = dateTable.monthsShort[dateObj.getMonth()] || ""
-    var hh = pad2(dateObj.getHours())
-    var mm = pad2(dateObj.getMinutes())
-    return dayShort + " " + dayNum + " " + monthShort + "  " + hh + ":" + mm
+    return dayShort + " " + dayNum + " " + monthShort + "  " + formatClockTime(dateObj, Boolean(use12h))
 }
 
 function translateFromDict(activeDict, fallbackDict, key) {

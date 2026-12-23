@@ -371,6 +371,33 @@ pub enum NetworkConnectionState {
     Connected,
 }
 
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum TemperatureUnit {
+    #[default]
+    Celsius,
+    Fahrenheit,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum WeekStartDay {
+    #[default]
+    Monday,
+    Sunday,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct RegionalFormatSettings {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub time_format: Option<super::widget_primitives::ClockFormat>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub temp_unit: Option<TemperatureUnit>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub week_start: Option<WeekStartDay>,
+}
+
 impl fmt::Display for UiLanguage {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(self.as_code())

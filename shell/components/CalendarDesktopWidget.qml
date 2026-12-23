@@ -16,7 +16,14 @@ AetherGlassCard {
     readonly property int activeMonth: viewDate.getMonth()
     readonly property int activeDay: currentDate.getDate()
 
-    readonly property var weekdayLabels: String(AetherI18n.t("cal_weekdays") || "L,M,X,J,V,S,D").split(",")
+    readonly property bool sundayFirst: AetherBridge.effectiveWeekStart === "sunday"
+    readonly property var weekdayLabels: {
+        const raw = String(AetherI18n.t("cal_weekdays") || "L,M,X,J,V,S,D").split(",")
+        if (raw.length === 7 && calCard.sundayFirst) {
+            return [raw[6], raw[0], raw[1], raw[2], raw[3], raw[4], raw[5]]
+        }
+        return raw
+    }
 
     readonly property string monthHeaderText: {
         const lang = AetherBridge.uiLanguage
@@ -64,9 +71,9 @@ AetherGlassCard {
         const daysInMonth = new Date(calCard.activeYear, calCard.activeMonth + 1, 0).getDate()
         const isCurrentMonth = calCard.activeYear === currentDate.getFullYear()
             && calCard.activeMonth === currentDate.getMonth()
-        const mondayOffset = (firstDay.getDay() + 6) % 7
+        const startOffset = calCard.sundayFirst ? firstDay.getDay() : ((firstDay.getDay() + 6) % 7)
         const cells = []
-        for (let pad = 0; pad < mondayOffset; pad++) {
+        for (let pad = 0; pad < startOffset; pad++) {
             cells.push({ day: 0, isToday: false, isoDate: "", indicatorTag: "" })
         }
         for (let d = 1; d <= daysInMonth; d++) {

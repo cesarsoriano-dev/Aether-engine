@@ -102,7 +102,7 @@ Singleton {
             return ""
         }
         const table = i18n.activeDate || i18n.fallbackDate
-        return I18nRuntime.formatBarDateTime(table, dateObj)
+        return I18nRuntime.formatBarDateTime(table, dateObj, AetherBridge.effectiveTimeFormat === "hour12")
     }
 
     FileView {

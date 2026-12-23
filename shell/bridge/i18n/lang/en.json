@@ -601,6 +601,13 @@
     "notif_rule_app_ph": "App filter (optional)",
     "notif_rule_mute": "Mute",
     "notif_rule_drop": "Drop",
-    "notif_group_collapse": "Hide"
+    "notif_group_collapse": "Hide",
+    "regional_title": "Regional formatting",
+    "regional_auto": "Auto",
+    "regional_clock_format": "Clock format",
+    "regional_temp_unit": "Temperature unit",
+    "regional_week_start": "First day of week",
+    "regional_monday": "Mon",
+    "regional_sunday": "Sun"
   }
 }

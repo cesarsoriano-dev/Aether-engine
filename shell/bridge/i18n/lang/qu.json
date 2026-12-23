@@ -601,6 +601,13 @@
     "notif_rule_app_ph": "App akllay (munasqa)",
     "notif_rule_mute": "Ch'in",
     "notif_rule_drop": "Wikch'uy",
-    "notif_group_collapse": "Pakay"
+    "notif_group_collapse": "Pakay",
+    "regional_title": "Suyu rikch'ay",
+    "regional_auto": "Auto",
+    "regional_clock_format": "Pacha rikch'ay",
+    "regional_temp_unit": "Q'uñi tupuy",
+    "regional_week_start": "Semana qallariy",
+    "regional_monday": "Lun",
+    "regional_sunday": "Dom"
   }
 }

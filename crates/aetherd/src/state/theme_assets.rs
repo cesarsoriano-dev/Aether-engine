@@ -499,6 +499,7 @@ pub(super) fn default_active_state() -> Result<ActiveState, DaemonError> {
         auth_failures: AuthFailureTelemetry::default(),
         welcome_overlay: OverlayVisibility::Hidden,
         onboarding_completed: false,
+        regional_format: aether_protocol::RegionalFormatSettings::default(),
     })
 }
 

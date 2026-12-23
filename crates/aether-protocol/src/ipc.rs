@@ -24,11 +24,11 @@ use crate::settings::{
     KeyboardLayout, MotionPreference, NetworkConnectionState, NightLightState,
     NotificationDisposition, NotificationMode, NotificationRule, NotificationRuleAction,
     NotificationUrgency, OverlayVisibility, PerformanceProfile, PetAssetSource,
-    PointerAccelProfile, QuickNoteDraft, QuickNoteItem, QuickNoteText, ResolvedWidgetAppearance,
-    SettingsHubState, SoundEffectsMode, StoredNotification, SystemSoundEvent, UiLanguage,
-    VisualizerStyle, WallpaperTransition, WeatherFetchState, WeatherLocation, WeatherSnapshot,
-    WidgetGaugeStyle, WidgetGlowLevel, WidgetKind, WidgetLayoutPreset, WidgetPlacement,
-    WidgetSurfaceStyle,
+    PointerAccelProfile, QuickNoteDraft, QuickNoteItem, QuickNoteText, RegionalFormatSettings,
+    ResolvedWidgetAppearance, SettingsHubState, SoundEffectsMode, StoredNotification,
+    SystemSoundEvent, TemperatureUnit, UiLanguage, VisualizerStyle, WallpaperTransition,
+    WeatherFetchState, WeatherLocation, WeatherSnapshot, WeekStartDay, WidgetGaugeStyle,
+    WidgetGlowLevel, WidgetKind, WidgetLayoutPreset, WidgetPlacement, WidgetSurfaceStyle,
 };
 use crate::types::{HexColor, MonitorName, SafeRelativePath, ThemeId, WidgetId, WindowId};
 
@@ -206,6 +206,8 @@ pub struct ActiveState {
     pub active_window_class: Option<String>,
     #[serde(default)]
     pub ui_language: UiLanguage,
+    #[serde(default)]
+    pub regional_format: RegionalFormatSettings,
     #[serde(default)]
     pub launcher: OverlayVisibility,
     #[serde(default)]
@@ -921,6 +923,9 @@ pub enum IpcCommand {
     SetNotificationSnooze {
         minutes: u32,
     },
+    SetRegionalFormat {
+        settings: RegionalFormatSettings,
+    },
     OpenExternalManager {
         manager: ExternalManagerKind,
     },
@@ -1256,6 +1261,12 @@ pub enum IpcEventPayload {
     NotificationSnoozeUpdated {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         until_unix: Option<u64>,
+    },
+    RegionalFormatChanged {
+        settings: RegionalFormatSettings,
+        effective_time_format: ClockFormat,
+        effective_temp_unit: TemperatureUnit,
+        effective_week_start: WeekStartDay,
     },
     Pong,
     Error {

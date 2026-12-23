@@ -384,7 +384,7 @@ PanelWindow {
             AetherIconLabel {
                 icon: "\uf2db"
                 text: AetherBridge.cpuPercent + "%"
-                    + (!telemetryPill.compact && AetherBridge.cpuTempC >= 0 ? " " + AetherBridge.cpuTempC + "°" : "")
+                    + (!telemetryPill.compact && AetherBridge.cpuTempC >= 0 ? " " + AetherBridge.formatTemp(AetherBridge.cpuTempC, false) : "")
                 iconColor: AetherBridge.cpuTempC >= 88
                     ? AetherBridge.dangerColor
                     : (AetherBridge.cpuTempC >= 75 ? AetherBridge.warningColor : AetherBridge.primary)
@@ -408,7 +408,7 @@ PanelWindow {
             AetherIconLabel {
                 visible: !telemetryPill.compact && AetherBridge.gpuTempC >= 0
                 icon: "\uf2c9"
-                text: AetherBridge.gpuTempC + "°"
+                text: AetherBridge.formatTemp(AetherBridge.gpuTempC, false)
                 iconColor: AetherBridge.gpuTempC >= 85
                     ? AetherBridge.dangerColor
                     : (AetherBridge.gpuTempC >= 75 ? AetherBridge.warningColor : AetherBridge.primary)
@@ -589,7 +589,7 @@ PanelWindow {
                 id: minCenterClock
                 anchors.centerIn: parent
                 icon: "\uf017"
-                text: Qt.formatDateTime(minuteClock.date, "HH:mm")
+                text: AetherBridge.formatClockShort(minuteClock.date)
                 iconColor: AetherBridge.primary
                 textColor: AetherBridge.onSurface
                 iconSize: 12
@@ -1442,7 +1442,7 @@ PanelWindow {
                 id: vMinClock
                 anchors.centerIn: parent
                 horizontalAlignment: Text.AlignHCenter
-                text: Qt.formatDateTime(minuteClock.date, "HH\nmm")
+                text: Qt.formatDateTime(minuteClock.date, AetherBridge.effectiveTimeFormat === "hour12" ? "hh\nmm" : "HH\nmm")
                 color: AetherBridge.onSurface
                 font.pixelSize: 11
                 font.bold: true
@@ -1709,7 +1709,7 @@ PanelWindow {
                     Text {
                         Layout.alignment: Qt.AlignHCenter
                         horizontalAlignment: Text.AlignHCenter
-                        text: Qt.formatDateTime(minuteClock.date, "HH\nmm")
+                        text: Qt.formatDateTime(minuteClock.date, AetherBridge.effectiveTimeFormat === "hour12" ? "hh\nmm" : "HH\nmm")
                         color: AetherBridge.onSurface
                         font.pixelSize: 12
                         font.bold: true

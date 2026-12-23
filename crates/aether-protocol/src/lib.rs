@@ -54,12 +54,13 @@ pub use settings::{
     NotificationMode, NotificationRule, NotificationRuleAction, NotificationUrgency,
     OverlayVisibility, PerformanceProfile, PetAssetPath, PetAssetSource, PetMotionMode, PetSpeed,
     PetWidgetConfig, PointerAccelProfile, QuickNoteDraft, QuickNoteItem, QuickNoteKind,
-    QuickNoteState, QuickNoteText, ReadStatus, ResolvedWidgetAppearance, SettingsHubState,
-    SoundEffectsMode, StoredNotification, SystemSoundEvent, ThemeWidgetsProfile, UiLanguage,
-    VisualizerStyle, WallpaperTransition, WeatherFetchState, WeatherForecastDay, WeatherLocation,
-    WeatherSnapshot, WidgetAnchor, WidgetGaugeStyle, WidgetGlowLevel, WidgetKind,
-    WidgetLayoutPreset, WidgetPlacement, WidgetScale, WidgetStyleSource, WidgetSurfaceStyle,
-    WidgetToggle, WidgetVisibility, default_widget_placements,
+    QuickNoteState, QuickNoteText, ReadStatus, RegionalFormatSettings, ResolvedWidgetAppearance,
+    SettingsHubState, SoundEffectsMode, StoredNotification, SystemSoundEvent, TemperatureUnit,
+    ThemeWidgetsProfile, UiLanguage, VisualizerStyle, WallpaperTransition, WeatherFetchState,
+    WeatherForecastDay, WeatherLocation, WeatherSnapshot, WeekStartDay, WidgetAnchor,
+    WidgetGaugeStyle, WidgetGlowLevel, WidgetKind, WidgetLayoutPreset, WidgetPlacement,
+    WidgetScale, WidgetStyleSource, WidgetSurfaceStyle, WidgetToggle, WidgetVisibility,
+    default_widget_placements,
 };
 pub use types::{HexColor, MonitorName, SafeRelativePath, ThemeId, WidgetId, WindowId};
 
@@ -261,6 +262,7 @@ mod tests {
             occupied_workspaces: vec![1],
             active_window_class: None,
             ui_language: UiLanguage::EsLatam,
+            regional_format: RegionalFormatSettings::default(),
             launcher: OverlayVisibility::Hidden,
             command_palette: OverlayVisibility::Hidden,
             clipboard: OverlayVisibility::Hidden,

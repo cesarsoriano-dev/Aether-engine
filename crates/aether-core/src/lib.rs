@@ -13,6 +13,7 @@ pub mod monitors;
 pub mod net_bt;
 pub mod net_bt_v2;
 pub mod notifications_v2;
+pub mod regional;
 pub mod rollback;
 pub mod rules;
 pub mod screenshot_editor;
@@ -109,6 +110,10 @@ pub use notifications_v2::{
     SAFE_NOTIFICATION_RULES_IPC_BYTES, clamp_snooze_minutes, evaluate_notification_disposition,
     group_notifications_by_app, rule_matches, sanitize_rule_app_filter, sanitize_rule_keyword,
     truncate_notification_rules_for_ipc,
+};
+pub use regional::{
+    EffectiveRegionalFormat, celsius_to_fahrenheit, default_regional_for_language,
+    format_temperature, reorder_weekday_labels, resolve_regional_format,
 };
 pub use rollback::{create_state_snapshot, find_latest_snapshot, restore_state_snapshot};
 pub use rules::{
