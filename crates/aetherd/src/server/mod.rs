@@ -1,3 +1,4 @@
+mod clipboard_handlers;
 mod dispatch;
 mod lockscreen_handlers;
 mod media_widget_handlers;
@@ -40,6 +41,8 @@ struct ServerContext {
     screenshot_countdown_cancel: Arc<std::sync::Mutex<Option<watch::Sender<bool>>>>,
     bt_scan_cancel: Arc<std::sync::Mutex<Option<watch::Sender<bool>>>>,
     bt_scanning: Arc<AtomicBool>,
+    clipboard_secret_cancel: Arc<std::sync::Mutex<Option<watch::Sender<bool>>>>,
+    clipboard_pins_path: PathBuf,
     owner_uid: u32,
     live_reloads_enabled: bool,
 }
@@ -145,6 +148,8 @@ pub async fn run_server(
         config.config_home.clone(),
     )?));
     let initial_theme = state.lock().await.active_theme_id();
+    let clipboard_pins_path =
+        crate::clipboard_runtime::resolve_clipboard_pins_path(config.xdg.state_generated_dir());
     spawn_thumbnail_warmup(
         Arc::clone(&state),
         config.themes_root,
@@ -187,6 +192,8 @@ pub async fn run_server(
         screenshot_countdown_cancel: Arc::new(std::sync::Mutex::new(None)),
         bt_scan_cancel: Arc::new(std::sync::Mutex::new(None)),
         bt_scanning: Arc::new(AtomicBool::new(false)),
+        clipboard_secret_cancel: Arc::new(std::sync::Mutex::new(None)),
+        clipboard_pins_path,
         owner_uid: expected_uid,
         live_reloads_enabled,
     };
@@ -227,11 +234,23 @@ pub async fn run_server(
         }
     }
 
-    shutdown_net_bt(&ctx).await;
-    ctx.controllers.lock().await.night_light.stop();
+    shutdown_background_tasks(&ctx).await;
     let _ = fs::remove_file(&config.socket_path);
     info!("aetherd IPC server shut down cleanly");
     Ok(())
+}
+
+async fn shutdown_background_tasks(ctx: &ServerContext) {
+    if let Some(tx) = ctx
+        .clipboard_secret_cancel
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .take()
+    {
+        let _ = tx.send(true);
+    }
+    shutdown_net_bt(ctx).await;
+    ctx.controllers.lock().await.night_light.stop();
 }
 
 async fn shutdown_net_bt(ctx: &ServerContext) {

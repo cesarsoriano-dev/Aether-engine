@@ -560,7 +560,7 @@ async fn run_ocr_tesseract(
     }
 }
 
-async fn resolve_tesseract_lang(ui_lang: UiLanguage) -> String {
+pub(crate) async fn resolve_tesseract_lang(ui_lang: UiLanguage) -> String {
     let preferred = match ui_lang {
         UiLanguage::EsLatam | UiLanguage::EsSpain => "spa",
         UiLanguage::De => "deu",
@@ -788,7 +788,7 @@ async fn copy_png_to_clipboard(png_bytes: &[u8]) -> bool {
     matches!(child.wait().await, Ok(status) if status.success())
 }
 
-async fn copy_text_to_clipboard(text: &str) -> bool {
+pub(crate) async fn copy_text_to_clipboard(text: &str) -> bool {
     let Ok(mut child) = Command::new("wl-copy")
         .args(["--type", "text/plain;charset=utf-8"])
         .stdin(Stdio::piped())

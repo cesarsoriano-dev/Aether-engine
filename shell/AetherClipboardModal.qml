@@ -18,33 +18,78 @@ PanelWindow {
     signal closeRequested()
 
     property string searchQuery: ""
+    property string activeTab: "all"
     property var entries: []
     property int selectedIndex: 0
     property bool toolUnavailable: false
     property bool entered: false
+    property int secretExpiryRemaining: 0
+    property string statusBanner: ""
+    property bool statusIsError: false
 
-    readonly property var filteredEntries: {
+    readonly property int cardRadius: AetherBridge.isPixelArtTheme
+        ? 4
+        : Math.max(12, AetherBridge.geometryRounding)
+
+    readonly property var combinedItems: {
         const q = clipboardWindow.searchQuery.trim().toLowerCase()
-        const all = Array.isArray(clipboardWindow.entries) ? clipboardWindow.entries : []
-        if (q.length === 0) {
-            return all
-        }
-        const matches = []
-        for (let i = 0; i < all.length; i++) {
-            const item = all[i]
-            if (String(item.preview || "").toLowerCase().indexOf(q) !== -1
-                || String(item.imageMeta || "").toLowerCase().indexOf(q) !== -1) {
-                matches.push(item)
+        const tab = clipboardWindow.activeTab
+        const out = []
+
+        const pins = Array.isArray(AetherBridge.clipboardPins) ? AetherBridge.clipboardPins : []
+        if (tab === "all" || tab === "pinned") {
+            for (let p = 0; p < pins.length; p++) {
+                const pin = pins[p]
+                if (!pin) continue
+                const content = String(pin.content || "")
+                const label = String(pin.label || "")
+                if (q.length > 0
+                    && content.toLowerCase().indexOf(q) === -1
+                    && label.toLowerCase().indexOf(q) === -1) {
+                    continue
+                }
+                out.push({
+                    pinned: true,
+                    pinId: Number(pin.id || 0),
+                    id: "pin-" + String(pin.id || p),
+                    rawLine: "",
+                    preview: content.replace(/\s+/g, " ").trim(),
+                    label: label,
+                    isImage: false,
+                    imageMeta: ""
+                })
             }
         }
-        return matches
+
+        if (tab === "all" || tab === "images") {
+            const all = Array.isArray(clipboardWindow.entries) ? clipboardWindow.entries : []
+            for (let i = 0; i < all.length; i++) {
+                const item = all[i]
+                if (!item) continue
+                if (tab === "images" && !item.isImage) continue
+                if (q.length > 0
+                    && String(item.preview || "").toLowerCase().indexOf(q) === -1
+                    && String(item.imageMeta || "").toLowerCase().indexOf(q) === -1) {
+                    continue
+                }
+                out.push({
+                    pinned: false,
+                    pinId: 0,
+                    id: String(item.id || ""),
+                    rawLine: String(item.rawLine || ""),
+                    preview: String(item.preview || ""),
+                    label: "",
+                    isImage: Boolean(item.isImage),
+                    imageMeta: String(item.imageMeta || "")
+                })
+            }
+        }
+        return out
     }
 
     readonly property var selectedEntry: {
-        const list = clipboardWindow.filteredEntries
-        if (list.length === 0) {
-            return null
-        }
+        const list = clipboardWindow.combinedItems
+        if (list.length === 0) return null
         const safe = Math.max(0, Math.min(list.length - 1, clipboardWindow.selectedIndex))
         return list[safe]
     }
@@ -54,7 +99,7 @@ PanelWindow {
     WlrLayershell.namespace: "aether:clipboard"
     BackgroundEffect.blurRegion: Region {
         item: modalCard
-        radius: AetherBridge.geometryRounding
+        radius: clipboardWindow.cardRadius
     }
     exclusionMode: ExclusionMode.Ignore
     color: "transparent"
@@ -66,16 +111,40 @@ PanelWindow {
         right: true
     }
 
-    onFilteredEntriesChanged: {
-        if (clipboardWindow.selectedIndex >= clipboardWindow.filteredEntries.length) {
-            clipboardWindow.selectedIndex = Math.max(0, clipboardWindow.filteredEntries.length - 1)
+    onCombinedItemsChanged: {
+        if (clipboardWindow.selectedIndex >= clipboardWindow.combinedItems.length) {
+            clipboardWindow.selectedIndex = Math.max(0, clipboardWindow.combinedItems.length - 1)
+        }
+    }
+
+    Connections {
+        target: AetherBridge
+        function onClipboardOcrRevisionChanged() {
+            if (AetherBridge.clipboardOcrError.length > 0) {
+                clipboardWindow.statusIsError = true
+                clipboardWindow.statusBanner = AetherBridge.clipboardOcrError
+            } else if (AetherBridge.clipboardOcrMessage.length > 0) {
+                const snippet = AetherBridge.clipboardOcrMessage.replace(/\s+/g, " ").trim().slice(0, 72)
+                clipboardWindow.statusIsError = false
+                clipboardWindow.statusBanner = AetherI18n.t("clipboard_ocr_copied") + ": " + snippet
+            }
+        }
+        function onClipboardSecretExpiryRevisionChanged() {
+            clipboardWindow.secretExpiryRemaining = AetherBridge.clipboardSecretExpirySecs
+            if (AetherBridge.clipboardSecretExpirySecs > 0) {
+                clipboardWindow.statusIsError = false
+                clipboardWindow.statusBanner = AetherI18n.t("clipboard_secret_armed")
+                    + " (" + AetherBridge.clipboardSecretExpirySecs + "s)"
+            }
         }
     }
 
     Component.onCompleted: {
         clipboardWindow.entered = true
+        clipboardWindow.secretExpiryRemaining = AetherBridge.clipboardSecretExpirySecs
         searchField.focusInput()
         AetherBridge.requestPlaySound("overlay_open")
+        AetherBridge.requestGetClipboardPins()
         listClipProc.running = true
     }
 
@@ -100,9 +169,7 @@ PanelWindow {
         const parsed = []
         for (let i = 0; i < lines.length && parsed.length < 40; i++) {
             const line = lines[i]
-            if (!line || line.trim().length === 0) {
-                continue
-            }
+            if (!line || line.trim().length === 0) continue
             const tabIdx = line.indexOf("\t")
             const entryId = tabIdx >= 0 ? line.slice(0, tabIdx).trim() : String(i)
             const preview = tabIdx >= 0 ? line.slice(tabIdx + 1).trim() : line.trim()
@@ -123,23 +190,48 @@ PanelWindow {
     }
 
     function copyEntry(entry) {
-        if (!entry || !entry.id) {
+        if (!entry) return
+        if (entry.pinned) {
+            AetherBridge.requestCopyClipboardPin(entry.pinId)
+            clipboardWindow.closeModal()
             return
         }
+        if (!entry.id) return
         copyClipProc.command = ["sh", "-c", "cliphist decode \"$1\" | wl-copy", "_", String(entry.id)]
         copyClipProc.running = true
         clipboardWindow.closeModal()
     }
 
     function deleteEntry(entry) {
-        if (!entry || !entry.rawLine) {
+        if (!entry) return
+        if (entry.pinned) {
+            AetherBridge.requestUnpinClipboardItem(entry.pinId)
             return
         }
+        if (!entry.rawLine) return
         deleteClipProc.command = ["sh", "-c", "printf '%s\\n' \"$1\" | cliphist delete", "_", String(entry.rawLine)]
         deleteClipProc.running = true
         clipboardWindow.entries = clipboardWindow.entries.filter(function (item) {
             return item.id !== entry.id
         })
+    }
+
+    function pinEntry(entry) {
+        if (!entry || entry.pinned || entry.isImage || !entry.id) return
+        AetherBridge.requestPinClipboardEntry(entry.id)
+        clipboardWindow.statusIsError = false
+        clipboardWindow.statusBanner = AetherI18n.t("clipboard_pinned_ok")
+    }
+
+    function runOcrOnEntry(entry) {
+        if (!entry || !entry.isImage || !entry.id) return
+        clipboardWindow.statusIsError = false
+        clipboardWindow.statusBanner = AetherI18n.t("clipboard_ocr_running")
+        AetherBridge.requestRunClipboardImageOcr(entry.id)
+    }
+
+    function armSecretGuard() {
+        AetherBridge.requestScheduleClipboardSecretExpiry(30)
     }
 
     function wipeHistory() {
@@ -149,14 +241,12 @@ PanelWindow {
     }
 
     function handleNavigationKey(key) {
-        const total = clipboardWindow.filteredEntries.length
+        const total = clipboardWindow.combinedItems.length
         if (key === Qt.Key_Delete) {
             clipboardWindow.deleteEntry(clipboardWindow.selectedEntry)
             return
         }
-        if (total === 0) {
-            return
-        }
+        if (total === 0) return
         let next = clipboardWindow.selectedIndex
         if (key === Qt.Key_Down) {
             next = Math.min(total - 1, next + 1)
@@ -165,6 +255,18 @@ PanelWindow {
         }
         clipboardWindow.selectedIndex = next
         clipListView.positionViewAtIndex(next, ListView.Contain)
+    }
+
+    Timer {
+        id: secretTickTimer
+        interval: 1000
+        repeat: true
+        running: clipboardWindow.secretExpiryRemaining > 0
+        onTriggered: {
+            if (clipboardWindow.secretExpiryRemaining > 0) {
+                clipboardWindow.secretExpiryRemaining = clipboardWindow.secretExpiryRemaining - 1
+            }
+        }
     }
 
     Process {
@@ -177,29 +279,13 @@ PanelWindow {
             }
         }
         stdout: StdioCollector {
-            onStreamFinished: {
-                clipboardWindow.parseCliphistOutput(text)
-            }
+            onStreamFinished: clipboardWindow.parseCliphistOutput(text)
         }
     }
 
-    Process {
-        id: copyClipProc
-        running: false
-        command: ["true"]
-    }
-
-    Process {
-        id: deleteClipProc
-        running: false
-        command: ["true"]
-    }
-
-    Process {
-        id: wipeClipProc
-        running: false
-        command: ["cliphist", "wipe"]
-    }
+    Process { id: copyClipProc; running: false; command: ["true"] }
+    Process { id: deleteClipProc; running: false; command: ["true"] }
+    Process { id: wipeClipProc; running: false; command: ["cliphist", "wipe"] }
 
     Rectangle {
         anchors.fill: parent
@@ -220,23 +306,20 @@ PanelWindow {
 
         RectangularShadow {
             anchors.fill: modalCard
-            radius: AetherBridge.geometryRounding
+            radius: clipboardWindow.cardRadius
             blur: 28
             spread: 2
             color: AetherBridge.luminousHalo
             opacity: clipboardWindow.entered ? 0.9 : 0.0
-
-            Behavior on opacity {
-                NumberAnimation { duration: AetherBridge.effectiveMotionMs; easing.type: Easing.OutCubic }
-            }
+            Behavior on opacity { NumberAnimation { duration: AetherBridge.effectiveMotionMs; easing.type: Easing.OutCubic } }
         }
 
         ClippingRectangle {
             id: modalCard
             anchors.centerIn: parent
-            width: Math.min(parent.width - 56, 680)
-            height: Math.min(parent.height - 72, 560)
-            radius: AetherBridge.geometryRounding
+            width: Math.min(parent.width - 56, 720)
+            height: Math.min(parent.height - 72, 580)
+            radius: clipboardWindow.cardRadius
             color: "transparent"
             contentUnderBorder: true
             border.width: 1
@@ -244,12 +327,8 @@ PanelWindow {
             opacity: clipboardWindow.entered ? 1.0 : 0.0
             scale: clipboardWindow.entered ? 1.0 : 0.96
 
-            Behavior on opacity {
-                NumberAnimation { duration: AetherBridge.effectiveMotionMs; easing.type: Easing.OutCubic }
-            }
-            Behavior on scale {
-                NumberAnimation { duration: AetherBridge.effectiveMotionMs; easing.type: Easing.OutCubic }
-            }
+            Behavior on opacity { NumberAnimation { duration: AetherBridge.effectiveMotionMs; easing.type: Easing.OutCubic } }
+            Behavior on scale { NumberAnimation { duration: AetherBridge.effectiveMotionMs; easing.type: Easing.OutCubic } }
 
             Rectangle {
                 anchors.fill: parent
@@ -279,11 +358,11 @@ PanelWindow {
             ColumnLayout {
                 anchors.fill: parent
                 anchors.margins: 18
-                spacing: 12
+                spacing: 10
 
                 RowLayout {
                     Layout.fillWidth: true
-                    spacing: 10
+                    spacing: 8
 
                     AetherIconLabel {
                         icon: "\uf328"
@@ -297,9 +376,9 @@ PanelWindow {
                     }
 
                     Rectangle {
-                        implicitWidth: clipShortcut.implicitWidth + 16
-                        implicitHeight: 24
-                        radius: 12
+                        implicitWidth: clipShortcut.implicitWidth + 14
+                        implicitHeight: 22
+                        radius: AetherBridge.isPixelArtTheme ? 3 : 11
                         color: AetherBridge.primarySubtle
                         border.width: 1
                         border.color: AetherBridge.outline
@@ -315,6 +394,18 @@ PanelWindow {
                     }
 
                     Item { Layout.fillWidth: true }
+
+                    AetherButton {
+                        icon: "\uf3ed"
+                        text: clipboardWindow.secretExpiryRemaining > 0
+                            ? (clipboardWindow.secretExpiryRemaining + "s")
+                            : AetherI18n.t("clipboard_secret_30s")
+                        variant: clipboardWindow.secretExpiryRemaining > 0 ? "primary" : "ghost"
+                        active: clipboardWindow.secretExpiryRemaining > 0
+                        implicitHeight: 28
+                        fontSize: 10
+                        onClicked: clipboardWindow.armSecretGuard()
+                    }
 
                     AetherButton {
                         visible: !clipboardWindow.toolUnavailable && clipboardWindow.entries.length > 0
@@ -350,8 +441,65 @@ PanelWindow {
                     }
                 }
 
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 6
+
+                    Repeater {
+                        model: [
+                            { id: "all", label: AetherI18n.t("clipboard_tab_all") },
+                            { id: "pinned", label: AetherI18n.t("clipboard_tab_pinned") + " (" + AetherBridge.clipboardPins.length + ")" },
+                            { id: "images", label: AetherI18n.t("clipboard_tab_images") }
+                        ]
+
+                        Rectangle {
+                            id: tabChip
+                            required property var modelData
+                            readonly property bool selected: clipboardWindow.activeTab === String(tabChip.modelData.id)
+
+                            implicitWidth: tabLabel.implicitWidth + 18
+                            implicitHeight: 24
+                            radius: AetherBridge.isPixelArtTheme ? 3 : 8
+                            color: tabChip.selected ? AetherBridge.primary : AetherBridge.glassPillBg
+                            border.width: 1
+                            border.color: tabChip.selected ? AetherBridge.primary : AetherBridge.outline
+
+                            Text {
+                                id: tabLabel
+                                anchors.centerIn: parent
+                                text: String(tabChip.modelData.label)
+                                color: tabChip.selected ? AetherBridge.surfaceColor : AetherBridge.onSurfaceMuted
+                                font.pixelSize: 10
+                                font.bold: true
+                            }
+
+                            MouseArea {
+                                anchors.fill: parent
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: {
+                                    clipboardWindow.activeTab = String(tabChip.modelData.id)
+                                    clipboardWindow.selectedIndex = 0
+                                }
+                            }
+                        }
+                    }
+
+                    Item { Layout.fillWidth: true }
+
+                    Text {
+                        visible: clipboardWindow.statusBanner.length > 0
+                        text: clipboardWindow.statusBanner
+                        color: clipboardWindow.statusIsError ? AetherBridge.dangerColor : AetherBridge.primary
+                        font.pixelSize: 10
+                        font.weight: Font.DemiBold
+                        elide: Text.ElideRight
+                        Layout.maximumWidth: 320
+                    }
+                }
+
                 AetherGlassCard {
-                    visible: clipboardWindow.toolUnavailable || clipboardWindow.filteredEntries.length === 0
+                    visible: clipboardWindow.toolUnavailable && clipboardWindow.activeTab !== "pinned"
+                        || clipboardWindow.combinedItems.length === 0
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                     padding: 20
@@ -362,16 +510,18 @@ PanelWindow {
 
                         Text {
                             Layout.alignment: Qt.AlignHCenter
-                            text: clipboardWindow.toolUnavailable ? "\uf071" : "\uf328"
-                            color: clipboardWindow.toolUnavailable ? AetherBridge.warningColor : AetherBridge.primary
+                            text: (clipboardWindow.toolUnavailable && clipboardWindow.activeTab !== "pinned") ? "\uf071" : "\uf328"
+                            color: (clipboardWindow.toolUnavailable && clipboardWindow.activeTab !== "pinned") ? AetherBridge.warningColor : AetherBridge.primary
                             font.pixelSize: 28
                         }
 
                         Text {
                             Layout.alignment: Qt.AlignHCenter
-                            text: clipboardWindow.toolUnavailable
+                            text: (clipboardWindow.toolUnavailable && clipboardWindow.activeTab !== "pinned")
                                 ? AetherI18n.t("clipboard_unavailable")
-                                : AetherI18n.t("clipboard_empty")
+                                : (clipboardWindow.activeTab === "pinned"
+                                    ? AetherI18n.t("clipboard_pins_empty")
+                                    : AetherI18n.t("clipboard_empty"))
                             color: AetherBridge.onSurfaceMuted
                             font.pixelSize: 12
                         }
@@ -380,13 +530,14 @@ PanelWindow {
 
                 ListView {
                     id: clipListView
-                    visible: !clipboardWindow.toolUnavailable && clipboardWindow.filteredEntries.length > 0
+                    visible: !(clipboardWindow.toolUnavailable && clipboardWindow.activeTab !== "pinned")
+                        && clipboardWindow.combinedItems.length > 0
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                     clip: true
                     spacing: 6
                     boundsBehavior: Flickable.StopAtBounds
-                    model: clipboardWindow.filteredEntries
+                    model: clipboardWindow.combinedItems
 
                     Controls.ScrollBar.vertical: Controls.ScrollBar {
                         id: clipScrollBar
@@ -406,11 +557,14 @@ PanelWindow {
                         required property var modelData
                         required property int index
                         readonly property bool isSelected: clipRow.index === clipboardWindow.selectedIndex
+                        readonly property bool isPinned: Boolean(clipRow.modelData.pinned)
+                        readonly property bool isImage: Boolean(clipRow.modelData.isImage)
+                        readonly property bool ocrBusy: isImage && AetherBridge.clipboardOcrBusyId === String(clipRow.modelData.id)
 
                         width: clipListView.width - 8
                         implicitHeight: 48
                         interactive: true
-                        active: clipRow.isSelected
+                        active: clipRow.isSelected || clipRow.isPinned
                         showGlow: clipRow.isSelected
                         padding: 10
                         onClicked: {
@@ -420,36 +574,38 @@ PanelWindow {
 
                         RowLayout {
                             anchors.fill: parent
-                            spacing: 10
+                            spacing: 8
 
                             Text {
-                                text: clipRow.modelData.isImage ? "\uf03e" : "\uf0c5"
-                                color: clipRow.isSelected ? AetherBridge.primary : AetherBridge.onSurfaceMuted
-                                font.pixelSize: 13
+                                text: clipRow.isPinned ? "\uf08d" : (clipRow.isImage ? "\uf03e" : "\uf0c5")
+                                color: (clipRow.isSelected || clipRow.isPinned) ? AetherBridge.primary : AetherBridge.onSurfaceMuted
+                                font.pixelSize: 12
                             }
 
                             Rectangle {
-                                visible: Boolean(clipRow.modelData.isImage)
-                                implicitWidth: imgBadgeText.implicitWidth + 12
+                                visible: clipRow.isPinned || clipRow.isImage
+                                implicitWidth: rowBadgeText.implicitWidth + 12
                                 implicitHeight: 20
-                                radius: 10
+                                radius: AetherBridge.isPixelArtTheme ? 3 : 10
                                 color: AetherBridge.primarySubtle
                                 border.width: 1
                                 border.color: AetherBridge.primary
 
                                 Text {
-                                    id: imgBadgeText
+                                    id: rowBadgeText
                                     anchors.centerIn: parent
-                                    text: AetherI18n.t("clipboard_image_badge")
+                                    text: clipRow.isPinned
+                                        ? AetherI18n.t("clipboard_pinned_badge")
+                                        : AetherI18n.t("clipboard_image_badge")
                                     color: AetherBridge.primary
-                                    font.pixelSize: 10
+                                    font.pixelSize: 9
                                     font.bold: true
                                 }
                             }
 
                             Text {
                                 Layout.fillWidth: true
-                                text: clipRow.modelData.isImage
+                                text: clipRow.isImage
                                     ? (String(clipRow.modelData.imageMeta || "").length > 0
                                         ? String(clipRow.modelData.imageMeta)
                                         : String(clipRow.modelData.preview || ""))
@@ -458,6 +614,27 @@ PanelWindow {
                                 font.pixelSize: 12
                                 font.bold: clipRow.isSelected
                                 elide: Text.ElideRight
+                            }
+
+                            AetherButton {
+                                visible: clipRow.isImage
+                                icon: "\uf031"
+                                text: clipRow.ocrBusy ? "..." : AetherI18n.t("clipboard_ocr_btn")
+                                variant: "ghost"
+                                implicitHeight: 24
+                                fontSize: 10
+                                horizontalPadding: 7
+                                enabledState: !clipRow.ocrBusy
+                                onClicked: clipboardWindow.runOcrOnEntry(clipRow.modelData)
+                            }
+
+                            AetherButton {
+                                visible: !clipRow.isPinned && !clipRow.isImage
+                                icon: "\uf08d"
+                                variant: "ghost"
+                                implicitHeight: 24
+                                horizontalPadding: 6
+                                onClicked: clipboardWindow.pinEntry(clipRow.modelData)
                             }
 
                             AetherButton {
@@ -473,7 +650,7 @@ PanelWindow {
 
                 Text {
                     Layout.alignment: Qt.AlignHCenter
-                    text: AetherI18n.t("clipboard_hint")
+                    text: AetherI18n.t("clipboard_hint_v2")
                     color: AetherBridge.onSurfaceMuted
                     font.pixelSize: 10
                 }

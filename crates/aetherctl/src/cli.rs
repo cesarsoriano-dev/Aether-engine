@@ -391,6 +391,25 @@ pub enum PaletteCommand {
 pub enum ClipboardCommand {
     /// Toggle visibility of `AetherClipboardModal.qml` via `aetherd`.
     Toggle,
+    /// List persisted pinned clipboard items.
+    Pins,
+    /// Pin a text entry so it survives history wipes and restarts.
+    Pin {
+        text: String,
+        #[arg(long)]
+        label: Option<String>,
+    },
+    /// Remove a pinned clipboard item by ID.
+    Unpin { id: u64 },
+    /// Run local `tesseract` OCR on a `cliphist` image entry and copy extracted text.
+    Ocr { cliphist_id: String },
+    /// Schedule automatic clipboard expiration when `x-kde-passwordManagerHint` is present (for `wl-paste --watch`).
+    GuardSecret {
+        #[arg(long, default_value_t = 30)]
+        seconds: u32,
+        #[arg(long)]
+        force: bool,
+    },
 }
 
 #[derive(Debug, Subcommand)]

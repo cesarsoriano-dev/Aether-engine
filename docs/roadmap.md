@@ -11,7 +11,7 @@
 
 **Prioridades:** `[P0]` Pre-Release v1.0 · `[P1]` Alto Impacto v2.0 · `[P2]` Supernova v3.0
 
-**Resumen de las 100 mejoras (`#1`–`#100`):** `26` `[x]` completadas · `0` `[~]` parcial · `74` `[ ]` pendientes *(actualizado: 2026-12-23)*.
+**Resumen de las 100 mejoras (`#1`–`#100`):** `27` `[x]` completadas · `0` `[~]` parcial · `73` `[ ]` pendientes *(actualizado: 2026-12-23)*.
 
 ---
 
@@ -112,7 +112,7 @@ Orden ejecutable inmediato para desbloquear v1.0 sin perder disciplina Zero-Idle
 - [ ] **#20 `[P1]`** `AetherFiles` — Gestor de Archivos Zero-Idle (`files.rs` con `inotify`, miniaturas BLAKE3, papelera XDG) + QuickLook.
 - [x] **#21 `[P1]`** `AetherPalette` — Command Palette Universal (`Super+K`: apps, `>`, `@`, `=`, HEX ↔ OKLCH) *(verificado: `shell/AetherPalette.qml` + `shell/palette/PaletteEngine.js` reutilizando `OklchTransition.js`, parser matemático recursivo descendente sin `eval`, conversor bidireccional HEX/RGB/HSL/OKLCH con contraste APCA `Lc`, salto `@` a ventanas/workspaces/temas, acciones `>` + IPC `ToggleCommandPalette`/`aetherctl palette toggle` mutuamente excluyente con otros overlays, `Loader { asynchronous: true }` + `gc()`, 47 claves i18n en los 8 idiomas, `cargo nextest run` 364/364 PASS y `bench --offline --check-budgets` PASS)*.
 - [ ] **#24 `[P1]`** `AetherAudioMixer` — Consola PipeWire por Aplicación (sliders por app, entrada/salida, RNNoise sin polling).
-- [ ] **#25 `[P1]`** `AetherClipboard` v2 — Pines, Auto-Expiración de Secretos (`30 s` `x-kde-passwordManagerHint`) y OCR local (`tesseract`).
+- [x] **#25 `[P1]`** `AetherClipboard` v2 — Pines, Auto-Expiración de Secretos (`30 s` `x-kde-passwordManagerHint`) y OCR local (`tesseract`) *(verificado: `crates/aetherd/src/clipboard_runtime.rs` + `server/clipboard_handlers.rs` + `aetherctl clipboard {toggle,pins,pin,unpin,ocr,guard-secret}` + `shell/AetherClipboardModal.qml`; persistencia atómica `0600` en `clipboard_pins.json` hasta 50 pines/16 KiB, `Zeroizing` en hash BLAKE3 para auto-expiración cancelable de `30 s`, OCR `cliphist -> tesseract stdin stdout -> wl-copy` sin `/tmp` ni `sh -c`, 12 claves i18n nuevas → 519 claves en paridad 8 idiomas, `cargo nextest run` 368/368 PASS, `bench --offline --check-budgets` PASS y smoke test en vivo PASS)*.
 - [ ] **#26 `[P1]`** Centro de Red y Bluetooth v2 (QR Wi-Fi, conmutador WireGuard/Tailscale D-Bus y batería periféricos vía UPower).
 
 ### Pilar 5 — Widgets

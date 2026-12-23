@@ -5,6 +5,11 @@ use zeroize::Zeroizing;
 
 use crate::settings_runtime::dispatch_monitor_command;
 
+use super::clipboard_handlers::{
+    handle_copy_clipboard_pin, handle_get_clipboard_pins, handle_pin_clipboard_entry,
+    handle_pin_clipboard_text, handle_run_clipboard_image_ocr,
+    handle_schedule_clipboard_secret_expiry, handle_unpin_clipboard_item,
+};
 use super::lockscreen_handlers::{
     handle_dismiss_auth_failure_telemetry, handle_get_lockscreen_snapshot, handle_lock_session,
     handle_lockscreen_ready, handle_record_lock_auth_failure, handle_record_lock_auth_success,
@@ -358,6 +363,21 @@ async fn dispatch_net_bt_command(command: IpcCommand, ctx: &ServerContext) -> Op
         IpcCommand::ToggleCommandPalette => {
             let _ = ctx.state.lock().await.toggle_command_palette();
             None
+        }
+        IpcCommand::GetClipboardPins => handle_get_clipboard_pins(ctx).await,
+        IpcCommand::PinClipboardEntry { cliphist_id } => {
+            handle_pin_clipboard_entry(ctx, cliphist_id).await
+        }
+        IpcCommand::PinClipboardText { text, label } => {
+            handle_pin_clipboard_text(ctx, text, label).await
+        }
+        IpcCommand::UnpinClipboardItem { id } => handle_unpin_clipboard_item(ctx, id).await,
+        IpcCommand::CopyClipboardPin { id } => handle_copy_clipboard_pin(ctx, id).await,
+        IpcCommand::RunClipboardImageOcr { cliphist_id } => {
+            handle_run_clipboard_image_ocr(ctx, cliphist_id).await
+        }
+        IpcCommand::ScheduleClipboardSecretExpiry { seconds } => {
+            handle_schedule_clipboard_secret_expiry(ctx, seconds).await
         }
         _ => None,
     }

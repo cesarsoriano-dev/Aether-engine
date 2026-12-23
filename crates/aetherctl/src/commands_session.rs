@@ -225,9 +225,43 @@ pub(crate) async fn execute_clipboard_command(
 ) -> Result<(), CliError> {
     let request = match action {
         ClipboardCommand::Toggle => IpcRequest::new(IpcCommand::ToggleClipboard),
+        ClipboardCommand::Pins => IpcRequest::new(IpcCommand::GetClipboardPins),
+        ClipboardCommand::Pin { text, label } => {
+            IpcRequest::new(IpcCommand::PinClipboardText { text, label })
+        }
+        ClipboardCommand::Unpin { id } => IpcRequest::new(IpcCommand::UnpinClipboardItem { id }),
+        ClipboardCommand::Ocr { cliphist_id } => {
+            IpcRequest::new(IpcCommand::RunClipboardImageOcr { cliphist_id })
+        }
+        ClipboardCommand::GuardSecret { seconds, force } => {
+            if !force && !detect_secret_mime_on_clipboard().await {
+                println!(r#"{{"secret_detected":false}}"#);
+                return Ok(());
+            }
+            IpcRequest::new(IpcCommand::ScheduleClipboardSecretExpiry { seconds })
+        }
     };
     let reply = send_ipc_request(socket_path, &request).await?;
     print_json(&reply)
+}
+
+async fn detect_secret_mime_on_clipboard() -> bool {
+    let Ok(output) = tokio::process::Command::new("wl-paste")
+        .arg("--list-types")
+        .stdin(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .output()
+        .await
+    else {
+        return false;
+    };
+    if !output.status.success() {
+        return false;
+    }
+    String::from_utf8_lossy(&output.stdout)
+        .lines()
+        .map(|line| line.trim().to_ascii_lowercase())
+        .any(|line| line == "x-kde-passwordmanagerhint")
 }
 
 pub(crate) async fn execute_dock_command(

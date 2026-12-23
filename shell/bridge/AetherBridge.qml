@@ -231,6 +231,13 @@ Singleton {
     property alias launcherVisible: overlayStore.launcherVisible
     property alias commandPaletteVisible: overlayStore.commandPaletteVisible
     property alias clipboardVisible: overlayStore.clipboardVisible
+    property alias clipboardPins: overlayStore.clipboardPins
+    property alias clipboardOcrBusyId: overlayStore.clipboardOcrBusyId
+    property alias clipboardOcrMessage: overlayStore.clipboardOcrMessage
+    property alias clipboardOcrError: overlayStore.clipboardOcrError
+    property alias clipboardOcrRevision: overlayStore.clipboardOcrRevision
+    property alias clipboardSecretExpirySecs: overlayStore.clipboardSecretExpirySecs
+    property alias clipboardSecretExpiryRevision: overlayStore.clipboardSecretExpiryRevision
     property alias wallpaperPickerVisible: overlayStore.wallpaperPickerVisible
     property alias sessionOverlayVisible: overlayStore.sessionOverlayVisible
     property alias screenshotBarOpen: overlayStore.screenshotBarOpen
@@ -366,6 +373,12 @@ Singleton {
     function requestCloseCommandPalette() { overlayStore.requestCloseCommandPalette() }
     function toggleClipboard() { overlayStore.toggleClipboard() }
     function requestCloseClipboard() { overlayStore.requestCloseClipboard() }
+    function requestGetClipboardPins() { overlayStore.requestGetClipboardPins() }
+    function requestPinClipboardEntry(cliphistId) { overlayStore.requestPinClipboardEntry(cliphistId) }
+    function requestUnpinClipboardItem(id) { overlayStore.requestUnpinClipboardItem(id) }
+    function requestCopyClipboardPin(id) { overlayStore.requestCopyClipboardPin(id) }
+    function requestRunClipboardImageOcr(cliphistId) { overlayStore.requestRunClipboardImageOcr(cliphistId) }
+    function requestScheduleClipboardSecretExpiry(seconds) { overlayStore.requestScheduleClipboardSecretExpiry(seconds) }
     function toggleWallpaperPicker() { overlayStore.toggleWallpaperPicker() }
     function requestCloseWallpaperPicker() { overlayStore.requestCloseWallpaperPicker() }
     function requestToggleSessionOverlay() { overlayStore.requestToggleSessionOverlay() }

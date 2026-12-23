@@ -14,6 +14,13 @@ QtObject {
     property bool launcherVisible: false
     property bool commandPaletteVisible: false
     property bool clipboardVisible: false
+    property var clipboardPins: []
+    property string clipboardOcrBusyId: ""
+    property string clipboardOcrMessage: ""
+    property string clipboardOcrError: ""
+    property int clipboardOcrRevision: 0
+    property int clipboardSecretExpirySecs: 0
+    property int clipboardSecretExpiryRevision: 0
     property bool wallpaperPickerVisible: false
     property bool sessionOverlayVisible: false
     property bool widgetGalleryVisible: false
@@ -221,6 +228,51 @@ QtObject {
             return
         }
         store.emitCommand({ type: "toggle_clipboard" })
+    }
+
+    function requestGetClipboardPins() {
+        if (store.isConnected()) {
+            store.emitCommand({ type: "get_clipboard_pins" })
+        }
+    }
+
+    function requestPinClipboardEntry(cliphistId) {
+        const clean = String(cliphistId || "").trim()
+        if (clean.length > 0 && store.isConnected()) {
+            store.emitCommand({ type: "pin_clipboard_entry", cliphist_id: clean })
+        }
+    }
+
+    function requestUnpinClipboardItem(id) {
+        const num = Number(id || 0)
+        if (num > 0 && store.isConnected()) {
+            store.emitCommand({ type: "unpin_clipboard_item", id: num })
+        }
+    }
+
+    function requestCopyClipboardPin(id) {
+        const num = Number(id || 0)
+        if (num > 0 && store.isConnected()) {
+            store.emitCommand({ type: "copy_clipboard_pin", id: num })
+        }
+    }
+
+    function requestRunClipboardImageOcr(cliphistId) {
+        const clean = String(cliphistId || "").trim()
+        if (clean.length === 0 || !store.isConnected()) {
+            return
+        }
+        StateDiff.setScalar(store, "clipboardOcrBusyId", clean)
+        StateDiff.setScalar(store, "clipboardOcrMessage", "")
+        StateDiff.setScalar(store, "clipboardOcrError", "")
+        store.emitCommand({ type: "run_clipboard_image_ocr", cliphist_id: clean })
+    }
+
+    function requestScheduleClipboardSecretExpiry(seconds) {
+        const secs = Math.max(5, Math.min(300, Math.round(Number(seconds || 30))))
+        if (store.isConnected()) {
+            store.emitCommand({ type: "schedule_clipboard_secret_expiry", seconds: secs })
+        }
     }
 
     function toggleWallpaperPicker() {
@@ -482,6 +534,33 @@ QtObject {
         }
         if (payload.type === "clipboard_toggled") {
             return { handled: true, mutations: StateDiff.setBool(store, "clipboardVisible", payload.state === "visible") }
+        }
+        if (payload.type === "clipboard_pins_updated") {
+            const list = Array.isArray(payload.pins) ? payload.pins : []
+            return { handled: true, mutations: StateDiff.setDeep(store, "clipboardPins", list) }
+        }
+        if (payload.type === "clipboard_ocr_result") {
+            let changed = StateDiff.setScalar(store, "clipboardOcrBusyId", "")
+            if (payload.ok) {
+                changed += StateDiff.setString(store, "clipboardOcrMessage", payload.text, "")
+                changed += StateDiff.setScalar(store, "clipboardOcrError", "")
+            } else {
+                changed += StateDiff.setScalar(store, "clipboardOcrMessage", "")
+                changed += StateDiff.setString(store, "clipboardOcrError", payload.error || "OCR failed", "")
+            }
+            store.clipboardOcrRevision = store.clipboardOcrRevision + 1
+            return { handled: true, mutations: changed + 1 }
+        }
+        if (payload.type === "clipboard_secret_expiry_scheduled") {
+            const secs = Math.max(0, Math.round(Number(payload.seconds || 30)))
+            StateDiff.setInt(store, "clipboardSecretExpirySecs", secs, 0, 0, 300)
+            store.clipboardSecretExpiryRevision = store.clipboardSecretExpiryRevision + 1
+            return { handled: true, mutations: 2 }
+        }
+        if (payload.type === "clipboard_secret_expired") {
+            StateDiff.setScalar(store, "clipboardSecretExpirySecs", 0)
+            store.clipboardSecretExpiryRevision = store.clipboardSecretExpiryRevision + 1
+            return { handled: true, mutations: 2 }
         }
         if (payload.type === "wallpaper_picker_toggled") {
             const changed = StateDiff.setBool(store, "wallpaperPickerVisible", payload.state === "visible")

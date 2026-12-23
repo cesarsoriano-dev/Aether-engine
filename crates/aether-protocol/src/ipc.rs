@@ -107,6 +107,16 @@ pub struct NetworkDetailSnapshot {
     pub tx_kib_s: u32,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ClipboardPinItem {
+    pub id: u64,
+    pub content: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub label: Option<String>,
+    pub created_unix: u64,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum OsdKind {
@@ -777,6 +787,27 @@ pub enum IpcCommand {
     ConfirmMonitorConfig,
     RevertMonitorConfig,
     ToggleClipboard,
+    GetClipboardPins,
+    PinClipboardEntry {
+        cliphist_id: String,
+    },
+    PinClipboardText {
+        text: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        label: Option<String>,
+    },
+    UnpinClipboardItem {
+        id: u64,
+    },
+    CopyClipboardPin {
+        id: u64,
+    },
+    RunClipboardImageOcr {
+        cliphist_id: String,
+    },
+    ScheduleClipboardSecretExpiry {
+        seconds: u32,
+    },
     ToggleWallpaperPicker,
     LockSession,
     LockscreenReady,
@@ -1068,6 +1099,22 @@ pub enum IpcEventPayload {
     },
     ClipboardToggled {
         state: OverlayVisibility,
+    },
+    ClipboardPinsUpdated {
+        pins: Vec<ClipboardPinItem>,
+    },
+    ClipboardOcrResult {
+        cliphist_id: String,
+        ok: bool,
+        text: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        error: Option<String>,
+    },
+    ClipboardSecretExpiryScheduled {
+        seconds: u32,
+    },
+    ClipboardSecretExpired {
+        cleared: bool,
     },
     WallpaperPickerToggled {
         state: OverlayVisibility,
