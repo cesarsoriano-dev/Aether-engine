@@ -230,6 +230,11 @@ impl DaemonState {
     }
 
     #[must_use]
+    pub const fn is_dev_hud_polling_suspended(&self) -> bool {
+        self.active.eco_mode || matches!(self.active.game_mode, GameModeState::Active)
+    }
+
+    #[must_use]
     pub fn has_subscribers(&self) -> bool {
         !self.subscribers.is_empty()
     }

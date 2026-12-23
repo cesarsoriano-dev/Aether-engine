@@ -221,6 +221,13 @@ ColumnLayout {
                 }
                 AetherButton {
                     Layout.fillWidth: true
+                    icon: "\uf121"
+                    text: AetherI18n.t("wgt_name_dev_hud")
+                    active: AetherBridge.devHudWidgetEnabled
+                    onClicked: AetherBridge.requestUpdateDesktopWidgets({ dev_hud_enabled: !AetherBridge.devHudWidgetEnabled })
+                }
+                AetherButton {
+                    Layout.fillWidth: true
                     icon: "\uf017"
                     text: AetherI18n.t("clock_widget_title")
                     active: AetherBridge.clockWidgetEnabled

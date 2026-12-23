@@ -123,6 +123,8 @@ Singleton {
     property alias notesWidgetEnabled: widgetsStore.notesWidgetEnabled
     property alias calendarWidgetEnabled: widgetsStore.calendarWidgetEnabled
     property alias focusTimerWidgetEnabled: widgetsStore.focusTimerWidgetEnabled
+    property alias devHudWidgetEnabled: widgetsStore.devHudWidgetEnabled
+    property alias devHudSnapshot: widgetsStore.devHudSnapshot
     property alias activeWidgetPreset: widgetsStore.activeWidgetPreset
     property alias widgetPlacements: widgetsStore.widgetPlacements
     property alias visualizerWidgetEnabled: widgetsStore.visualizerWidgetEnabled
@@ -330,6 +332,8 @@ Singleton {
     function requestAddDesktopWidget(kind) { widgetsStore.requestAddDesktopWidget(kind) }
     function requestRemoveDesktopWidget(kind) { widgetsStore.requestRemoveDesktopWidget(kind) }
     function requestApplyWidgetLayoutPreset(preset) { widgetsStore.requestApplyWidgetLayoutPreset(preset) }
+    function requestGetDevHudSnapshot() { widgetsStore.requestGetDevHudSnapshot() }
+    function requestSetDevHudWatch(active) { widgetsStore.requestSetDevHudWatch(active) }
 
     function isWorkspaceOccupied(wsId) { return systemStore.isWorkspaceOccupied(wsId) }
     function isFavoriteApp(appId) { return systemStore.isFavoriteApp(appId) }

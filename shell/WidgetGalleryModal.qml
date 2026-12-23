@@ -25,6 +25,7 @@ PanelWindow {
         { kind: "quick_notes", icon: "\uf249", nameKey: "wgt_name_quick_notes", descKey: "wgt_desc_quick_notes" },
         { kind: "calendar", icon: "\uf073", nameKey: "wgt_name_calendar", descKey: "wgt_desc_calendar" },
         { kind: "focus_timer", icon: "\uf252", nameKey: "wgt_name_focus_timer", descKey: "wgt_desc_focus_timer" },
+        { kind: "dev_hud", icon: "\uf121", nameKey: "wgt_name_dev_hud", descKey: "wgt_desc_dev_hud" },
         { kind: "theme_pet", icon: "\uf1b0", nameKey: "wgt_name_theme_pet", descKey: "wgt_desc_theme_pet" }
     ]
 
@@ -483,6 +484,25 @@ PanelWindow {
                                             Text {
                                                 anchors.horizontalCenter: parent.horizontalCenter
                                                 text: "\uf04b  \uf021"
+                                                color: AetherBridge.onSurfaceMuted
+                                                font.pixelSize: 10
+                                            }
+                                        }
+
+                                        Column {
+                                            visible: widgetTile.wKind === "dev_hud"
+                                            anchors.centerIn: parent
+                                            spacing: 4
+                                            Text {
+                                                anchors.horizontalCenter: parent.horizontalCenter
+                                                text: "\uf121  :3000"
+                                                color: AetherBridge.primary
+                                                font.pixelSize: 13
+                                                font.bold: true
+                                            }
+                                            Text {
+                                                anchors.horizontalCenter: parent.horizontalCenter
+                                                text: "\uf126 main  ·  docker"
                                                 color: AetherBridge.onSurfaceMuted
                                                 font.pixelSize: 10
                                             }

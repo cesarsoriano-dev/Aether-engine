@@ -311,6 +311,7 @@ PanelWindow {
         Region { item: mediaLoader.slotItem && mediaLoader.slotItem.visible ? mediaLoader.slotItem : null }
         Region { item: notesLoader.slotItem && notesLoader.slotItem.visible ? notesLoader.slotItem : null }
         Region { item: focusTimerLoader.slotItem && focusTimerLoader.slotItem.visible ? focusTimerLoader.slotItem : null }
+        Region { item: devHudLoader.slotItem && devHudLoader.slotItem.visible ? devHudLoader.slotItem : null }
         Region { item: weatherLoader.slotItem && weatherLoader.slotItem.visible ? weatherLoader.slotItem : null }
     }
 
@@ -1777,6 +1778,33 @@ PanelWindow {
         FocusTimerDesktopWidget {
             id: focusTimerWidget
             anchors.fill: parent
+        }
+    }
+        }
+    }
+
+    Loader {
+        id: devHudLoader
+        readonly property Item slotItem: item as Item
+        active: AetherBridge.isWidgetVisible("dev_hud")
+        z: slotItem ? slotItem.z : 5
+        onItemChanged: Qt.callLater(widgetsWindow.syncInteractiveMask)
+        sourceComponent: Component {
+    DraggableWidgetSlot {
+        id: devHudSlot
+        widgetKind: "dev_hud"
+        safeLeft: widgetsWindow.safeLeftInset
+        safeTop: widgetsWindow.safeTopInset
+        safeWidth: widgetsWindow.safeWidth
+        safeHeight: widgetsWindow.safeHeight
+        baseWidth: 288
+        baseHeight: Math.max(176, devHudWidget.implicitHeight)
+        onGeometrySettled: widgetsWindow.syncInteractiveMask()
+
+        DevHudDesktopWidget {
+            id: devHudWidget
+            anchors.fill: parent
+            manageWatch: widgetsWindow.isPrimaryMonitor
         }
     }
         }

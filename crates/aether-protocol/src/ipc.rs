@@ -400,6 +400,43 @@ pub enum BuildStatus {
     Finished { command: String, exit_code: i32 },
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct DevHudPortEntry {
+    pub bind_addr: String,
+    pub port: u16,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct DevHudContainerRuntime {
+    pub runtime: String,
+    #[serde(default)]
+    pub available: bool,
+    #[serde(default)]
+    pub running_count: u32,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct DevHudGitStatus {
+    pub repo_name: String,
+    pub branch: String,
+    #[serde(default)]
+    pub dirty_count: u32,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct DevHudPayload {
+    #[serde(default)]
+    pub listening_ports: Vec<DevHudPortEntry>,
+    #[serde(default)]
+    pub containers: Vec<DevHudContainerRuntime>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub git: Option<DevHudGitStatus>,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 pub enum MonitorConfigError {
     #[error("invalid refresh rate {0} mHz: must be within 1000..=1000000")]
@@ -926,6 +963,10 @@ pub enum IpcCommand {
     SetRegionalFormat {
         settings: RegionalFormatSettings,
     },
+    GetDevHudSnapshot,
+    SetDevHudWatch {
+        active: bool,
+    },
     OpenExternalManager {
         manager: ExternalManagerKind,
     },
@@ -1267,6 +1308,9 @@ pub enum IpcEventPayload {
         effective_time_format: ClockFormat,
         effective_temp_unit: TemperatureUnit,
         effective_week_start: WeekStartDay,
+    },
+    DevHudSnapshotUpdated {
+        snapshot: DevHudPayload,
     },
     Pong,
     Error {

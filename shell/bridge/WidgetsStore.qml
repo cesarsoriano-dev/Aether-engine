@@ -35,6 +35,8 @@ QtObject {
     property bool notesWidgetEnabled: true
     property bool calendarWidgetEnabled: false
     property bool focusTimerWidgetEnabled: false
+    property bool devHudWidgetEnabled: false
+    property var devHudSnapshot: null
     property string activeWidgetPreset: "aether_classic"
     property var widgetPlacements: ({
         system_hardware: { kind: "system_hardware", x_permille: 0, y_permille: 0, scale_percent: 100, visibility: "visible" },
@@ -46,6 +48,7 @@ QtObject {
         quick_notes: { kind: "quick_notes", x_permille: 1000, y_permille: 280, scale_percent: 100, visibility: "visible" },
         calendar: { kind: "calendar", x_permille: 1000, y_permille: 590, scale_percent: 100, visibility: "hidden" },
         focus_timer: { kind: "focus_timer", x_permille: 500, y_permille: 0, scale_percent: 100, visibility: "hidden" },
+        dev_hud: { kind: "dev_hud", x_permille: 500, y_permille: 200, scale_percent: 100, visibility: "hidden" },
         theme_pet: { kind: "theme_pet", x_permille: 500, y_permille: 1000, scale_percent: 100, visibility: "visible" }
     })
 
@@ -199,6 +202,14 @@ QtObject {
         store.emitCommand({ type: "refresh_weather" })
     }
 
+    function requestGetDevHudSnapshot() {
+        store.emitCommand({ type: "get_dev_hud_snapshot" })
+    }
+
+    function requestSetDevHudWatch(active) {
+        store.emitCommand({ type: "set_dev_hud_watch", active: Boolean(active) })
+    }
+
     function requestSetAudioPlaybackState(isPlaying) {
         store.emitCommand({
             type: "set_audio_playback_state",
@@ -321,6 +332,7 @@ QtObject {
         const nextNotesEnabled = patch.notes_enabled !== undefined ? Boolean(patch.notes_enabled) : store.notesWidgetEnabled
         const nextCalendarEnabled = patch.calendar_enabled !== undefined ? Boolean(patch.calendar_enabled) : store.calendarWidgetEnabled
         const nextFocusTimerEnabled = patch.focus_timer_enabled !== undefined ? Boolean(patch.focus_timer_enabled) : store.focusTimerWidgetEnabled
+        const nextDevHudEnabled = patch.dev_hud_enabled !== undefined ? Boolean(patch.dev_hud_enabled) : store.devHudWidgetEnabled
         const nextPetEnabled = patch.pet_enabled !== undefined ? Boolean(patch.pet_enabled) : store.petWidgetEnabled
         const nextPetMode = patch.pet_motion_mode !== undefined ? String(patch.pet_motion_mode) : store.petMotionMode
         const nextPetSpeed = patch.pet_speed !== undefined
@@ -366,6 +378,7 @@ QtObject {
             notes_widget: nextNotesEnabled ? "enabled" : "disabled",
             calendar_widget: nextCalendarEnabled ? "enabled" : "disabled",
             focus_timer_widget: nextFocusTimerEnabled ? "enabled" : "disabled",
+            dev_hud_widget: nextDevHudEnabled ? "enabled" : "disabled",
             pet_widget: {
                 enabled: nextPetEnabled ? "enabled" : "disabled",
                 asset_source: nextAssetSource,
@@ -486,6 +499,9 @@ QtObject {
         }
         if (cfg.focus_timer_widget !== undefined) {
             changed += StateDiff.setBool(store, "focusTimerWidgetEnabled", String(cfg.focus_timer_widget) === "enabled")
+        }
+        if (cfg.dev_hud_widget !== undefined) {
+            changed += StateDiff.setBool(store, "devHudWidgetEnabled", String(cfg.dev_hud_widget) === "enabled")
         }
         if (cfg.active_preset) {
             changed += StateDiff.setString(store, "activeWidgetPreset", cfg.active_preset, store.activeWidgetPreset)
@@ -615,6 +631,9 @@ QtObject {
         }
         if (payload.type === "weather_updated") {
             return { handled: true, mutations: store.applyWeatherStatePayload(payload.weather, payload.weather_state) }
+        }
+        if (payload.type === "dev_hud_snapshot_updated" && payload.snapshot) {
+            return { handled: true, mutations: StateDiff.setDeep(store, "devHudSnapshot", payload.snapshot) }
         }
         return { handled: false, mutations: 0 }
     }

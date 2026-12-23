@@ -608,6 +608,16 @@
     "regional_temp_unit": "Q'uñi tupuy",
     "regional_week_start": "Semana qallariy",
     "regional_monday": "Lun",
-    "regional_sunday": "Dom"
+    "regional_sunday": "Dom",
+    "wgt_name_dev_hud": "Dev HUD",
+    "wgt_desc_dev_hud": "TCP punkukuna, Docker/Podman, Git k'allma, buildkunapas.",
+    "dev_hud_ports_title": "TCP punkukuna",
+    "dev_hud_ports_empty": "Mana punku kichasqa",
+    "dev_hud_containers_title": "Containerkuna",
+    "dev_hud_runtime_offline": "wañusqa",
+    "dev_hud_git_title": "Git kawsay",
+    "dev_hud_git_clean": "ch'uya",
+    "dev_hud_git_none": "Mana repositorio",
+    "dev_hud_build_running": "llamk'ashan"
   }
 }

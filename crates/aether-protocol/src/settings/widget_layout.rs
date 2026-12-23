@@ -28,10 +28,11 @@ pub enum WidgetKind {
     Calendar,
     FocusTimer,
     ThemePet,
+    DevHud,
 }
 
 impl WidgetKind {
-    pub const ALL: [Self; 10] = [
+    pub const ALL: [Self; 11] = [
         Self::Clock,
         Self::SystemHardware,
         Self::MediaPlayer,
@@ -42,6 +43,7 @@ impl WidgetKind {
         Self::Calendar,
         Self::FocusTimer,
         Self::ThemePet,
+        Self::DevHud,
     ];
 
     #[must_use]
@@ -57,6 +59,7 @@ impl WidgetKind {
             Self::Calendar => "calendar",
             Self::FocusTimer => "focus_timer",
             Self::ThemePet => "theme_pet",
+            Self::DevHud => "dev_hud",
         }
     }
 }
@@ -82,6 +85,7 @@ impl FromStr for WidgetKind {
             "calendar" => Ok(Self::Calendar),
             "focus_timer" | "pomodoro" => Ok(Self::FocusTimer),
             "theme_pet" | "pet" => Ok(Self::ThemePet),
+            "dev_hud" | "devhud" | "dev" => Ok(Self::DevHud),
             other => Err(ProtocolError::InvalidWidgetKind(other.to_owned())),
         }
     }
@@ -324,6 +328,13 @@ pub fn default_widget_placements() -> Vec<WidgetPlacement> {
             scale_percent: 100,
             visibility: WidgetVisibility::Visible,
         },
+        WidgetPlacement {
+            kind: WidgetKind::DevHud,
+            x_permille: 500,
+            y_permille: 200,
+            scale_percent: 100,
+            visibility: WidgetVisibility::Hidden,
+        },
     ]
 }
 
@@ -356,6 +367,8 @@ pub struct DesktopWidgetsConfig {
     pub calendar_widget: WidgetToggle,
     #[serde(default = "default_disabled_widget")]
     pub focus_timer_widget: WidgetToggle,
+    #[serde(default = "default_disabled_widget")]
+    pub dev_hud_widget: WidgetToggle,
     #[serde(default)]
     pub pet_widget: PetWidgetConfig,
     #[serde(default)]
@@ -382,6 +395,7 @@ impl Default for DesktopWidgetsConfig {
             notes_widget: WidgetToggle::Enabled,
             calendar_widget: WidgetToggle::Disabled,
             focus_timer_widget: WidgetToggle::Disabled,
+            dev_hud_widget: WidgetToggle::Disabled,
             pet_widget: PetWidgetConfig::default(),
             active_preset: WidgetLayoutPreset::AetherClassic,
             placements: default_widget_placements(),

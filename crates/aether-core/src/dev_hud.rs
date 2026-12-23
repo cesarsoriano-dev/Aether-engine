@@ -1,11 +1,16 @@
 use std::env;
 use std::fs;
 use std::net::{Ipv4Addr, Ipv6Addr};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
+use aether_protocol::{
+    DevHudGitStatus, DevHudPayload, IpcEvent, IpcEventPayload, MAX_IPC_FRAME_BYTES, encode_ndjson,
+};
 use serde::{Deserialize, Serialize};
 
 const TCP_LISTEN_STATE_HEX: &str = "0A";
+pub const MAX_DEV_HUD_PORTS: usize = 12;
+pub const SAFE_DEV_HUD_IPC_BYTES: usize = MAX_IPC_FRAME_BYTES - 4096;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ListeningPort {
@@ -121,5 +126,114 @@ fn decode_proc_ip(hex: &str) -> Option<String> {
             Some(Ipv6Addr::from(bytes).to_string())
         }
         _ => None,
+    }
+}
+
+#[must_use]
+pub fn validate_repo_dir(path: &Path) -> bool {
+    let raw = path.to_string_lossy();
+    !raw.is_empty() && !raw.chars().any(char::is_control) && path.join(".git").exists()
+}
+
+#[must_use]
+pub fn parse_git_status_porcelain_branch(repo_name: &str, output: &str) -> DevHudGitStatus {
+    let mut branch = String::from("HEAD");
+    let mut dirty_count: u32 = 0;
+    for line in output.lines() {
+        if let Some(rest) = line.strip_prefix("# branch.head ") {
+            let trimmed = rest.trim();
+            if !trimmed.is_empty() {
+                branch = if trimmed == "(detached)" {
+                    "detached".to_owned()
+                } else {
+                    trimmed.chars().take(64).collect()
+                };
+            }
+        } else if !line.is_empty() && !line.starts_with('#') {
+            dirty_count = dirty_count.saturating_add(1);
+        }
+    }
+    DevHudGitStatus {
+        repo_name: repo_name.chars().take(48).collect(),
+        branch,
+        dirty_count,
+    }
+}
+
+#[must_use]
+pub fn parse_container_ps_count(output: &str) -> u32 {
+    let count = output
+        .lines()
+        .map(str::trim)
+        .filter(|line| !line.is_empty())
+        .count();
+    u32::try_from(count).unwrap_or(u32::MAX)
+}
+
+pub fn truncate_dev_hud_for_ipc(payload: &mut DevHudPayload) {
+    payload.listening_ports.truncate(MAX_DEV_HUD_PORTS);
+    while !payload.listening_ports.is_empty() {
+        let probe = IpcEvent::new(
+            0,
+            IpcEventPayload::DevHudSnapshotUpdated {
+                snapshot: payload.clone(),
+            },
+        );
+        if encode_ndjson(&probe).is_ok_and(|f| f.len() <= SAFE_DEV_HUD_IPC_BYTES) {
+            break;
+        }
+        let _ = payload.listening_ports.pop();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use aether_protocol::DevHudPortEntry;
+
+    use super::*;
+
+    #[test]
+    fn parses_git_porcelain_v2_branch_and_dirty_count() {
+        let sample = "\
+# branch.oid 1234567890abcdef\n\
+# branch.head feat/p1-dev-hud\n\
+1 .M N... 100644 100644 100644 abc def src/lib.rs\n\
+? untracked.txt\n";
+        let status = parse_git_status_porcelain_branch("aether-engine", sample);
+        assert_eq!(status.repo_name, "aether-engine");
+        assert_eq!(status.branch, "feat/p1-dev-hud");
+        assert_eq!(status.dirty_count, 2);
+
+        let detached = parse_git_status_porcelain_branch("repo", "# branch.head (detached)\n");
+        assert_eq!(detached.branch, "detached");
+        assert_eq!(detached.dirty_count, 0);
+    }
+
+    #[test]
+    fn parses_container_ps_count_ignoring_blank_lines() {
+        assert_eq!(parse_container_ps_count("a1b2\n\nc3d4\n"), 2);
+        assert_eq!(parse_container_ps_count("  \n"), 0);
+    }
+
+    #[test]
+    fn truncates_dev_hud_ports_within_safe_ipc_frame() -> Result<(), Box<dyn std::error::Error>> {
+        let mut payload = DevHudPayload {
+            listening_ports: (1..=40u16)
+                .map(|port| DevHudPortEntry {
+                    bind_addr: "127.0.0.1".to_owned(),
+                    port: 3000 + port,
+                })
+                .collect(),
+            containers: Vec::new(),
+            git: None,
+        };
+        truncate_dev_hud_for_ipc(&mut payload);
+        assert!(payload.listening_ports.len() <= MAX_DEV_HUD_PORTS);
+        let frame = encode_ndjson(&IpcEvent::new(
+            1,
+            IpcEventPayload::DevHudSnapshotUpdated { snapshot: payload },
+        ))?;
+        assert!(frame.len() <= MAX_IPC_FRAME_BYTES);
+        Ok(())
     }
 }

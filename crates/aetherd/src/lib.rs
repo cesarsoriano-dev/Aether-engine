@@ -3,6 +3,7 @@ pub mod audio_visualizer;
 pub mod clipboard_runtime;
 pub mod cursor_runtime;
 pub mod details;
+pub mod dev_hud_runtime;
 pub mod error;
 pub mod inhibitor;
 pub mod lockscreen;

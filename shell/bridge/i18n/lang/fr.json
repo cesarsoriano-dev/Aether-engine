@@ -608,6 +608,16 @@
     "regional_temp_unit": "Unité de température",
     "regional_week_start": "Début de semaine",
     "regional_monday": "Lun",
-    "regional_sunday": "Dim"
+    "regional_sunday": "Dim",
+    "wgt_name_dev_hud": "Dev HUD",
+    "wgt_desc_dev_hud": "Ports TCP ouverts, Docker/Podman, branche Git et builds.",
+    "dev_hud_ports_title": "Ports TCP",
+    "dev_hud_ports_empty": "Aucun port en écoute",
+    "dev_hud_containers_title": "Conteneurs",
+    "dev_hud_runtime_offline": "hors ligne",
+    "dev_hud_git_title": "Statut Git",
+    "dev_hud_git_clean": "propre",
+    "dev_hud_git_none": "Aucun dépôt",
+    "dev_hud_build_running": "en cours"
   }
 }

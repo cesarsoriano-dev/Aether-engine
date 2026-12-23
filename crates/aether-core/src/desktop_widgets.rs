@@ -378,6 +378,7 @@ pub fn sync_toggles_from_placements(config: &mut DesktopWidgetsConfig) {
             WidgetKind::Calendar => config.calendar_widget = toggle,
             WidgetKind::FocusTimer => config.focus_timer_widget = toggle,
             WidgetKind::ThemePet => config.pet_widget.enabled = toggle,
+            WidgetKind::DevHud => config.dev_hud_widget = toggle,
         }
     }
 }
@@ -396,6 +397,7 @@ pub fn sync_placements_from_toggles(config: &mut DesktopWidgetsConfig) {
             WidgetKind::Calendar => config.calendar_widget.is_enabled(),
             WidgetKind::FocusTimer => config.focus_timer_widget.is_enabled(),
             WidgetKind::ThemePet => config.pet_widget.enabled.is_enabled(),
+            WidgetKind::DevHud => config.dev_hud_widget.is_enabled(),
         };
         placement.visibility = if enabled {
             WidgetVisibility::Visible

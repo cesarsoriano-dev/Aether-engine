@@ -15,6 +15,7 @@ use super::clipboard_handlers::{
     handle_pin_clipboard_text, handle_run_clipboard_image_ocr,
     handle_schedule_clipboard_secret_expiry, handle_unpin_clipboard_item,
 };
+use super::dev_hud_handlers::{handle_get_dev_hud_snapshot, handle_set_dev_hud_watch};
 use super::lockscreen_handlers::{
     handle_dismiss_auth_failure_telemetry, handle_get_lockscreen_snapshot, handle_lock_session,
     handle_lockscreen_ready, handle_record_lock_auth_failure, handle_record_lock_auth_success,
@@ -462,6 +463,8 @@ async fn dispatch_audio_mixer_command(
                 "set_regional_format_failed",
             )
         }
+        IpcCommand::GetDevHudSnapshot => handle_get_dev_hud_snapshot(ctx).await,
+        IpcCommand::SetDevHudWatch { active } => handle_set_dev_hud_watch(ctx, active).await,
         _ => None,
     }
 }

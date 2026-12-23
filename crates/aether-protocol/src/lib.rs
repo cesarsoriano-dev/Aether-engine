@@ -20,11 +20,11 @@ pub use bar_surface::{
 
 pub use error::ProtocolError;
 pub use ipc::{
-    ActiveState, BuildStatus, ClipboardPinItem, IPC_PROTOCOL_VERSION, IpcCommand, IpcEvent,
-    IpcEventPayload, IpcRequest, LockscreenPublicPayload, MAX_IPC_FRAME_BYTES,
-    NetworkDetailSnapshot, OsdKind, ProcessMetricEntry, SystemMetrics, ThemeSummary, WallpaperKind,
-    WallpaperState, WallpaperVariant, WidgetUpdate, decode_ndjson, default_pinned_dock_apps,
-    encode_ndjson,
+    ActiveState, BuildStatus, ClipboardPinItem, DevHudContainerRuntime, DevHudGitStatus,
+    DevHudPayload, DevHudPortEntry, IPC_PROTOCOL_VERSION, IpcCommand, IpcEvent, IpcEventPayload,
+    IpcRequest, LockscreenPublicPayload, MAX_IPC_FRAME_BYTES, NetworkDetailSnapshot, OsdKind,
+    ProcessMetricEntry, SystemMetrics, ThemeSummary, WallpaperKind, WallpaperState,
+    WallpaperVariant, WidgetUpdate, decode_ndjson, default_pinned_dock_apps, encode_ndjson,
 };
 pub use manifest::{
     ACCENT_SLOT_COUNT, AccentMode, BarMaterial, BarMaterialIntensity, ColorStrategy, EffectsConfig,

@@ -1,5 +1,6 @@
 mod audio_handlers;
 mod clipboard_handlers;
+mod dev_hud_handlers;
 mod dispatch;
 mod lockscreen_handlers;
 mod media_widget_handlers;
@@ -51,6 +52,7 @@ struct ServerContext {
     notification_rules_path: PathBuf,
     notification_snooze_cancel: Arc<std::sync::Mutex<Option<watch::Sender<bool>>>>,
     notification_snooze_until: Arc<std::sync::atomic::AtomicU64>,
+    dev_hud_watch_cancel: Arc<std::sync::Mutex<Option<watch::Sender<bool>>>>,
     owner_uid: u32,
     live_reloads_enabled: bool,
 }
@@ -275,6 +277,7 @@ fn build_server_context(init: ServerContextInit) -> ServerContext {
         notification_rules_path: init.notification_rules_path,
         notification_snooze_cancel: Arc::new(std::sync::Mutex::new(None)),
         notification_snooze_until: Arc::new(std::sync::atomic::AtomicU64::new(0)),
+        dev_hud_watch_cancel: Arc::new(std::sync::Mutex::new(None)),
         owner_uid: init.owner_uid,
         live_reloads_enabled: init.live_reloads_enabled,
     }
@@ -290,6 +293,7 @@ async fn shutdown_background_tasks(ctx: &ServerContext) {
         let _ = tx.send(true);
     }
     audio_handlers::shutdown_audio_mixer(ctx);
+    dev_hud_handlers::shutdown_dev_hud(ctx);
     notification_handlers::shutdown_notification_snooze(ctx);
     shutdown_net_bt(ctx).await;
     ctx.controllers.lock().await.night_light.stop();

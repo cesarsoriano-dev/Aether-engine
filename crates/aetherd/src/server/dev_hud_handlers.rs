@@ -1,0 +1,78 @@
+use aether_protocol::{IpcEvent, IpcEventPayload};
+use tokio::sync::watch;
+use tokio::time::MissedTickBehavior;
+
+use crate::dev_hud_runtime::{DEV_HUD_REFRESH_INTERVAL, collect_dev_hud_payload};
+
+use super::ServerContext;
+
+fn cancel_slot(slot_mutex: &std::sync::Mutex<Option<watch::Sender<bool>>>) {
+    if let Some(tx) = slot_mutex
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .take()
+    {
+        let _ = tx.send(true);
+    }
+}
+
+pub(super) async fn broadcast_dev_hud_snapshot(ctx: &ServerContext) {
+    let snapshot = collect_dev_hud_payload().await;
+    ctx.state
+        .lock()
+        .await
+        .broadcast_ephemeral(IpcEventPayload::DevHudSnapshotUpdated { snapshot });
+}
+
+pub(super) async fn handle_get_dev_hud_snapshot(ctx: &ServerContext) -> Option<IpcEvent> {
+    let task_ctx = ctx.clone();
+    tokio::spawn(async move {
+        broadcast_dev_hud_snapshot(&task_ctx).await;
+    });
+    None
+}
+
+pub(super) async fn handle_set_dev_hud_watch(
+    ctx: &ServerContext,
+    active: bool,
+) -> Option<IpcEvent> {
+    cancel_slot(&ctx.dev_hud_watch_cancel);
+    if !active {
+        return None;
+    }
+    let (cancel_tx, mut cancel_rx) = watch::channel(false);
+    {
+        let mut slot = ctx
+            .dev_hud_watch_cancel
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        *slot = Some(cancel_tx);
+    }
+    let task_ctx = ctx.clone();
+    tokio::spawn(async move {
+        broadcast_dev_hud_snapshot(&task_ctx).await;
+        let mut interval = tokio::time::interval(DEV_HUD_REFRESH_INTERVAL);
+        interval.set_missed_tick_behavior(MissedTickBehavior::Skip);
+        interval.tick().await;
+        loop {
+            tokio::select! {
+                changed = cancel_rx.changed() => {
+                    if changed.is_err() || *cancel_rx.borrow() {
+                        break;
+                    }
+                }
+                _ = interval.tick() => {
+                    let suspended = task_ctx.state.lock().await.is_dev_hud_polling_suspended();
+                    if !suspended {
+                        broadcast_dev_hud_snapshot(&task_ctx).await;
+                    }
+                }
+            }
+        }
+    });
+    None
+}
+
+pub(super) fn shutdown_dev_hud(ctx: &ServerContext) {
+    cancel_slot(&ctx.dev_hud_watch_cancel);
+}

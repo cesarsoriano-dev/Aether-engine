@@ -57,8 +57,10 @@ pub use desktop_widgets::{
     validate_pet_asset_file,
 };
 pub use dev_hud::{
-    ContainerSocketInfo, DevHudSnapshot, ListeningPort, collect_dev_hud_snapshot,
-    detect_container_sockets, parse_proc_net_tcp,
+    ContainerSocketInfo, DevHudSnapshot, ListeningPort, MAX_DEV_HUD_PORTS, SAFE_DEV_HUD_IPC_BYTES,
+    collect_dev_hud_snapshot, detect_container_sockets, parse_container_ps_count,
+    parse_git_status_porcelain_branch, parse_proc_net_tcp, truncate_dev_hud_for_ipc,
+    validate_repo_dir,
 };
 pub use downloader::{
     ChunkPlan, ChunkProgressRecord, ChunkSpec, DEFAULT_CHUNK_SIZE_BYTES,
