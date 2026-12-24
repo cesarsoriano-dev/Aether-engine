@@ -13,7 +13,7 @@ ColumnLayout {
     property string devRepoPath: ""
     property color safeAccent: AetherBridge.accentLabel
     property color safeAccentSubtle: Qt.rgba(AetherBridge.accentLabel.r, AetherBridge.accentLabel.g, AetherBridge.accentLabel.b, 0.14)
-    property int rowRadius: AetherBridge.isPixelArtTheme ? 3 : 8
+    property int rowRadius: AetherBridge.isPixelArtTheme ? 3 : 10
 
     signal devHudToggled(bool enabled)
     signal devRepoPathEdited(string val)
@@ -31,6 +31,14 @@ ColumnLayout {
         return AetherI18n.t("welcome.cap_files_dev")
     }
 
+    function categoryIcon(cat) {
+        const key = String(cat || "")
+        if (key === "notifications") return "\uf0f3"
+        if (key === "network_bt") return "\uf1eb"
+        if (key === "audio") return "\uf028"
+        return "\uf120"
+    }
+
     function statusLabel(st) {
         const key = String(st || "")
         if (key === "ready") return AetherI18n.t("welcome.status_ready")
@@ -45,11 +53,11 @@ ColumnLayout {
         return AetherBridge.onSurfaceMuted
     }
 
-    spacing: 12
+    spacing: 14
 
     RowLayout {
         Layout.fillWidth: true
-        spacing: 8
+        spacing: 10
 
         ColumnLayout {
             Layout.fillWidth: true
@@ -57,7 +65,7 @@ ColumnLayout {
 
             Text {
                 text: AetherI18n.t("welcome.modules_heading")
-                font.pixelSize: 17
+                font.pixelSize: 18
                 font.bold: true
                 color: AetherBridge.onSurface
             }
@@ -72,8 +80,9 @@ ColumnLayout {
         }
 
         AetherButton {
-            implicitHeight: 28
-            fontSize: 10
+            implicitHeight: 30
+            horizontalPadding: 12
+            fontSize: 11
             variant: "ghost"
             icon: "\uf021"
             text: AetherI18n.t("welcome.probe_refresh")
@@ -84,8 +93,8 @@ ColumnLayout {
     GridLayout {
         Layout.fillWidth: true
         columns: 2
-        columnSpacing: 8
-        rowSpacing: 8
+        columnSpacing: 10
+        rowSpacing: 10
 
         Repeater {
             model: modStep.capabilityItems
@@ -97,20 +106,34 @@ ColumnLayout {
                 readonly property color stColor: modStep.statusColor(st)
 
                 Layout.fillWidth: true
-                implicitHeight: capCol.implicitHeight + 20
+                implicitHeight: capCol.implicitHeight + 24
                 cardRadius: modStep.rowRadius
-                padding: 10
+                padding: 12
 
                 ColumnLayout {
                     id: capCol
                     anchors.left: parent.left
                     anchors.right: parent.right
                     anchors.top: parent.top
-                    spacing: 4
+                    spacing: 6
 
                     RowLayout {
                         Layout.fillWidth: true
-                        spacing: 6
+                        spacing: 8
+
+                        Rectangle {
+                            Layout.preferredWidth: 26
+                            Layout.preferredHeight: 26
+                            radius: Math.max(4, modStep.rowRadius - 3)
+                            color: Qt.rgba(capCard.stColor.r, capCard.stColor.g, capCard.stColor.b, 0.14)
+
+                            Text {
+                                anchors.centerIn: parent
+                                text: modStep.categoryIcon(capCard.modelData.category)
+                                color: capCard.stColor
+                                font.pixelSize: 11
+                            }
+                        }
 
                         Text {
                             Layout.fillWidth: true
@@ -122,12 +145,12 @@ ColumnLayout {
                         }
 
                         Rectangle {
-                            implicitHeight: 19
-                            implicitWidth: badgeLbl.implicitWidth + 10
-                            radius: Math.max(2, modStep.rowRadius - 3)
-                            color: Qt.rgba(capCard.stColor.r, capCard.stColor.g, capCard.stColor.b, 0.16)
+                            implicitHeight: 20
+                            implicitWidth: badgeLbl.implicitWidth + 12
+                            radius: Math.max(3, modStep.rowRadius - 3)
+                            color: Qt.rgba(capCard.stColor.r, capCard.stColor.g, capCard.stColor.b, 0.14)
                             border.width: 1
-                            border.color: Qt.rgba(capCard.stColor.r, capCard.stColor.g, capCard.stColor.b, 0.48)
+                            border.color: Qt.rgba(capCard.stColor.r, capCard.stColor.g, capCard.stColor.b, 0.42)
 
                             Text {
                                 id: badgeLbl
@@ -144,7 +167,7 @@ ColumnLayout {
                         Layout.fillWidth: true
                         text: String(capCard.modelData.detail || "")
                         color: AetherBridge.onSurfaceMuted
-                        font.pixelSize: 10
+                        font.pixelSize: 11
                         wrapMode: Text.WordWrap
                     }
 
@@ -153,7 +176,7 @@ ColumnLayout {
                         Layout.fillWidth: true
                         text: capCard.modelData.hint ? String(capCard.modelData.hint) : ""
                         color: capCard.stColor
-                        font.pixelSize: 9
+                        font.pixelSize: 10
                         wrapMode: Text.WordWrap
                     }
                 }
@@ -163,16 +186,16 @@ ColumnLayout {
 
     AetherGlassCard {
         Layout.fillWidth: true
-        implicitHeight: devCol.implicitHeight + 22
+        implicitHeight: devCol.implicitHeight + 28
         cardRadius: modStep.rowRadius
-        padding: 12
+        padding: 14
 
         ColumnLayout {
             id: devCol
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.top: parent.top
-            spacing: 8
+            spacing: 10
 
             RowLayout {
                 Layout.fillWidth: true
@@ -184,14 +207,15 @@ ColumnLayout {
                     iconColor: modStep.safeAccent
                     textColor: AetherBridge.onSurface
                     iconSize: 13
-                    fontSize: 12
+                    fontSize: 13
                     bold: true
                     fillText: true
                     Layout.fillWidth: true
                 }
 
                 AetherButton {
-                    implicitHeight: 26
+                    implicitHeight: 28
+                    horizontalPadding: 12
                     fontSize: 10
                     active: modStep.enableDevHud
                     text: modStep.enableDevHud ? AetherI18n.t("welcome.status_ready") : AetherI18n.t("welcome.dock_disabled")
@@ -201,17 +225,17 @@ ColumnLayout {
 
             RowLayout {
                 Layout.fillWidth: true
-                spacing: 8
+                spacing: 10
 
                 Text {
                     text: AetherI18n.t("welcome.dev_repo_label")
                     color: AetherBridge.onSurfaceMuted
-                    font.pixelSize: 10
+                    font.pixelSize: 11
                 }
 
                 Rectangle {
                     Layout.fillWidth: true
-                    implicitHeight: 28
+                    implicitHeight: 32
                     radius: modStep.rowRadius
                     color: AetherBridge.surfaceContainer
                     border.width: 1
@@ -220,8 +244,8 @@ ColumnLayout {
                     Controls.TextField {
                         id: repoField
                         anchors.fill: parent
-                        anchors.leftMargin: 8
-                        anchors.rightMargin: 8
+                        anchors.leftMargin: 10
+                        anchors.rightMargin: 10
                         text: modStep.devRepoPath
                         placeholderText: AetherI18n.t("welcome.dev_repo_ph")
                         color: AetherBridge.onSurface
@@ -239,45 +263,45 @@ ColumnLayout {
 
     RowLayout {
         Layout.fillWidth: true
-        spacing: 8
+        spacing: 10
 
         AetherGlassCard {
             Layout.fillWidth: true
-            implicitHeight: barCol.implicitHeight + 18
+            implicitHeight: barCol.implicitHeight + 24
             cardRadius: modStep.rowRadius
-            padding: 10
+            padding: 12
 
             ColumnLayout {
                 id: barCol
                 anchors.left: parent.left
                 anchors.right: parent.right
                 anchors.top: parent.top
-                spacing: 6
+                spacing: 8
 
                 Text {
                     text: AetherI18n.t("welcome.bar_position_label")
-                    font.pixelSize: 11
+                    font.pixelSize: 12
                     font.bold: true
                     color: AetherBridge.onSurface
                 }
 
                 RowLayout {
                     Layout.fillWidth: true
-                    spacing: 4
+                    spacing: 6
                     AetherButton {
-                        Layout.fillWidth: true; implicitHeight: 26; fontSize: 10
+                        Layout.fillWidth: true; implicitHeight: 30; fontSize: 11
                         text: AetherI18n.t("welcome.bar_top")
                         active: AetherBridge.barPosition === "top"
                         onClicked: AetherBridge.requestSetBarPosition("top")
                     }
                     AetherButton {
-                        Layout.fillWidth: true; implicitHeight: 26; fontSize: 10
+                        Layout.fillWidth: true; implicitHeight: 30; fontSize: 11
                         text: AetherI18n.t("welcome.bar_left")
                         active: AetherBridge.barPosition === "left"
                         onClicked: AetherBridge.requestSetBarPosition("left")
                     }
                     AetherButton {
-                        Layout.fillWidth: true; implicitHeight: 26; fontSize: 10
+                        Layout.fillWidth: true; implicitHeight: 30; fontSize: 11
                         text: AetherI18n.t("welcome.bar_right")
                         active: AetherBridge.barPosition === "right"
                         onClicked: AetherBridge.requestSetBarPosition("right")
@@ -288,41 +312,41 @@ ColumnLayout {
 
         AetherGlassCard {
             Layout.fillWidth: true
-            implicitHeight: dockCol.implicitHeight + 18
+            implicitHeight: dockCol.implicitHeight + 24
             cardRadius: modStep.rowRadius
-            padding: 10
+            padding: 12
 
             ColumnLayout {
                 id: dockCol
                 anchors.left: parent.left
                 anchors.right: parent.right
                 anchors.top: parent.top
-                spacing: 6
+                spacing: 8
 
                 Text {
                     text: AetherI18n.t("welcome.dock_mode_label")
-                    font.pixelSize: 11
+                    font.pixelSize: 12
                     font.bold: true
                     color: AetherBridge.onSurface
                 }
 
                 RowLayout {
                     Layout.fillWidth: true
-                    spacing: 4
+                    spacing: 6
                     AetherButton {
-                        Layout.fillWidth: true; implicitHeight: 26; fontSize: 10
+                        Layout.fillWidth: true; implicitHeight: 30; fontSize: 11
                         text: AetherI18n.t("welcome.dock_always")
                         active: AetherBridge.dockMode === "always_visible"
                         onClicked: AetherBridge.requestSetDockMode("always_visible")
                     }
                     AetherButton {
-                        Layout.fillWidth: true; implicitHeight: 26; fontSize: 10
+                        Layout.fillWidth: true; implicitHeight: 30; fontSize: 11
                         text: AetherI18n.t("welcome.dock_intellihide")
                         active: AetherBridge.dockMode === "intelli_hide"
                         onClicked: AetherBridge.requestSetDockMode("intelli_hide")
                     }
                     AetherButton {
-                        Layout.fillWidth: true; implicitHeight: 26; fontSize: 10
+                        Layout.fillWidth: true; implicitHeight: 30; fontSize: 11
                         text: AetherI18n.t("welcome.dock_disabled")
                         active: AetherBridge.dockMode === "disabled"
                         onClicked: AetherBridge.requestSetDockMode("disabled")

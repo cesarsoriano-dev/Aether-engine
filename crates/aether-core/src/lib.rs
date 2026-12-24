@@ -213,9 +213,9 @@ pub use theme_catalog::{
 };
 pub use welcome::{
     FileManagerLaunchPlan, SAFE_WELCOME_IPC_BYTES, WelcomeProfileTargets,
-    detect_installed_terminals, parse_desktop_file_for_directory_handler,
-    resolve_preferred_file_manager_target, resolve_welcome_launch_mode,
-    resolve_welcome_profile_preset, scan_installed_file_managers,
+    compute_theme_install_plan, detect_installed_terminals,
+    parse_desktop_file_for_directory_handler, resolve_preferred_file_manager_target,
+    resolve_welcome_launch_mode, resolve_welcome_profile_preset, scan_installed_file_managers,
     truncate_welcome_capabilities_for_ipc, validate_preferred_terminal,
 };
 

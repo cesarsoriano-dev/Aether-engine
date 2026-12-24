@@ -1,4 +1,4 @@
-use std::collections::HashSet;
+use std::collections::{BTreeSet, HashSet};
 use std::fs;
 use std::path::PathBuf;
 
@@ -23,6 +23,27 @@ const PRIORITIZED_FILE_MANAGERS: &[&str] = &[
     "caja-folder-handler.desktop",
     "caja.desktop",
     "spacefm.desktop",
+    "ranger.desktop",
+    "yazi.desktop",
+];
+
+const EXCLUDED_DIR_HANDLER_TOKENS: &[&str] = &[
+    "lapce",
+    "dev.lapce.lapce",
+    "code",
+    "code-oss",
+    "vscodium",
+    "zed",
+    "kate",
+    "kwrite",
+    "sublime",
+    "nvim",
+    "neovim",
+    "emacs",
+    "jetbrains",
+    "atom",
+    "geany",
+    "helix",
 ];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -86,6 +107,66 @@ fn is_self_aether_files_desktop(desktop_id: &str, name: &str) -> bool {
         || name_l.contains("aether files")
 }
 
+fn token_matches_desktop_segment(haystack: &str, token: &str) -> bool {
+    let h = haystack.to_ascii_lowercase();
+    let t = token.to_ascii_lowercase();
+    if h == t {
+        return true;
+    }
+    h.split(|c: char| !c.is_ascii_alphanumeric() && c != '-' && c != '.')
+        .any(|part| part == t || part.split('.').any(|seg| seg == t))
+        || h.split(['.', '-', '_', ' ']).any(|seg| seg == t)
+}
+
+fn is_excluded_directory_handler(desktop_id: &str, name: &str) -> bool {
+    let id_stem = desktop_id.strip_suffix(".desktop").unwrap_or(desktop_id);
+    EXCLUDED_DIR_HANDLER_TOKENS.iter().any(|token| {
+        token_matches_desktop_segment(id_stem, token) || token_matches_desktop_segment(name, token)
+    })
+}
+
+fn is_safe_theme_id_token(raw: &str) -> bool {
+    let trimmed = raw.trim();
+    !trimmed.is_empty()
+        && validate_single_entry_name(trimmed).is_ok()
+        && trimmed
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
+}
+
+#[must_use]
+pub fn compute_theme_install_plan(
+    installed_ids: &BTreeSet<String>,
+    selected_ids: &[String],
+    active_theme_id: Option<&str>,
+) -> Vec<String> {
+    let mut seen = HashSet::new();
+    let mut plan = Vec::new();
+
+    if let Some(active) = active_theme_id.map(str::trim)
+        && is_safe_theme_id_token(active)
+        && !installed_ids.contains(active)
+        && seen.insert(active.to_owned())
+    {
+        plan.push(active.to_owned());
+    }
+
+    for candidate in selected_ids {
+        let trimmed = candidate.trim();
+        if !is_safe_theme_id_token(trimmed) {
+            continue;
+        }
+        if installed_ids.contains(trimmed) {
+            continue;
+        }
+        if seen.insert(trimmed.to_owned()) {
+            plan.push(trimmed.to_owned());
+        }
+    }
+
+    plan
+}
+
 #[must_use]
 pub fn parse_desktop_file_for_directory_handler(
     desktop_id: &str,
@@ -101,6 +182,8 @@ pub fn parse_desktop_file_for_directory_handler(
     let mut icon_name: Option<String> = None;
     let mut has_exec = false;
     let mut has_dir_mime = false;
+    let mut has_categories = false;
+    let mut has_file_manager_category = false;
     let mut no_display = false;
     let mut hidden = false;
 
@@ -128,6 +211,12 @@ pub fn parse_desktop_file_for_directory_handler(
             "Exec" if !val.is_empty() => has_exec = true,
             "NoDisplay" => no_display = val.eq_ignore_ascii_case("true"),
             "Hidden" => hidden = val.eq_ignore_ascii_case("true"),
+            "Categories" if !val.is_empty() => {
+                has_categories = true;
+                has_file_manager_category = val
+                    .split(';')
+                    .any(|token| token.trim().eq_ignore_ascii_case("FileManager"));
+            }
             "MimeType" => {
                 has_dir_mime = val
                     .split(';')
@@ -140,13 +229,18 @@ pub fn parse_desktop_file_for_directory_handler(
     if entry_type != Some("Application") || !has_exec || !has_dir_mime || no_display || hidden {
         return None;
     }
+    if has_categories && !has_file_manager_category {
+        return None;
+    }
     let resolved_name = name.unwrap_or_else(|| {
         valid_id
             .strip_suffix(".desktop")
             .unwrap_or(valid_id)
             .to_owned()
     });
-    if is_self_aether_files_desktop(valid_id, &resolved_name) {
+    if is_self_aether_files_desktop(valid_id, &resolved_name)
+        || is_excluded_directory_handler(valid_id, &resolved_name)
+    {
         return None;
     }
     Some(DetectedDesktopApp {
@@ -312,6 +406,16 @@ pub fn truncate_welcome_capabilities_for_ipc(payload: &mut WelcomeCapabilitiesPa
         }
         if payload.file_managers.len() > 2 {
             let _ = payload.file_managers.pop();
+        } else if payload
+            .theme_catalog
+            .iter()
+            .any(|t| t.default_wallpaper_thumb.is_some())
+        {
+            for entry in &mut payload.theme_catalog {
+                entry.default_wallpaper_thumb = None;
+            }
+        } else if payload.theme_catalog.len() > 10 {
+            let _ = payload.theme_catalog.pop();
         } else if payload.capabilities.len() > 4 {
             let _ = payload.capabilities.pop();
         } else if payload.terminals.len() > 2 {
@@ -484,6 +588,7 @@ MimeType=inode/directory;application/x-directory;
                 .collect(),
             default_dev_repo: Some("/home/user/aether-engine".to_owned()),
             current_xdg_dir_handler: Some("thunar.desktop".to_owned()),
+            theme_catalog: Vec::new(),
         };
         truncate_welcome_capabilities_for_ipc(&mut payload);
         let event = IpcEvent::new(
@@ -494,5 +599,95 @@ MimeType=inode/directory;application/x-directory;
         );
         let encoded = encode_ndjson(&event).ok();
         assert!(encoded.is_some_and(|b| b.len() <= SAFE_WELCOME_IPC_BYTES));
+    }
+
+    #[test]
+    fn excludes_editors_and_ides_while_keeping_file_managers() {
+        let lapce = "\
+[Desktop Entry]
+Type=Application
+Name=Lapce
+Exec=lapce %F
+Categories=Development;IDE;
+MimeType=text/plain;inode/directory;
+";
+        assert!(
+            parse_desktop_file_for_directory_handler("dev.lapce.lapce.desktop", lapce).is_none()
+        );
+
+        let vscode = "\
+[Desktop Entry]
+Type=Application
+Name=Visual Studio Code
+Exec=code %F
+Categories=Utility;TextEditor;Development;IDE;
+MimeType=text/plain;inode/directory;
+";
+        assert!(parse_desktop_file_for_directory_handler("code.desktop", vscode).is_none());
+
+        let kate = "\
+[Desktop Entry]
+Type=Application
+Name=Kate
+Exec=kate %U
+MimeType=text/plain;inode/directory;
+";
+        assert!(parse_desktop_file_for_directory_handler("org.kde.kate.desktop", kate).is_none());
+
+        let dolphin = "\
+[Desktop Entry]
+Type=Application
+Name=Dolphin
+Exec=dolphin %u
+Categories=Qt;KDE;System;FileTools;FileManager;
+MimeType=inode/directory;
+";
+        assert!(
+            parse_desktop_file_for_directory_handler("org.kde.dolphin.desktop", dolphin).is_some()
+        );
+
+        let thunar = "\
+[Desktop Entry]
+Type=Application
+Name=Thunar File Manager
+Exec=thunar %F
+Categories=System;Core;GTK;FileTools;FileManager;
+MimeType=inode/directory;
+";
+        assert!(parse_desktop_file_for_directory_handler("thunar.desktop", thunar).is_some());
+
+        let yazi = "\
+[Desktop Entry]
+Type=Application
+Name=Yazi
+Exec=yazi %u
+MimeType=inode/directory;
+";
+        assert!(parse_desktop_file_for_directory_handler("yazi.desktop", yazi).is_some());
+    }
+
+    #[test]
+    fn computes_deduplicated_theme_install_plan_with_active_first() {
+        let installed: BTreeSet<String> = ["pixel-lofi", "bauhaus-swiss"]
+            .into_iter()
+            .map(str::to_owned)
+            .collect();
+        let selected = vec![
+            "pixel-lofi".to_owned(),
+            "evergreen".to_owned(),
+            "evergreen".to_owned(),
+            "../evil".to_owned(),
+            "glacial".to_owned(),
+            "bauhaus-swiss".to_owned(),
+        ];
+        let plan = compute_theme_install_plan(&installed, &selected, Some("abyssal-dive"));
+        assert_eq!(
+            plan,
+            vec![
+                "abyssal-dive".to_owned(),
+                "evergreen".to_owned(),
+                "glacial".to_owned(),
+            ]
+        );
     }
 }

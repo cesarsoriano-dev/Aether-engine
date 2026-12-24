@@ -25,20 +25,23 @@ PanelWindow {
     property bool registerXdgMime: false
     property bool enableDevHud: false
     property string devRepoPath: ""
+    property string selectedActiveTheme: ""
+    property var selectedThemeIds: []
+    property bool themeSelectionInitialized: false
     property bool textInputFocused: false
 
     readonly property bool isDeltaMode: AetherBridge.welcomeLaunchMode === "delta"
     readonly property int cardRadius: AetherBridge.isPixelArtTheme
         ? 4
-        : Math.max(14, Math.min(22, AetherBridge.effectiveRounding + 2))
-    readonly property int rowRadius: AetherBridge.isPixelArtTheme ? 3 : 8
+        : Math.max(16, Math.min(24, AetherBridge.effectiveRounding + 4))
+    readonly property int rowRadius: AetherBridge.isPixelArtTheme ? 3 : 10
     readonly property real primaryLum: 0.2126 * AetherBridge.primary.r + 0.7152 * AetherBridge.primary.g + 0.0722 * AetherBridge.primary.b
     readonly property real surfaceLum: 0.2126 * AetherBridge.surfaceColor.r + 0.7152 * AetherBridge.surfaceColor.g + 0.0722 * AetherBridge.surfaceColor.b
     readonly property real textLum: 0.2126 * AetherBridge.onSurface.r + 0.7152 * AetherBridge.onSurface.g + 0.0722 * AetherBridge.onSurface.b
     readonly property color safeAccent: Math.abs(welcomeWindow.primaryLum - welcomeWindow.surfaceLum) < 0.24
         ? AetherBridge.onSurface
         : AetherBridge.accentLabel
-    readonly property color safeAccentSubtle: Qt.rgba(welcomeWindow.safeAccent.r, welcomeWindow.safeAccent.g, welcomeWindow.safeAccent.b, 0.14)
+    readonly property color safeAccentSubtle: Qt.rgba(welcomeWindow.safeAccent.r, welcomeWindow.safeAccent.g, welcomeWindow.safeAccent.b, 0.13)
     readonly property color accentBadgeBg: Math.abs(welcomeWindow.primaryLum - welcomeWindow.surfaceLum) < 0.24
         ? AetherBridge.onSurface
         : AetherBridge.primary
@@ -69,6 +72,79 @@ PanelWindow {
         welcomeWindow.focusKeyboardRoot()
     }
 
+    function initThemeSelectionIfNeeded() {
+        if (welcomeWindow.themeSelectionInitialized) {
+            return
+        }
+        const catalog = (AetherBridge.welcomeCapabilities && Array.isArray(AetherBridge.welcomeCapabilities.theme_catalog) && AetherBridge.welcomeCapabilities.theme_catalog.length > 0)
+            ? AetherBridge.welcomeCapabilities.theme_catalog
+            : (Array.isArray(AetherBridge.availableThemes) ? AetherBridge.availableThemes : [])
+        if (catalog.length === 0) {
+            return
+        }
+        const ids = []
+        const seen = ({})
+        const activeId = String(welcomeWindow.selectedActiveTheme || AetherBridge.activeTheme || "")
+        if (activeId.length > 0) {
+            seen[activeId] = true
+            ids.push(activeId)
+        }
+        for (let i = 0; i < catalog.length; i++) {
+            const item = catalog[i]
+            if (!item || !item.id) {
+                continue
+            }
+            const tid = String(item.id)
+            const isInst = item.installed === undefined ? true : Boolean(item.installed)
+            if (isInst && !seen[tid]) {
+                seen[tid] = true
+                ids.push(tid)
+            }
+        }
+        welcomeWindow.selectedThemeIds = ids
+        welcomeWindow.themeSelectionInitialized = true
+    }
+
+    function toggleThemePackId(themeId) {
+        const tid = String(themeId || "")
+        if (tid.length === 0) {
+            return
+        }
+        const next = []
+        let found = false
+        const cur = welcomeWindow.selectedThemeIds || []
+        for (let i = 0; i < cur.length; i++) {
+            const existing = String(cur[i])
+            if (existing === tid) {
+                found = true
+            } else {
+                next.push(existing)
+            }
+        }
+        if (!found) {
+            next.push(tid)
+        } else if (tid === welcomeWindow.selectedActiveTheme) {
+            return
+        }
+        welcomeWindow.selectedThemeIds = next
+    }
+
+    function ensureThemeChecked(themeId) {
+        const tid = String(themeId || "")
+        if (tid.length === 0) {
+            return
+        }
+        const cur = welcomeWindow.selectedThemeIds || []
+        for (let i = 0; i < cur.length; i++) {
+            if (String(cur[i]) === tid) {
+                return
+            }
+        }
+        const next = cur.slice()
+        next.push(tid)
+        welcomeWindow.selectedThemeIds = next
+    }
+
     function buildSetupPatch(markComplete) {
         const patch = {
             profile_preset: welcomeWindow.selectedPreset,
@@ -81,6 +157,8 @@ PanelWindow {
             ),
             enable_dev_hud: Boolean(welcomeWindow.enableDevHud),
             dev_hud_repo_path: String(welcomeWindow.devRepoPath || "").trim(),
+            active_theme_id: String(welcomeWindow.selectedActiveTheme || AetherBridge.activeTheme || ""),
+            selected_theme_packs: Array.isArray(welcomeWindow.selectedThemeIds) ? welcomeWindow.selectedThemeIds : [],
             mark_complete: Boolean(markComplete)
         }
         return patch
@@ -135,6 +213,7 @@ PanelWindow {
             if (caps && caps.default_dev_repo && welcomeWindow.devRepoPath.length === 0) {
                 welcomeWindow.devRepoPath = String(caps.default_dev_repo)
             }
+            welcomeWindow.initThemeSelectionIfNeeded()
         }
     }
 
@@ -161,7 +240,7 @@ PanelWindow {
             AetherBridge.surfaceContainerColor.r,
             AetherBridge.surfaceContainerColor.g,
             AetherBridge.surfaceContainerColor.b,
-            0.46
+            0.48
         )
 
         MouseArea {
@@ -210,10 +289,10 @@ PanelWindow {
         AetherGlassCard {
             id: welcomeModal
             anchors.centerIn: parent
-            width: Math.min(920, Math.max(580, parent.width - 64))
-            height: Math.min(670, Math.max(460, parent.height - 64))
+            width: Math.min(960, Math.max(620, parent.width - 64))
+            height: Math.min(736, Math.max(520, parent.height - 64))
             cardRadius: welcomeWindow.cardRadius
-            padding: 20
+            padding: 24
             popoverSurface: true
             blockPointer: true
             showGlow: true
@@ -227,50 +306,50 @@ PanelWindow {
 
             ColumnLayout {
                 anchors.fill: parent
-                spacing: 12
+                spacing: 16
 
                 RowLayout {
                     Layout.fillWidth: true
-                    spacing: 10
+                    spacing: 14
+
+                    Image {
+                        source: Qt.resolvedUrl("assets/aether-mark.png")
+                        Layout.preferredWidth: 36
+                        Layout.preferredHeight: 36
+                        fillMode: Image.PreserveAspectFit
+                        smooth: true
+                        mipmap: true
+                        sourceSize.width: 128
+                        sourceSize.height: 128
+                    }
 
                     ColumnLayout {
                         Layout.fillWidth: true
-                        spacing: 2
+                        spacing: 1
 
                         RowLayout {
-                            Layout.fillWidth: true
-                            spacing: 8
+                            spacing: 6
 
                             Text {
-                                text: AetherI18n.t("welcome.title")
-                                font.pixelSize: 20
-                                font.bold: true
+                                text: "AETHER"
+                                font.pixelSize: 19
+                                font.weight: Font.Bold
+                                font.letterSpacing: 1.5
                                 color: AetherBridge.onSurface
                             }
 
-                            Rectangle {
-                                visible: welcomeWindow.isDeltaMode
-                                implicitHeight: 22
-                                implicitWidth: deltaTagText.implicitWidth + 14
-                                radius: welcomeWindow.rowRadius
-                                color: welcomeWindow.accentBadgeBg
-
-                                Text {
-                                    id: deltaTagText
-                                    anchors.centerIn: parent
-                                    text: AetherI18n.t("welcome.delta_badge")
-                                    font.pixelSize: 10
-                                    font.bold: true
-                                    color: welcomeWindow.accentBadgeFg
-                                }
+                            Text {
+                                text: "ENGINE"
+                                font.pixelSize: 19
+                                font.weight: Font.Light
+                                font.letterSpacing: 2.4
+                                color: AetherBridge.onSurfaceMuted
                             }
                         }
 
                         Text {
                             Layout.fillWidth: true
-                            text: welcomeWindow.isDeltaMode
-                                ? AetherI18n.t("welcome.delta_subtitle")
-                                : AetherI18n.t("welcome.subtitle")
+                            text: AetherI18n.t("welcome.subtitle")
                             font.pixelSize: 12
                             color: AetherBridge.onSurfaceMuted
                             elide: Text.ElideRight
@@ -280,74 +359,117 @@ PanelWindow {
                     AetherButton {
                         variant: "ghost"
                         fontSize: 11
+                        horizontalPadding: 10
                         text: AetherI18n.t("welcome.skip")
                         onClicked: welcomeWindow.requestSkipForNow()
                     }
 
                     AetherButton {
                         variant: "ghost"
-                        implicitWidth: 30
-                        implicitHeight: 30
+                        implicitWidth: 32
+                        implicitHeight: 32
                         horizontalPadding: 4
                         icon: "\uf00d"
                         onClicked: welcomeWindow.requestDismiss()
                     }
                 }
 
-                Rectangle {
-                    visible: welcomeWindow.isDeltaMode
-                    Layout.fillWidth: true
-                    implicitHeight: deltaBannerRow.implicitHeight + 14
-                    radius: welcomeWindow.rowRadius
-                    color: welcomeWindow.safeAccentSubtle
-                    border.width: 1
-                    border.color: Qt.rgba(welcomeWindow.safeAccent.r, welcomeWindow.safeAccent.g, welcomeWindow.safeAccent.b, 0.42)
-
-                    RowLayout {
-                        id: deltaBannerRow
-                        anchors.left: parent.left
-                        anchors.right: parent.right
-                        anchors.verticalCenter: parent.verticalCenter
-                        anchors.leftMargin: 12
-                        anchors.rightMargin: 12
-                        spacing: 8
-
-                        Text {
-                            text: "\uf0e7"
-                            color: welcomeWindow.safeAccent
-                            font.pixelSize: 12
-                        }
-
-                        Text {
-                            Layout.fillWidth: true
-                            text: AetherI18n.t("welcome.delta_banner")
-                            color: AetherBridge.onSurface
-                            font.pixelSize: 11
-                            wrapMode: Text.WordWrap
-                        }
-                    }
-                }
-
                 RowLayout {
                     Layout.fillWidth: true
-                    spacing: 6
+                    spacing: 0
 
                     Repeater {
                         model: welcomeWindow.stepTitleKeys
 
-                        delegate: AetherButton {
-                            id: stepPill
+                        delegate: RowLayout {
+                            id: stepNode
                             required property int index
                             required property var modelData
-                            readonly property bool completed: index < welcomeWindow.currentStep
-                            Layout.fillWidth: true
-                            implicitHeight: 30
-                            fontSize: 11
-                            text: (completed ? "\uf00c  " : (String(index + 1) + ". ")) + AetherI18n.t(String(modelData))
-                            active: welcomeWindow.currentStep === index
-                            onClicked: welcomeWindow.goToStep(index)
+                            readonly property bool isCurrent: welcomeWindow.currentStep === index
+                            readonly property bool isDone: index < welcomeWindow.currentStep
+
+                            Layout.fillWidth: index < 4
+                            spacing: 0
+
+                            Rectangle {
+                                id: stepTouch
+                                implicitHeight: 30
+                                implicitWidth: stepInner.implicitWidth + 14
+                                radius: 15
+                                color: stepNode.isCurrent
+                                    ? welcomeWindow.safeAccentSubtle
+                                    : Qt.rgba(0, 0, 0, 0)
+                                border.width: stepNode.isCurrent ? 1 : 0
+                                border.color: Qt.rgba(welcomeWindow.safeAccent.r, welcomeWindow.safeAccent.g, welcomeWindow.safeAccent.b, 0.42)
+
+                                RowLayout {
+                                    id: stepInner
+                                    anchors.centerIn: parent
+                                    spacing: 7
+
+                                    Rectangle {
+                                        Layout.preferredWidth: 20
+                                        Layout.preferredHeight: 20
+                                        radius: 10
+                                        color: stepNode.isCurrent
+                                            ? welcomeWindow.accentBadgeBg
+                                            : (stepNode.isDone
+                                                ? welcomeWindow.safeAccentSubtle
+                                                : Qt.rgba(0, 0, 0, 0))
+                                        border.width: (stepNode.isCurrent || stepNode.isDone) ? 0 : 1
+                                        border.color: AetherBridge.outline
+
+                                        Text {
+                                            anchors.centerIn: parent
+                                            text: stepNode.isDone ? "\uf00c" : String(stepNode.index + 1)
+                                            font.pixelSize: stepNode.isDone ? 9 : 10
+                                            font.bold: true
+                                            color: stepNode.isCurrent
+                                                ? welcomeWindow.accentBadgeFg
+                                                : (stepNode.isDone
+                                                    ? welcomeWindow.safeAccent
+                                                    : AetherBridge.onSurfaceMuted)
+                                        }
+                                    }
+
+                                    Text {
+                                        text: AetherI18n.t(String(stepNode.modelData))
+                                        font.pixelSize: 11
+                                        font.bold: stepNode.isCurrent
+                                        color: stepNode.isCurrent
+                                            ? AetherBridge.onSurface
+                                            : (stepNode.isDone
+                                                ? AetherBridge.onSurface
+                                                : AetherBridge.onSurfaceMuted)
+                                    }
+                                }
+
+                                MouseArea {
+                                    anchors.fill: parent
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: welcomeWindow.goToStep(stepNode.index)
+                                }
+                            }
+
+                            Rectangle {
+                                visible: stepNode.index < 4
+                                Layout.fillWidth: true
+                                Layout.preferredHeight: 1
+                                Layout.leftMargin: 6
+                                Layout.rightMargin: 6
+                                Layout.alignment: Qt.AlignVCenter
+                                color: stepNode.isDone
+                                    ? Qt.rgba(welcomeWindow.safeAccent.r, welcomeWindow.safeAccent.g, welcomeWindow.safeAccent.b, 0.55)
+                                    : AetherBridge.outline
+                            }
                         }
                     }
+                }
+
+                Rectangle {
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 1
+                    color: Qt.rgba(AetherBridge.outline.r, AetherBridge.outline.g, AetherBridge.outline.b, 0.45)
                 }
 
                 Flickable {
@@ -390,11 +512,28 @@ PanelWindow {
                             anchors.right: parent.right
                             anchors.top: parent.top
                             selectedPreset: welcomeWindow.selectedPreset
+                            selectedActiveTheme: welcomeWindow.selectedActiveTheme
+                            selectedThemeIds: welcomeWindow.selectedThemeIds
                             safeAccent: welcomeWindow.safeAccent
                             safeAccentSubtle: welcomeWindow.safeAccentSubtle
+                            accentBadgeBg: welcomeWindow.accentBadgeBg
+                            accentBadgeFg: welcomeWindow.accentBadgeFg
                             rowRadius: welcomeWindow.rowRadius
                             onPresetChosen: function (preset) {
                                 welcomeWindow.applyLivePreset(preset)
+                            }
+                            onActiveThemeChosen: function (themeId, isInstalled) {
+                                welcomeWindow.selectedActiveTheme = String(themeId)
+                                welcomeWindow.ensureThemeChecked(themeId)
+                                if (isInstalled) {
+                                    AetherBridge.requestApplyTheme(String(themeId))
+                                }
+                            }
+                            onThemePackToggled: function (themeId) {
+                                welcomeWindow.toggleThemePackId(themeId)
+                            }
+                            onThemeSelectionReplaced: function (ids) {
+                                welcomeWindow.selectedThemeIds = ids
                             }
                         }
 
@@ -455,6 +594,8 @@ PanelWindow {
                             anchors.right: parent.right
                             anchors.top: parent.top
                             selectedPreset: welcomeWindow.selectedPreset
+                            selectedActiveTheme: welcomeWindow.selectedActiveTheme
+                            selectedThemeCount: Array.isArray(welcomeWindow.selectedThemeIds) ? welcomeWindow.selectedThemeIds.length : 0
                             selectedFileManager: welcomeWindow.selectedFileManager
                             selectedTerminal: welcomeWindow.selectedTerminal
                             enableDevHud: welcomeWindow.enableDevHud
@@ -466,13 +607,21 @@ PanelWindow {
                     }
                 }
 
+                Rectangle {
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 1
+                    color: Qt.rgba(AetherBridge.outline.r, AetherBridge.outline.g, AetherBridge.outline.b, 0.45)
+                }
+
                 RowLayout {
                     Layout.fillWidth: true
-                    spacing: 10
+                    spacing: 12
 
                     AetherButton {
                         visible: welcomeWindow.currentStep > 0
                         variant: "ghost"
+                        implicitHeight: 34
+                        horizontalPadding: 12
                         icon: "\uf060"
                         text: AetherI18n.t("welcome.back")
                         onClicked: welcomeWindow.goToStep(welcomeWindow.currentStep - 1)
@@ -480,15 +629,18 @@ PanelWindow {
 
                     Text {
                         Layout.fillWidth: true
+                        horizontalAlignment: welcomeWindow.currentStep > 0 ? Text.AlignHCenter : Text.AlignLeft
                         text: AetherI18n.t("welcome.nav_hint")
                         color: AetherBridge.onSurfaceMuted
-                        font.pixelSize: 10
+                        font.pixelSize: 11
                         elide: Text.ElideRight
                     }
 
                     AetherButton {
                         visible: welcomeWindow.currentStep === 4
                         variant: "ghost"
+                        implicitHeight: 34
+                        horizontalPadding: 14
                         icon: "\uf013"
                         text: AetherI18n.t("welcome.open_hub")
                         onClicked: welcomeWindow.requestFinish(true)
@@ -497,6 +649,8 @@ PanelWindow {
                     AetherButton {
                         visible: welcomeWindow.currentStep < 4
                         variant: "primary"
+                        implicitHeight: 34
+                        horizontalPadding: 18
                         text: AetherI18n.t("welcome.next")
                         onClicked: welcomeWindow.goToStep(welcomeWindow.currentStep + 1)
                     }
@@ -504,6 +658,8 @@ PanelWindow {
                     AetherButton {
                         visible: welcomeWindow.currentStep === 4
                         variant: "primary"
+                        implicitHeight: 34
+                        horizontalPadding: 18
                         icon: "\uf00c"
                         text: AetherI18n.t("welcome.start_cta")
                         onClicked: welcomeWindow.requestFinish(false)
@@ -515,6 +671,7 @@ PanelWindow {
 
     Component.onCompleted: {
         welcomeWindow.selectedPreset = String(AetherBridge.welcomeProfilePreset || "daily")
+        welcomeWindow.selectedActiveTheme = String(AetherBridge.activeTheme || "")
         if (AetherBridge.preferredFileManager) {
             welcomeWindow.selectedFileManager = AetherBridge.preferredFileManager
         }
@@ -527,6 +684,7 @@ PanelWindow {
             ? String(AetherBridge.welcomeCapabilities.default_dev_repo)
             : ""
         welcomeWindow.devRepoPath = initialRepo.length > 0 ? initialRepo : detectedRepo
+        welcomeWindow.initThemeSelectionIfNeeded()
         if (welcomeWindow.isDeltaMode) {
             welcomeWindow.currentStep = 2
             welcomeWindow.highestVisitedStep = 2

@@ -70,6 +70,26 @@ pub struct DetectedDesktopApp {
     pub icon_name: Option<String>,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct WelcomeThemeEntry {
+    pub id: String,
+    pub name: String,
+    pub mode: String,
+    pub seed_hex: String,
+    pub installed: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bundle_bytes: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub default_wallpaper_thumb: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub primary_color: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub secondary_color: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tertiary_color: Option<String>,
+}
+
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct WelcomeCapabilitiesPayload {
@@ -83,6 +103,8 @@ pub struct WelcomeCapabilitiesPayload {
     pub default_dev_repo: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub current_xdg_dir_handler: Option<String>,
+    #[serde(default)]
+    pub theme_catalog: Vec<WelcomeThemeEntry>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -100,6 +122,10 @@ pub struct WelcomeSetupPatch {
     pub enable_dev_hud: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub dev_hud_repo_path: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub active_theme_id: Option<String>,
+    #[serde(default)]
+    pub selected_theme_packs: Vec<String>,
     #[serde(default)]
     pub mark_complete: bool,
 }

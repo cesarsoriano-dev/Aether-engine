@@ -250,6 +250,11 @@ impl DaemonState {
     }
 
     #[must_use]
+    pub fn available_themes(&self) -> &[aether_protocol::ThemeSummary] {
+        &self.active.available_themes
+    }
+
+    #[must_use]
     pub const fn ui_language(&self) -> UiLanguage {
         self.active.ui_language
     }

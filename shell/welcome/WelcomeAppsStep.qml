@@ -15,7 +15,7 @@ ColumnLayout {
     property color safeAccentSubtle: Qt.rgba(AetherBridge.accentLabel.r, AetherBridge.accentLabel.g, AetherBridge.accentLabel.b, 0.14)
     property color accentBadgeBg: AetherBridge.primary
     property color accentBadgeFg: AetherBridge.surfaceColor
-    property int rowRadius: AetherBridge.isPixelArtTheme ? 3 : 8
+    property int rowRadius: AetherBridge.isPixelArtTheme ? 3 : 10
 
     signal fileManagerChanged(var fmObj)
     signal terminalChanged(var termObj)
@@ -35,36 +35,42 @@ ColumnLayout {
         ? String(appsStep.selectedTerminal.command || "")
         : ""
 
-    spacing: 12
+    spacing: 16
 
-    Text {
+    ColumnLayout {
         Layout.fillWidth: true
-        text: AetherI18n.t("welcome.apps_heading")
-        font.pixelSize: 17
-        font.bold: true
-        color: AetherBridge.onSurface
-    }
+        spacing: 2
 
-    Text {
-        Layout.fillWidth: true
-        text: AetherI18n.t("welcome.apps_subtitle")
-        font.pixelSize: 12
-        color: AetherBridge.onSurfaceMuted
-        wrapMode: Text.WordWrap
+        Text {
+            Layout.fillWidth: true
+            text: AetherI18n.t("welcome.apps_heading")
+            font.pixelSize: 18
+            font.bold: true
+            color: AetherBridge.onSurface
+        }
+
+        Text {
+            Layout.fillWidth: true
+            text: AetherI18n.t("welcome.apps_subtitle")
+            font.pixelSize: 12
+            color: AetherBridge.onSurfaceMuted
+            wrapMode: Text.WordWrap
+        }
     }
 
     RowLayout {
         Layout.fillWidth: true
-        spacing: 10
+        spacing: 12
 
         AetherGlassCard {
             Layout.fillWidth: true
             Layout.fillHeight: true
-            implicitHeight: nativeCol.implicitHeight + 24
+            Layout.minimumHeight: 158
+            implicitHeight: nativeCol.implicitHeight + 30
             interactive: true
             active: appsStep.isNativeSelected
             cardRadius: appsStep.rowRadius
-            padding: 12
+            padding: 15
             onClicked: appsStep.fileManagerChanged({ kind: "aether_files" })
 
             ColumnLayout {
@@ -72,31 +78,39 @@ ColumnLayout {
                 anchors.left: parent.left
                 anchors.right: parent.right
                 anchors.top: parent.top
-                spacing: 6
+                spacing: 10
 
                 RowLayout {
                     Layout.fillWidth: true
-                    spacing: 6
+                    spacing: 10
 
-                    Text {
-                        text: "\uf07c"
-                        color: appsStep.safeAccent
-                        font.pixelSize: 14
+                    Rectangle {
+                        Layout.preferredWidth: 34
+                        Layout.preferredHeight: 34
+                        radius: Math.max(4, appsStep.rowRadius - 2)
+                        color: appsStep.isNativeSelected ? appsStep.accentBadgeBg : appsStep.safeAccentSubtle
+
+                        Text {
+                            anchors.centerIn: parent
+                            text: "\uf07c"
+                            color: appsStep.isNativeSelected ? appsStep.accentBadgeFg : appsStep.safeAccent
+                            font.pixelSize: 15
+                        }
                     }
 
                     Text {
                         Layout.fillWidth: true
                         text: AetherI18n.t("welcome.fm_native_title")
                         color: AetherBridge.onSurface
-                        font.pixelSize: 13
+                        font.pixelSize: 14
                         font.bold: true
                         elide: Text.ElideRight
                     }
 
                     Rectangle {
-                        implicitHeight: 20
-                        implicitWidth: recTxt.implicitWidth + 10
-                        radius: Math.max(2, appsStep.rowRadius - 3)
+                        implicitHeight: 22
+                        implicitWidth: recTxt.implicitWidth + 12
+                        radius: Math.max(3, appsStep.rowRadius - 3)
                         color: appsStep.accentBadgeBg
                         Text {
                             id: recTxt
@@ -113,7 +127,7 @@ ColumnLayout {
                     Layout.fillWidth: true
                     text: AetherI18n.t("welcome.fm_native_desc")
                     color: AetherBridge.onSurfaceMuted
-                    font.pixelSize: 11
+                    font.pixelSize: 12
                     wrapMode: Text.WordWrap
                 }
 
@@ -121,7 +135,7 @@ ColumnLayout {
                     Layout.fillWidth: true
                     text: AetherI18n.t("welcome.fm_native_features")
                     color: AetherBridge.onSurface
-                    font.pixelSize: 10
+                    font.pixelSize: 11
                     wrapMode: Text.WordWrap
                 }
             }
@@ -130,33 +144,42 @@ ColumnLayout {
         AetherGlassCard {
             Layout.fillWidth: true
             Layout.fillHeight: true
-            implicitHeight: extCol.implicitHeight + 24
+            Layout.minimumHeight: 158
+            implicitHeight: extCol.implicitHeight + 30
             active: !appsStep.isNativeSelected
             cardRadius: appsStep.rowRadius
-            padding: 12
+            padding: 15
 
             ColumnLayout {
                 id: extCol
                 anchors.left: parent.left
                 anchors.right: parent.right
                 anchors.top: parent.top
-                spacing: 6
+                spacing: 10
 
                 RowLayout {
                     Layout.fillWidth: true
-                    spacing: 6
+                    spacing: 10
 
-                    Text {
-                        text: "\uf08e"
-                        color: appsStep.safeAccent
-                        font.pixelSize: 14
+                    Rectangle {
+                        Layout.preferredWidth: 34
+                        Layout.preferredHeight: 34
+                        radius: Math.max(4, appsStep.rowRadius - 2)
+                        color: !appsStep.isNativeSelected ? appsStep.accentBadgeBg : appsStep.safeAccentSubtle
+
+                        Text {
+                            anchors.centerIn: parent
+                            text: "\uf08e"
+                            color: !appsStep.isNativeSelected ? appsStep.accentBadgeFg : appsStep.safeAccent
+                            font.pixelSize: 14
+                        }
                     }
 
                     Text {
                         Layout.fillWidth: true
                         text: AetherI18n.t("welcome.fm_external_title")
                         color: AetherBridge.onSurface
-                        font.pixelSize: 13
+                        font.pixelSize: 14
                         font.bold: true
                         elide: Text.ElideRight
                     }
@@ -168,13 +191,13 @@ ColumnLayout {
                         ? AetherI18n.t("welcome.fm_external_desc")
                         : AetherI18n.t("welcome.fm_external_none")
                     color: AetherBridge.onSurfaceMuted
-                    font.pixelSize: 11
+                    font.pixelSize: 12
                     wrapMode: Text.WordWrap
                 }
 
                 Flow {
                     Layout.fillWidth: true
-                    spacing: 6
+                    spacing: 8
 
                     Repeater {
                         model: appsStep.detectedFileManagers
@@ -184,7 +207,8 @@ ColumnLayout {
                             required property var modelData
                             readonly property string did: String(modelData && modelData.desktop_id ? modelData.desktop_id : "")
                             readonly property string dname: String(modelData && modelData.name ? modelData.name : did)
-                            implicitHeight: 28
+                            implicitHeight: 32
+                            horizontalPadding: 12
                             fontSize: 11
                             icon: "\uf07b"
                             text: extBtn.dname
@@ -204,7 +228,7 @@ ColumnLayout {
     Rectangle {
         visible: appsStep.isNativeSelected
         Layout.fillWidth: true
-        implicitHeight: mimeRow.implicitHeight + 14
+        implicitHeight: mimeRow.implicitHeight + 20
         radius: appsStep.rowRadius
         color: AetherBridge.surfaceContainer
         border.width: 1
@@ -215,19 +239,19 @@ ColumnLayout {
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.verticalCenter: parent.verticalCenter
-            anchors.leftMargin: 10
-            anchors.rightMargin: 10
-            spacing: 10
+            anchors.leftMargin: 14
+            anchors.rightMargin: 14
+            spacing: 12
 
             Item {
-                implicitWidth: 18
-                implicitHeight: 18
+                implicitWidth: 20
+                implicitHeight: 20
 
                 Rectangle {
                     anchors.centerIn: parent
-                    implicitWidth: 16
-                    implicitHeight: 16
-                    radius: AetherBridge.isPixelArtTheme ? 2 : 4
+                    implicitWidth: 18
+                    implicitHeight: 18
+                    radius: AetherBridge.isPixelArtTheme ? 2 : 5
                     color: appsStep.registerXdgMime ? appsStep.accentBadgeBg : Qt.rgba(0, 0, 0, 0)
                     border.width: 1
                     border.color: appsStep.registerXdgMime ? appsStep.accentBadgeBg : AetherBridge.onSurfaceMuted
@@ -236,7 +260,7 @@ ColumnLayout {
                         anchors.centerIn: parent
                         visible: appsStep.registerXdgMime
                         text: "\uf00c"
-                        font.pixelSize: 9
+                        font.pixelSize: 10
                         color: appsStep.accentBadgeFg
                     }
                 }
@@ -256,7 +280,7 @@ ColumnLayout {
                     Layout.fillWidth: true
                     text: AetherI18n.t("welcome.xdg_mime_optin")
                     color: AetherBridge.onSurface
-                    font.pixelSize: 11
+                    font.pixelSize: 12
                     font.bold: true
                     wrapMode: Text.WordWrap
                 }
@@ -274,33 +298,34 @@ ColumnLayout {
 
     AetherGlassCard {
         Layout.fillWidth: true
-        implicitHeight: termCol.implicitHeight + 22
+        implicitHeight: termCol.implicitHeight + 28
         cardRadius: appsStep.rowRadius
-        padding: 12
+        padding: 14
 
         ColumnLayout {
             id: termCol
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.top: parent.top
-            spacing: 8
+            spacing: 10
 
             AetherIconLabel {
                 icon: "\uf120"
                 text: AetherI18n.t("welcome.terminal_heading")
                 iconColor: appsStep.safeAccent
                 textColor: AetherBridge.onSurface
-                iconSize: 12
-                fontSize: 12
+                iconSize: 13
+                fontSize: 13
                 bold: true
             }
 
             Flow {
                 Layout.fillWidth: true
-                spacing: 6
+                spacing: 8
 
                 AetherButton {
-                    implicitHeight: 28
+                    implicitHeight: 32
+                    horizontalPadding: 14
                     fontSize: 11
                     text: AetherI18n.t("regional_auto")
                     active: appsStep.selectedTermCmd.length === 0
@@ -314,7 +339,8 @@ ColumnLayout {
                         id: termChip
                         required property var modelData
                         readonly property string cmd: String(modelData || "")
-                        implicitHeight: 28
+                        implicitHeight: 32
+                        horizontalPadding: 14
                         fontSize: 11
                         icon: "\uf120"
                         text: termChip.cmd
@@ -326,11 +352,22 @@ ColumnLayout {
         }
     }
 
-    Text {
+    RowLayout {
         Layout.fillWidth: true
-        text: AetherI18n.t("welcome.fm_reassurance")
-        color: AetherBridge.onSurfaceMuted
-        font.pixelSize: 10
-        wrapMode: Text.WordWrap
+        spacing: 8
+
+        Text {
+            text: "\uf05a"
+            color: appsStep.safeAccent
+            font.pixelSize: 11
+        }
+
+        Text {
+            Layout.fillWidth: true
+            text: AetherI18n.t("welcome.fm_reassurance")
+            color: AetherBridge.onSurfaceMuted
+            font.pixelSize: 11
+            wrapMode: Text.WordWrap
+        }
     }
 }

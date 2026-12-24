@@ -1025,6 +1025,8 @@ mod onboarding_tests {
             register_xdg_mime: false,
             enable_dev_hud: Some(true),
             dev_hud_repo_path: Some("/tmp/repo".to_owned()),
+            active_theme_id: None,
+            selected_theme_packs: Vec::new(),
             mark_complete: true,
         };
         let _ = state.apply_welcome_setup(&patch)?;

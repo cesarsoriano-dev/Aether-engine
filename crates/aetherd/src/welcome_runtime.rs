@@ -1,3 +1,4 @@
+use std::collections::{BTreeMap, BTreeSet};
 use std::env;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -5,10 +6,14 @@ use std::process::Stdio;
 use std::time::Duration;
 
 use aether_core::{
-    default_ladspa_search_dirs, detect_installed_terminals, find_rnnoise_ladspa_plugin,
-    scan_installed_file_managers, truncate_welcome_capabilities_for_ipc, write_atomic,
+    default_ladspa_search_dirs, detect_installed_terminals, detect_installed_theme_ids,
+    find_rnnoise_ladspa_plugin, load_theme_registry, scan_installed_file_managers,
+    truncate_welcome_capabilities_for_ipc, write_atomic,
 };
-use aether_protocol::{HostCapabilityItem, HostCapabilityStatus, WelcomeCapabilitiesPayload};
+use aether_protocol::{
+    HostCapabilityItem, HostCapabilityStatus, ThemeMode, ThemeSummary, WelcomeCapabilitiesPayload,
+    WelcomeThemeEntry,
+};
 use tokio::process::Command;
 use zbus::Connection;
 
@@ -281,8 +286,146 @@ fn build_files_dev_capability() -> HostCapabilityItem {
     }
 }
 
+fn resolve_registry_path(themes_root: &Path) -> Option<PathBuf> {
+    let direct = themes_root.join("registry.json");
+    if direct.is_file() {
+        return Some(direct);
+    }
+    let fallback = PathBuf::from("/home/lesorius/aether-engine/themes/registry.json");
+    if fallback.is_file() {
+        return Some(fallback);
+    }
+    None
+}
+
+fn build_welcome_theme_catalog(
+    themes_root: &Path,
+    installed_summaries: &[ThemeSummary],
+) -> Vec<WelcomeThemeEntry> {
+    let mut installed_ids: BTreeSet<String> = detect_installed_theme_ids(themes_root);
+    let mut summary_map: BTreeMap<&str, &ThemeSummary> = BTreeMap::new();
+    for summary in installed_summaries {
+        installed_ids.insert(summary.id.as_str().to_owned());
+        summary_map.insert(summary.id.as_str(), summary);
+    }
+
+    let mut out = Vec::new();
+    let mut seen = BTreeSet::new();
+
+    if let Some(reg_path) = resolve_registry_path(themes_root)
+        && let Ok(registry) = load_theme_registry(&reg_path)
+    {
+        for entry in registry.themes {
+            let summary = summary_map.get(entry.id.as_str()).copied();
+            let installed = installed_ids.contains(&entry.id);
+            seen.insert(entry.id.clone());
+            out.push(WelcomeThemeEntry {
+                id: entry.id,
+                name: summary.map_or(entry.name, |s| s.name.clone()),
+                mode: summary.map_or(entry.mode, |s| {
+                    if matches!(s.mode, ThemeMode::Light) {
+                        "light".to_owned()
+                    } else {
+                        "dark".to_owned()
+                    }
+                }),
+                seed_hex: entry.seed_hex.clone(),
+                installed,
+                bundle_bytes: entry.bundle_bytes,
+                default_wallpaper_thumb: summary.and_then(|s| s.default_wallpaper_thumb.clone()),
+                primary_color: summary
+                    .and_then(|s| s.primary_color.as_ref().map(|c| c.as_str().to_owned()))
+                    .or(Some(entry.seed_hex)),
+                secondary_color: summary
+                    .and_then(|s| s.secondary_color.as_ref().map(|c| c.as_str().to_owned())),
+                tertiary_color: summary
+                    .and_then(|s| s.tertiary_color.as_ref().map(|c| c.as_str().to_owned())),
+            });
+        }
+    }
+
+    for summary in installed_summaries {
+        let id = summary.id.as_str();
+        if !seen.insert(id.to_owned()) {
+            continue;
+        }
+        let seed_hex = summary
+            .primary_color
+            .as_ref()
+            .map_or_else(|| String::from("#64748b"), |c| c.as_str().to_owned());
+        out.push(WelcomeThemeEntry {
+            id: id.to_owned(),
+            name: summary.name.clone(),
+            mode: if matches!(summary.mode, ThemeMode::Light) {
+                "light".to_owned()
+            } else {
+                "dark".to_owned()
+            },
+            seed_hex,
+            installed: true,
+            bundle_bytes: None,
+            default_wallpaper_thumb: summary.default_wallpaper_thumb.clone(),
+            primary_color: summary
+                .primary_color
+                .as_ref()
+                .map(|c| c.as_str().to_owned()),
+            secondary_color: summary
+                .secondary_color
+                .as_ref()
+                .map(|c| c.as_str().to_owned()),
+            tertiary_color: summary
+                .tertiary_color
+                .as_ref()
+                .map(|c| c.as_str().to_owned()),
+        });
+    }
+
+    out.sort_by(|a, b| {
+        a.name
+            .to_ascii_lowercase()
+            .cmp(&b.name.to_ascii_lowercase())
+    });
+    out
+}
+
+pub fn spawn_theme_pack_install_plan(themes_root: PathBuf, theme_ids: Vec<String>) {
+    if theme_ids.is_empty() {
+        return;
+    }
+    drop(tokio::spawn(async move {
+        let Some(reg_path) = resolve_registry_path(&themes_root) else {
+            return;
+        };
+        let Ok(registry) = load_theme_registry(&reg_path) else {
+            return;
+        };
+        let Some(aetherctl) = find_executable_in_path("aetherctl") else {
+            return;
+        };
+        let url_by_id: BTreeMap<String, String> = registry
+            .themes
+            .into_iter()
+            .filter_map(|t| t.download_url.map(|u| (t.id, u)))
+            .collect();
+        for theme_id in theme_ids {
+            if !url_by_id.contains_key(&theme_id) {
+                continue;
+            }
+            let mut cmd = Command::new(&aetherctl);
+            cmd.args(["theme", "fetch", &theme_id, "--install"])
+                .stdin(Stdio::null())
+                .stdout(Stdio::null())
+                .stderr(Stdio::null())
+                .kill_on_drop(true);
+            let _ = tokio::time::timeout(Duration::from_secs(120), cmd.status()).await;
+        }
+    }));
+}
+
 pub async fn probe_welcome_capabilities(
     configured_repo: Option<String>,
+    themes_root: PathBuf,
+    installed_summaries: Vec<ThemeSummary>,
 ) -> WelcomeCapabilitiesPayload {
     let (notif_owner, upower_ok, current_xdg_dir_handler) = tokio::join!(
         query_notification_bus_owner(),
@@ -303,12 +446,14 @@ pub async fn probe_welcome_capabilities(
             build_audio_capability(),
             build_files_dev_capability(),
         ];
+        let theme_catalog = build_welcome_theme_catalog(&themes_root, &installed_summaries);
         let mut payload = WelcomeCapabilitiesPayload {
             file_managers,
             terminals,
             capabilities,
             default_dev_repo,
             current_xdg_dir_handler,
+            theme_catalog,
         };
         truncate_welcome_capabilities_for_ipc(&mut payload);
         payload

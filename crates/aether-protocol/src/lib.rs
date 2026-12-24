@@ -88,7 +88,7 @@ pub use types::{HexColor, MonitorName, SafeRelativePath, ThemeId, WidgetId, Wind
 pub use welcome::{
     CURRENT_WELCOME_VERSION, DetectedDesktopApp, HostCapabilityItem, HostCapabilityStatus,
     PreferredFileManager, PreferredTerminal, WelcomeCapabilitiesPayload, WelcomeLaunchMode,
-    WelcomeProfilePreset, WelcomeSetupPatch,
+    WelcomeProfilePreset, WelcomeSetupPatch, WelcomeThemeEntry,
 };
 
 #[cfg(test)]

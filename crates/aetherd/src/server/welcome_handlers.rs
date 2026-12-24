@@ -1,12 +1,16 @@
-use aether_core::{FileManagerLaunchPlan, resolve_preferred_file_manager_target};
+use aether_core::{
+    FileManagerLaunchPlan, compute_theme_install_plan, detect_installed_theme_ids,
+    resolve_preferred_file_manager_target,
+};
 use aether_protocol::{
-    IpcEvent, IpcEventPayload, PreferredFileManager, PreferredTerminal, WelcomeLaunchMode,
+    IpcEvent, IpcEventPayload, PreferredFileManager, PreferredTerminal, ThemeId, WelcomeLaunchMode,
     WelcomeSetupPatch,
 };
 
 use crate::files_clipboard::resolve_desktop_file;
 use crate::welcome_runtime::{
     launch_external_file_manager, probe_welcome_capabilities, register_aether_files_xdg_mime,
+    spawn_theme_pack_install_plan,
 };
 
 use super::ServerContext;
@@ -22,13 +26,16 @@ fn map_err_event(revision: u64, code: &str, message: String) -> IpcEvent {
 }
 
 pub(super) async fn handle_get_welcome_capabilities(ctx: &ServerContext) -> Option<IpcEvent> {
-    let configured_repo = ctx
-        .state
-        .lock()
-        .await
-        .dev_hud_repo_path()
-        .map(str::to_owned);
-    let capabilities = probe_welcome_capabilities(configured_repo).await;
+    let (configured_repo, themes_root, installed_summaries) = {
+        let guard = ctx.state.lock().await;
+        (
+            guard.dev_hud_repo_path().map(str::to_owned),
+            guard.themes_root(),
+            guard.available_themes().to_vec(),
+        )
+    };
+    let capabilities =
+        probe_welcome_capabilities(configured_repo, themes_root, installed_summaries).await;
     let payload = IpcEventPayload::WelcomeCapabilitiesReady {
         capabilities: Box::new(capabilities),
     };
@@ -83,8 +90,31 @@ pub(super) async fn handle_apply_welcome_setup(
             setup.preferred_file_manager,
             Some(PreferredFileManager::AetherFiles) | None
         );
+    let (themes_root, installed_ids) = {
+        let guard = ctx.state.lock().await;
+        let root = guard.themes_root();
+        let mut ids = detect_installed_theme_ids(&root);
+        for summary in guard.available_themes() {
+            ids.insert(summary.id.as_str().to_owned());
+        }
+        (root, ids)
+    };
+    let pending_install = compute_theme_install_plan(
+        &installed_ids,
+        &setup.selected_theme_packs,
+        setup.active_theme_id.as_deref(),
+    );
+    let active_theme_to_apply = setup
+        .active_theme_id
+        .as_deref()
+        .filter(|id| installed_ids.contains(*id))
+        .and_then(|id| ThemeId::new(id).ok());
+
     let res = {
         let mut guard = ctx.state.lock().await;
+        if let Some(theme_id) = active_theme_to_apply {
+            let _ = guard.apply_theme(theme_id);
+        }
         guard
             .apply_welcome_setup(&setup)
             .map_err(|err| (guard.state_revision(), err.to_string()))
@@ -93,6 +123,9 @@ pub(super) async fn handle_apply_welcome_setup(
         Ok(ev) => ev,
         Err((rev, msg)) => return Some(map_err_event(rev, "apply_welcome_setup_failed", msg)),
     };
+    if !pending_install.is_empty() {
+        spawn_theme_pack_install_plan(themes_root, pending_install);
+    }
     if should_register_mime {
         let _ = register_aether_files_xdg_mime().await;
     }
