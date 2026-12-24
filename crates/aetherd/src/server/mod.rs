@@ -14,6 +14,7 @@ mod monitor_profiles_handlers;
 mod net_bt_handlers;
 mod notification_handlers;
 mod shell_handlers;
+mod streamer_handlers;
 mod transport;
 mod welcome_handlers;
 

@@ -30,6 +30,7 @@ pub mod screenshot_editor;
 pub mod signing;
 pub mod sound;
 pub mod storage;
+pub mod streamer;
 pub mod studio;
 pub mod supply_chain;
 pub mod telemetry;
@@ -215,6 +216,11 @@ pub use sound::{
     SoundPlaybackDecision, ensure_cached_sound_file, evaluate_sound_playback, synthesize_wav_bytes,
 };
 pub use storage::{XdgPaths, write_atomic, write_atomic_with_mode};
+pub use streamer::{
+    MASKED_IPV4, MASKED_IPV6, MASKED_KEY, MASKED_REPO, MASKED_SECRET, MASKED_SSH,
+    StreamerTransition, redact_dev_hud_payload, redact_ip_addresses, redact_ssh_docker_text,
+    resolve_streamer_transition,
+};
 pub use studio::{
     COMPOSITOR_GEOMETRY_MIN_INTERVAL, ExportedThemeBundle, GeometryThrottleGate, StudioApcaReport,
     ThemeBundleEntry, ThrottleDecision, build_verified_theme_bundle, evaluate_studio_apca,

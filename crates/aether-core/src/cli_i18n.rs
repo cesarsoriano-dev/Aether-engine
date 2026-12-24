@@ -136,9 +136,14 @@ pub enum CliMessage {
     ErrNotAvailable,
     Yes,
     No,
+    StreamerLabelMode,
+    StreamerLabelMaskIps,
+    StreamerLabelSilenceNotifs,
+    StreamerLabelHideClipboard,
+    StreamerLabelGuardSshDocker,
 }
 
-pub const ALL_CLI_MESSAGES: [CliMessage; 38] = [
+pub const ALL_CLI_MESSAGES: [CliMessage; 43] = [
     CliMessage::ErrorPrefix,
     CliMessage::AppsLinked,
     CliMessage::AppsPending,
@@ -177,6 +182,11 @@ pub const ALL_CLI_MESSAGES: [CliMessage; 38] = [
     CliMessage::ErrNotAvailable,
     CliMessage::Yes,
     CliMessage::No,
+    CliMessage::StreamerLabelMode,
+    CliMessage::StreamerLabelMaskIps,
+    CliMessage::StreamerLabelSilenceNotifs,
+    CliMessage::StreamerLabelHideClipboard,
+    CliMessage::StreamerLabelGuardSshDocker,
 ];
 
 const fn pick(lang: UiLanguage, table: [&'static str; 8]) -> &'static str {
@@ -270,6 +280,62 @@ const fn table_for(msg: CliMessage) -> [&'static str; 8] {
         ],
         CliMessage::Yes => ["yes", "sí", "sí", "ja", "oui", "sì", "sim", "ari"],
         CliMessage::No => ["no", "no", "no", "nein", "non", "no", "nao", "mana"],
+        other => streamer_table_for(other),
+    }
+}
+
+const fn streamer_table_for(msg: CliMessage) -> [&'static str; 8] {
+    match msg {
+        CliMessage::StreamerLabelMode => [
+            "streamer_mode",
+            "modo_streamer",
+            "modo_streamer",
+            "streamer_modus",
+            "mode_streamer",
+            "modalita_streamer",
+            "modo_streamer",
+            "streamer_nan",
+        ],
+        CliMessage::StreamerLabelMaskIps => [
+            "mask_ips",
+            "ocultar_ips",
+            "ocultar_ips",
+            "ips_maskieren",
+            "masquer_ips",
+            "maschera_ip",
+            "ocultar_ips",
+            "ip_pakay",
+        ],
+        CliMessage::StreamerLabelSilenceNotifs => [
+            "silence_notifs",
+            "silenciar_notifs",
+            "silenciar_notifs",
+            "benachrichtigungen_stumm",
+            "couper_notifs",
+            "silenzia_notifiche",
+            "silenciar_notifs",
+            "willakuy_chinyachiy",
+        ],
+        CliMessage::StreamerLabelHideClipboard => [
+            "hide_clipboard",
+            "ocultar_portapapeles",
+            "ocultar_portapapeles",
+            "zwischenablage_verbergen",
+            "masquer_presse_papiers",
+            "nascondi_appunti",
+            "ocultar_area_transf",
+            "qillqana_pakay",
+        ],
+        CliMessage::StreamerLabelGuardSshDocker => [
+            "guard_ssh_docker",
+            "proteger_ssh_docker",
+            "proteger_ssh_docker",
+            "ssh_docker_schutz",
+            "protection_ssh_docker",
+            "protezione_ssh_docker",
+            "proteger_ssh_docker",
+            "ssh_docker_harkay",
+        ],
         other => domain_table_for(other),
     }
 }

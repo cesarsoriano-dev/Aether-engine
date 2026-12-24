@@ -245,7 +245,8 @@ AetherPopoverHost {
                                 parts.push(AetherBridge.netActiveIface)
                             }
                             if (AetherBridge.netIpv4.length > 0) {
-                                parts.push(AetherBridge.netIpv4)
+                                const hideIp = Boolean(AetherBridge.streamerMode && AetherBridge.streamerPrivacy && AetherBridge.streamerPrivacy.mask_ips)
+                                parts.push(hideIp ? "•••.•••.•••.•••" : AetherBridge.netIpv4)
                             }
                             if (AetherBridge.wifiActiveSignal >= 0) {
                                 parts.push(AetherBridge.wifiActiveSignal + "%")
@@ -260,7 +261,7 @@ AetherPopoverHost {
                 }
 
                 AetherButton {
-                    visible: AetherBridge.wifiActiveSsid.length > 0
+                    visible: AetherBridge.wifiActiveSsid.length > 0 && !(AetherBridge.streamerMode && AetherBridge.streamerPrivacy && AetherBridge.streamerPrivacy.mask_ips)
                     icon: "\uf029"
                     text: netPopup.qrExpanded ? AetherI18n.t("net_qr_hide") : AetherI18n.t("net_qr_button")
                     implicitHeight: 26
@@ -412,7 +413,9 @@ AetherPopoverHost {
                         Text {
                             Layout.fillWidth: true
                             text: (AetherBridge.tailscaleState && AetherBridge.tailscaleState.active)
-                                ? ((AetherBridge.tailscaleState.self_ip || AetherI18n.t("net_vpn_active")))
+                                ? ((AetherBridge.streamerMode && AetherBridge.streamerPrivacy && AetherBridge.streamerPrivacy.mask_ips)
+                                    ? "•••.•••.•••.•••"
+                                    : (AetherBridge.tailscaleState.self_ip || AetherI18n.t("net_vpn_active")))
                                 : AetherI18n.t("net_vpn_inactive")
                             color: AetherBridge.onSurfaceMuted
                             font.pixelSize: 9

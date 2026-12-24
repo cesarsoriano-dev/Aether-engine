@@ -412,6 +412,15 @@ pub(super) fn load_persisted_state(xdg: &XdgPaths) -> Option<ActiveState> {
     serde_json::from_str(&raw).ok()
 }
 
+const fn default_geometry() -> GeometryConfig {
+    GeometryConfig {
+        rounding: 16,
+        border_size: 2,
+        gaps_in: 6,
+        gaps_out: 12,
+    }
+}
+
 pub(super) fn default_active_state() -> Result<ActiveState, DaemonError> {
     Ok(ActiveState {
         protocol_version: IPC_PROTOCOL_VERSION,
@@ -427,12 +436,7 @@ pub(super) fn default_active_state() -> Result<ActiveState, DaemonError> {
         accent_slots: Vec::new(),
         accent_text_slots: Vec::new(),
         accent_mode: AccentMode::Mono,
-        geometry: GeometryConfig {
-            rounding: 16,
-            border_size: 2,
-            gaps_in: 6,
-            gaps_out: 12,
-        },
+        geometry: default_geometry(),
         wallpapers: BTreeMap::new(),
         available_wallpapers: Vec::new(),
         available_themes: Vec::new(),
@@ -511,6 +515,8 @@ pub(super) fn default_active_state() -> Result<ActiveState, DaemonError> {
         monitor_profiles: Vec::new(),
         presentation_mode: aether_protocol::PresentationMode::Extend,
         active_monitor_profile_key: None,
+        streamer_mode: false,
+        streamer_privacy: aether_protocol::StreamerPrivacyConfig::default(),
         regional_format: aether_protocol::RegionalFormatSettings::default(),
     })
 }

@@ -5,6 +5,7 @@ mod lockscreen_state;
 mod monitor_profiles;
 mod overlays;
 mod productivity;
+mod streamer;
 mod system_settings;
 mod theme;
 mod theme_assets;

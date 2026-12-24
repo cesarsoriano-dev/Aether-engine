@@ -839,6 +839,14 @@
     "monitor_profile_delete": "Delete",
     "monitor_profile_active_badge": "ACTIVE",
     "monitor_profiles_empty": "No EDID profiles saved yet. Save the current display setup above.",
-    "apps_opt_in": "Opt-in"
+    "apps_opt_in": "Opt-in",
+    "streamer_mode_title": "Streamer / Safe Mode",
+    "streamer_mode_on": "Privacy active",
+    "streamer_mode_off": "Inactive",
+    "streamer_bar_badge": "PRIVACY",
+    "streamer_rule_ips": "Hide IPs",
+    "streamer_rule_notifs": "Silence",
+    "streamer_rule_clipboard": "Clipboard",
+    "streamer_rule_ssh": "SSH/Docker"
   }
 }

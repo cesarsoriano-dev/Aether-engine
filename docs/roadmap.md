@@ -11,7 +11,7 @@
 
 **Prioridades:** `[P0]` Pre-Release v1.0 · `[P1]` Alto Impacto v2.0 · `[P2]` Supernova v3.0
 
-**Resumen de las 100 mejoras (`#1`–`#100`):** `37` `[x]` completadas · `0` `[~]` parcial · `63` `[ ]` pendientes *(actualizado: 2026-12-24)*.
+**Resumen de las 100 mejoras (`#1`–`#100`):** `38` `[x]` completadas · `0` `[~]` parcial · `62` `[ ]` pendientes *(actualizado: 2026-12-24)*.
 
 ---
 
@@ -147,7 +147,7 @@ Orden ejecutable inmediato para desbloquear v1.0 sin perder disciplina Zero-Idle
 - [ ] **#76 `[P1]`** Gestor de Tipografías Curadas y Descarga de Nerd Fonts (`aetherctl font`).
 - [ ] **#77 `[P1]`** Control de Brillo Real por Hardware DDC/CI para Monitores Externos en `ControlCenterPopover` y OSD.
 - [ ] **#80 `[P1]`** Scratchpads Temáticos y Ventana Picture-in-Picture Inteligente (Hyprland, Niri, Sway e i3).
-- [ ] **#82 `[P1]`** Modo Streamer / Presentador Seguro (privacidad en 1 clic: IPs, notificaciones, portapapeles, Guardia SSH, Docker).
+- [x] **#82 `[P1]`** Modo Streamer / Presentador Seguro (privacidad en 1 clic: IPs, notificaciones, portapapeles, Guardia SSH, Docker).
 - [x] **#84 `[P1]`** `aetherctl doctor --fix` (autoreparación guiada interactiva y atómica) *(verificado: `crates/aetherctl/src/doctor_fix.rs` manteniendo `aetherctl doctor` en solo lectura y añadiendo `--fix` con `--dry-run`, `--yes` y `--json` en espacio de usuario: directorios XDG, `onboarding.json` corrupto con respaldo `.aether.bak`, symlinks rotos `aether-*`, integraciones de apps pendientes con `.aether.bak`, miniaturas de portada y chequeo de unidades `systemd --user`; test idempotente en `tempdir` PASS)*.
 
 ### Pilar 12 — Ecosistema, Seguridad y Calidad Comunitaria

@@ -839,6 +839,14 @@
     "monitor_profile_delete": "Pichay",
     "monitor_profile_active_badge": "KAWSAQ",
     "monitor_profiles_empty": "Manaraqmi EDID ruwanakuna kanchu. Kunan churayta patapi waqaychay.",
-    "apps_opt_in": "Akllasqa"
+    "apps_opt_in": "Akllasqa",
+    "streamer_mode_title": "Streamer / Hark'asqa Ñan",
+    "streamer_mode_on": "Pakasqa kawsan",
+    "streamer_mode_off": "Wañusqa",
+    "streamer_bar_badge": "PAKASQA",
+    "streamer_rule_ips": "IP pakay",
+    "streamer_rule_notifs": "Chinyachiy",
+    "streamer_rule_clipboard": "Qillqana",
+    "streamer_rule_ssh": "SSH/Docker"
   }
 }

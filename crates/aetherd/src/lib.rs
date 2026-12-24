@@ -26,6 +26,7 @@ pub mod server;
 pub mod settings_runtime;
 pub mod sound_runtime;
 pub mod state;
+pub mod streamer_runtime;
 pub mod systemd;
 pub mod weather;
 pub mod welcome_runtime;

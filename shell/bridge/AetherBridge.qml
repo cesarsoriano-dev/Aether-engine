@@ -331,6 +331,8 @@ Singleton {
     property alias connectedMonitorFingerprints: overlayStore.connectedMonitorFingerprints
     property alias monitorMirrorSupported: overlayStore.monitorMirrorSupported
     property alias activeMonitorProfileKey: overlayStore.activeMonitorProfileKey
+    property alias streamerMode: overlayStore.streamerMode
+    property alias streamerPrivacy: overlayStore.streamerPrivacy
     property alias activeWidgetPopoverKind: overlayStore.activeWidgetPopoverKind
     property alias activeWidgetPopoverData: overlayStore.activeWidgetPopoverData
     property alias osdVisible: overlayStore.osdVisible
@@ -573,6 +575,9 @@ Singleton {
     function requestDeleteMonitorProfile(topologyKey) { overlayStore.requestDeleteMonitorProfile(topologyKey) }
     function requestApplyMonitorProfile(topologyKey) { overlayStore.requestApplyMonitorProfile(topologyKey) }
     function requestSetPresentationMode(mode) { overlayStore.requestSetPresentationMode(mode) }
+    function requestSetStreamerMode(active) { overlayStore.requestSetStreamerMode(active) }
+    function requestToggleStreamerMode() { overlayStore.requestToggleStreamerMode() }
+    function requestUpdateStreamerPrivacy(configObj) { overlayStore.requestUpdateStreamerPrivacy(configObj) }
 
     function hydrateSnapshot(state) {
         let total = 0

@@ -17,13 +17,20 @@ fn cancel_slot(slot_mutex: &std::sync::Mutex<Option<watch::Sender<bool>>>) {
 }
 
 pub(super) async fn broadcast_dev_hud_snapshot(ctx: &ServerContext) {
-    let configured = ctx
-        .state
-        .lock()
-        .await
-        .dev_hud_repo_path()
-        .map(str::to_owned);
-    let snapshot = collect_dev_hud_payload_for_repo(configured.as_deref()).await;
+    let (configured, streamer_active, privacy) = {
+        let guard = ctx.state.lock().await;
+        (
+            guard.dev_hud_repo_path().map(str::to_owned),
+            guard.streamer_mode(),
+            guard.streamer_privacy(),
+        )
+    };
+    let raw_snapshot = collect_dev_hud_payload_for_repo(configured.as_deref()).await;
+    let snapshot = if streamer_active {
+        aether_core::redact_dev_hud_payload(&raw_snapshot, privacy)
+    } else {
+        raw_snapshot
+    };
     ctx.state
         .lock()
         .await

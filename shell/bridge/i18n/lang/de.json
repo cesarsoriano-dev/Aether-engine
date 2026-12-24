@@ -839,6 +839,14 @@
     "monitor_profile_delete": "Löschen",
     "monitor_profile_active_badge": "AKTIV",
     "monitor_profiles_empty": "Noch keine EDID-Profile gespeichert. Aktuelle Anordnung oben speichern.",
-    "apps_opt_in": "Opt-in"
+    "apps_opt_in": "Opt-in",
+    "streamer_mode_title": "Streamer- / Sicherheitsmodus",
+    "streamer_mode_on": "Datenschutz aktiv",
+    "streamer_mode_off": "Inaktiv",
+    "streamer_bar_badge": "PRIVAT",
+    "streamer_rule_ips": "IPs ausblenden",
+    "streamer_rule_notifs": "Stumm",
+    "streamer_rule_clipboard": "Zwischenablage",
+    "streamer_rule_ssh": "SSH/Docker"
   }
 }

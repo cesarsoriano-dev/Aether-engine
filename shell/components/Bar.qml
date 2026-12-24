@@ -137,6 +137,45 @@ PanelWindow {
         AetherBridge.requestOpenScreenshotBar(safeMode, Number(delaySecs || 0))
     }
 
+    component StreamerPill: Rectangle {
+        id: streamerPillRoot
+        property bool vertical: false
+        property bool compact: false
+
+        readonly property real accentLum: 0.2126 * AetherBridge.accentLabel.r + 0.7152 * AetherBridge.accentLabel.g + 0.0722 * AetherBridge.accentLabel.b
+        readonly property real surfaceLum: 0.2126 * AetherBridge.surfaceColor.r + 0.7152 * AetherBridge.surfaceColor.g + 0.0722 * AetherBridge.surfaceColor.b
+        readonly property color safeAccent: Math.abs(streamerPillRoot.accentLum - streamerPillRoot.surfaceLum) < 0.24
+            ? AetherBridge.onSurface
+            : AetherBridge.accentLabel
+
+        visible: AetherBridge.streamerMode
+        implicitWidth: vertical ? 28 : (compact ? streamerPillLabel.implicitWidth + 14 : streamerPillLabel.implicitWidth + 18)
+        implicitHeight: vertical ? 26 : (compact ? 20 : 24)
+        radius: vertical ? 8 : Math.max(6, barWindow.islandRadius - 5)
+        color: AetherBridge.primarySubtle
+        border.width: 1
+        border.color: streamerPillRoot.safeAccent
+
+        AetherIconLabel {
+            id: streamerPillLabel
+            anchors.centerIn: parent
+            icon: "\uf070"
+            text: streamerPillRoot.vertical ? "" : AetherI18n.t("streamer_bar_badge")
+            iconColor: streamerPillRoot.safeAccent
+            textColor: streamerPillRoot.safeAccent
+            iconSize: streamerPillRoot.compact ? 9 : 10
+            fontSize: streamerPillRoot.compact ? 9 : 10
+            bold: true
+            gap: 5
+        }
+
+        MouseArea {
+            anchors.fill: parent
+            cursorShape: Qt.PointingHandCursor
+            onClicked: barWindow.togglePopover("control")
+        }
+    }
+
     component ScreenshotPill: Rectangle {
         id: shotPill
         property bool vertical: false
@@ -609,6 +648,10 @@ PanelWindow {
 
                 BarSystemTray {
                     parentWindow: barWindow
+                    compact: true
+                }
+
+                StreamerPill {
                     compact: true
                 }
 
@@ -1212,6 +1255,8 @@ PanelWindow {
                     BarSystemTray {
                         parentWindow: barWindow
                     }
+
+                    StreamerPill {}
 
                     NetBtPill {}
 

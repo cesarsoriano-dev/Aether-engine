@@ -14,6 +14,7 @@ mod fetch;
 mod gaming_cli;
 mod monitor_cli;
 mod screenshot;
+mod streamer_cli;
 mod theme_selector_tui;
 mod themes_cli;
 
@@ -181,6 +182,9 @@ async fn execute_runtime_command(
         Command::Gaming { action } => gaming_cli::execute_gaming_command(socket_path, action).await,
         Command::Monitor { action } => {
             monitor_cli::execute_monitor_command(socket_path, action).await
+        }
+        Command::Streamer { action } => {
+            streamer_cli::execute_streamer_command(socket_path, action).await
         }
         _ => Ok(()),
     }

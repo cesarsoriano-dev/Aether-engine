@@ -345,6 +345,10 @@ pub struct ActiveState {
     pub presentation_mode: crate::monitor_profiles::PresentationMode,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub active_monitor_profile_key: Option<String>,
+    #[serde(default)]
+    pub streamer_mode: bool,
+    #[serde(default)]
+    pub streamer_privacy: crate::streamer::StreamerPrivacyConfig,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -951,6 +955,14 @@ pub enum IpcCommand {
     },
     SetPresentationMode {
         mode: crate::monitor_profiles::PresentationMode,
+    },
+    GetStreamerStatus,
+    SetStreamerMode {
+        active: bool,
+    },
+    ToggleStreamerMode,
+    UpdateStreamerPrivacyConfig {
+        config: crate::streamer::StreamerPrivacyConfig,
     },
     GetBluetoothState,
     ToggleBluetoothPower {
@@ -1586,6 +1598,14 @@ pub enum IpcEventPayload {
         mirror_supported: bool,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         active_profile_key: Option<String>,
+    },
+    StreamerStatusReady {
+        active: bool,
+        privacy: crate::streamer::StreamerPrivacyConfig,
+    },
+    StreamerModeChanged {
+        active: bool,
+        privacy: crate::streamer::StreamerPrivacyConfig,
     },
     WelcomeStateChanged {
         state: OverlayVisibility,

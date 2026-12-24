@@ -155,7 +155,11 @@ impl DaemonState {
     }
 
     pub fn toggle_clipboard(&mut self) -> IpcEvent {
-        let next_state = self.active.clipboard.toggled();
+        let next_state = if self.is_clipboard_blocked_by_streamer() {
+            OverlayVisibility::Hidden
+        } else {
+            self.active.clipboard.toggled()
+        };
         self.active.clipboard = next_state;
         if next_state == OverlayVisibility::Visible {
             self.hide_settings_hub_if_visible();

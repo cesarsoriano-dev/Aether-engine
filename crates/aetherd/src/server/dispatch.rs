@@ -438,6 +438,18 @@ async fn dispatch_welcome_command(command: IpcCommand, ctx: &ServerContext) -> O
         IpcCommand::SetPresentationMode { mode } => {
             super::monitor_profiles_handlers::handle_set_presentation_mode(ctx, mode).await
         }
+        IpcCommand::GetStreamerStatus => {
+            super::streamer_handlers::handle_get_streamer_status(ctx).await
+        }
+        IpcCommand::SetStreamerMode { active } => {
+            super::streamer_handlers::handle_set_streamer_mode(ctx, active).await
+        }
+        IpcCommand::ToggleStreamerMode => {
+            super::streamer_handlers::handle_toggle_streamer_mode(ctx).await
+        }
+        IpcCommand::UpdateStreamerPrivacyConfig { config } => {
+            super::streamer_handlers::handle_update_streamer_privacy_config(ctx, config).await
+        }
         other => dispatch_net_bt_command(other, ctx).await,
     }
 }

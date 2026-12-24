@@ -78,6 +78,8 @@ QtObject {
     property var connectedMonitorFingerprints: []
     property bool monitorMirrorSupported: false
     property string activeMonitorProfileKey: ""
+    property bool streamerMode: false
+    property var streamerPrivacy: ({ mask_ips: true, silence_notifications: true, hide_clipboard: true, guard_ssh_docker: true })
 
     property bool screenshotBarOpen: false
     property string screenshotBarMode: "region_editor"
@@ -271,6 +273,27 @@ QtObject {
             return
         }
         store.emitCommand({ type: "set_presentation_mode", mode: String(mode || "extend") })
+    }
+
+    function requestSetStreamerMode(active) {
+        if (!store.isConnected()) {
+            return
+        }
+        store.emitCommand({ type: "set_streamer_mode", active: Boolean(active) })
+    }
+
+    function requestToggleStreamerMode() {
+        if (!store.isConnected()) {
+            return
+        }
+        store.emitCommand({ type: "toggle_streamer_mode" })
+    }
+
+    function requestUpdateStreamerPrivacy(configObj) {
+        if (!store.isConnected() || !configObj) {
+            return
+        }
+        store.emitCommand({ type: "update_streamer_privacy_config", config: configObj })
     }
 
     function clearWelcomeCapabilities() {
@@ -1215,6 +1238,10 @@ QtObject {
             changed += StateDiff.setString(store, "presentationMode", state.presentation_mode, "extend")
         }
         changed += StateDiff.setString(store, "activeMonitorProfileKey", state.active_monitor_profile_key || "", "")
+        changed += StateDiff.setBool(store, "streamerMode", Boolean(state.streamer_mode))
+        if (state.streamer_privacy) {
+            changed += StateDiff.setDeep(store, "streamerPrivacy", state.streamer_privacy)
+        }
         if (state.settings_hub) {
             changed += StateDiff.setBool(store, "settingsHubVisible", state.settings_hub === "visible")
         }
@@ -1589,6 +1616,13 @@ QtObject {
             }
             if (payload.active_profile_key !== undefined) {
                 changed += StateDiff.setString(store, "activeMonitorProfileKey", payload.active_profile_key || "", "")
+            }
+            return { handled: true, mutations: changed }
+        }
+        if (payload.type === "streamer_status_ready" || payload.type === "streamer_mode_changed") {
+            let changed = StateDiff.setBool(store, "streamerMode", Boolean(payload.active))
+            if (payload.privacy) {
+                changed += StateDiff.setDeep(store, "streamerPrivacy", payload.privacy)
             }
             return { handled: true, mutations: changed }
         }

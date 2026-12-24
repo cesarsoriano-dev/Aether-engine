@@ -139,6 +139,10 @@ pub enum Command {
         #[command(subcommand)]
         action: MonitorCommand,
     },
+    Streamer {
+        #[command(subcommand)]
+        action: StreamerCommand,
+    },
     /// Control the unified Aether Settings Hub overlay (`Super + Enter`).
     Settings {
         #[command(subcommand)]
@@ -970,6 +974,26 @@ pub enum MonitorCommand {
     Present {
         #[arg(value_enum)]
         mode: MonitorPresentModeArg,
+        #[arg(long)]
+        json: bool,
+    },
+}
+
+#[derive(Debug, Subcommand)]
+pub enum StreamerCommand {
+    On {
+        #[arg(long)]
+        json: bool,
+    },
+    Off {
+        #[arg(long)]
+        json: bool,
+    },
+    Toggle {
+        #[arg(long)]
+        json: bool,
+    },
+    Status {
         #[arg(long)]
         json: bool,
     },

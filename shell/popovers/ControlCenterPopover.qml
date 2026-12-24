@@ -356,6 +356,134 @@ AetherPopoverHost {
             }
 
             AetherGlassCard {
+                id: streamerCard
+                Layout.fillWidth: true
+                implicitHeight: streamerCol.implicitHeight + 18
+                cardRadius: 12
+                padding: 9
+                active: AetherBridge.streamerMode
+
+                readonly property real accentLum: 0.2126 * AetherBridge.accentLabel.r + 0.7152 * AetherBridge.accentLabel.g + 0.0722 * AetherBridge.accentLabel.b
+                readonly property real surfaceLum: 0.2126 * AetherBridge.surfaceColor.r + 0.7152 * AetherBridge.surfaceColor.g + 0.0722 * AetherBridge.surfaceColor.b
+                readonly property color safeAccent: Math.abs(streamerCard.accentLum - streamerCard.surfaceLum) < 0.24
+                    ? AetherBridge.onSurface
+                    : AetherBridge.accentLabel
+
+                function togglePrivacyField(fieldName) {
+                    const cur = AetherBridge.streamerPrivacy || {}
+                    const next = {
+                        mask_ips: Boolean(cur.mask_ips),
+                        silence_notifications: Boolean(cur.silence_notifications),
+                        hide_clipboard: Boolean(cur.hide_clipboard),
+                        guard_ssh_docker: Boolean(cur.guard_ssh_docker)
+                    }
+                    next[fieldName] = !next[fieldName]
+                    AetherBridge.requestUpdateStreamerPrivacy(next)
+                }
+
+                ColumnLayout {
+                    id: streamerCol
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.top: parent.top
+                    spacing: 8
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: 10
+
+                        Rectangle {
+                            implicitWidth: 28
+                            implicitHeight: 28
+                            radius: 14
+                            color: AetherBridge.streamerMode ? AetherBridge.primarySubtle : AetherBridge.glassPillBg
+                            border.width: 1
+                            border.color: AetherBridge.streamerMode ? streamerCard.safeAccent : AetherBridge.outline
+
+                            Text {
+                                anchors.centerIn: parent
+                                text: "\uf070"
+                                color: AetherBridge.streamerMode ? streamerCard.safeAccent : AetherBridge.onSurfaceMuted
+                                font.pixelSize: 12
+                            }
+                        }
+
+                        ColumnLayout {
+                            Layout.fillWidth: true
+                            spacing: 1
+
+                            Text {
+                                Layout.fillWidth: true
+                                text: AetherI18n.t("streamer_mode_title")
+                                color: AetherBridge.onSurface
+                                font.pixelSize: 11
+                                font.weight: Font.DemiBold
+                                elide: Text.ElideRight
+                            }
+
+                            Text {
+                                Layout.fillWidth: true
+                                text: AetherBridge.streamerMode
+                                    ? AetherI18n.t("streamer_mode_on")
+                                    : AetherI18n.t("streamer_mode_off")
+                                color: AetherBridge.streamerMode ? streamerCard.safeAccent : AetherBridge.onSurfaceMuted
+                                font.pixelSize: 10
+                                elide: Text.ElideRight
+                            }
+                        }
+
+                        AetherSwitch {
+                            checked: AetherBridge.streamerMode
+                            onToggled: function (checked) {
+                                AetherBridge.requestSetStreamerMode(checked)
+                            }
+                        }
+                    }
+
+                    Flow {
+                        Layout.fillWidth: true
+                        spacing: 6
+
+                        Repeater {
+                            model: [
+                                { key: "mask_ips", label: "streamer_rule_ips" },
+                                { key: "silence_notifications", label: "streamer_rule_notifs" },
+                                { key: "hide_clipboard", label: "streamer_rule_clipboard" },
+                                { key: "guard_ssh_docker", label: "streamer_rule_ssh" }
+                            ]
+
+                            Rectangle {
+                                id: ruleChip
+                                required property var modelData
+                                readonly property bool enabledRule: Boolean(AetherBridge.streamerPrivacy && AetherBridge.streamerPrivacy[ruleChip.modelData.key])
+                                implicitWidth: ruleLabel.implicitWidth + 14
+                                implicitHeight: 22
+                                radius: 7
+                                color: ruleChip.enabledRule ? AetherBridge.primarySubtle : AetherBridge.surfaceContainer
+                                border.width: 1
+                                border.color: ruleChip.enabledRule ? streamerCard.safeAccent : AetherBridge.outline
+
+                                Text {
+                                    id: ruleLabel
+                                    anchors.centerIn: parent
+                                    text: AetherI18n.t(ruleChip.modelData.label)
+                                    color: ruleChip.enabledRule ? streamerCard.safeAccent : AetherBridge.onSurfaceMuted
+                                    font.pixelSize: 9
+                                    font.bold: ruleChip.enabledRule
+                                }
+
+                                MouseArea {
+                                    anchors.fill: parent
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: streamerCard.togglePrivacyField(ruleChip.modelData.key)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            AetherGlassCard {
                 Layout.fillWidth: true
                 implicitHeight: slidersGrid.implicitHeight + 24
                 cardRadius: 12
