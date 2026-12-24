@@ -9,23 +9,42 @@ use crate::cli::{GamingCommand, GamingProfileArg, GamingVrrArg, ToggleStateArg};
 use crate::client::{CliError, send_ipc_request};
 use crate::print_json;
 
+fn bool_label(lang: aether_protocol::UiLanguage, value: bool) -> &'static str {
+    let msg = if value {
+        aether_core::CliMessage::Yes
+    } else {
+        aether_core::CliMessage::No
+    };
+    aether_core::cli_text(lang, msg)
+}
+
 fn format_gaming_status(reply: &IpcEvent, json: bool) -> Result<(), CliError> {
     if json {
         return print_json(reply);
     }
     if let IpcEventPayload::GamingStatusReady { status } = &reply.payload {
+        let lang = aether_core::current_env_cli_language(None);
         let s = &status.session;
-        let restore = s
-            .last_restore_ms
-            .map_or_else(|| "n/a".to_owned(), |ms| format!("{ms:.3} ms"));
+        let none_lbl = aether_core::cli_text(lang, aether_core::CliMessage::ErrNone);
+        let restore = s.last_restore_ms.map_or_else(
+            || aether_core::cli_text(lang, aether_core::CliMessage::ErrNotAvailable).to_owned(),
+            |ms| format!("{ms:.3} ms"),
+        );
         println!(
-            "active={} app_id={} kbd_lock={} (supported={}) escape='{}' last_restore={} profiles={}",
-            s.active,
-            s.steam_app_id.as_deref().unwrap_or("none"),
-            s.keyboard_lock_active,
-            s.keyboard_lock_supported,
+            "{}={} {}={} {}={} ({}={}) {}='{}' {}={} {}={}",
+            aether_core::cli_text(lang, aether_core::CliMessage::GamingStatusLabelActive),
+            bool_label(lang, s.active),
+            aether_core::cli_text(lang, aether_core::CliMessage::GamingStatusLabelApp),
+            s.steam_app_id.as_deref().unwrap_or(none_lbl),
+            aether_core::cli_text(lang, aether_core::CliMessage::GamingStatusLabelLock),
+            bool_label(lang, s.keyboard_lock_active),
+            aether_core::cli_text(lang, aether_core::CliMessage::GamingStatusLabelSupported),
+            bool_label(lang, s.keyboard_lock_supported),
+            aether_core::cli_text(lang, aether_core::CliMessage::GamingStatusLabelEscape),
             s.keyboard_lock_escape_chord,
+            aether_core::cli_text(lang, aether_core::CliMessage::GamingStatusLabelRestore),
             restore,
+            aether_core::cli_text(lang, aether_core::CliMessage::GamingStatusLabelProfiles),
             status.profiles.len()
         );
         return Ok(());
@@ -38,8 +57,12 @@ fn format_gaming_list(reply: &IpcEvent, json: bool) -> Result<(), CliError> {
         return print_json(reply);
     }
     if let IpcEventPayload::GamingStatusReady { status } = &reply.payload {
+        let lang = aether_core::current_env_cli_language(None);
         if status.profiles.is_empty() {
-            println!("no gaming profiles configured");
+            println!(
+                "{}",
+                aether_core::cli_text(lang, aether_core::CliMessage::GamingNoProfiles)
+            );
             return Ok(());
         }
         for p in &status.profiles {

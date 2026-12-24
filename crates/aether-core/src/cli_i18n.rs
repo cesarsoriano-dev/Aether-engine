@@ -1,0 +1,565 @@
+use std::env;
+
+use aether_protocol::UiLanguage;
+
+pub const ALL_UI_LANGUAGES: [UiLanguage; 8] = [
+    UiLanguage::En,
+    UiLanguage::EsLatam,
+    UiLanguage::EsSpain,
+    UiLanguage::De,
+    UiLanguage::Fr,
+    UiLanguage::It,
+    UiLanguage::Pt,
+    UiLanguage::Qu,
+];
+
+fn is_posix_c_locale(raw: &str) -> bool {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return false;
+    }
+    let lower = trimmed.to_ascii_lowercase();
+    lower == "c" || lower == "posix" || lower.starts_with("c.") || lower.starts_with("posix.")
+}
+
+fn parse_locale_tag(raw: &str) -> Option<UiLanguage> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return None;
+    }
+    let without_mod = trimmed.split('@').next().unwrap_or(trimmed);
+    let without_enc = without_mod.split('.').next().unwrap_or(without_mod);
+    let norm = without_enc.trim().to_ascii_lowercase().replace('-', "_");
+    if norm.is_empty() {
+        return None;
+    }
+    if norm == "c" || norm == "posix" {
+        return Some(UiLanguage::En);
+    }
+    if norm == "es_es" || norm.starts_with("es_es_") {
+        return Some(UiLanguage::EsSpain);
+    }
+    if norm == "es" || norm.starts_with("es_") {
+        return Some(UiLanguage::EsLatam);
+    }
+    if norm == "de" || norm.starts_with("de_") {
+        return Some(UiLanguage::De);
+    }
+    if norm == "fr" || norm.starts_with("fr_") {
+        return Some(UiLanguage::Fr);
+    }
+    if norm == "it" || norm.starts_with("it_") {
+        return Some(UiLanguage::It);
+    }
+    if norm == "pt" || norm.starts_with("pt_") {
+        return Some(UiLanguage::Pt);
+    }
+    if norm == "qu" || norm.starts_with("qu_") || norm == "quz" || norm.starts_with("quz_") {
+        return Some(UiLanguage::Qu);
+    }
+    Some(UiLanguage::En)
+}
+
+#[must_use]
+pub fn resolve_cli_language(
+    explicit_ui_lang: Option<UiLanguage>,
+    lc_all: Option<&str>,
+    lc_messages: Option<&str>,
+    lang: Option<&str>,
+) -> UiLanguage {
+    if let Some(val) = lc_all
+        && is_posix_c_locale(val)
+    {
+        return UiLanguage::En;
+    }
+    if let Some(explicit) = explicit_ui_lang {
+        return explicit;
+    }
+    for candidate in [lc_all, lc_messages, lang].into_iter().flatten() {
+        if let Some(parsed) = parse_locale_tag(candidate) {
+            return parsed;
+        }
+    }
+    UiLanguage::En
+}
+
+#[must_use]
+pub fn current_env_cli_language(explicit_ui_lang: Option<UiLanguage>) -> UiLanguage {
+    let lc_all = env::var("LC_ALL").ok();
+    let lc_messages = env::var("LC_MESSAGES").ok();
+    let lang = env::var("LANG").ok();
+    resolve_cli_language(
+        explicit_ui_lang,
+        lc_all.as_deref(),
+        lc_messages.as_deref(),
+        lang.as_deref(),
+    )
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CliMessage {
+    ErrorPrefix,
+    AppsLinked,
+    AppsPending,
+    AppsNotInstalled,
+    AppsOptInTag,
+    GamingNoProfiles,
+    GamingStatusLabelActive,
+    GamingStatusLabelApp,
+    GamingStatusLabelLock,
+    GamingStatusLabelSupported,
+    GamingStatusLabelEscape,
+    GamingStatusLabelRestore,
+    GamingStatusLabelProfiles,
+    MonitorLabelTopology,
+    MonitorLabelMode,
+    MonitorLabelMirrorSupported,
+    MonitorLabelActiveProfile,
+    MonitorLabelConnected,
+    MonitorLabelProfiles,
+    MonitorModeExtend,
+    MonitorModeMirror,
+    MonitorConnectedPrefix,
+    MonitorProfilePrefix,
+    DoctorOkPrefix,
+    DoctorHintPrefix,
+    ErrNoSecondaryMonitor,
+    ErrNoConnectedMonitors,
+    ErrMonitorBackendUnavailable,
+    ErrPresentationMirrorUnsupported,
+    ErrMonitorProfileNotFound,
+    ErrAntiBlackoutRejected,
+    ErrGameKeyboardLockUnsupported,
+    ErrGamingProfileNotFound,
+    ErrUnknownAppTarget,
+    ErrNone,
+    ErrNotAvailable,
+    Yes,
+    No,
+}
+
+pub const ALL_CLI_MESSAGES: [CliMessage; 38] = [
+    CliMessage::ErrorPrefix,
+    CliMessage::AppsLinked,
+    CliMessage::AppsPending,
+    CliMessage::AppsNotInstalled,
+    CliMessage::AppsOptInTag,
+    CliMessage::GamingNoProfiles,
+    CliMessage::GamingStatusLabelActive,
+    CliMessage::GamingStatusLabelApp,
+    CliMessage::GamingStatusLabelLock,
+    CliMessage::GamingStatusLabelSupported,
+    CliMessage::GamingStatusLabelEscape,
+    CliMessage::GamingStatusLabelRestore,
+    CliMessage::GamingStatusLabelProfiles,
+    CliMessage::MonitorLabelTopology,
+    CliMessage::MonitorLabelMode,
+    CliMessage::MonitorLabelMirrorSupported,
+    CliMessage::MonitorLabelActiveProfile,
+    CliMessage::MonitorLabelConnected,
+    CliMessage::MonitorLabelProfiles,
+    CliMessage::MonitorModeExtend,
+    CliMessage::MonitorModeMirror,
+    CliMessage::MonitorConnectedPrefix,
+    CliMessage::MonitorProfilePrefix,
+    CliMessage::DoctorOkPrefix,
+    CliMessage::DoctorHintPrefix,
+    CliMessage::ErrNoSecondaryMonitor,
+    CliMessage::ErrNoConnectedMonitors,
+    CliMessage::ErrMonitorBackendUnavailable,
+    CliMessage::ErrPresentationMirrorUnsupported,
+    CliMessage::ErrMonitorProfileNotFound,
+    CliMessage::ErrAntiBlackoutRejected,
+    CliMessage::ErrGameKeyboardLockUnsupported,
+    CliMessage::ErrGamingProfileNotFound,
+    CliMessage::ErrUnknownAppTarget,
+    CliMessage::ErrNone,
+    CliMessage::ErrNotAvailable,
+    CliMessage::Yes,
+    CliMessage::No,
+];
+
+const fn pick(lang: UiLanguage, table: [&'static str; 8]) -> &'static str {
+    match lang {
+        UiLanguage::En => table[0],
+        UiLanguage::EsLatam => table[1],
+        UiLanguage::EsSpain => table[2],
+        UiLanguage::De => table[3],
+        UiLanguage::Fr => table[4],
+        UiLanguage::It => table[5],
+        UiLanguage::Pt => table[6],
+        UiLanguage::Qu => table[7],
+    }
+}
+
+const fn table_for(msg: CliMessage) -> [&'static str; 8] {
+    match msg {
+        CliMessage::ErrorPrefix => [
+            "aetherctl error",
+            "error de aetherctl",
+            "error de aetherctl",
+            "aetherctl-Fehler",
+            "erreur aetherctl",
+            "errore aetherctl",
+            "erro do aetherctl",
+            "aetherctl pantay",
+        ],
+        CliMessage::AppsLinked => [
+            "Linked",
+            "Enlazado",
+            "Enlazado",
+            "Verknüpft",
+            "Lié",
+            "Collegato",
+            "Vinculado",
+            "T'inkisqa",
+        ],
+        CliMessage::AppsPending => [
+            "Pending",
+            "Pendiente",
+            "Pendiente",
+            "Ausstehend",
+            "En attente",
+            "In attesa",
+            "Pendente",
+            "Suyachkaq",
+        ],
+        CliMessage::AppsNotInstalled => [
+            "Not installed",
+            "No instalado",
+            "No instalado",
+            "Nicht installiert",
+            "Non installé",
+            "Non installato",
+            "Não instalado",
+            "Mana churasqa",
+        ],
+        CliMessage::AppsOptInTag => [
+            "[opt-in]",
+            "[opcional]",
+            "[opcional]",
+            "[Opt-in]",
+            "[opt-in]",
+            "[opzionale]",
+            "[opcional]",
+            "[akllasqa]",
+        ],
+        CliMessage::DoctorOkPrefix => ["ok", "ok", "ok", "ok", "ok", "ok", "ok", "allin"],
+        CliMessage::DoctorHintPrefix => [
+            "hint",
+            "sugerencia",
+            "consejo",
+            "hinweis",
+            "astuce",
+            "suggerimento",
+            "dica",
+            "yuyaychay",
+        ],
+        CliMessage::ErrNone => [
+            "none", "ninguno", "ninguno", "keiner", "aucun", "nessuno", "nenhum", "mana ima",
+        ],
+        CliMessage::ErrNotAvailable => [
+            "n/a",
+            "n/d",
+            "n/d",
+            "k. A.",
+            "n/d",
+            "n/d",
+            "n/d",
+            "manam kanchu",
+        ],
+        CliMessage::Yes => ["yes", "si", "si", "ja", "oui", "si", "sim", "ari"],
+        CliMessage::No => ["no", "no", "no", "nein", "non", "no", "nao", "mana"],
+        other => domain_table_for(other),
+    }
+}
+
+const fn domain_table_for(msg: CliMessage) -> [&'static str; 8] {
+    match msg {
+        CliMessage::GamingNoProfiles => [
+            "No gaming profiles configured.",
+            "No hay perfiles de juego configurados.",
+            "No hay perfiles de juego guardados.",
+            "Keine Gaming-Profile eingerichtet.",
+            "Aucun profil de jeu configuré.",
+            "Nessun profilo di gioco configurato.",
+            "Nenhum perfil de jogo configurado.",
+            "Manam pukllay ruwanakuna churasqachu.",
+        ],
+        CliMessage::GamingStatusLabelActive => [
+            "active", "activo", "activo", "aktiv", "actif", "attivo", "ativo", "kawsaq",
+        ],
+        CliMessage::GamingStatusLabelApp => [
+            "app_id",
+            "id_juego",
+            "id_juego",
+            "spiel_id",
+            "id_jeu",
+            "id_gioco",
+            "id_jogo",
+            "pukllay_id",
+        ],
+        CliMessage::GamingStatusLabelLock => [
+            "kbd_lock",
+            "bloqueo_teclado",
+            "bloqueo_teclado",
+            "tastatursperre",
+            "verrou_clavier",
+            "blocco_tastiera",
+            "bloqueio_teclado",
+            "teclado_harkay",
+        ],
+        CliMessage::GamingStatusLabelSupported => [
+            "supported",
+            "soportado",
+            "compatible",
+            "unterstützt",
+            "pris_en_charge",
+            "supportato",
+            "suportado",
+            "yanapasqa",
+        ],
+        CliMessage::GamingStatusLabelEscape => [
+            "escape",
+            "escape",
+            "escape",
+            "escape",
+            "echap",
+            "escape",
+            "escape",
+            "lluqsinapaq",
+        ],
+        CliMessage::GamingStatusLabelRestore => [
+            "last_restore",
+            "ultima_restauracion",
+            "ultima_restauracion",
+            "letzte_wiederherstellung",
+            "derniere_restauration",
+            "ultimo_ripristino",
+            "ultima_restauracao",
+            "qhipa_kutichiy",
+        ],
+        CliMessage::GamingStatusLabelProfiles => [
+            "profiles",
+            "perfiles",
+            "perfiles",
+            "profile",
+            "profils",
+            "profili",
+            "perfis",
+            "ruwanakuna",
+        ],
+        other => monitor_and_error_table_for(other),
+    }
+}
+
+const fn monitor_and_error_table_for(msg: CliMessage) -> [&'static str; 8] {
+    match msg {
+        CliMessage::MonitorLabelTopology => [
+            "topology",
+            "topologia",
+            "topologia",
+            "topologie",
+            "topologie",
+            "topologia",
+            "topologia",
+            "tupu",
+        ],
+        CliMessage::MonitorLabelMode => [
+            "mode", "modo", "modo", "modus", "mode", "modalita", "modo", "nan",
+        ],
+        CliMessage::MonitorLabelMirrorSupported => [
+            "mirror_supported",
+            "duplicado_soportado",
+            "duplicado_compatible",
+            "spiegeln_unterstuetzt",
+            "miroir_pris_en_charge",
+            "duplica_supportata",
+            "espelhamento_suportado",
+            "kikinchay_yanapasqa",
+        ],
+        CliMessage::MonitorLabelActiveProfile => [
+            "active_profile",
+            "perfil_activo",
+            "perfil_activo",
+            "aktives_profil",
+            "profil_actif",
+            "profilo_attivo",
+            "perfil_ativo",
+            "kawsaq_ruwana",
+        ],
+        CliMessage::MonitorLabelConnected => [
+            "connected",
+            "conectados",
+            "conectados",
+            "verbunden",
+            "connectes",
+            "connessi",
+            "conectados",
+            "tinkisqa",
+        ],
+        CliMessage::MonitorLabelProfiles => [
+            "profiles",
+            "perfiles",
+            "perfiles",
+            "profile",
+            "profils",
+            "profili",
+            "perfis",
+            "ruwanakuna",
+        ],
+        CliMessage::MonitorModeExtend => [
+            "Extend",
+            "Extender",
+            "Extender",
+            "Erweitern",
+            "Étendre",
+            "Estendi",
+            "Estender",
+            "Mastariy",
+        ],
+        CliMessage::MonitorModeMirror => [
+            "Mirror",
+            "Duplicar",
+            "Duplicar",
+            "Spiegeln",
+            "Dupliquer",
+            "Duplica",
+            "Espelhar",
+            "Kikinchay",
+        ],
+        CliMessage::MonitorConnectedPrefix => [
+            "connected",
+            "conectado",
+            "conectado",
+            "verbunden",
+            "connecté",
+            "connesso",
+            "conectado",
+            "t'inkisqa",
+        ],
+        CliMessage::MonitorProfilePrefix => [
+            "profile", "perfil", "perfil", "profil", "profil", "profilo", "perfil", "ruwana",
+        ],
+        other => error_table_for(other),
+    }
+}
+
+const fn error_table_for(msg: CliMessage) -> [&'static str; 8] {
+    match msg {
+        CliMessage::ErrNoSecondaryMonitor => [
+            "no secondary monitor connected for mirror mode",
+            "no hay una segunda pantalla conectada para duplicar",
+            "no hay un segundo monitor conectado para duplicar",
+            "kein zweiter Monitor für den Spiegelmodus verbunden",
+            "aucun second écran connecté pour le mode dupliquer",
+            "nessun secondo monitor collegato per la modalità duplica",
+            "nenhum segundo monitor conectado para o modo espelhar",
+            "manam iskay ñiqin qhawana kikinchaypaq t'inkisqachu",
+        ],
+        CliMessage::ErrNoConnectedMonitors => [
+            "no connected monitors detected",
+            "no se detectaron pantallas conectadas",
+            "no se han detectado monitores conectados",
+            "keine verbundenen Monitore erkannt",
+            "aucun écran connecté détecté",
+            "nessun monitor collegato rilevato",
+            "nenhum monitor conectado detectado",
+            "manam t'inkisqa qhawanakuna tarisqachu",
+        ],
+        CliMessage::ErrMonitorBackendUnavailable => [
+            "no compositor backend attached",
+            "no hay un compositor conectado",
+            "no hay un compositor conectado",
+            "kein Compositor-Backend verbunden",
+            "aucun compositeur connecté",
+            "nessun compositore collegato",
+            "nenhum compositor conectado",
+            "manam compositor t'inkisqachu",
+        ],
+        CliMessage::ErrPresentationMirrorUnsupported => [
+            "presentation mirroring is not supported on this compositor",
+            "este compositor no soporta duplicar pantalla en vivo",
+            "este compositor no admite duplicar pantalla en directo",
+            "Laufzeit-Spiegelung wird von diesem Compositor nicht unterstützt",
+            "la mise en miroir à chaud n'est pas prise en charge par ce compositeur",
+            "la duplicazione a caldo non è supportata da questo compositore",
+            "espelhamento em tempo real não é suportado neste compositor",
+            "kay compositorqa manam kunan pacha kikinchayta yanapanchu",
+        ],
+        CliMessage::ErrMonitorProfileNotFound => [
+            "monitor profile not found",
+            "perfil de monitor no encontrado",
+            "perfil de monitor no encontrado",
+            "Monitorprofil nicht gefunden",
+            "profil d'écran introuvable",
+            "profilo monitor non trovato",
+            "perfil de monitor não encontrado",
+            "qhawana ruwana manam tarisqachu",
+        ],
+        CliMessage::ErrAntiBlackoutRejected => [
+            "refusing monitor layout that disables all connected displays",
+            "se rechazó un perfil que apaga todas las pantallas conectadas",
+            "se ha rechazado un perfil que desactiva todos los monitores conectados",
+            "Layout abgelehnt, da alle verbundenen Monitore deaktiviert würden",
+            "disposition refusée : tous les écrans connectés seraient éteints",
+            "layout rifiutato: disattiverebbe tutti i monitor collegati",
+            "layout recusado: desativaria todos os monitores conectados",
+            "tukuy t'inkisqa qhawana wañuchiq tupuyqa manam chaskisqachu",
+        ],
+        CliMessage::ErrGameKeyboardLockUnsupported => [
+            "game keyboard lock is not supported on this compositor",
+            "el bloqueo de teclado en juego no está soportado aquí",
+            "el bloqueo de teclado en juego no es compatible aquí",
+            "Spiel-Tastatursperre wird von diesem Compositor nicht unterstützt",
+            "le verrou clavier en jeu n'est pas pris en charge ici",
+            "il blocco tastiera in gioco non è supportato qui",
+            "o bloqueio de teclado em jogo não é suportado aqui",
+            "pukllaypi teclado hark'ayqa manam kaypi yanapasqachu",
+        ],
+        CliMessage::ErrGamingProfileNotFound => [
+            "gaming profile not found",
+            "perfil de juego no encontrado",
+            "perfil de juego no encontrado",
+            "Gaming-Profil nicht gefunden",
+            "profil de jeu introuvable",
+            "profilo di gioco non trovato",
+            "perfil de jogo não encontrado",
+            "pukllay ruwana manam tarisqachu",
+        ],
+        CliMessage::ErrUnknownAppTarget => [
+            "unknown app integration target",
+            "objetivo de integración desconocido",
+            "objetivo de integración desconocido",
+            "unbekanntes App-Integrationsziel",
+            "cible d'intégration d'application inconnue",
+            "destinazione di integrazione sconosciuta",
+            "alvo de integração de aplicativo desconhecido",
+            "mana riqsisqa app t'inkina",
+        ],
+        _ => ["", "", "", "", "", "", "", ""],
+    }
+}
+
+#[must_use]
+pub const fn cli_text(lang: UiLanguage, msg: CliMessage) -> &'static str {
+    pick(lang, table_for(msg))
+}
+
+#[must_use]
+pub fn format_unknown_app_target(lang: UiLanguage, target: &str) -> String {
+    format!(
+        "{}: '{target}'",
+        cli_text(lang, CliMessage::ErrUnknownAppTarget)
+    )
+}
+
+#[must_use]
+pub fn format_profile_not_found(lang: UiLanguage, key: &str, gaming: bool) -> String {
+    let msg = if gaming {
+        CliMessage::ErrGamingProfileNotFound
+    } else {
+        CliMessage::ErrMonitorProfileNotFound
+    };
+    format!("{}: '{key}'", cli_text(lang, msg))
+}

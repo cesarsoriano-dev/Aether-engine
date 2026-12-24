@@ -3,9 +3,10 @@ use std::time::Instant;
 
 use aether_compositor::CompositorBackend;
 use aether_core::{
-    GamingTransitionAction, delete_gaming_profile, load_gaming_profiles,
-    parse_steam_app_id_from_class, read_steam_app_id_for_pid, resolve_game_profile_transition,
-    truncate_gaming_profiles_for_ipc, upsert_gaming_profile,
+    CliMessage, GamingTransitionAction, cli_text, current_env_cli_language, delete_gaming_profile,
+    format_profile_not_found, load_gaming_profiles, parse_steam_app_id_from_class,
+    read_steam_app_id_for_pid, resolve_game_profile_transition, truncate_gaming_profiles_for_ipc,
+    upsert_gaming_profile,
 };
 use aether_protocol::{
     ActiveGameSession, GAME_KEYBOARD_LOCK_SUBMAP, GamingBaselineSnapshot, GamingProfileRule,
@@ -165,11 +166,15 @@ pub(super) async fn handle_delete_gaming_profile(
     };
     let removed = delete_gaming_profile(&mut profiles, &steam_app_id);
     if !removed {
-        let rev = ctx.state.lock().await.state_revision();
+        let (rev, ui_lang) = {
+            let guard = ctx.state.lock().await;
+            (guard.state_revision(), guard.ui_language())
+        };
+        let lang = current_env_cli_language(Some(ui_lang));
         return Some(err_event(
             rev,
             "gaming_profile_not_found",
-            format!("no gaming profile found for SteamAppId '{steam_app_id}'"),
+            format_profile_not_found(lang, &steam_app_id, true),
         ));
     }
     if let Err(err) = save_gaming_profiles(&profiles_path, &profiles) {
@@ -191,19 +196,31 @@ pub(super) async fn handle_set_game_keyboard_lock(
     enabled: bool,
 ) -> Option<IpcEvent> {
     let Some(backend) = ctx.compositor.as_ref() else {
-        let rev = ctx.state.lock().await.state_revision();
+        let (rev, ui_lang) = {
+            let guard = ctx.state.lock().await;
+            (guard.state_revision(), guard.ui_language())
+        };
+        let lang = current_env_cli_language(Some(ui_lang));
         return Some(err_event(
             rev,
             "game_keyboard_lock_unsupported",
-            "no compositor backend attached".to_owned(),
+            cli_text(lang, CliMessage::ErrMonitorBackendUnavailable).to_owned(),
         ));
     };
     if !backend.supports_game_keyboard_lock() {
-        let rev = ctx.state.lock().await.state_revision();
+        let (rev, ui_lang) = {
+            let guard = ctx.state.lock().await;
+            (guard.state_revision(), guard.ui_language())
+        };
+        let lang = current_env_cli_language(Some(ui_lang));
         return Some(err_event(
             rev,
             "game_keyboard_lock_unsupported",
-            format!("game keyboard lock unsupported on {}", backend.name()),
+            format!(
+                "{} ({})",
+                cli_text(lang, CliMessage::ErrGameKeyboardLockUnsupported),
+                backend.name()
+            ),
         ));
     }
 

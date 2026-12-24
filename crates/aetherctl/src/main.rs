@@ -51,7 +51,11 @@ async fn main() -> ExitCode {
     match execute(parsed).await {
         Ok(code) => code,
         Err(err) => {
-            eprintln!("aetherctl error: {err}");
+            let lang = aether_core::current_env_cli_language(None);
+            eprintln!(
+                "{}: {err}",
+                aether_core::cli_text(lang, aether_core::CliMessage::ErrorPrefix)
+            );
             ExitCode::FAILURE
         }
     }

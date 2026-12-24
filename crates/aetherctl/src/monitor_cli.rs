@@ -6,36 +6,65 @@ use crate::cli::{MonitorCommand, MonitorPresentModeArg, MonitorProfilesCommand};
 use crate::client::{CliError, send_ipc_request};
 use crate::print_json;
 
+fn mode_label(lang: aether_protocol::UiLanguage, mode: PresentationMode) -> &'static str {
+    let msg = match mode {
+        PresentationMode::Extend => aether_core::CliMessage::MonitorModeExtend,
+        PresentationMode::Mirror => aether_core::CliMessage::MonitorModeMirror,
+    };
+    aether_core::cli_text(lang, msg)
+}
+
 fn format_monitor_status(reply: &IpcEvent, json: bool) -> Result<(), CliError> {
     if json {
         return print_json(reply);
     }
     if let IpcEventPayload::MonitorProfilesStatusReady { status } = &reply.payload {
+        let lang = aether_core::current_env_cli_language(None);
+        let none_lbl = aether_core::cli_text(lang, aether_core::CliMessage::ErrNone);
+        let mirror_yes_no = aether_core::cli_text(
+            lang,
+            if status.mirror_supported {
+                aether_core::CliMessage::Yes
+            } else {
+                aether_core::CliMessage::No
+            },
+        );
         println!(
-            "topology={} mode={:?} mirror_supported={} active_profile={} connected={} profiles={}",
+            "{}={} {}={} {}={} {}={} {}={} {}={}",
+            aether_core::cli_text(lang, aether_core::CliMessage::MonitorLabelTopology),
             if status.topology_key.is_empty() {
-                "none"
+                none_lbl
             } else {
                 &status.topology_key
             },
-            status.presentation_mode,
-            status.mirror_supported,
-            status.active_profile_key.as_deref().unwrap_or("none"),
+            aether_core::cli_text(lang, aether_core::CliMessage::MonitorLabelMode),
+            mode_label(lang, status.presentation_mode),
+            aether_core::cli_text(lang, aether_core::CliMessage::MonitorLabelMirrorSupported),
+            mirror_yes_no,
+            aether_core::cli_text(lang, aether_core::CliMessage::MonitorLabelActiveProfile),
+            status.active_profile_key.as_deref().unwrap_or(none_lbl),
+            aether_core::cli_text(lang, aether_core::CliMessage::MonitorLabelConnected),
             status.connected.len(),
+            aether_core::cli_text(lang, aether_core::CliMessage::MonitorLabelProfiles),
             status.profiles.len()
         );
+        let conn_prefix =
+            aether_core::cli_text(lang, aether_core::CliMessage::MonitorConnectedPrefix);
         for fp in &status.connected {
             println!(
-                "  connected: {}  make='{}'  model='{}'  serial='{}'  edid={}",
+                "  {conn_prefix}: {}  make='{}'  model='{}'  serial='{}'  edid={}",
                 fp.connector, fp.make, fp.model, fp.serial, fp.edid_hash
             );
         }
+        let profile_prefix =
+            aether_core::cli_text(lang, aether_core::CliMessage::MonitorProfilePrefix);
         for profile in &status.profiles {
             println!(
-                "  profile: {}  label='{}'  mode={:?}  outputs={}",
+                "  {profile_prefix}: {}  label='{}'  {}={}  outputs={}",
                 profile.topology_key,
                 profile.label,
-                profile.presentation_mode,
+                aether_core::cli_text(lang, aether_core::CliMessage::MonitorLabelMode),
+                mode_label(lang, profile.presentation_mode),
                 profile.outputs.len()
             );
         }
@@ -48,6 +77,8 @@ fn format_monitor_event(reply: &IpcEvent, json: bool) -> Result<(), CliError> {
     if json {
         return print_json(reply);
     }
+    let lang = aether_core::current_env_cli_language(None);
+    let none_lbl = aether_core::cli_text(lang, aether_core::CliMessage::ErrNone);
     match &reply.payload {
         IpcEventPayload::PresentationModeChanged {
             mode,
@@ -55,13 +86,29 @@ fn format_monitor_event(reply: &IpcEvent, json: bool) -> Result<(), CliError> {
             active_profile_key,
         } => {
             println!(
-                "presentation_mode={mode:?} mirror_supported={mirror_supported} active_profile={}",
-                active_profile_key.as_deref().unwrap_or("none")
+                "{}={} {}={} {}={}",
+                aether_core::cli_text(lang, aether_core::CliMessage::MonitorLabelMode),
+                mode_label(lang, *mode),
+                aether_core::cli_text(lang, aether_core::CliMessage::MonitorLabelMirrorSupported),
+                aether_core::cli_text(
+                    lang,
+                    if *mirror_supported {
+                        aether_core::CliMessage::Yes
+                    } else {
+                        aether_core::CliMessage::No
+                    }
+                ),
+                aether_core::cli_text(lang, aether_core::CliMessage::MonitorLabelActiveProfile),
+                active_profile_key.as_deref().unwrap_or(none_lbl)
             );
             Ok(())
         }
         IpcEventPayload::MonitorProfilesUpdated { profiles } => {
-            println!("profiles={}", profiles.len());
+            println!(
+                "{}={}",
+                aether_core::cli_text(lang, aether_core::CliMessage::MonitorLabelProfiles),
+                profiles.len()
+            );
             Ok(())
         }
         IpcEventPayload::Error { code, message } => {

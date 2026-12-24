@@ -1,6 +1,7 @@
 pub mod app_integrations;
 pub mod audio_mixer;
 pub mod chameleon;
+pub mod cli_i18n;
 pub mod color;
 pub mod desktop_widgets;
 pub mod dev_hud;
@@ -52,6 +53,10 @@ pub use audio_mixer::{
 pub use chameleon::{
     ChameleonApcaMetrics, ChameleonModeRequest, ChameleonRequest, ChameleonResult,
     derive_chameleon_theme_id, generate_chameleon_theme, humanize_theme_name,
+};
+pub use cli_i18n::{
+    ALL_CLI_MESSAGES, ALL_UI_LANGUAGES, CliMessage, cli_text, current_env_cli_language,
+    format_profile_not_found, format_unknown_app_target, resolve_cli_language,
 };
 pub use color::{
     ApcaContrast, COLOR_SAMPLE_SIDE, HarmonicAccentSlots, MIN_APCA_BASE_TEXT,

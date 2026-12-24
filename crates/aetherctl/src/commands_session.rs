@@ -207,9 +207,10 @@ fn parse_app_integration_target(
     let normalized = raw.trim().to_ascii_lowercase().replace('-', "_");
     let quoted = format!("\"{normalized}\"");
     serde_json::from_str::<aether_protocol::AppIntegrationTarget>(&quoted).map_err(|_| {
-        CliError::Core(aether_core::CoreError::CatalogError(format!(
-            "unknown app integration target '{raw}'"
-        )))
+        let lang = aether_core::current_env_cli_language(None);
+        CliError::Core(aether_core::CoreError::CatalogError(
+            aether_core::format_unknown_app_target(lang, raw),
+        ))
     })
 }
 
@@ -247,12 +248,29 @@ pub(crate) async fn execute_apps_command(
         && let aether_protocol::IpcEventPayload::AppIntegrationsUpdated { ref entries } =
             reply.payload
     {
+        let lang = aether_core::current_env_cli_language(None);
+        let opt_in_tag = aether_core::cli_text(lang, aether_core::CliMessage::AppsOptInTag);
         for entry in entries {
-            let flag = if entry.opt_in_only { " [opt-in]" } else { "" };
+            let status_text = match entry.presence {
+                aether_protocol::IntegrationPresence::InstalledAndLinked => {
+                    aether_core::cli_text(lang, aether_core::CliMessage::AppsLinked)
+                }
+                aether_protocol::IntegrationPresence::InstalledPending => {
+                    aether_core::cli_text(lang, aether_core::CliMessage::AppsPending)
+                }
+                aether_protocol::IntegrationPresence::NotInstalled => {
+                    aether_core::cli_text(lang, aether_core::CliMessage::AppsNotInstalled)
+                }
+            };
+            let flag = if entry.opt_in_only {
+                format!(" {opt_in_tag}")
+            } else {
+                String::new()
+            };
             println!(
-                "{:<18} {:<21} {}{}",
+                "{:<18} {:<16} {}{}",
                 entry.target.display_name(),
-                format!("{:?}", entry.presence),
+                status_text,
                 entry.config_path,
                 flag
             );

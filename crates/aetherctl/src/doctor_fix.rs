@@ -49,8 +49,11 @@ pub fn print_doctor_fix_report(report: &DoctorFixReport, json: bool) -> Result<(
         println!("{rendered}");
         return Ok(());
     }
+    let lang = aether_core::current_env_cli_language(None);
+    let ok_prefix = aether_core::cli_text(lang, aether_core::CliMessage::DoctorOkPrefix);
+    let hint_prefix = aether_core::cli_text(lang, aether_core::CliMessage::DoctorHintPrefix);
     for ok in &report.checks_ok {
-        println!("[ok] {ok}");
+        println!("[{ok_prefix}] {ok}");
     }
     for item in &report.planned_fixes {
         let state = report
@@ -62,7 +65,7 @@ pub fn print_doctor_fix_report(report: &DoctorFixReport, json: bool) -> Result<(
         println!("[{state}] {}", item.description);
     }
     for hint in &report.manual_hints {
-        println!("[hint] {hint}");
+        println!("[{hint_prefix}] {hint}");
     }
     Ok(())
 }

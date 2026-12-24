@@ -2,8 +2,9 @@ use std::sync::Arc;
 
 use aether_compositor::{CompositorBackend, MonitorTopologyEntry};
 use aether_core::{
-    build_extend_outputs, build_mirror_outputs, build_monitor_fingerprint, compute_topology_key,
-    delete_monitor_profile, load_monitor_profiles, match_edid_profile,
+    CliMessage, build_extend_outputs, build_mirror_outputs, build_monitor_fingerprint, cli_text,
+    compute_topology_key, current_env_cli_language, delete_monitor_profile,
+    format_profile_not_found, load_monitor_profiles, match_edid_profile,
     truncate_monitor_profiles_for_ipc, upsert_monitor_profile, validate_anti_blackout,
 };
 use aether_protocol::{
@@ -26,6 +27,11 @@ fn err_event(revision: u64, code: &str, message: String) -> IpcEvent {
             message,
         },
     )
+}
+
+async fn current_lang(ctx: &ServerContext) -> aether_protocol::UiLanguage {
+    let ui_lang = ctx.state.lock().await.ui_language();
+    current_env_cli_language(Some(ui_lang))
 }
 
 fn topology_to_parts(
@@ -131,11 +137,12 @@ pub(super) async fn handle_upsert_monitor_profile(
     presentation_mode: Option<PresentationMode>,
 ) -> Option<IpcEvent> {
     let Some(backend) = ctx.compositor.as_ref() else {
+        let lang = current_lang(ctx).await;
         let rev = ctx.state.lock().await.state_revision();
         return Some(err_event(
             rev,
             "monitor_backend_unavailable",
-            "no compositor backend attached".to_owned(),
+            cli_text(lang, CliMessage::ErrMonitorBackendUnavailable).to_owned(),
         ));
     };
     let live = match backend.query_monitor_topology().await {
@@ -147,17 +154,23 @@ pub(super) async fn handle_upsert_monitor_profile(
     };
     let (_fingerprints, outputs, topology_key) = topology_to_parts(&live);
     if topology_key.is_empty() || outputs.is_empty() {
+        let lang = current_lang(ctx).await;
         let rev = ctx.state.lock().await.state_revision();
         return Some(err_event(
             rev,
             "no_connected_monitors",
-            "no connected monitors detected".to_owned(),
+            cli_text(lang, CliMessage::ErrNoConnectedMonitors).to_owned(),
         ));
     }
     let connectors: Vec<&str> = outputs.iter().map(|o| o.connector.as_str()).collect();
-    if let Err(err) = validate_anti_blackout(&outputs, &connectors) {
+    if validate_anti_blackout(&outputs, &connectors).is_err() {
+        let lang = current_lang(ctx).await;
         let rev = ctx.state.lock().await.state_revision();
-        return Some(err_event(rev, "anti_blackout_rejected", err.to_string()));
+        return Some(err_event(
+            rev,
+            "anti_blackout_rejected",
+            cli_text(lang, CliMessage::ErrAntiBlackoutRejected).to_owned(),
+        ));
     }
     let mode = presentation_mode.unwrap_or_else(|| detect_presentation_mode(&outputs));
     let rule = MonitorProfileRule {
@@ -205,11 +218,12 @@ pub(super) async fn handle_delete_monitor_profile(
         )
     };
     if !delete_monitor_profile(&mut profiles, &topology_key) {
+        let lang = current_lang(ctx).await;
         let rev = ctx.state.lock().await.state_revision();
         return Some(err_event(
             rev,
             "monitor_profile_not_found",
-            format!("no monitor profile found for topology '{topology_key}'"),
+            format_profile_not_found(lang, &topology_key, false),
         ));
     }
     if let Err(err) = save_monitor_profiles(&path, &profiles) {
@@ -234,11 +248,12 @@ pub(super) async fn handle_apply_monitor_profile(
     topology_key: String,
 ) -> Option<IpcEvent> {
     let Some(backend) = ctx.compositor.as_ref() else {
+        let lang = current_lang(ctx).await;
         let rev = ctx.state.lock().await.state_revision();
         return Some(err_event(
             rev,
             "monitor_backend_unavailable",
-            "no compositor backend attached".to_owned(),
+            cli_text(lang, CliMessage::ErrMonitorBackendUnavailable).to_owned(),
         ));
     };
     let profile = {
@@ -250,11 +265,12 @@ pub(super) async fn handle_apply_monitor_profile(
             .cloned()
     };
     let Some(profile) = profile else {
+        let lang = current_lang(ctx).await;
         let rev = ctx.state.lock().await.state_revision();
         return Some(err_event(
             rev,
             "monitor_profile_not_found",
-            format!("no monitor profile found for topology '{topology_key}'"),
+            format_profile_not_found(lang, &topology_key, false),
         ));
     };
     let live = match backend.query_monitor_topology().await {
@@ -299,19 +315,25 @@ pub(super) async fn handle_set_presentation_mode(
     mode: PresentationMode,
 ) -> Option<IpcEvent> {
     let Some(backend) = ctx.compositor.as_ref() else {
+        let lang = current_lang(ctx).await;
         let rev = ctx.state.lock().await.state_revision();
         return Some(err_event(
             rev,
             "monitor_backend_unavailable",
-            "no compositor backend attached".to_owned(),
+            cli_text(lang, CliMessage::ErrMonitorBackendUnavailable).to_owned(),
         ));
     };
     if !backend.supports_presentation_mirror() {
+        let lang = current_lang(ctx).await;
         let rev = ctx.state.lock().await.state_revision();
         return Some(err_event(
             rev,
             "presentation_mirror_unsupported",
-            format!("presentation mirroring unsupported on {}", backend.name()),
+            format!(
+                "{} ({})",
+                cli_text(lang, CliMessage::ErrPresentationMirrorUnsupported),
+                backend.name()
+            ),
         ));
     }
     let live = match backend.query_monitor_topology().await {
@@ -332,9 +354,14 @@ pub(super) async fn handle_set_presentation_mode(
         PresentationMode::Mirror => {
             let mirrored = match build_mirror_outputs(&current_outputs) {
                 Ok(out) => out,
-                Err(err) => {
+                Err(_) => {
+                    let lang = current_lang(ctx).await;
                     let rev = ctx.state.lock().await.state_revision();
-                    return Some(err_event(rev, "no_secondary_monitor", err.to_string()));
+                    return Some(err_event(
+                        rev,
+                        "no_secondary_monitor",
+                        cli_text(lang, CliMessage::ErrNoSecondaryMonitor).to_owned(),
+                    ));
                 }
             };
             let current_mode = detect_presentation_mode(&current_outputs);

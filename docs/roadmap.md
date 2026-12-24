@@ -11,7 +11,7 @@
 
 **Prioridades:** `[P0]` Pre-Release v1.0 · `[P1]` Alto Impacto v2.0 · `[P2]` Supernova v3.0
 
-**Resumen de las 100 mejoras (`#1`–`#100`):** `36` `[x]` completadas · `0` `[~]` parcial · `64` `[ ]` pendientes *(actualizado: 2026-12-24)*.
+**Resumen de las 100 mejoras (`#1`–`#100`):** `37` `[x]` completadas · `0` `[~]` parcial · `63` `[ ]` pendientes *(actualizado: 2026-12-24)*.
 
 ---
 
@@ -105,7 +105,7 @@ Orden ejecutable inmediato para desbloquear v1.0 sin perder disciplina Zero-Idle
 
 ### Pilar 3 — Internacionalización (i18n) Global y Accesibilidad
 - [ ] **#15 `[P1]`** Expansión a 15 Idiomas Oficiales (`ja`, `zh-CN`, `ko`, `ru`, `pl`, `tr`, `ar`) + Soporte RTL (`LayoutMirroring.enabled`).
-- [ ] **#17 `[P1]`** Localización Nativa del CLI `aetherctl` y Mensajes de `aetherd` (`UiLanguage`/`$LC_ALL`).
+- [x] **#17 `[P1]`** Localización Nativa del CLI `aetherctl` y Mensajes de `aetherd` (`UiLanguage`/`$LC_ALL`) *(verificado: `crates/aether-core/src/cli_i18n.rs` con resolver puro POSIX `LC_ALL=C`/`POSIX` > `explicit_ui_lang` > `LC_ALL` > `LC_MESSAGES` > `LANG` > `En`, normalización BCP-47/POSIX para los 8 idiomas `UiLanguage` incl. `es-419` vs `es-ES` y Runasimi `qu`, tabla estática `const fn` exhaustiva de `38` mensajes sin `HashMap`/I/O, wired en `aetherd` (`monitor_profiles_handlers.rs`, `gaming_handlers.rs`) y `aetherctl` (`main.rs`, `commands_session.rs`, `gaming_cli.rs`, `monitor_cli.rs`, `doctor_fix.rs`) preservando contratos `--json` y códigos de error invariantes; `cargo nextest run` 447 tests exit 0, `bench --offline --check-budgets` PASS, smoke test en vivo en `C`, `es_PE.UTF-8`, `es_ES.UTF-8`, `de_DE.UTF-8` y `qu_PE.UTF-8`, `JSON_INVARIANT=OK`, `CLEAN_LOGS=0`, `GIO_PROCS=0`)*.
 - [x] **#18 `[P1]`** Formateo Regional Inteligente (12h/24h, primer día de semana y °C/°F) *(verificado: `TemperatureUnit`, `WeekStartDay`, `RegionalFormatSettings` en `aether-protocol`, `crates/aether-core/src/regional.rs` con defaults automáticos por `UiLanguage`, persistencia atómica en `aetherd`, cableado en `I18nRuntime.js`, `AetherI18n.qml`, `Bar.qml`, `CalendarDesktopWidget.qml`, `DesktopWidgetsLayer.qml` y `HubInputDevTab.qml`, 7 claves i18n nuevas → 559 claves en paridad 8 idiomas, `cargo nextest run` 386/386 PASS, `bench --offline --check-budgets` PASS y smoke test IPC en vivo PASS con `CLEAN_LOGS=0`)*.
 
 ### Pilar 4 — Aplicaciones Nativas Adaptive Glassmorphism
