@@ -268,7 +268,7 @@ const fn table_for(msg: CliMessage) -> [&'static str; 8] {
             "n/d",
             "manam kanchu",
         ],
-        CliMessage::Yes => ["yes", "si", "si", "ja", "oui", "si", "sim", "ari"],
+        CliMessage::Yes => ["yes", "sí", "sí", "ja", "oui", "sì", "sim", "ari"],
         CliMessage::No => ["no", "no", "no", "nein", "non", "no", "nao", "mana"],
         other => domain_table_for(other),
     }

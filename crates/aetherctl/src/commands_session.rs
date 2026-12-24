@@ -208,9 +208,7 @@ fn parse_app_integration_target(
     let quoted = format!("\"{normalized}\"");
     serde_json::from_str::<aether_protocol::AppIntegrationTarget>(&quoted).map_err(|_| {
         let lang = aether_core::current_env_cli_language(None);
-        CliError::Core(aether_core::CoreError::CatalogError(
-            aether_core::format_unknown_app_target(lang, raw),
-        ))
+        CliError::Localized(aether_core::format_unknown_app_target(lang, raw))
     })
 }
 

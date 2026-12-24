@@ -35,6 +35,9 @@ pub enum CliError {
 
     #[error(transparent)]
     Core(#[from] aether_core::CoreError),
+
+    #[error("{0}")]
+    Localized(String),
 }
 
 #[derive(Debug, Clone)]
