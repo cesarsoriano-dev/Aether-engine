@@ -11,6 +11,7 @@ pub mod files_phase3;
 pub mod files_phase4;
 pub mod files_runtime;
 pub mod files_system;
+pub mod gaming_runtime;
 pub mod inhibitor;
 pub mod lockscreen;
 pub mod monitor_guard;

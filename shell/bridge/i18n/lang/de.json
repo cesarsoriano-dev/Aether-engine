@@ -806,6 +806,25 @@
     "welcome.themes_selected_pending": "{selected} gewählt · {pending} zum Laden",
     "welcome.themes_selected_ready": "{selected} gewählt · Alle installiert",
     "welcome.community_themes_note": "Community-Themes jederzeit über den Settings Hub entdecken und installieren.",
-    "welcome.themes_count_label": "{count} Themes"
+    "welcome.themes_count_label": "{count} Themes",
+    "gaming_session_title": "Spielsitzung & Tastatursperre",
+    "gaming_session_idle": "Inaktiv",
+    "gaming_kbd_lock_label": "Spiel-Tastatursperre",
+    "gaming_kbd_lock_hint": "Pausiert Desktop-Kürzel beim Spielen. {chord} zum Entsperren.",
+    "gaming_kbd_lock_unsupported": "Tastatursperre wird hier nicht unterstützt.",
+    "gaming_restore_latency": "Letzte Wiederherstellung",
+    "gaming_restore_na": "Noch keine",
+    "gaming_profiles_title": "Spielprofile (SteamAppId)",
+    "gaming_app_id_ph": "App ID (z. B. 730)",
+    "gaming_label_ph": "Spielname (optional)",
+    "gaming_save_profile": "Speichern",
+    "gaming_invalid_app_id": "Gib eine numerische SteamAppId > 0 ein (1–16 Ziffern).",
+    "gaming_vrr_off": "Aus",
+    "gaming_vrr_on": "Ein",
+    "gaming_vrr_fullscreen": "Vollbild",
+    "gaming_tearing": "Tearing",
+    "gaming_lock_short": "Sperre",
+    "gaming_profiles_empty": "Noch keine Profile gespeichert. Füge oben eine SteamAppId hinzu.",
+    "gaming_edit": "Bearbeiten"
   }
 }

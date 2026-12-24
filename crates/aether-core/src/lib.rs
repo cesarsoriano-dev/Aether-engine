@@ -12,6 +12,7 @@ pub mod files_phase2;
 pub mod files_phase3;
 pub mod files_phase4;
 pub mod gallery;
+pub mod gaming;
 pub mod media;
 pub mod media_cache;
 pub mod monitors;
@@ -125,6 +126,13 @@ pub use gallery::{
     discover_installed_themes, discover_theme_wallpapers,
     precompute_missing_default_theme_thumbnails, precompute_missing_thumbnails,
     select_next_wallpaper_variant,
+};
+pub use gaming::{
+    GamingTransitionAction, MAX_PROC_ENVIRON_READ_BYTES, SAFE_GAMING_IPC_BYTES,
+    delete_gaming_profile, load_gaming_profiles, parse_steam_app_id_from_class,
+    parse_steam_app_id_from_environ, read_steam_app_id_for_pid, resolve_game_profile_transition,
+    resolve_steam_app_id, truncate_gaming_profiles_for_ipc, upsert_gaming_profile,
+    validate_gaming_profile,
 };
 pub use media::{
     ContentHash, Dimensions, GifFirstFrameDecoder, ImageDecoder, JpegImageDecoder,

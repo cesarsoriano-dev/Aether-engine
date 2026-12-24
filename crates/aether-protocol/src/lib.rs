@@ -5,6 +5,7 @@ pub mod files;
 pub mod files_phase2;
 pub mod files_phase3;
 pub mod files_phase4;
+pub mod gaming;
 pub mod ipc;
 pub mod manifest;
 pub mod net_bt;
@@ -41,12 +42,18 @@ pub use files_phase4::{
     FileDuplicateGroup, FileDuplicatesPayload, FileGitEntryStatus, FileGitStatusPayload,
     FileHashPayload, FileTerminalCommandEntry, FileTransferSimulationPayload,
 };
+pub use gaming::{
+    ActiveGameSession, GAME_KEYBOARD_LOCK_ESCAPE_CHORD, GAME_KEYBOARD_LOCK_SUBMAP,
+    GamingBaselineSnapshot, GamingProfileRule, GamingStatusPayload, MAX_GAMING_LABEL_LEN,
+    MAX_GAMING_PROFILES,
+};
 pub use ipc::{
     ActiveState, BuildStatus, ClipboardPinItem, DevHudContainerRuntime, DevHudGitStatus,
     DevHudPayload, DevHudPortEntry, IPC_PROTOCOL_VERSION, IpcCommand, IpcEvent, IpcEventPayload,
-    IpcRequest, LockscreenPublicPayload, MAX_IPC_FRAME_BYTES, NetworkDetailSnapshot, OsdKind,
-    ProcessMetricEntry, SystemMetrics, ThemeSummary, WallpaperKind, WallpaperState,
-    WallpaperVariant, WidgetUpdate, decode_ndjson, default_pinned_dock_apps, encode_ndjson,
+    IpcRequest, LockscreenPublicPayload, MAX_IPC_FRAME_BYTES, MonitorVrrMode,
+    NetworkDetailSnapshot, OsdKind, ProcessMetricEntry, SystemMetrics, ThemeSummary, WallpaperKind,
+    WallpaperState, WallpaperVariant, WidgetUpdate, decode_ndjson, default_pinned_dock_apps,
+    encode_ndjson,
 };
 pub use manifest::{
     ACCENT_SLOT_COUNT, AccentMode, BarMaterial, BarMaterialIntensity, ColorStrategy, EffectsConfig,
@@ -347,6 +354,8 @@ mod tests {
             preferred_file_manager: PreferredFileManager::AetherFiles,
             preferred_terminal: PreferredTerminal::Auto,
             dev_hud_repo_path: None,
+            gaming_profiles: Vec::new(),
+            game_session: ActiveGameSession::default(),
         })
     }
 

@@ -2,8 +2,8 @@ use std::future::Future;
 use std::pin::Pin;
 
 use aether_protocol::{
-    EffectsConfig, GeometryConfig, HexColor, KeyboardLayout, MonitorName, PointerAccelProfile,
-    WindowId,
+    EffectsConfig, GeometryConfig, HexColor, KeyboardLayout, MonitorName, MonitorVrrMode,
+    PointerAccelProfile, WindowId,
 };
 
 use crate::error::CompositorError;
@@ -175,4 +175,36 @@ pub trait CompositorBackend: Send + Sync {
     fn clone_event_listener(&self) -> Option<Box<dyn CompositorBackend>>;
 
     fn next_event<'a>(&'a mut self) -> BackendFuture<'a, Option<CompositorEvent>>;
+
+    fn supports_game_keyboard_lock(&self) -> bool {
+        false
+    }
+
+    fn set_game_keyboard_lock<'a>(&'a self, _enabled: bool) -> BackendFuture<'a, ()> {
+        let compositor = self.name();
+        Box::pin(async move {
+            Err(CompositorError::ProtocolReply {
+                compositor,
+                detail: "game keyboard lock unsupported on this compositor".to_owned(),
+            })
+        })
+    }
+
+    fn apply_gaming_display_overrides<'a>(
+        &'a self,
+        _vrr_mode: Option<MonitorVrrMode>,
+        _allow_tearing: Option<bool>,
+    ) -> BackendFuture<'a, ()> {
+        Box::pin(async move { Ok(()) })
+    }
+
+    fn query_gaming_display_baseline<'a>(
+        &'a self,
+    ) -> BackendFuture<'a, (Option<MonitorVrrMode>, Option<bool>)> {
+        Box::pin(async move { Ok((None, None)) })
+    }
+
+    fn query_active_window_pid<'a>(&'a self) -> BackendFuture<'a, Option<u32>> {
+        Box::pin(async move { Ok(None) })
+    }
 }

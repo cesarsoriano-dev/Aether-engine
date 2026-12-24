@@ -335,6 +335,10 @@ pub struct ActiveState {
     pub preferred_terminal: crate::welcome::PreferredTerminal,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub dev_hud_repo_path: Option<String>,
+    #[serde(default)]
+    pub gaming_profiles: Vec<crate::gaming::GamingProfileRule>,
+    #[serde(default)]
+    pub game_session: crate::gaming::ActiveGameSession,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -910,6 +914,16 @@ pub enum IpcCommand {
         preferred_terminal: crate::welcome::PreferredTerminal,
         #[serde(default)]
         register_xdg_mime: bool,
+    },
+    GetGamingStatus,
+    UpsertGamingProfile {
+        rule: Box<crate::gaming::GamingProfileRule>,
+    },
+    DeleteGamingProfile {
+        steam_app_id: String,
+    },
+    SetGameKeyboardLock {
+        enabled: bool,
     },
     GetBluetoothState,
     ToggleBluetoothPower {
@@ -1524,6 +1538,15 @@ pub enum IpcEventPayload {
     },
     WelcomeCapabilitiesReady {
         capabilities: Box<crate::welcome::WelcomeCapabilitiesPayload>,
+    },
+    GamingStatusReady {
+        status: Box<crate::gaming::GamingStatusPayload>,
+    },
+    GamingProfilesUpdated {
+        profiles: Vec<crate::gaming::GamingProfileRule>,
+    },
+    GameSessionChanged {
+        session: Box<crate::gaming::ActiveGameSession>,
     },
     WelcomeStateChanged {
         state: OverlayVisibility,

@@ -806,6 +806,25 @@
     "welcome.themes_selected_pending": "{selected} selected · {pending} to download",
     "welcome.themes_selected_ready": "{selected} selected · All installed",
     "welcome.community_themes_note": "Discover and install community themes anytime from Settings Hub.",
-    "welcome.themes_count_label": "{count} themes"
+    "welcome.themes_count_label": "{count} themes",
+    "gaming_session_title": "Game Session & Keyboard Lock",
+    "gaming_session_idle": "Idle",
+    "gaming_kbd_lock_label": "Game Keyboard Lock",
+    "gaming_kbd_lock_hint": "Pauses desktop shortcuts while playing. Press {chord} anytime to unlock.",
+    "gaming_kbd_lock_unsupported": "Keyboard lock is unavailable on this compositor.",
+    "gaming_restore_latency": "Last restore latency",
+    "gaming_restore_na": "No restores yet",
+    "gaming_profiles_title": "Per-Game Profiles (SteamAppId)",
+    "gaming_app_id_ph": "App ID (e.g. 730)",
+    "gaming_label_ph": "Game name (optional)",
+    "gaming_save_profile": "Save",
+    "gaming_invalid_app_id": "Enter a numeric non-zero SteamAppId (1–16 digits).",
+    "gaming_vrr_off": "Off",
+    "gaming_vrr_on": "On",
+    "gaming_vrr_fullscreen": "Fullscreen",
+    "gaming_tearing": "Tearing",
+    "gaming_lock_short": "Lock",
+    "gaming_profiles_empty": "No game profiles saved yet. Add a SteamAppId above.",
+    "gaming_edit": "Edit"
   }
 }

@@ -806,6 +806,25 @@
     "welcome.themes_selected_pending": "{selected} choisis · {pending} à télécharger",
     "welcome.themes_selected_ready": "{selected} choisis · Tous installés",
     "welcome.community_themes_note": "Découvrez et installez les thèmes communautaires à tout moment depuis le Hub.",
-    "welcome.themes_count_label": "{count} thèmes"
+    "welcome.themes_count_label": "{count} thèmes",
+    "gaming_session_title": "Session de jeu & verrou clavier",
+    "gaming_session_idle": "Inactif",
+    "gaming_kbd_lock_label": "Verrou clavier en jeu",
+    "gaming_kbd_lock_hint": "Met en pause les raccourcis bureau. {chord} pour déverrouiller.",
+    "gaming_kbd_lock_unsupported": "Verrou clavier indisponible sur ce compositeur.",
+    "gaming_restore_latency": "Dernière restauration",
+    "gaming_restore_na": "Aucune encore",
+    "gaming_profiles_title": "Profils par jeu (SteamAppId)",
+    "gaming_app_id_ph": "App ID (ex. 730)",
+    "gaming_label_ph": "Nom du jeu (optionnel)",
+    "gaming_save_profile": "Enregistrer",
+    "gaming_invalid_app_id": "Entrez un SteamAppId numérique non nul (1–16 chiffres).",
+    "gaming_vrr_off": "Non",
+    "gaming_vrr_on": "Oui",
+    "gaming_vrr_fullscreen": "Plein écran",
+    "gaming_tearing": "Tearing",
+    "gaming_lock_short": "Verrou",
+    "gaming_profiles_empty": "Aucun profil enregistré. Ajoutez un SteamAppId ci-dessus.",
+    "gaming_edit": "Modifier"
   }
 }

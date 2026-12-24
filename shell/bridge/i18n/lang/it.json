@@ -806,6 +806,25 @@
     "welcome.themes_selected_pending": "{selected} scelti · {pending} da scaricare",
     "welcome.themes_selected_ready": "{selected} scelti · Tutti installati",
     "welcome.community_themes_note": "Scopri e installa temi della community in qualsiasi momento dal Settings Hub.",
-    "welcome.themes_count_label": "{count} temi"
+    "welcome.themes_count_label": "{count} temi",
+    "gaming_session_title": "Sessione di gioco e blocco tastiera",
+    "gaming_session_idle": "Inattivo",
+    "gaming_kbd_lock_label": "Blocco tastiera in gioco",
+    "gaming_kbd_lock_hint": "Sospende le scorciatoie desktop. Premi {chord} per sbloccare.",
+    "gaming_kbd_lock_unsupported": "Blocco tastiera non disponibile su questo compositor.",
+    "gaming_restore_latency": "Ultimo ripristino",
+    "gaming_restore_na": "Nessuno ancora",
+    "gaming_profiles_title": "Profili per gioco (SteamAppId)",
+    "gaming_app_id_ph": "App ID (es. 730)",
+    "gaming_label_ph": "Nome gioco (opzionale)",
+    "gaming_save_profile": "Salva",
+    "gaming_invalid_app_id": "Inserisci uno SteamAppId numerico diverso da zero (1–16 cifre).",
+    "gaming_vrr_off": "No",
+    "gaming_vrr_on": "Sì",
+    "gaming_vrr_fullscreen": "Schermo intero",
+    "gaming_tearing": "Tearing",
+    "gaming_lock_short": "Blocco",
+    "gaming_profiles_empty": "Nessun profilo salvato. Aggiungi uno SteamAppId sopra.",
+    "gaming_edit": "Modifica"
   }
 }

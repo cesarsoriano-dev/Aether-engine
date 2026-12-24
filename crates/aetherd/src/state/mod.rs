@@ -1,5 +1,6 @@
 mod bar_surface_runtime;
 mod compositor;
+mod gaming;
 mod lockscreen_state;
 mod overlays;
 mod productivity;
@@ -60,6 +61,7 @@ pub struct DaemonState {
     next_pin_id: u64,
     pending_monitor: Option<(u64, PendingMonitorConfig)>,
     next_monitor_token: u64,
+    gaming_baseline: Option<aether_protocol::GamingBaselineSnapshot>,
     subscribers: Vec<mpsc::Sender<String>>,
 }
 
@@ -209,6 +211,7 @@ impl DaemonState {
             next_pin_id: 1,
             pending_monitor: None,
             next_monitor_token: 1,
+            gaming_baseline: None,
             subscribers: Vec::new(),
         })
     }

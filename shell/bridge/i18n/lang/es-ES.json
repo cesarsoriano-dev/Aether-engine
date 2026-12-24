@@ -806,6 +806,25 @@
     "welcome.themes_selected_pending": "{selected} seleccionados · {pending} por descargar",
     "welcome.themes_selected_ready": "{selected} seleccionados · Todos instalados",
     "welcome.community_themes_note": "Explora e instala temas de la comunidad en cualquier momento desde el Hub de Ajustes.",
-    "welcome.themes_count_label": "{count} temas"
+    "welcome.themes_count_label": "{count} temas",
+    "gaming_session_title": "Sesión de juego y bloqueo de teclado",
+    "gaming_session_idle": "Inactivo",
+    "gaming_kbd_lock_label": "Bloqueo de teclado en juego",
+    "gaming_kbd_lock_hint": "Pausa los atajos del escritorio al jugar. Pulsa {chord} para desbloquear.",
+    "gaming_kbd_lock_unsupported": "Bloqueo de teclado no disponible en este compositor.",
+    "gaming_restore_latency": "Última restauración",
+    "gaming_restore_na": "Sin restauraciones",
+    "gaming_profiles_title": "Perfiles por juego (SteamAppId)",
+    "gaming_app_id_ph": "App ID (ej. 730)",
+    "gaming_label_ph": "Nombre del juego (opcional)",
+    "gaming_save_profile": "Guardar",
+    "gaming_invalid_app_id": "Introduce un SteamAppId numérico distinto de cero (1–16 dígitos).",
+    "gaming_vrr_off": "No",
+    "gaming_vrr_on": "Sí",
+    "gaming_vrr_fullscreen": "Pantalla completa",
+    "gaming_tearing": "Tearing",
+    "gaming_lock_short": "Bloqueo",
+    "gaming_profiles_empty": "Aún no hay perfiles guardados. Añade un SteamAppId arriba.",
+    "gaming_edit": "Editar"
   }
 }

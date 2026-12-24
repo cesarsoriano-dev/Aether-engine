@@ -506,6 +506,8 @@ pub(super) fn default_active_state() -> Result<ActiveState, DaemonError> {
         preferred_file_manager: aether_protocol::PreferredFileManager::AetherFiles,
         preferred_terminal: aether_protocol::PreferredTerminal::Auto,
         dev_hud_repo_path: None,
+        gaming_profiles: Vec::new(),
+        game_session: aether_protocol::ActiveGameSession::default(),
         regional_format: aether_protocol::RegionalFormatSettings::default(),
     })
 }

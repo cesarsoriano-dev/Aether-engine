@@ -285,12 +285,26 @@ pub(super) fn spawn_compositor_event_loop(
                                 } if title == SETTINGS_HUB_WINDOW_TITLE => Some(window_id.clone()),
                                 _ => None,
                             };
+                            let active_class_changed = match &event {
+                                CompositorEvent::ActiveWindowChanged { class, .. } => {
+                                    Some(class.clone())
+                                }
+                                _ => None,
+                            };
                             let desired = {
                                 let mut guard = state.lock().await;
                                 guard.apply_compositor_event(event);
                                 guard.desired_audio_visualizer_state()
                             };
                             if live_reloads_enabled {
+                                if let Some(next_class) = active_class_changed {
+                                    super::gaming_handlers::handle_active_window_gaming_transition(
+                                        &state,
+                                        Some(listener.as_ref()),
+                                        next_class.as_deref(),
+                                    )
+                                    .await;
+                                }
                                 if let Some(window_id) = hub_window_id {
                                     let rule = SurgicalWindowRule::for_window(window_id)
                                         .with_floating_centered(FeatureToggle::Enabled);

@@ -7,6 +7,7 @@ mod files_ops_handlers;
 mod files_p2_handlers;
 mod files_p3_handlers;
 mod files_p4_handlers;
+mod gaming_handlers;
 mod lockscreen_handlers;
 mod media_widget_handlers;
 mod net_bt_handlers;
@@ -210,6 +211,7 @@ pub async fn run_server(
             );
         }
     }
+    gaming_handlers::hydrate_and_recover_gaming(&state, compositor.as_ref()).await;
     let ctx = build_server_context(ServerContextInit {
         state,
         controllers,
@@ -326,6 +328,7 @@ async fn shutdown_background_tasks(ctx: &ServerContext) {
     files_handlers::shutdown_files(ctx);
     files_p2_handlers::shutdown_files_jobs(ctx);
     notification_handlers::shutdown_notification_snooze(ctx);
+    gaming_handlers::shutdown_gaming(ctx).await;
     shutdown_net_bt(ctx).await;
     ctx.controllers.lock().await.night_light.stop();
 }

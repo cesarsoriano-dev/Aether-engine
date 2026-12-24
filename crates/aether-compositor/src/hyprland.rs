@@ -1,7 +1,10 @@
 use std::env;
 use std::path::PathBuf;
 
-use aether_protocol::{KeyboardLayout, MonitorName, PointerAccelProfile, WindowId};
+use aether_protocol::{
+    GAME_KEYBOARD_LOCK_ESCAPE_CHORD, GAME_KEYBOARD_LOCK_SUBMAP, KeyboardLayout, MonitorName,
+    MonitorVrrMode, PointerAccelProfile, WindowId,
+};
 use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
 use tokio::net::UnixStream;
 
@@ -218,6 +221,105 @@ impl CompositorBackend for HyprlandBackend {
                     return Ok(Some(event));
                 }
             }
+        })
+    }
+
+    fn supports_game_keyboard_lock(&self) -> bool {
+        true
+    }
+
+    fn set_game_keyboard_lock<'a>(&'a self, enabled: bool) -> BackendFuture<'a, ()> {
+        Box::pin(async move {
+            if enabled {
+                let define_cmd = format!(
+                    "eval hl.define_submap(\"{GAME_KEYBOARD_LOCK_SUBMAP}\", function() hl.bind(\"{GAME_KEYBOARD_LOCK_ESCAPE_CHORD}\", hl.dsp.submap(\"reset\")) end)"
+                );
+                self.send_command_payload(&define_cmd).await?;
+                let enter_cmd =
+                    format!("eval hl.dispatch(hl.dsp.submap(\"{GAME_KEYBOARD_LOCK_SUBMAP}\"))");
+                self.send_command_payload(&enter_cmd).await
+            } else {
+                let reset_cmd = "eval hl.dispatch(hl.dsp.submap(\"reset\"))";
+                match self.send_command_payload(reset_cmd).await {
+                    Ok(()) => Ok(()),
+                    Err(_) => self.send_command_payload("dispatch submap reset").await,
+                }
+            }
+        })
+    }
+
+    fn apply_gaming_display_overrides<'a>(
+        &'a self,
+        vrr_mode: Option<MonitorVrrMode>,
+        allow_tearing: Option<bool>,
+    ) -> BackendFuture<'a, ()> {
+        Box::pin(async move {
+            if vrr_mode.is_none() && allow_tearing.is_none() {
+                return Ok(());
+            }
+            let mut misc_fields = Vec::new();
+            let mut general_fields = Vec::new();
+            if let Some(vrr) = vrr_mode {
+                misc_fields.push(format!("vrr = {}", vrr.as_compositor_value()));
+            }
+            if let Some(tearing) = allow_tearing {
+                general_fields.push(format!("allow_tearing = {tearing}"));
+            }
+            let mut sections = Vec::new();
+            if !misc_fields.is_empty() {
+                sections.push(format!("misc = {{ {} }}", misc_fields.join(", ")));
+            }
+            if !general_fields.is_empty() {
+                sections.push(format!("general = {{ {} }}", general_fields.join(", ")));
+            }
+            let lua_payload = format!("eval hl.config({{ {} }})", sections.join(", "));
+            if self.send_command_payload(&lua_payload).await.is_ok() {
+                return Ok(());
+            }
+            let mut legacy = Vec::new();
+            if let Some(vrr) = vrr_mode {
+                legacy.push(format!("keyword misc:vrr {}", vrr.as_compositor_value()));
+            }
+            if let Some(tearing) = allow_tearing {
+                legacy.push(format!("keyword general:allow_tearing {tearing}"));
+            }
+            let batch_payload = format!("[[BATCH]]{}", legacy.join(";"));
+            self.send_command_payload(&batch_payload).await
+        })
+    }
+
+    fn query_gaming_display_baseline<'a>(
+        &'a self,
+    ) -> BackendFuture<'a, (Option<MonitorVrrMode>, Option<bool>)> {
+        Box::pin(async move {
+            let vrr = self
+                .query_command_raw("j/getoption misc:vrr")
+                .await
+                .ok()
+                .and_then(|raw| serde_json::from_str::<serde_json::Value>(&raw).ok())
+                .and_then(|val| val.get("int").and_then(serde_json::Value::as_i64))
+                .map(MonitorVrrMode::from_compositor_value);
+            let tearing = self
+                .query_command_raw("j/getoption general:allow_tearing")
+                .await
+                .ok()
+                .and_then(|raw| serde_json::from_str::<serde_json::Value>(&raw).ok())
+                .and_then(|val| val.get("bool").and_then(serde_json::Value::as_bool));
+            Ok((vrr, tearing))
+        })
+    }
+
+    fn query_active_window_pid<'a>(&'a self) -> BackendFuture<'a, Option<u32>> {
+        Box::pin(async move {
+            let Ok(raw) = self.query_command_raw("j/activewindow").await else {
+                return Ok(None);
+            };
+            let pid = serde_json::from_str::<serde_json::Value>(&raw)
+                .ok()
+                .and_then(|val| val.get("pid").and_then(serde_json::Value::as_u64))
+                .and_then(|p| u32::try_from(p).ok())
+                .filter(|&p| p > 0);
+            Ok(pid)
         })
     }
 }

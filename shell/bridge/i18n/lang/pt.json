@@ -806,6 +806,25 @@
     "welcome.themes_selected_pending": "{selected} selecionados · {pending} para baixar",
     "welcome.themes_selected_ready": "{selected} selecionados · Todos instalados",
     "welcome.community_themes_note": "Descubra e instale temas da comunidade quando quiser no Hub de Ajustes.",
-    "welcome.themes_count_label": "{count} temas"
+    "welcome.themes_count_label": "{count} temas",
+    "gaming_session_title": "Sessão de jogo e bloqueio de teclado",
+    "gaming_session_idle": "Inativo",
+    "gaming_kbd_lock_label": "Bloqueio de teclado em jogo",
+    "gaming_kbd_lock_hint": "Pausa atalhos da área de trabalho. Pressione {chord} para liberar.",
+    "gaming_kbd_lock_unsupported": "Bloqueio de teclado indisponível neste compositor.",
+    "gaming_restore_latency": "Última restauração",
+    "gaming_restore_na": "Nenhuma ainda",
+    "gaming_profiles_title": "Perfis por jogo (SteamAppId)",
+    "gaming_app_id_ph": "App ID (ex. 730)",
+    "gaming_label_ph": "Nome do jogo (opcional)",
+    "gaming_save_profile": "Salvar",
+    "gaming_invalid_app_id": "Digite um SteamAppId numérico diferente de zero (1–16 dígitos).",
+    "gaming_vrr_off": "Não",
+    "gaming_vrr_on": "Sim",
+    "gaming_vrr_fullscreen": "Tela cheia",
+    "gaming_tearing": "Tearing",
+    "gaming_lock_short": "Trava",
+    "gaming_profiles_empty": "Nenhum perfil salvo ainda. Adicione um SteamAppId acima.",
+    "gaming_edit": "Editar"
   }
 }

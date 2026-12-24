@@ -398,6 +398,16 @@ async fn dispatch_welcome_command(command: IpcCommand, ctx: &ServerContext) -> O
             )
             .await
         }
+        IpcCommand::GetGamingStatus => super::gaming_handlers::handle_get_gaming_status(ctx).await,
+        IpcCommand::UpsertGamingProfile { rule } => {
+            super::gaming_handlers::handle_upsert_gaming_profile(ctx, *rule).await
+        }
+        IpcCommand::DeleteGamingProfile { steam_app_id } => {
+            super::gaming_handlers::handle_delete_gaming_profile(ctx, steam_app_id).await
+        }
+        IpcCommand::SetGameKeyboardLock { enabled } => {
+            super::gaming_handlers::handle_set_game_keyboard_lock(ctx, enabled).await
+        }
         other => dispatch_net_bt_command(other, ctx).await,
     }
 }

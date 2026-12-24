@@ -70,6 +70,8 @@ QtObject {
     property var welcomeCapabilities: null
     property bool welcomeCapabilitiesLoading: false
     property string preferredFileManagerNotice: ""
+    property var gamingProfiles: []
+    property var gameSession: ({ active: false, steam_app_id: null, keyboard_lock_active: false, keyboard_lock_supported: false, keyboard_lock_escape_chord: "SUPER + SHIFT + Escape", last_restore_ms: null })
 
     property bool screenshotBarOpen: false
     property string screenshotBarMode: "region_editor"
@@ -196,6 +198,34 @@ QtObject {
         }
         store.welcomeCapabilitiesLoading = true
         store.emitCommand({ type: "get_welcome_capabilities" })
+    }
+
+    function requestGetGamingStatus() {
+        if (!store.isConnected()) {
+            return
+        }
+        store.emitCommand({ type: "get_gaming_status" })
+    }
+
+    function requestUpsertGamingProfile(ruleObj) {
+        if (!store.isConnected() || !ruleObj) {
+            return
+        }
+        store.emitCommand({ type: "upsert_gaming_profile", rule: ruleObj })
+    }
+
+    function requestDeleteGamingProfile(appId) {
+        if (!store.isConnected() || !appId) {
+            return
+        }
+        store.emitCommand({ type: "delete_gaming_profile", steam_app_id: String(appId) })
+    }
+
+    function requestSetGameKeyboardLock(enabled) {
+        if (!store.isConnected()) {
+            return
+        }
+        store.emitCommand({ type: "set_game_keyboard_lock", enabled: Boolean(enabled) })
     }
 
     function clearWelcomeCapabilities() {
@@ -1127,6 +1157,12 @@ QtObject {
 
     function hydrate(state) {
         let changed = 0
+        if (Array.isArray(state.gaming_profiles)) {
+            changed += StateDiff.setDeep(store, "gamingProfiles", state.gaming_profiles)
+        }
+        if (state.game_session) {
+            changed += StateDiff.setDeep(store, "gameSession", state.game_session)
+        }
         if (state.settings_hub) {
             changed += StateDiff.setBool(store, "settingsHubVisible", state.settings_hub === "visible")
         }
@@ -1459,6 +1495,22 @@ QtObject {
             let changed = StateDiff.setBool(store, "welcomeCapabilitiesLoading", false)
             changed += StateDiff.setDeep(store, "welcomeCapabilities", payload.capabilities)
             return { handled: true, mutations: changed }
+        }
+        if (payload.type === "gaming_status_ready" && payload.status) {
+            let changed = 0
+            if (Array.isArray(payload.status.profiles)) {
+                changed += StateDiff.setDeep(store, "gamingProfiles", payload.status.profiles)
+            }
+            if (payload.status.session) {
+                changed += StateDiff.setDeep(store, "gameSession", payload.status.session)
+            }
+            return { handled: true, mutations: changed }
+        }
+        if (payload.type === "gaming_profiles_updated" && Array.isArray(payload.profiles)) {
+            return { handled: true, mutations: StateDiff.setDeep(store, "gamingProfiles", payload.profiles) }
+        }
+        if (payload.type === "game_session_changed" && payload.session) {
+            return { handled: true, mutations: StateDiff.setDeep(store, "gameSession", payload.session) }
         }
         if (payload.type === "preferred_file_manager_launched") {
             const msg = payload.notice ? String(payload.notice) : ""

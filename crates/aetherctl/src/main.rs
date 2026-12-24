@@ -11,6 +11,7 @@ mod dev_commands;
 mod doctor_fix;
 mod downloader_http;
 mod fetch;
+mod gaming_cli;
 mod screenshot;
 mod theme_selector_tui;
 mod themes_cli;
@@ -172,6 +173,7 @@ async fn execute_runtime_command(
         Command::Session { action } => execute_session_command(socket_path, action).await,
         Command::Screenshot { action } => execute_screenshot_command(socket_path, action).await,
         Command::Welcome { action } => execute_welcome_command(socket_path, action).await,
+        Command::Gaming { action } => gaming_cli::execute_gaming_command(socket_path, action).await,
         _ => Ok(()),
     }
 }

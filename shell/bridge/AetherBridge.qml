@@ -323,6 +323,8 @@ Singleton {
     property alias welcomeCapabilities: overlayStore.welcomeCapabilities
     property alias welcomeCapabilitiesLoading: overlayStore.welcomeCapabilitiesLoading
     property alias preferredFileManagerNotice: overlayStore.preferredFileManagerNotice
+    property alias gamingProfiles: overlayStore.gamingProfiles
+    property alias gameSession: overlayStore.gameSession
     property alias activeWidgetPopoverKind: overlayStore.activeWidgetPopoverKind
     property alias activeWidgetPopoverData: overlayStore.activeWidgetPopoverData
     property alias osdVisible: overlayStore.osdVisible
@@ -556,6 +558,10 @@ Singleton {
     function requestApplyWelcomeSetup(setupObj) { overlayStore.requestApplyWelcomeSetup(setupObj) }
     function requestSetDefaultApps(fmObj, termObj, registerMime) { overlayStore.requestSetDefaultApps(fmObj, termObj, registerMime) }
     function requestOpenPreferredFileManager() { overlayStore.requestOpenPreferredFileManager() }
+    function requestGetGamingStatus() { overlayStore.requestGetGamingStatus() }
+    function requestUpsertGamingProfile(ruleObj) { overlayStore.requestUpsertGamingProfile(ruleObj) }
+    function requestDeleteGamingProfile(appId) { overlayStore.requestDeleteGamingProfile(appId) }
+    function requestSetGameKeyboardLock(enabled) { overlayStore.requestSetGameKeyboardLock(enabled) }
 
     function hydrateSnapshot(state) {
         let total = 0

@@ -131,6 +131,10 @@ pub enum Command {
         #[command(subcommand)]
         action: WelcomeCommand,
     },
+    Gaming {
+        #[command(subcommand)]
+        action: GamingCommand,
+    },
     /// Control the unified Aether Settings Hub overlay (`Super + Enter`).
     Settings {
         #[command(subcommand)]
@@ -850,4 +854,62 @@ pub enum WelcomeCommand {
         version: u32,
     },
     Status,
+}
+
+#[derive(Debug, Clone, Copy, ValueEnum)]
+pub enum ToggleStateArg {
+    On,
+    Off,
+}
+
+#[derive(Debug, Clone, Copy, ValueEnum)]
+pub enum GamingVrrArg {
+    Off,
+    On,
+    Fullscreen,
+}
+
+#[derive(Debug, Clone, Copy, ValueEnum)]
+pub enum GamingProfileArg {
+    PowerSaver,
+    Balanced,
+    Performance,
+}
+
+#[derive(Debug, Subcommand)]
+pub enum GamingCommand {
+    Status {
+        #[arg(long)]
+        json: bool,
+    },
+    List {
+        #[arg(long)]
+        json: bool,
+    },
+    Set {
+        app_id: String,
+        #[arg(long, default_value = "")]
+        label: String,
+        #[arg(long, value_enum)]
+        vrr: Option<GamingVrrArg>,
+        #[arg(long)]
+        tearing: bool,
+        #[arg(long, value_enum)]
+        profile: Option<GamingProfileArg>,
+        #[arg(long)]
+        kbd_lock: bool,
+        #[arg(long)]
+        json: bool,
+    },
+    Remove {
+        app_id: String,
+        #[arg(long)]
+        json: bool,
+    },
+    KbdLock {
+        #[arg(value_enum)]
+        state: ToggleStateArg,
+        #[arg(long)]
+        json: bool,
+    },
 }

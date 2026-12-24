@@ -806,6 +806,25 @@
     "welcome.themes_selected_pending": "{selected} akllasqa · {pending} uraykachinapaq",
     "welcome.themes_selected_ready": "{selected} akllasqa · Tukuy churasqa",
     "welcome.community_themes_note": "Settings Hub ukhupi comunidad temakunata hayk'appipas churay.",
-    "welcome.themes_count_label": "{count} tema"
+    "welcome.themes_count_label": "{count} tema",
+    "gaming_session_title": "Pukllay sesión tecla harkaywan",
+    "gaming_session_idle": "Sayasqa",
+    "gaming_kbd_lock_label": "Pukllaypi tecla harkay",
+    "gaming_kbd_lock_hint": "Escritorio ñankunata sayachin. {chord} ñitiy kicharinapaq.",
+    "gaming_kbd_lock_unsupported": "Tecla harkayqa manan kay compositorpi kanchu.",
+    "gaming_restore_latency": "Qhepa kutichiy",
+    "gaming_restore_na": "Manaraq",
+    "gaming_profiles_title": "Pukllay perfilkuna (SteamAppId)",
+    "gaming_app_id_ph": "App ID (ej. 730)",
+    "gaming_label_ph": "Pukllay sutin (akllana)",
+    "gaming_save_profile": "Waqaychay",
+    "gaming_invalid_app_id": "Yupay SteamAppId > 0 qillqay (1–16 yupay).",
+    "gaming_vrr_off": "Mana",
+    "gaming_vrr_on": "Arí",
+    "gaming_vrr_fullscreen": "Hunt'a qhawana",
+    "gaming_tearing": "Tearing",
+    "gaming_lock_short": "Harkay",
+    "gaming_profiles_empty": "Manaraq perfilkuna kanchu. SteamAppId yapay.",
+    "gaming_edit": "Allichay"
   }
 }
