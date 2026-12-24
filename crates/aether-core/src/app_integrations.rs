@@ -9,6 +9,10 @@ use aether_protocol::{
 };
 
 use crate::error::CoreError;
+use crate::layer3_adapters::{
+    FIREFOX_STYLESHEET_HINT, OBSIDIAN_SNIPPET_HINT, STARSHIP_OPT_IN_HINT,
+    home_dir_from_config_home, resolve_mozilla_userchrome_target, resolve_obsidian_snippet_target,
+};
 use crate::storage::XdgPaths;
 
 static SYMLINK_SEQ: AtomicU64 = AtomicU64::new(0);
@@ -23,6 +27,13 @@ pub trait AppAdapter: Send + Sync {
     fn inspect(&self, config_home: &Path, xdg: &XdgPaths, path_env: &str) -> AppIntegrationEntry;
 
     fn sync(
+        &self,
+        config_home: &Path,
+        xdg: &XdgPaths,
+        path_env: &str,
+    ) -> Result<AppIntegrationEntry, CoreError>;
+
+    fn rollback(
         &self,
         config_home: &Path,
         xdg: &XdgPaths,
@@ -48,10 +59,21 @@ impl AppAdapter for XdgPortalAdapter {
                 .join("palette.json")
                 .to_string_lossy()
                 .into_owned(),
+            opt_in_only: false,
+            hint: None,
         }
     }
 
     fn sync(
+        &self,
+        config_home: &Path,
+        xdg: &XdgPaths,
+        path_env: &str,
+    ) -> Result<AppIntegrationEntry, CoreError> {
+        Ok(self.inspect(config_home, xdg, path_env))
+    }
+
+    fn rollback(
         &self,
         config_home: &Path,
         xdg: &XdgPaths,
@@ -84,10 +106,21 @@ impl AppAdapter for UniversalPaletteAdapter {
             presence,
             config_path: base.to_string_lossy().into_owned(),
             generated_path: base.join("palette.json").to_string_lossy().into_owned(),
+            opt_in_only: false,
+            hint: None,
         }
     }
 
     fn sync(
+        &self,
+        config_home: &Path,
+        xdg: &XdgPaths,
+        path_env: &str,
+    ) -> Result<AppIntegrationEntry, CoreError> {
+        Ok(self.inspect(config_home, xdg, path_env))
+    }
+
+    fn rollback(
         &self,
         config_home: &Path,
         xdg: &XdgPaths,
@@ -111,6 +144,7 @@ struct SymlinkAppAdapter {
     config_rel: &'static str,
     generated_rel: &'static str,
     policy: DetectionPolicy,
+    hint: Option<&'static str>,
 }
 
 impl SymlinkAppAdapter {
@@ -141,6 +175,8 @@ impl SymlinkAppAdapter {
             presence,
             config_path: config_path.to_string_lossy().into_owned(),
             generated_path: generated_path.to_string_lossy().into_owned(),
+            opt_in_only: self.target.is_opt_in_only(),
+            hint: self.hint.map(str::to_owned),
         }
     }
 }
@@ -189,11 +225,118 @@ impl AppAdapter for SymlinkAppAdapter {
             IntegrationPresence::InstalledAndLinked,
         ))
     }
+
+    fn rollback(
+        &self,
+        config_home: &Path,
+        xdg: &XdgPaths,
+        path_env: &str,
+    ) -> Result<AppIntegrationEntry, CoreError> {
+        let config_path = config_home.join(self.config_rel);
+        let generated_path = xdg.state_generated_dir().join(self.generated_rel);
+
+        let _ = rollback_atomic_symlink(&config_path, &generated_path)?;
+        Ok(self.inspect(config_home, xdg, path_env))
+    }
+}
+
+enum DynamicPathKind {
+    Firefox { is_zen: bool },
+    Obsidian,
+}
+
+struct DynamicLayer3Adapter {
+    target: AppIntegrationTarget,
+    generated_rel: &'static str,
+    kind: DynamicPathKind,
+    hint: &'static str,
+}
+
+impl DynamicLayer3Adapter {
+    fn resolve_target_path(&self, config_home: &Path) -> Option<PathBuf> {
+        match self.kind {
+            DynamicPathKind::Firefox { is_zen } => {
+                let home = home_dir_from_config_home(config_home);
+                resolve_mozilla_userchrome_target(config_home, home.as_deref(), is_zen)
+            }
+            DynamicPathKind::Obsidian => resolve_obsidian_snippet_target(config_home),
+        }
+    }
+
+    fn build_entry(
+        &self,
+        config_path: Option<&Path>,
+        generated_path: &Path,
+        presence: IntegrationPresence,
+    ) -> AppIntegrationEntry {
+        AppIntegrationEntry {
+            target: self.target,
+            tier: self.tier(),
+            presence,
+            config_path: config_path
+                .map(|p| p.to_string_lossy().into_owned())
+                .unwrap_or_default(),
+            generated_path: generated_path.to_string_lossy().into_owned(),
+            opt_in_only: self.target.is_opt_in_only(),
+            hint: Some(self.hint.to_owned()),
+        }
+    }
+}
+
+impl AppAdapter for DynamicLayer3Adapter {
+    fn target(&self) -> AppIntegrationTarget {
+        self.target
+    }
+
+    fn inspect(&self, config_home: &Path, xdg: &XdgPaths, _path_env: &str) -> AppIntegrationEntry {
+        let generated_path = xdg.state_generated_dir().join(self.generated_rel);
+        let Some(target_path) = self.resolve_target_path(config_home) else {
+            return self.build_entry(None, &generated_path, IntegrationPresence::NotInstalled);
+        };
+        let presence = if is_linked_to(&target_path, &generated_path) {
+            IntegrationPresence::InstalledAndLinked
+        } else {
+            IntegrationPresence::InstalledPending
+        };
+        self.build_entry(Some(&target_path), &generated_path, presence)
+    }
+
+    fn sync(
+        &self,
+        config_home: &Path,
+        xdg: &XdgPaths,
+        _path_env: &str,
+    ) -> Result<AppIntegrationEntry, CoreError> {
+        let generated_path = xdg.state_generated_dir().join(self.generated_rel);
+        let Some(target_path) = self.resolve_target_path(config_home) else {
+            return Ok(self.build_entry(None, &generated_path, IntegrationPresence::NotInstalled));
+        };
+        ensure_atomic_symlink(&target_path, &generated_path)?;
+        Ok(self.build_entry(
+            Some(&target_path),
+            &generated_path,
+            IntegrationPresence::InstalledAndLinked,
+        ))
+    }
+
+    fn rollback(
+        &self,
+        config_home: &Path,
+        xdg: &XdgPaths,
+        path_env: &str,
+    ) -> Result<AppIntegrationEntry, CoreError> {
+        let generated_path = xdg.state_generated_dir().join(self.generated_rel);
+        if let Some(target_path) = self.resolve_target_path(config_home) {
+            let _ = rollback_atomic_symlink(&target_path, &generated_path)?;
+        }
+        Ok(self.inspect(config_home, xdg, path_env))
+    }
 }
 
 fn default_adapters() -> Vec<Box<dyn AppAdapter>> {
     let mut adapters = system_standard_adapters();
     adapters.extend(detected_app_adapters());
+    adapters.extend(layer3_app_adapters());
     adapters
 }
 
@@ -206,12 +349,14 @@ fn system_standard_adapters() -> Vec<Box<dyn AppAdapter>> {
             config_rel: "gtk-3.0/gtk.css",
             generated_rel: "gtk-theme.css",
             policy: DetectionPolicy::AlwaysActive,
+            hint: None,
         }),
         Box::new(SymlinkAppAdapter {
             target: AppIntegrationTarget::Gtk4,
             config_rel: "gtk-4.0/gtk.css",
             generated_rel: "gtk-theme.css",
             policy: DetectionPolicy::AlwaysActive,
+            hint: None,
         }),
         Box::new(SymlinkAppAdapter {
             target: AppIntegrationTarget::Qt5ct,
@@ -221,6 +366,7 @@ fn system_standard_adapters() -> Vec<Box<dyn AppAdapter>> {
                 binaries: &["qt5ct"],
                 config_dir: "qt5ct",
             },
+            hint: None,
         }),
         Box::new(SymlinkAppAdapter {
             target: AppIntegrationTarget::Qt6ct,
@@ -230,101 +376,185 @@ fn system_standard_adapters() -> Vec<Box<dyn AppAdapter>> {
                 binaries: &["qt6ct"],
                 config_dir: "qt6ct",
             },
+            hint: None,
         }),
     ]
 }
 
+fn probe_symlink(
+    target: AppIntegrationTarget,
+    config_rel: &'static str,
+    generated_rel: &'static str,
+    binaries: &'static [&'static str],
+    config_dir: &'static str,
+    hint: Option<&'static str>,
+) -> Box<dyn AppAdapter> {
+    Box::new(SymlinkAppAdapter {
+        target,
+        config_rel,
+        generated_rel,
+        policy: DetectionPolicy::ProbeEnvironment {
+            binaries,
+            config_dir,
+        },
+        hint,
+    })
+}
+
 fn detected_app_adapters() -> Vec<Box<dyn AppAdapter>> {
     vec![
-        Box::new(SymlinkAppAdapter {
-            target: AppIntegrationTarget::Ghostty,
-            config_rel: "ghostty/themes/aether",
-            generated_rel: "ghostty.conf",
-            policy: DetectionPolicy::ProbeEnvironment {
-                binaries: &["ghostty"],
-                config_dir: "ghostty",
-            },
+        probe_symlink(
+            AppIntegrationTarget::Ghostty,
+            "ghostty/themes/aether",
+            "ghostty.conf",
+            &["ghostty"],
+            "ghostty",
+            None,
+        ),
+        probe_symlink(
+            AppIntegrationTarget::Kitty,
+            "kitty/themes/aether.conf",
+            "editors/kitty.conf",
+            &["kitty"],
+            "kitty",
+            None,
+        ),
+        probe_symlink(
+            AppIntegrationTarget::Alacritty,
+            "alacritty/themes/aether.toml",
+            "editors/alacritty.toml",
+            &["alacritty"],
+            "alacritty",
+            None,
+        ),
+        probe_symlink(
+            AppIntegrationTarget::Foot,
+            "foot/themes/aether.ini",
+            "editors/foot.ini",
+            &["foot"],
+            "foot",
+            None,
+        ),
+        probe_symlink(
+            AppIntegrationTarget::Wezterm,
+            "wezterm/colors/aether.lua",
+            "editors/wezterm.lua",
+            &["wezterm"],
+            "wezterm",
+            None,
+        ),
+        probe_symlink(
+            AppIntegrationTarget::Neovim,
+            "nvim/colors/aether.lua",
+            "editors/neovim.lua",
+            &["nvim"],
+            "nvim",
+            None,
+        ),
+        probe_symlink(
+            AppIntegrationTarget::Zed,
+            "zed/themes/aether.json",
+            "editors/zed.json",
+            &["zed", "zeditor"],
+            "zed",
+            None,
+        ),
+        probe_symlink(
+            AppIntegrationTarget::Helix,
+            "helix/themes/aether.toml",
+            "editors/helix.toml",
+            &["hx", "helix"],
+            "helix",
+            None,
+        ),
+        probe_symlink(
+            AppIntegrationTarget::Vscode,
+            "Code/User/aether-theme.json",
+            "editors/vscode.json",
+            &["code", "codium", "code-oss"],
+            "Code",
+            None,
+        ),
+        probe_symlink(
+            AppIntegrationTarget::Btop,
+            "btop/themes/aether.theme",
+            "editors/btop.theme",
+            &["btop"],
+            "btop",
+            None,
+        ),
+    ]
+}
+
+fn layer3_app_adapters() -> Vec<Box<dyn AppAdapter>> {
+    vec![
+        Box::new(DynamicLayer3Adapter {
+            target: AppIntegrationTarget::Firefox,
+            generated_rel: "layer3/firefox-userChrome.css",
+            kind: DynamicPathKind::Firefox { is_zen: false },
+            hint: FIREFOX_STYLESHEET_HINT,
+        }),
+        Box::new(DynamicLayer3Adapter {
+            target: AppIntegrationTarget::Zen,
+            generated_rel: "layer3/firefox-userChrome.css",
+            kind: DynamicPathKind::Firefox { is_zen: true },
+            hint: FIREFOX_STYLESHEET_HINT,
         }),
         Box::new(SymlinkAppAdapter {
-            target: AppIntegrationTarget::Kitty,
-            config_rel: "kitty/themes/aether.conf",
-            generated_rel: "editors/kitty.conf",
+            target: AppIntegrationTarget::Spicetify,
+            config_rel: "spicetify/Themes/Aether/color.ini",
+            generated_rel: "layer3/spicetify-color.ini",
             policy: DetectionPolicy::ProbeEnvironment {
-                binaries: &["kitty"],
-                config_dir: "kitty",
+                binaries: &["spicetify"],
+                config_dir: "spicetify",
             },
+            hint: None,
         }),
         Box::new(SymlinkAppAdapter {
-            target: AppIntegrationTarget::Alacritty,
-            config_rel: "alacritty/themes/aether.toml",
-            generated_rel: "editors/alacritty.toml",
+            target: AppIntegrationTarget::Vesktop,
+            config_rel: "vesktop/themes/aether.theme.css",
+            generated_rel: "layer3/vesktop-aether.theme.css",
             policy: DetectionPolicy::ProbeEnvironment {
-                binaries: &["alacritty"],
-                config_dir: "alacritty",
+                binaries: &["vesktop"],
+                config_dir: "vesktop",
             },
+            hint: None,
+        }),
+        Box::new(DynamicLayer3Adapter {
+            target: AppIntegrationTarget::Obsidian,
+            generated_rel: "layer3/obsidian-aether.css",
+            kind: DynamicPathKind::Obsidian,
+            hint: OBSIDIAN_SNIPPET_HINT,
         }),
         Box::new(SymlinkAppAdapter {
-            target: AppIntegrationTarget::Foot,
-            config_rel: "foot/themes/aether.ini",
-            generated_rel: "editors/foot.ini",
+            target: AppIntegrationTarget::Zellij,
+            config_rel: "zellij/themes/aether.kdl",
+            generated_rel: "layer3/zellij-aether.kdl",
             policy: DetectionPolicy::ProbeEnvironment {
-                binaries: &["foot"],
-                config_dir: "foot",
+                binaries: &["zellij"],
+                config_dir: "zellij",
             },
+            hint: None,
         }),
         Box::new(SymlinkAppAdapter {
-            target: AppIntegrationTarget::Wezterm,
-            config_rel: "wezterm/colors/aether.lua",
-            generated_rel: "editors/wezterm.lua",
+            target: AppIntegrationTarget::Tmux,
+            config_rel: "tmux/aether.conf",
+            generated_rel: "layer3/tmux-aether.conf",
             policy: DetectionPolicy::ProbeEnvironment {
-                binaries: &["wezterm"],
-                config_dir: "wezterm",
+                binaries: &["tmux"],
+                config_dir: "tmux",
             },
+            hint: None,
         }),
         Box::new(SymlinkAppAdapter {
-            target: AppIntegrationTarget::Neovim,
-            config_rel: "nvim/colors/aether.lua",
-            generated_rel: "editors/neovim.lua",
+            target: AppIntegrationTarget::Starship,
+            config_rel: "starship.toml",
+            generated_rel: "layer3/starship-aether.toml",
             policy: DetectionPolicy::ProbeEnvironment {
-                binaries: &["nvim"],
-                config_dir: "nvim",
+                binaries: &["starship"],
+                config_dir: "starship.toml",
             },
-        }),
-        Box::new(SymlinkAppAdapter {
-            target: AppIntegrationTarget::Zed,
-            config_rel: "zed/themes/aether.json",
-            generated_rel: "editors/zed.json",
-            policy: DetectionPolicy::ProbeEnvironment {
-                binaries: &["zed", "zeditor"],
-                config_dir: "zed",
-            },
-        }),
-        Box::new(SymlinkAppAdapter {
-            target: AppIntegrationTarget::Helix,
-            config_rel: "helix/themes/aether.toml",
-            generated_rel: "editors/helix.toml",
-            policy: DetectionPolicy::ProbeEnvironment {
-                binaries: &["hx", "helix"],
-                config_dir: "helix",
-            },
-        }),
-        Box::new(SymlinkAppAdapter {
-            target: AppIntegrationTarget::Vscode,
-            config_rel: "Code/User/aether-theme.json",
-            generated_rel: "editors/vscode.json",
-            policy: DetectionPolicy::ProbeEnvironment {
-                binaries: &["code", "codium", "code-oss"],
-                config_dir: "Code",
-            },
-        }),
-        Box::new(SymlinkAppAdapter {
-            target: AppIntegrationTarget::Btop,
-            config_rel: "btop/themes/aether.theme",
-            generated_rel: "editors/btop.theme",
-            policy: DetectionPolicy::ProbeEnvironment {
-                binaries: &["btop"],
-                config_dir: "btop",
-            },
+            hint: Some(STARSHIP_OPT_IN_HINT),
         }),
     ]
 }
@@ -363,7 +593,47 @@ pub fn sync_app_integrations_in(
     let adapters = default_adapters();
     let mut entries = Vec::with_capacity(adapters.len());
     for adapter in &adapters {
-        entries.push(adapter.sync(config_home, xdg, path_env)?);
+        if adapter.target().is_opt_in_only() {
+            entries.push(adapter.inspect(config_home, xdg, path_env));
+        } else {
+            entries.push(adapter.sync(config_home, xdg, path_env)?);
+        }
+    }
+    Ok(entries)
+}
+
+pub fn sync_app_integration_target_in(
+    config_home: &Path,
+    xdg: &XdgPaths,
+    path_env: &str,
+    target: AppIntegrationTarget,
+) -> Result<Vec<AppIntegrationEntry>, CoreError> {
+    let adapters = default_adapters();
+    let mut entries = Vec::with_capacity(adapters.len());
+    for adapter in &adapters {
+        if adapter.target() == target {
+            entries.push(adapter.sync(config_home, xdg, path_env)?);
+        } else {
+            entries.push(adapter.inspect(config_home, xdg, path_env));
+        }
+    }
+    Ok(entries)
+}
+
+pub fn rollback_app_integration_target_in(
+    config_home: &Path,
+    xdg: &XdgPaths,
+    path_env: &str,
+    target: AppIntegrationTarget,
+) -> Result<Vec<AppIntegrationEntry>, CoreError> {
+    let adapters = default_adapters();
+    let mut entries = Vec::with_capacity(adapters.len());
+    for adapter in &adapters {
+        if adapter.target() == target {
+            entries.push(adapter.rollback(config_home, xdg, path_env)?);
+        } else {
+            entries.push(adapter.inspect(config_home, xdg, path_env));
+        }
     }
     Ok(entries)
 }
@@ -380,6 +650,24 @@ pub fn sync_app_integrations(
 ) -> Result<Vec<AppIntegrationEntry>, CoreError> {
     let path_env = env::var("PATH").unwrap_or_default();
     sync_app_integrations_in(config_home, xdg, &path_env)
+}
+
+pub fn sync_app_integration_target(
+    config_home: &Path,
+    xdg: &XdgPaths,
+    target: AppIntegrationTarget,
+) -> Result<Vec<AppIntegrationEntry>, CoreError> {
+    let path_env = env::var("PATH").unwrap_or_default();
+    sync_app_integration_target_in(config_home, xdg, &path_env, target)
+}
+
+pub fn rollback_app_integration_target(
+    config_home: &Path,
+    xdg: &XdgPaths,
+    target: AppIntegrationTarget,
+) -> Result<Vec<AppIntegrationEntry>, CoreError> {
+    let path_env = env::var("PATH").unwrap_or_default();
+    rollback_app_integration_target_in(config_home, xdg, &path_env, target)
 }
 
 fn binary_exists_in_path(binary_name: &str, path_env: &str) -> bool {
@@ -404,7 +692,7 @@ fn is_linked_to(link_path: &Path, expected_target: &Path) -> bool {
         .unwrap_or(false)
 }
 
-fn ensure_atomic_symlink(link_path: &Path, generated_target: &Path) -> Result<(), CoreError> {
+pub fn ensure_atomic_symlink(link_path: &Path, generated_target: &Path) -> Result<(), CoreError> {
     if is_linked_to(link_path, generated_target) {
         return Ok(());
     }
@@ -415,11 +703,9 @@ fn ensure_atomic_symlink(link_path: &Path, generated_target: &Path) -> Result<()
         source,
     })?;
 
-    if let Ok(meta) = fs::symlink_metadata(link_path) {
+    if fs::symlink_metadata(link_path).is_ok() {
         let backup_path = build_backup_path(link_path);
-        let should_backup =
-            !meta.file_type().is_symlink() || fs::symlink_metadata(&backup_path).is_err();
-        if should_backup {
+        if fs::symlink_metadata(&backup_path).is_err() {
             fs::rename(link_path, &backup_path).map_err(|source| CoreError::Io {
                 path: link_path.to_path_buf(),
                 source,
@@ -445,7 +731,32 @@ fn ensure_atomic_symlink(link_path: &Path, generated_target: &Path) -> Result<()
     Ok(())
 }
 
-fn build_backup_path(original: &Path) -> PathBuf {
+pub fn rollback_atomic_symlink(
+    link_path: &Path,
+    expected_target: &Path,
+) -> Result<bool, CoreError> {
+    if !is_linked_to(link_path, expected_target) {
+        return Ok(false);
+    }
+
+    fs::remove_file(link_path).map_err(|source| CoreError::Io {
+        path: link_path.to_path_buf(),
+        source,
+    })?;
+
+    let backup_path = build_backup_path(link_path);
+    if fs::symlink_metadata(&backup_path).is_ok() {
+        fs::rename(&backup_path, link_path).map_err(|source| CoreError::Io {
+            path: backup_path,
+            source,
+        })?;
+    }
+
+    Ok(true)
+}
+
+#[must_use]
+pub fn build_backup_path(original: &Path) -> PathBuf {
     let mut os = original.as_os_str().to_os_string();
     os.push(".aether.bak");
     PathBuf::from(os)

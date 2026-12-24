@@ -201,15 +201,64 @@ pub(crate) async fn execute_screenshot_command(
     }
 }
 
+fn parse_app_integration_target(
+    raw: &str,
+) -> Result<aether_protocol::AppIntegrationTarget, CliError> {
+    let normalized = raw.trim().to_ascii_lowercase().replace('-', "_");
+    let quoted = format!("\"{normalized}\"");
+    serde_json::from_str::<aether_protocol::AppIntegrationTarget>(&quoted).map_err(|_| {
+        CliError::Core(aether_core::CoreError::CatalogError(format!(
+            "unknown app integration target '{raw}'"
+        )))
+    })
+}
+
 pub(crate) async fn execute_apps_command(
     socket_path: &std::path::Path,
     action: AppsCommand,
 ) -> Result<(), CliError> {
-    let request = match action {
-        AppsCommand::Status => IpcRequest::new(IpcCommand::GetAppIntegrationStatus),
-        AppsCommand::Sync => IpcRequest::new(IpcCommand::SyncAppIntegrations),
+    let (request, json) = match action {
+        AppsCommand::Status { json } => {
+            (IpcRequest::new(IpcCommand::GetAppIntegrationStatus), json)
+        }
+        AppsCommand::Sync { target: None, json } => {
+            (IpcRequest::new(IpcCommand::SyncAppIntegrations), json)
+        }
+        AppsCommand::Sync {
+            target: Some(name),
+            json,
+        } => {
+            let parsed = parse_app_integration_target(&name)?;
+            (
+                IpcRequest::new(IpcCommand::SyncAppIntegrationTarget { target: parsed }),
+                json,
+            )
+        }
+        AppsCommand::Rollback { target, json } => {
+            let parsed = parse_app_integration_target(&target)?;
+            (
+                IpcRequest::new(IpcCommand::RollbackAppIntegrationTarget { target: parsed }),
+                json,
+            )
+        }
     };
     let reply = send_ipc_request(socket_path, &request).await?;
+    if !json
+        && let aether_protocol::IpcEventPayload::AppIntegrationsUpdated { ref entries } =
+            reply.payload
+    {
+        for entry in entries {
+            let flag = if entry.opt_in_only { " [opt-in]" } else { "" };
+            println!(
+                "{:<18} {:<21} {}{}",
+                entry.target.display_name(),
+                format!("{:?}", entry.presence),
+                entry.config_path,
+                flag
+            );
+        }
+        return Ok(());
+    }
     print_json(&reply)
 }
 
@@ -539,7 +588,10 @@ mod tests {
             parsed,
             Ok(Cli {
                 command: Command::Apps {
-                    action: AppsCommand::Sync
+                    action: AppsCommand::Sync {
+                        target: None,
+                        json: false
+                    }
                 },
                 ..
             })

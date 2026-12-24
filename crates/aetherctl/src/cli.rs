@@ -383,9 +383,21 @@ pub enum SoundModeArg {
 #[derive(Debug, Subcommand)]
 pub enum AppsCommand {
     /// Show current symlink integration status for all managed applications.
-    Status,
+    Status {
+        #[arg(long)]
+        json: bool,
+    },
     /// Atomically link all managed applications (backing up pre-existing files as `.aether.bak`).
-    Sync,
+    Sync {
+        target: Option<String>,
+        #[arg(long)]
+        json: bool,
+    },
+    Rollback {
+        target: String,
+        #[arg(long)]
+        json: bool,
+    },
 }
 
 #[derive(Debug, Subcommand)]

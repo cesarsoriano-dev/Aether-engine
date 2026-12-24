@@ -2,7 +2,8 @@ use std::path::{Path, PathBuf};
 
 use aether_core::{
     XdgPaths, classify_wallpaper_extension, classify_wallpaper_file, inspect_app_integrations,
-    select_next_wallpaper_variant, sync_app_integrations,
+    rollback_app_integration_target, select_next_wallpaper_variant, sync_app_integration_target,
+    sync_app_integrations,
 };
 use aether_protocol::{
     CursorSize, CursorThemeSource, GameModeState, IpcEvent, IpcEventPayload, MonitorName,
@@ -193,6 +194,37 @@ impl DaemonState {
     pub fn sync_apps(&mut self) -> Result<IpcEvent, DaemonError> {
         render_and_write_theme_templates(&self.themes_root, &self.xdg, &self.active)?;
         let entries = sync_app_integrations(&self.config_home, &self.xdg)?;
+        self.active.app_integrations = entries.clone();
+        self.bump_and_persist()?;
+        let event = IpcEvent::new(
+            self.active.state_revision,
+            IpcEventPayload::AppIntegrationsUpdated { entries },
+        );
+        self.broadcast(&event);
+        Ok(event)
+    }
+
+    pub fn sync_app_target(
+        &mut self,
+        target: aether_protocol::AppIntegrationTarget,
+    ) -> Result<IpcEvent, DaemonError> {
+        render_and_write_theme_templates(&self.themes_root, &self.xdg, &self.active)?;
+        let entries = sync_app_integration_target(&self.config_home, &self.xdg, target)?;
+        self.active.app_integrations = entries.clone();
+        self.bump_and_persist()?;
+        let event = IpcEvent::new(
+            self.active.state_revision,
+            IpcEventPayload::AppIntegrationsUpdated { entries },
+        );
+        self.broadcast(&event);
+        Ok(event)
+    }
+
+    pub fn rollback_app_target(
+        &mut self,
+        target: aether_protocol::AppIntegrationTarget,
+    ) -> Result<IpcEvent, DaemonError> {
+        let entries = rollback_app_integration_target(&self.config_home, &self.xdg, target)?;
         self.active.app_integrations = entries.clone();
         self.bump_and_persist()?;
         let event = IpcEvent::new(

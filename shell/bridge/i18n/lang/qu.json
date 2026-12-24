@@ -838,6 +838,7 @@
     "monitor_profile_apply": "Churay",
     "monitor_profile_delete": "Pichay",
     "monitor_profile_active_badge": "KAWSAQ",
-    "monitor_profiles_empty": "Manaraqmi EDID ruwanakuna kanchu. Kunan churayta patapi waqaychay."
+    "monitor_profiles_empty": "Manaraqmi EDID ruwanakuna kanchu. Kunan churayta patapi waqaychay.",
+    "apps_opt_in": "Akllasqa"
   }
 }

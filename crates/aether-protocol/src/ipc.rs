@@ -727,6 +727,12 @@ pub enum IpcCommand {
         event: SystemSoundEvent,
     },
     SyncAppIntegrations,
+    SyncAppIntegrationTarget {
+        target: crate::AppIntegrationTarget,
+    },
+    RollbackAppIntegrationTarget {
+        target: crate::AppIntegrationTarget,
+    },
     GetAppIntegrationStatus,
     UpdateDesktopWidgetsConfig {
         config: Box<DesktopWidgetsConfig>,

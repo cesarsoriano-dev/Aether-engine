@@ -13,6 +13,8 @@ pub mod files_phase3;
 pub mod files_phase4;
 pub mod gallery;
 pub mod gaming;
+pub mod layer3_adapters;
+pub mod layer3_templates;
 pub mod media;
 pub mod media_cache;
 pub mod monitor_profiles;
@@ -35,8 +37,10 @@ pub mod theme_catalog;
 pub mod welcome;
 
 pub use app_integrations::{
-    AppAdapter, inspect_app_integrations, inspect_app_integrations_in, resolve_config_home,
-    sync_app_integrations, sync_app_integrations_in,
+    AppAdapter, build_backup_path, ensure_atomic_symlink, inspect_app_integrations,
+    inspect_app_integrations_in, resolve_config_home, rollback_app_integration_target,
+    rollback_app_integration_target_in, rollback_atomic_symlink, sync_app_integration_target,
+    sync_app_integration_target_in, sync_app_integrations, sync_app_integrations_in,
 };
 pub use audio_mixer::{
     AudioMixerError, MAX_AUDIO_DEVICES, MAX_AUDIO_STREAMS, MAX_AUDIO_VOLUME_PERCENT,
@@ -135,6 +139,12 @@ pub use gaming::{
     resolve_steam_app_id, truncate_gaming_profiles_for_ipc, upsert_gaming_profile,
     validate_gaming_profile,
 };
+pub use layer3_adapters::{
+    FIREFOX_STYLESHEET_HINT, MAX_OBSIDIAN_JSON_BYTES, MAX_PROFILES_INI_BYTES,
+    OBSIDIAN_SNIPPET_HINT, STARSHIP_OPT_IN_HINT, parse_firefox_profiles_ini,
+    parse_obsidian_vault_path, resolve_mozilla_userchrome_target, resolve_obsidian_snippet_target,
+};
+pub use layer3_templates::Layer3RenderedTemplates;
 pub use media::{
     ContentHash, Dimensions, GifFirstFrameDecoder, ImageDecoder, JpegImageDecoder,
     MAX_IMAGE_DIMENSION, PngImageDecoder, ProcessedMedia, RgbImage, THUMBNAIL_MAX_SIDE,

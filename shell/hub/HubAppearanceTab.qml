@@ -136,7 +136,15 @@ ColumnLayout {
             zed: "Zed",
             helix: "Helix",
             vscode: "VS Code",
-            btop: "btop"
+            btop: "btop",
+            firefox: "Firefox",
+            zen: "Zen Browser",
+            spicetify: "Spicetify",
+            vesktop: "Vesktop",
+            obsidian: "Obsidian",
+            zellij: "Zellij",
+            tmux: "tmux",
+            starship: "Starship"
         }
         return names[key] || key.toUpperCase()
     }
@@ -855,14 +863,20 @@ ColumnLayout {
             anchors.top: parent.top
             spacing: 10
 
+            readonly property real accentLum: 0.2126 * AetherBridge.accentLabel.r + 0.7152 * AetherBridge.accentLabel.g + 0.0722 * AetherBridge.accentLabel.b
+            readonly property real surfaceLum: 0.2126 * AetherBridge.surfaceColor.r + 0.7152 * AetherBridge.surfaceColor.g + 0.0722 * AetherBridge.surfaceColor.b
+            readonly property color safeAccent: Math.abs(appsIntegrationCol.accentLum - appsIntegrationCol.surfaceLum) < 0.24
+                ? AetherBridge.onSurface
+                : AetherBridge.accentLabel
+
             RowLayout {
                 Layout.fillWidth: true
 
                 AetherIconLabel {
                     icon: "\uf121"
                     text: AetherI18n.t("apps_integration_title")
-                    iconColor: AetherBridge.primary
-                    textColor: AetherBridge.accentLabel
+                    iconColor: appsIntegrationCol.safeAccent
+                    textColor: appsIntegrationCol.safeAccent
                     iconSize: 13
                     fontSize: 12
                     bold: true
@@ -909,7 +923,7 @@ ColumnLayout {
                             : AetherBridge.glassPillBg
                         border.width: 1
                         border.color: stdBadge.linked
-                            ? AetherBridge.primary
+                            ? appsIntegrationCol.safeAccent
                             : AetherBridge.outline
 
                         ColumnLayout {
@@ -931,7 +945,7 @@ ColumnLayout {
                                     ? AetherI18n.t("apps_linked")
                                     : AetherI18n.t("apps_pending")
                                 color: stdBadge.linked
-                                    ? AetherBridge.primary
+                                    ? appsIntegrationCol.safeAccent
                                     : AetherBridge.onSurfaceMuted
                                 font.pixelSize: 9
                                 font.bold: stdBadge.linked
@@ -979,7 +993,7 @@ ColumnLayout {
                             : AetherBridge.glassPillBg
                         border.width: 1
                         border.color: appBadge.linked
-                            ? AetherBridge.primary
+                            ? appsIntegrationCol.safeAccent
                             : AetherBridge.outline
 
                         ColumnLayout {
@@ -999,12 +1013,16 @@ ColumnLayout {
                             Text {
                                 text: appBadge.linked
                                     ? AetherI18n.t("apps_linked")
-                                    : AetherI18n.t("apps_pending")
+                                    : (Boolean(appBadge.modelData.opt_in_only)
+                                        ? AetherI18n.t("apps_opt_in")
+                                        : AetherI18n.t("apps_pending"))
                                 color: appBadge.linked
-                                    ? AetherBridge.primary
+                                    ? appsIntegrationCol.safeAccent
                                     : AetherBridge.onSurfaceMuted
                                 font.pixelSize: 9
                                 font.bold: appBadge.linked
+                                elide: Text.ElideRight
+                                Layout.fillWidth: true
                             }
                         }
                     }

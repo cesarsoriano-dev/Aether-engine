@@ -65,14 +65,15 @@ use super::notification_handlers::{
 use super::shell_handlers::{
     handle_add_quick_note, handle_get_system_details, handle_move_window_to_workspace,
     handle_refresh_weather, handle_remove_calendar_event, handle_remove_quick_note,
-    handle_save_calendar_event, handle_save_quick_note, handle_set_bar_material_mode,
-    handle_set_bar_position, handle_set_bar_style, handle_set_bar_surface_config,
-    handle_set_caffeine_mode, handle_set_dock_mode, handle_set_keyboard_layout,
-    handle_set_night_light, handle_set_notification_mode, handle_set_performance_profile,
-    handle_set_pinned_dock_apps, handle_set_pointer_accel, handle_set_ui_language,
-    handle_set_weather_location, handle_switch_workspace, handle_sync_app_integrations,
-    handle_toggle_calendar_event, handle_toggle_favorite_app, handle_toggle_pin_quick_note,
-    handle_toggle_quick_note, handle_trigger_osd,
+    handle_rollback_app_integration_target, handle_save_calendar_event, handle_save_quick_note,
+    handle_set_bar_material_mode, handle_set_bar_position, handle_set_bar_style,
+    handle_set_bar_surface_config, handle_set_caffeine_mode, handle_set_dock_mode,
+    handle_set_keyboard_layout, handle_set_night_light, handle_set_notification_mode,
+    handle_set_performance_profile, handle_set_pinned_dock_apps, handle_set_pointer_accel,
+    handle_set_ui_language, handle_set_weather_location, handle_switch_workspace,
+    handle_sync_app_integration_target, handle_sync_app_integrations, handle_toggle_calendar_event,
+    handle_toggle_favorite_app, handle_toggle_pin_quick_note, handle_toggle_quick_note,
+    handle_trigger_osd,
 };
 use super::transport::{spawn_speculative_next_wallpaper_preload, spawn_thumbnail_warmup};
 use super::{ServerContext, broadcast_ephemeral_event, map_mutation_error};
@@ -220,6 +221,12 @@ async fn dispatch_shell_and_widgets_command(
         IpcCommand::SetSoundEffectsMode { mode } => handle_set_sound_effects_mode(ctx, mode).await,
         IpcCommand::PlaySystemSound { event } => handle_play_system_sound(ctx, event).await,
         IpcCommand::SyncAppIntegrations => handle_sync_app_integrations(ctx).await,
+        IpcCommand::SyncAppIntegrationTarget { target } => {
+            handle_sync_app_integration_target(ctx, target).await
+        }
+        IpcCommand::RollbackAppIntegrationTarget { target } => {
+            handle_rollback_app_integration_target(ctx, target).await
+        }
         IpcCommand::GetAppIntegrationStatus => {
             Some(ctx.state.lock().await.app_integration_status_event())
         }

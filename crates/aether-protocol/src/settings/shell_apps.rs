@@ -293,6 +293,14 @@ pub enum AppIntegrationTarget {
     Helix,
     Vscode,
     Btop,
+    Firefox,
+    Zen,
+    Spicetify,
+    Vesktop,
+    Obsidian,
+    Zellij,
+    Tmux,
+    Starship,
 }
 
 impl AppIntegrationTarget {
@@ -315,6 +323,14 @@ impl AppIntegrationTarget {
             Self::Helix => "Helix",
             Self::Vscode => "VS Code",
             Self::Btop => "btop",
+            Self::Firefox => "Firefox",
+            Self::Zen => "Zen Browser",
+            Self::Spicetify => "Spicetify",
+            Self::Vesktop => "Vesktop",
+            Self::Obsidian => "Obsidian",
+            Self::Zellij => "Zellij",
+            Self::Tmux => "tmux",
+            Self::Starship => "Starship",
         }
     }
 
@@ -336,8 +352,36 @@ impl AppIntegrationTarget {
             | Self::Zed
             | Self::Helix
             | Self::Vscode
-            | Self::Btop => IntegrationTier::DetectedApp,
+            | Self::Btop
+            | Self::Firefox
+            | Self::Zen
+            | Self::Spicetify
+            | Self::Vesktop
+            | Self::Obsidian
+            | Self::Zellij
+            | Self::Tmux
+            | Self::Starship => IntegrationTier::DetectedApp,
         }
+    }
+
+    #[must_use]
+    pub const fn is_opt_in_only(self) -> bool {
+        matches!(self, Self::Starship)
+    }
+
+    #[must_use]
+    pub const fn is_layer3(self) -> bool {
+        matches!(
+            self,
+            Self::Firefox
+                | Self::Zen
+                | Self::Spicetify
+                | Self::Vesktop
+                | Self::Obsidian
+                | Self::Zellij
+                | Self::Tmux
+                | Self::Starship
+        )
     }
 }
 
@@ -357,6 +401,10 @@ pub struct AppIntegrationEntry {
     pub presence: IntegrationPresence,
     pub config_path: String,
     pub generated_path: String,
+    #[serde(default)]
+    pub opt_in_only: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hint: Option<String>,
 }
 
 pub const MAX_NOTIFICATION_HISTORY: usize = 30;

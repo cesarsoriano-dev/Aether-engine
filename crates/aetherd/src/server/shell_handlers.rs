@@ -233,6 +233,33 @@ pub(super) async fn handle_sync_app_integrations(ctx: &ServerContext) -> Option<
     map_mutation_error(result.1, result.0, "sync_app_integrations_failed")
 }
 
+pub(super) async fn handle_sync_app_integration_target(
+    ctx: &ServerContext,
+    target: aether_protocol::AppIntegrationTarget,
+) -> Option<IpcEvent> {
+    let result = {
+        let mut guard = ctx.state.lock().await;
+        let rev = guard.state_revision();
+        (rev, guard.sync_app_target(target))
+    };
+    if ctx.live_reloads_enabled && result.1.is_ok() {
+        let _ = reload_live_theme_apps(ctx.owner_uid);
+    }
+    map_mutation_error(result.1, result.0, "sync_app_target_failed")
+}
+
+pub(super) async fn handle_rollback_app_integration_target(
+    ctx: &ServerContext,
+    target: aether_protocol::AppIntegrationTarget,
+) -> Option<IpcEvent> {
+    let result = {
+        let mut guard = ctx.state.lock().await;
+        let rev = guard.state_revision();
+        (rev, guard.rollback_app_target(target))
+    };
+    map_mutation_error(result.1, result.0, "rollback_app_target_failed")
+}
+
 pub(super) async fn handle_set_keyboard_layout(
     ctx: &ServerContext,
     layout: KeyboardLayout,

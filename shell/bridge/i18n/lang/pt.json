@@ -838,6 +838,7 @@
     "monitor_profile_apply": "Aplicar",
     "monitor_profile_delete": "Excluir",
     "monitor_profile_active_badge": "ATIVO",
-    "monitor_profiles_empty": "Nenhum perfil EDID salvo ainda. Salve a configuração atual acima."
+    "monitor_profiles_empty": "Nenhum perfil EDID salvo ainda. Salve a configuração atual acima.",
+    "apps_opt_in": "Opcional"
   }
 }

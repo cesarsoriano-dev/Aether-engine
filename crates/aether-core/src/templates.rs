@@ -499,6 +499,7 @@ pub struct RenderedTemplates {
     pub foot_ini: String,
     pub wezterm_lua: String,
     pub waybar_aether_css: String,
+    pub layer3: crate::layer3_templates::Layer3RenderedTemplates,
 }
 
 pub fn render_all_templates(context: &TemplateContext) -> Result<RenderedTemplates, CoreError> {
@@ -521,6 +522,7 @@ pub fn render_all_templates(context: &TemplateContext) -> Result<RenderedTemplat
         foot_ini: render_named(&env, "foot.ini", context)?,
         wezterm_lua: render_named(&env, "wezterm.lua", context)?,
         waybar_aether_css: render_named(&env, "waybar-aether.css", context)?,
+        layer3: crate::layer3_templates::render_layer3_templates(&env, context)?,
     })
 }
 
@@ -564,6 +566,7 @@ pub fn write_rendered_templates(
         &base.join("waybar-aether.css"),
         rendered.waybar_aether_css.as_bytes(),
     )?;
+    crate::layer3_templates::write_layer3_templates(xdg, &rendered.layer3)?;
     Ok(())
 }
 
@@ -596,6 +599,7 @@ fn build_template_environment() -> Result<Environment<'static>, CoreError> {
                 detail: err.to_string(),
             })?;
     }
+    crate::layer3_templates::register_layer3_templates(&mut env)?;
 
     Ok(env)
 }
