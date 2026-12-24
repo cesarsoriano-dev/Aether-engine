@@ -18,6 +18,17 @@ ColumnLayout {
     property real selectedMonScale: 1.0
     property string selectedMonVrr: "off"
     property real screenBrightness: 80
+    property string draftProfileLabel: ""
+
+    readonly property real accentLum: 0.2126 * AetherBridge.accentLabel.r + 0.7152 * AetherBridge.accentLabel.g + 0.0722 * AetherBridge.accentLabel.b
+    readonly property real surfaceLum: 0.2126 * AetherBridge.surfaceColor.r + 0.7152 * AetherBridge.surfaceColor.g + 0.0722 * AetherBridge.surfaceColor.b
+    readonly property color safeAccent: Math.abs(displayTab.accentLum - displayTab.surfaceLum) < 0.24
+        ? AetherBridge.onSurface
+        : AetherBridge.accentLabel
+    readonly property int rowRadius: AetherBridge.isPixelArtTheme ? 3 : 8
+    readonly property var connectedFingerprints: Array.isArray(AetherBridge.connectedMonitorFingerprints) ? AetherBridge.connectedMonitorFingerprints : []
+    readonly property var edidProfiles: Array.isArray(AetherBridge.monitorProfiles) ? AetherBridge.monitorProfiles : []
+    readonly property bool canMirror: Boolean(AetherBridge.monitorMirrorSupported) && displayTab.connectedFingerprints.length >= 2
 
     function currentMonitorObj() {
         const list = AetherBridge.monitorList || []
@@ -76,6 +87,7 @@ ColumnLayout {
 
     Component.onCompleted: {
         AetherBridge.requestRefreshMonitors()
+        AetherBridge.requestGetMonitorProfiles()
         displayTab.syncSelectedMonitorFromBridge()
         brightnessReadProc.running = true
     }
@@ -493,6 +505,245 @@ ColumnLayout {
                         displayTab.selectedMonScale,
                         displayTab.selectedMonVrr
                     )
+                }
+            }
+        }
+    }
+
+    AetherGlassCard {
+        Layout.fillWidth: true
+        implicitHeight: edidCol.implicitHeight + 24
+        padding: 12
+
+        ColumnLayout {
+            id: edidCol
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.top: parent.top
+            spacing: 10
+
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 8
+
+                AetherIconLabel {
+                    icon: "\uf108"
+                    text: AetherI18n.t("monitor_profiles_title")
+                    iconColor: displayTab.safeAccent
+                    textColor: displayTab.safeAccent
+                    iconSize: 13
+                    fontSize: 12
+                    bold: true
+                    fillText: true
+                    Layout.fillWidth: true
+                }
+
+                Rectangle {
+                    visible: AetherBridge.monitorTopologyKey.length > 0
+                    implicitWidth: topoBadgeText.implicitWidth + 12
+                    implicitHeight: 20
+                    radius: displayTab.rowRadius
+                    color: AetherBridge.surfaceContainer
+                    border.width: 1
+                    border.color: AetherBridge.outline
+
+                    Text {
+                        id: topoBadgeText
+                        anchors.centerIn: parent
+                        text: AetherI18n.t("monitor_topology_label") + ": " + AetherBridge.monitorTopologyKey.slice(0, 8)
+                        color: AetherBridge.onSurfaceMuted
+                        font.pixelSize: 10
+                        font.features: ({ "tnum": 1 })
+                    }
+                }
+            }
+
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 8
+
+                Text {
+                    text: AetherI18n.t("monitor_presentation_label")
+                    color: AetherBridge.onSurfaceMuted
+                    font.pixelSize: 11
+                    font.bold: true
+                }
+
+                AetherButton {
+                    text: AetherI18n.t("monitor_present_extend")
+                    active: AetherBridge.presentationMode !== "mirror"
+                    enabledState: Boolean(AetherBridge.monitorMirrorSupported)
+                    onClicked: AetherBridge.requestSetPresentationMode("extend")
+                }
+
+                AetherButton {
+                    text: AetherI18n.t("monitor_present_mirror")
+                    active: AetherBridge.presentationMode === "mirror"
+                    enabledState: displayTab.canMirror
+                    onClicked: AetherBridge.requestSetPresentationMode("mirror")
+                }
+
+                Item { Layout.fillWidth: true }
+            }
+
+            Text {
+                visible: !displayTab.canMirror
+                Layout.fillWidth: true
+                text: AetherBridge.monitorMirrorSupported
+                    ? AetherI18n.t("monitor_mirror_single_hint")
+                    : AetherI18n.t("monitor_mirror_unsupported_hint")
+                color: AetherBridge.onSurfaceMuted
+                font.pixelSize: 10
+                wrapMode: Text.WordWrap
+            }
+
+            Repeater {
+                model: displayTab.connectedFingerprints
+
+                RowLayout {
+                    id: fpRow
+                    required property var modelData
+                    Layout.fillWidth: true
+                    spacing: 6
+
+                    Text {
+                        text: String(fpRow.modelData.connector || "")
+                        color: displayTab.safeAccent
+                        font.pixelSize: 11
+                        font.bold: true
+                    }
+
+                    Text {
+                        Layout.fillWidth: true
+                        text: [fpRow.modelData.make, fpRow.modelData.model, fpRow.modelData.serial]
+                            .filter(function (part) { return part && String(part).length > 0 })
+                            .join(" ")
+                        color: AetherBridge.onSurfaceMuted
+                        font.pixelSize: 10
+                        elide: Text.ElideRight
+                    }
+
+                    Text {
+                        text: String(fpRow.modelData.edid_hash || "").slice(0, 8)
+                        color: AetherBridge.onSurfaceMuted
+                        font.pixelSize: 10
+                        font.features: ({ "tnum": 1 })
+                    }
+                }
+            }
+
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 8
+
+                Rectangle {
+                    Layout.fillWidth: true
+                    implicitHeight: 30
+                    radius: displayTab.rowRadius
+                    color: AetherBridge.surfaceContainer
+                    border.width: 1
+                    border.color: labelInput.activeFocus ? displayTab.safeAccent : AetherBridge.outline
+
+                    TextInput {
+                        id: labelInput
+                        anchors.fill: parent
+                        anchors.leftMargin: 10
+                        anchors.rightMargin: 10
+                        verticalAlignment: TextInput.AlignVCenter
+                        color: AetherBridge.onSurface
+                        font.pixelSize: 11
+                        clip: true
+                        text: displayTab.draftProfileLabel
+                        onTextChanged: displayTab.draftProfileLabel = text
+                    }
+
+                    Text {
+                        anchors.left: parent.left
+                        anchors.leftMargin: 10
+                        anchors.verticalCenter: parent.verticalCenter
+                        visible: labelInput.text.length === 0
+                        text: AetherI18n.t("monitor_profile_label_placeholder")
+                        color: AetherBridge.onSurfaceMuted
+                        font.pixelSize: 11
+                    }
+                }
+
+                AetherButton {
+                    icon: "\uf0c7"
+                    text: AetherI18n.t("monitor_profile_save")
+                    active: true
+                    enabledState: AetherBridge.monitorTopologyKey.length > 0
+                    onClicked: {
+                        AetherBridge.requestUpsertMonitorProfile(displayTab.draftProfileLabel, AetherBridge.presentationMode)
+                        displayTab.draftProfileLabel = ""
+                    }
+                }
+            }
+
+            Text {
+                visible: displayTab.edidProfiles.length === 0
+                Layout.fillWidth: true
+                text: AetherI18n.t("monitor_profiles_empty")
+                color: AetherBridge.onSurfaceMuted
+                font.pixelSize: 10
+            }
+
+            Repeater {
+                model: displayTab.edidProfiles
+
+                Rectangle {
+                    id: profileCard
+                    required property var modelData
+                    readonly property bool isActive: String(profileCard.modelData.topology_key || "") === AetherBridge.activeMonitorProfileKey
+                    Layout.fillWidth: true
+                    implicitHeight: 36
+                    radius: displayTab.rowRadius
+                    color: profileCard.isActive ? AetherBridge.primarySubtle : AetherBridge.surfaceContainer
+                    border.width: 1
+                    border.color: profileCard.isActive ? displayTab.safeAccent : AetherBridge.outline
+
+                    RowLayout {
+                        anchors.fill: parent
+                        anchors.leftMargin: 10
+                        anchors.rightMargin: 6
+                        spacing: 8
+
+                        Text {
+                            Layout.fillWidth: true
+                            text: String(profileCard.modelData.label || profileCard.modelData.topology_key || "")
+                            color: profileCard.isActive ? displayTab.safeAccent : AetherBridge.onSurface
+                            font.pixelSize: 11
+                            font.bold: profileCard.isActive
+                            elide: Text.ElideRight
+                        }
+
+                        Text {
+                            visible: profileCard.isActive
+                            text: AetherI18n.t("monitor_profile_active_badge")
+                            color: displayTab.safeAccent
+                            font.pixelSize: 9
+                            font.bold: true
+                        }
+
+                        Text {
+                            text: String(profileCard.modelData.topology_key || "").slice(0, 8)
+                            color: AetherBridge.onSurfaceMuted
+                            font.pixelSize: 10
+                            font.features: ({ "tnum": 1 })
+                        }
+
+                        AetherButton {
+                            text: AetherI18n.t("monitor_profile_apply")
+                            active: false
+                            onClicked: AetherBridge.requestApplyMonitorProfile(String(profileCard.modelData.topology_key || ""))
+                        }
+
+                        AetherButton {
+                            text: AetherI18n.t("monitor_profile_delete")
+                            active: false
+                            onClicked: AetherBridge.requestDeleteMonitorProfile(String(profileCard.modelData.topology_key || ""))
+                        }
+                    }
                 }
             }
         }

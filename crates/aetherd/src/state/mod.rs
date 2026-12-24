@@ -2,6 +2,7 @@ mod bar_surface_runtime;
 mod compositor;
 mod gaming;
 mod lockscreen_state;
+mod monitor_profiles;
 mod overlays;
 mod productivity;
 mod system_settings;
@@ -62,6 +63,8 @@ pub struct DaemonState {
     pending_monitor: Option<(u64, PendingMonitorConfig)>,
     next_monitor_token: u64,
     gaming_baseline: Option<aether_protocol::GamingBaselineSnapshot>,
+    presentation_baseline: Option<Vec<aether_protocol::MonitorProfileOutputRule>>,
+    last_applied_topology_key: Option<String>,
     subscribers: Vec<mpsc::Sender<String>>,
 }
 
@@ -212,6 +215,8 @@ impl DaemonState {
             pending_monitor: None,
             next_monitor_token: 1,
             gaming_baseline: None,
+            presentation_baseline: None,
+            last_applied_topology_key: None,
             subscribers: Vec::new(),
         })
     }

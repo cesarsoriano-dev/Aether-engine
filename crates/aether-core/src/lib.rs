@@ -15,6 +15,7 @@ pub mod gallery;
 pub mod gaming;
 pub mod media;
 pub mod media_cache;
+pub mod monitor_profiles;
 pub mod monitors;
 pub mod net_bt;
 pub mod net_bt_v2;
@@ -143,6 +144,12 @@ pub use media::{
 pub use media_cache::{
     Blake3LruCache, CacheEvictionReport, DEFAULT_MEDIA_CACHE_QUOTA_BYTES, PreloadOutcome,
     speculative_preload_next_wallpaper, touch_entry_mtime,
+};
+pub use monitor_profiles::{
+    SAFE_MONITOR_PROFILES_IPC_BYTES, build_extend_outputs, build_mirror_outputs,
+    build_monitor_fingerprint, compute_topology_key, delete_monitor_profile, load_monitor_profiles,
+    match_edid_profile, sanitize_profile_label, truncate_monitor_profiles_for_ipc,
+    upsert_monitor_profile, validate_anti_blackout,
 };
 pub use monitors::{
     MONITOR_CONFIRM_TIMEOUT, MonitorLayoutEntry, MonitorProfile, MonitorTransactionSnapshot,

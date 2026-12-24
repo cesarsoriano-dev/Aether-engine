@@ -339,6 +339,12 @@ pub struct ActiveState {
     pub gaming_profiles: Vec<crate::gaming::GamingProfileRule>,
     #[serde(default)]
     pub game_session: crate::gaming::ActiveGameSession,
+    #[serde(default)]
+    pub monitor_profiles: Vec<crate::monitor_profiles::MonitorProfileRule>,
+    #[serde(default)]
+    pub presentation_mode: crate::monitor_profiles::PresentationMode,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub active_monitor_profile_key: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -924,6 +930,21 @@ pub enum IpcCommand {
     },
     SetGameKeyboardLock {
         enabled: bool,
+    },
+    GetMonitorProfiles,
+    UpsertMonitorProfile {
+        label: String,
+        #[serde(default)]
+        presentation_mode: Option<crate::monitor_profiles::PresentationMode>,
+    },
+    DeleteMonitorProfile {
+        topology_key: String,
+    },
+    ApplyMonitorProfile {
+        topology_key: String,
+    },
+    SetPresentationMode {
+        mode: crate::monitor_profiles::PresentationMode,
     },
     GetBluetoothState,
     ToggleBluetoothPower {
@@ -1547,6 +1568,18 @@ pub enum IpcEventPayload {
     },
     GameSessionChanged {
         session: Box<crate::gaming::ActiveGameSession>,
+    },
+    MonitorProfilesStatusReady {
+        status: Box<crate::monitor_profiles::MonitorProfilesStatusPayload>,
+    },
+    MonitorProfilesUpdated {
+        profiles: Vec<crate::monitor_profiles::MonitorProfileRule>,
+    },
+    PresentationModeChanged {
+        mode: crate::monitor_profiles::PresentationMode,
+        mirror_supported: bool,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        active_profile_key: Option<String>,
     },
     WelcomeStateChanged {
         state: OverlayVisibility,

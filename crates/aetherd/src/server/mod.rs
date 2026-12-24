@@ -10,6 +10,7 @@ mod files_p4_handlers;
 mod gaming_handlers;
 mod lockscreen_handlers;
 mod media_widget_handlers;
+mod monitor_profiles_handlers;
 mod net_bt_handlers;
 mod notification_handlers;
 mod shell_handlers;
@@ -212,6 +213,7 @@ pub async fn run_server(
         }
     }
     gaming_handlers::hydrate_and_recover_gaming(&state, compositor.as_ref()).await;
+    monitor_profiles_handlers::hydrate_monitor_profiles(&state, compositor.as_ref()).await;
     let ctx = build_server_context(ServerContextInit {
         state,
         controllers,

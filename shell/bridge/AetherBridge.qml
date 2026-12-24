@@ -325,6 +325,12 @@ Singleton {
     property alias preferredFileManagerNotice: overlayStore.preferredFileManagerNotice
     property alias gamingProfiles: overlayStore.gamingProfiles
     property alias gameSession: overlayStore.gameSession
+    property alias monitorProfiles: overlayStore.monitorProfiles
+    property alias presentationMode: overlayStore.presentationMode
+    property alias monitorTopologyKey: overlayStore.monitorTopologyKey
+    property alias connectedMonitorFingerprints: overlayStore.connectedMonitorFingerprints
+    property alias monitorMirrorSupported: overlayStore.monitorMirrorSupported
+    property alias activeMonitorProfileKey: overlayStore.activeMonitorProfileKey
     property alias activeWidgetPopoverKind: overlayStore.activeWidgetPopoverKind
     property alias activeWidgetPopoverData: overlayStore.activeWidgetPopoverData
     property alias osdVisible: overlayStore.osdVisible
@@ -562,6 +568,11 @@ Singleton {
     function requestUpsertGamingProfile(ruleObj) { overlayStore.requestUpsertGamingProfile(ruleObj) }
     function requestDeleteGamingProfile(appId) { overlayStore.requestDeleteGamingProfile(appId) }
     function requestSetGameKeyboardLock(enabled) { overlayStore.requestSetGameKeyboardLock(enabled) }
+    function requestGetMonitorProfiles() { overlayStore.requestGetMonitorProfiles() }
+    function requestUpsertMonitorProfile(label, mode) { overlayStore.requestUpsertMonitorProfile(label, mode) }
+    function requestDeleteMonitorProfile(topologyKey) { overlayStore.requestDeleteMonitorProfile(topologyKey) }
+    function requestApplyMonitorProfile(topologyKey) { overlayStore.requestApplyMonitorProfile(topologyKey) }
+    function requestSetPresentationMode(mode) { overlayStore.requestSetPresentationMode(mode) }
 
     function hydrateSnapshot(state) {
         let total = 0

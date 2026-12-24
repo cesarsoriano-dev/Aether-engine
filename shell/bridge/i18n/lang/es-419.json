@@ -825,6 +825,19 @@
     "gaming_tearing": "Tearing",
     "gaming_lock_short": "Bloqueo",
     "gaming_profiles_empty": "Aún no hay perfiles guardados. Añade un SteamAppId arriba.",
-    "gaming_edit": "Editar"
+    "gaming_edit": "Editar",
+    "monitor_profiles_title": "Perfiles EDID y Modo de Presentación",
+    "monitor_presentation_label": "Presentación",
+    "monitor_present_extend": "Extender",
+    "monitor_present_mirror": "Duplicar",
+    "monitor_mirror_single_hint": "Conecta una segunda pantalla para habilitar el modo Duplicar.",
+    "monitor_mirror_unsupported_hint": "El compositor activo no soporta duplicado en tiempo de ejecución.",
+    "monitor_topology_label": "Topología",
+    "monitor_profile_label_placeholder": "Nombre del perfil (ej. Dock Oficina)",
+    "monitor_profile_save": "Guardar",
+    "monitor_profile_apply": "Aplicar",
+    "monitor_profile_delete": "Eliminar",
+    "monitor_profile_active_badge": "ACTIVO",
+    "monitor_profiles_empty": "Aún no hay perfiles EDID guardados. Guarda la configuración actual arriba."
   }
 }

@@ -825,6 +825,19 @@
     "gaming_tearing": "Tearing",
     "gaming_lock_short": "Harkay",
     "gaming_profiles_empty": "Manaraq perfilkuna kanchu. SteamAppId yapay.",
-    "gaming_edit": "Allichay"
+    "gaming_edit": "Allichay",
+    "monitor_profiles_title": "EDID Ruwanakuna & Rikuchiy Ñan",
+    "monitor_presentation_label": "Rikuchiy",
+    "monitor_present_extend": "Mastariy",
+    "monitor_present_mirror": "Kikinchay",
+    "monitor_mirror_single_hint": "Kikinchayta qallarinapaq iskay ñiqin qhawanata t'inkiy.",
+    "monitor_mirror_unsupported_hint": "Kay compositorqa manam kunan pacha kikinchayta yanapanchu.",
+    "monitor_topology_label": "Tupu",
+    "monitor_profile_label_placeholder": "Ruwana suti (kayhina: Oficina Dock)",
+    "monitor_profile_save": "Waqaychay",
+    "monitor_profile_apply": "Churay",
+    "monitor_profile_delete": "Pichay",
+    "monitor_profile_active_badge": "KAWSAQ",
+    "monitor_profiles_empty": "Manaraqmi EDID ruwanakuna kanchu. Kunan churayta patapi waqaychay."
   }
 }

@@ -825,6 +825,19 @@
     "gaming_tearing": "Tearing",
     "gaming_lock_short": "Sperre",
     "gaming_profiles_empty": "Noch keine Profile gespeichert. Füge oben eine SteamAppId hinzu.",
-    "gaming_edit": "Bearbeiten"
+    "gaming_edit": "Bearbeiten",
+    "monitor_profiles_title": "EDID-Profile & Präsentationsmodus",
+    "monitor_presentation_label": "Präsentation",
+    "monitor_present_extend": "Erweitern",
+    "monitor_present_mirror": "Spiegeln",
+    "monitor_mirror_single_hint": "Schließe einen zweiten Monitor an, um Spiegeln zu aktivieren.",
+    "monitor_mirror_unsupported_hint": "Laufzeit-Spiegelung wird vom aktiven Compositor nicht unterstützt.",
+    "monitor_topology_label": "Topologie",
+    "monitor_profile_label_placeholder": "Profilname (z. B. Büro-Dock)",
+    "monitor_profile_save": "Speichern",
+    "monitor_profile_apply": "Anwenden",
+    "monitor_profile_delete": "Löschen",
+    "monitor_profile_active_badge": "AKTIV",
+    "monitor_profiles_empty": "Noch keine EDID-Profile gespeichert. Aktuelle Anordnung oben speichern."
   }
 }

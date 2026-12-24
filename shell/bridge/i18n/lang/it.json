@@ -825,6 +825,19 @@
     "gaming_tearing": "Tearing",
     "gaming_lock_short": "Blocco",
     "gaming_profiles_empty": "Nessun profilo salvato. Aggiungi uno SteamAppId sopra.",
-    "gaming_edit": "Modifica"
+    "gaming_edit": "Modifica",
+    "monitor_profiles_title": "Profili EDID e Modalità Presentazione",
+    "monitor_presentation_label": "Presentazione",
+    "monitor_present_extend": "Estendi",
+    "monitor_present_mirror": "Duplica",
+    "monitor_mirror_single_hint": "Collega un secondo schermo per abilitare la modalità Duplica.",
+    "monitor_mirror_unsupported_hint": "La duplicazione a caldo non è supportata dal compositore attivo.",
+    "monitor_topology_label": "Topologia",
+    "monitor_profile_label_placeholder": "Nome profilo (es. Dock Ufficio)",
+    "monitor_profile_save": "Salva",
+    "monitor_profile_apply": "Applica",
+    "monitor_profile_delete": "Elimina",
+    "monitor_profile_active_badge": "ATTIVO",
+    "monitor_profiles_empty": "Nessun profilo EDID salvato. Salva sopra la configurazione attuale."
   }
 }

@@ -3,14 +3,14 @@ use std::path::PathBuf;
 
 use aether_protocol::{
     GAME_KEYBOARD_LOCK_ESCAPE_CHORD, GAME_KEYBOARD_LOCK_SUBMAP, KeyboardLayout, MonitorName,
-    MonitorVrrMode, PointerAccelProfile, WindowId,
+    MonitorProfileOutputRule, MonitorVrrMode, PointerAccelProfile, WindowId,
 };
 use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
 use tokio::net::UnixStream;
 
 use crate::backend::{
     BackendFuture, CompositorAction, CompositorBackend, CompositorBatch, CompositorEvent,
-    FeatureToggle, SurgicalWindowRule, WorkspaceSnapshot,
+    FeatureToggle, MonitorTopologyEntry, SurgicalWindowRule, WorkspaceSnapshot,
 };
 use crate::error::CompositorError;
 
@@ -338,6 +338,37 @@ impl CompositorBackend for HyprlandBackend {
             }
         })
     }
+
+    fn supports_presentation_mirror(&self) -> bool {
+        true
+    }
+
+    fn query_monitor_topology<'a>(&'a self) -> BackendFuture<'a, Vec<MonitorTopologyEntry>> {
+        Box::pin(async move {
+            let raw = self.query_command_raw("j/monitors").await?;
+            parse_hyprland_monitors_json(&raw)
+        })
+    }
+
+    fn apply_monitor_outputs<'a>(
+        &'a self,
+        outputs: &'a [MonitorProfileOutputRule],
+    ) -> BackendFuture<'a, ()> {
+        Box::pin(async move {
+            if outputs.is_empty() {
+                return Ok(());
+            }
+            for output in outputs {
+                let lua_cmd = format_hyprland_monitor_lua(output);
+                if self.send_command_payload(&lua_cmd).await.is_ok() {
+                    continue;
+                }
+                let legacy_cmd = format_hyprland_monitor_legacy(output);
+                self.send_command_payload(&legacy_cmd).await?;
+            }
+            Ok(())
+        })
+    }
 }
 
 #[must_use]
@@ -609,6 +640,195 @@ fn parse_second_csv_u32(payload: &str) -> Option<u32> {
     payload.split(',').nth(1).and_then(parse_positive_u32)
 }
 
+fn parse_monitor_vrr_field(val: &serde_json::Value) -> MonitorVrrMode {
+    match val.get("vrr") {
+        Some(serde_json::Value::Bool(true)) => MonitorVrrMode::On,
+        Some(serde_json::Value::Number(n)) => {
+            MonitorVrrMode::from_compositor_value(n.as_i64().unwrap_or(0))
+        }
+        _ => MonitorVrrMode::Off,
+    }
+}
+
+fn rounded_scaled_u32(value: f64, factor: f64, min: f64, max: f64) -> Option<u32> {
+    let clamped = value.clamp(min, max);
+    format!("{:.0}", clamped * factor).parse::<u32>().ok()
+}
+
+fn parse_single_hyprland_monitor(item: &serde_json::Value) -> Option<MonitorTopologyEntry> {
+    let connector = item
+        .get("name")
+        .and_then(serde_json::Value::as_str)?
+        .trim()
+        .to_owned();
+    if connector.is_empty() {
+        return None;
+    }
+    let make = item
+        .get("make")
+        .and_then(serde_json::Value::as_str)
+        .unwrap_or_default()
+        .trim()
+        .to_owned();
+    let model = item
+        .get("model")
+        .and_then(serde_json::Value::as_str)
+        .unwrap_or_default()
+        .trim()
+        .to_owned();
+    let serial = item
+        .get("serial")
+        .and_then(serde_json::Value::as_str)
+        .unwrap_or_default()
+        .trim()
+        .to_owned();
+    let width = item
+        .get("width")
+        .and_then(serde_json::Value::as_u64)
+        .and_then(|v| u32::try_from(v).ok())
+        .unwrap_or(0);
+    let height = item
+        .get("height")
+        .and_then(serde_json::Value::as_u64)
+        .and_then(|v| u32::try_from(v).ok())
+        .unwrap_or(0);
+    let hz = item
+        .get("refreshRate")
+        .and_then(serde_json::Value::as_f64)
+        .unwrap_or(60.0);
+    let refresh_rate_mhz = rounded_scaled_u32(hz, 1000.0, 1.0, 1000.0).unwrap_or(60_000);
+    let scale = item
+        .get("scale")
+        .and_then(serde_json::Value::as_f64)
+        .unwrap_or(1.0);
+    let scale_hundredths = rounded_scaled_u32(scale, 100.0, 0.25, 10.0)
+        .and_then(|v| u16::try_from(v).ok())
+        .unwrap_or(100);
+    let x = item
+        .get("x")
+        .and_then(serde_json::Value::as_i64)
+        .and_then(|v| i32::try_from(v).ok())
+        .unwrap_or(0);
+    let y = item
+        .get("y")
+        .and_then(serde_json::Value::as_i64)
+        .and_then(|v| i32::try_from(v).ok())
+        .unwrap_or(0);
+    let disabled = item
+        .get("disabled")
+        .and_then(serde_json::Value::as_bool)
+        .unwrap_or(false);
+    let mirror_of = item
+        .get("mirrorOf")
+        .and_then(serde_json::Value::as_str)
+        .map(str::trim)
+        .filter(|s| !s.is_empty() && !s.eq_ignore_ascii_case("none"))
+        .map(str::to_owned);
+    let vrr_mode = parse_monitor_vrr_field(item);
+
+    Some(MonitorTopologyEntry {
+        connector: connector.clone(),
+        make,
+        model,
+        serial,
+        output: MonitorProfileOutputRule {
+            connector,
+            width,
+            height,
+            refresh_rate_mhz,
+            scale_hundredths,
+            x,
+            y,
+            enabled: !disabled,
+            vrr_mode,
+            mirror_of,
+        },
+    })
+}
+
+pub fn parse_hyprland_monitors_json(
+    raw: &str,
+) -> Result<Vec<MonitorTopologyEntry>, CompositorError> {
+    let parsed: serde_json::Value =
+        serde_json::from_str(raw).map_err(|err| CompositorError::ProtocolReply {
+            compositor: HYPRLAND_NAME,
+            detail: format!("invalid monitors JSON: {err}"),
+        })?;
+    let Some(items) = parsed.as_array() else {
+        return Err(CompositorError::ProtocolReply {
+            compositor: HYPRLAND_NAME,
+            detail: "expected JSON array for monitors".to_owned(),
+        });
+    };
+    Ok(items
+        .iter()
+        .filter_map(parse_single_hyprland_monitor)
+        .collect())
+}
+
+fn sanitize_lua_string(raw: &str) -> String {
+    raw.chars()
+        .filter(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.'))
+        .collect()
+}
+
+#[must_use]
+pub fn format_hyprland_monitor_lua(output: &MonitorProfileOutputRule) -> String {
+    let connector = sanitize_lua_string(&output.connector);
+    if !output.enabled {
+        return format!("eval hl.monitor({{ output = \"{connector}\", disabled = true }})");
+    }
+    let hz_tenths = output.refresh_rate_mhz / 100;
+    let hz_whole = hz_tenths / 10;
+    let hz_frac = hz_tenths % 10;
+    let scale_whole = output.scale_hundredths / 100;
+    let scale_frac = output.scale_hundredths % 100;
+    let mut fields = vec![
+        format!("output = \"{connector}\""),
+        format!(
+            "mode = \"{}x{}@{hz_whole}.{hz_frac}\"",
+            output.width, output.height
+        ),
+        format!("position = \"{}x{}\"", output.x, output.y),
+        format!("scale = {scale_whole}.{scale_frac:02}"),
+        format!("vrr = {}", output.vrr_mode.as_compositor_value()),
+    ];
+    if let Some(ref primary) = output.mirror_of {
+        let clean_primary = sanitize_lua_string(primary);
+        if !clean_primary.is_empty() {
+            fields.push(format!("mirror = \"{clean_primary}\""));
+        }
+    }
+    format!("eval hl.monitor({{ {} }})", fields.join(", "))
+}
+
+#[must_use]
+pub fn format_hyprland_monitor_legacy(output: &MonitorProfileOutputRule) -> String {
+    let connector = sanitize_lua_string(&output.connector);
+    if !output.enabled {
+        return format!("keyword monitor {connector},disable");
+    }
+    let hz_tenths = output.refresh_rate_mhz / 100;
+    let hz_whole = hz_tenths / 10;
+    let hz_frac = hz_tenths % 10;
+    let scale_whole = output.scale_hundredths / 100;
+    let scale_frac = output.scale_hundredths % 100;
+    let mut rule = format!(
+        "keyword monitor {connector},{}x{}@{hz_whole}.{hz_frac},{}x{},{scale_whole}.{scale_frac:02}",
+        output.width, output.height, output.x, output.y
+    );
+    if let Some(ref primary) = output.mirror_of {
+        let clean_primary = sanitize_lua_string(primary);
+        if !clean_primary.is_empty() {
+            rule.push_str(",mirror,");
+            rule.push_str(&clean_primary);
+        }
+    }
+    rule.push_str(",vrr,");
+    rule.push_str(&output.vrr_mode.as_compositor_value().to_string());
+    rule
+}
+
 #[cfg(test)]
 mod submap_event_tests {
     use super::*;
@@ -626,6 +846,64 @@ mod submap_event_tests {
             Some(CompositorEvent::SubmapChanged {
                 name: String::new()
             })
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn parses_hyprland_monitors_json_and_formats_rules() -> Result<(), CompositorError> {
+        let sample = r#"[
+            {
+                "name": "eDP-1",
+                "make": "BOE",
+                "model": "0x0C29",
+                "serial": "0x00000067",
+                "width": 1920,
+                "height": 1080,
+                "refreshRate": 144.002,
+                "scale": 1,
+                "x": 0,
+                "y": 0,
+                "disabled": false,
+                "mirrorOf": "none",
+                "vrr": false
+            },
+            {
+                "name": "HDMI-A-1",
+                "make": "LG",
+                "model": "C2",
+                "serial": "SER-1",
+                "width": 2560,
+                "height": 1440,
+                "refreshRate": 60.0,
+                "scale": 1.25,
+                "x": 1920,
+                "y": 0,
+                "disabled": false,
+                "mirrorOf": "eDP-1",
+                "vrr": 2
+            }
+        ]"#;
+        let entries = parse_hyprland_monitors_json(sample)?;
+        assert_eq!(entries.len(), 2);
+        assert_eq!(entries[0].make, "BOE");
+        assert_eq!(entries[0].output.refresh_rate_mhz, 144_002);
+        assert_eq!(entries[0].output.mirror_of, None);
+        assert_eq!(entries[1].output.scale_hundredths, 125);
+        assert_eq!(entries[1].output.mirror_of.as_deref(), Some("eDP-1"));
+        assert_eq!(entries[1].output.vrr_mode, MonitorVrrMode::FullscreenOnly);
+
+        let lua_mirror = format_hyprland_monitor_lua(&entries[1].output);
+        assert!(lua_mirror.contains("output = \"HDMI-A-1\""));
+        assert!(lua_mirror.contains("mode = \"2560x1440@60.0\""));
+        assert!(lua_mirror.contains("scale = 1.25"));
+        assert!(lua_mirror.contains("mirror = \"eDP-1\""));
+        assert!(lua_mirror.contains("vrr = 2"));
+
+        let legacy = format_hyprland_monitor_legacy(&entries[1].output);
+        assert!(
+            legacy
+                .contains("keyword monitor HDMI-A-1,2560x1440@60.0,1920x0,1.25,mirror,eDP-1,vrr,2")
         );
         Ok(())
     }

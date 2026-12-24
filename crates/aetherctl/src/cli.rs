@@ -135,6 +135,10 @@ pub enum Command {
         #[command(subcommand)]
         action: GamingCommand,
     },
+    Monitor {
+        #[command(subcommand)]
+        action: MonitorCommand,
+    },
     /// Control the unified Aether Settings Hub overlay (`Super + Enter`).
     Settings {
         #[command(subcommand)]
@@ -909,6 +913,51 @@ pub enum GamingCommand {
     KbdLock {
         #[arg(value_enum)]
         state: ToggleStateArg,
+        #[arg(long)]
+        json: bool,
+    },
+}
+
+#[derive(Debug, Clone, Copy, ValueEnum)]
+pub enum MonitorPresentModeArg {
+    Extend,
+    Mirror,
+}
+
+#[derive(Debug, Subcommand)]
+pub enum MonitorProfilesCommand {
+    List {
+        #[arg(long)]
+        json: bool,
+    },
+    Save {
+        label: String,
+        #[arg(long, value_enum)]
+        mode: Option<MonitorPresentModeArg>,
+        #[arg(long)]
+        json: bool,
+    },
+    Remove {
+        topology_key: String,
+        #[arg(long)]
+        json: bool,
+    },
+    Apply {
+        topology_key: String,
+        #[arg(long)]
+        json: bool,
+    },
+}
+
+#[derive(Debug, Subcommand)]
+pub enum MonitorCommand {
+    Profiles {
+        #[command(subcommand)]
+        action: MonitorProfilesCommand,
+    },
+    Present {
+        #[arg(value_enum)]
+        mode: MonitorPresentModeArg,
         #[arg(long)]
         json: bool,
     },

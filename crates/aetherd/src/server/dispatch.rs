@@ -408,6 +408,29 @@ async fn dispatch_welcome_command(command: IpcCommand, ctx: &ServerContext) -> O
         IpcCommand::SetGameKeyboardLock { enabled } => {
             super::gaming_handlers::handle_set_game_keyboard_lock(ctx, enabled).await
         }
+        IpcCommand::GetMonitorProfiles => {
+            super::monitor_profiles_handlers::handle_get_monitor_profiles(ctx).await
+        }
+        IpcCommand::UpsertMonitorProfile {
+            label,
+            presentation_mode,
+        } => {
+            super::monitor_profiles_handlers::handle_upsert_monitor_profile(
+                ctx,
+                label,
+                presentation_mode,
+            )
+            .await
+        }
+        IpcCommand::DeleteMonitorProfile { topology_key } => {
+            super::monitor_profiles_handlers::handle_delete_monitor_profile(ctx, topology_key).await
+        }
+        IpcCommand::ApplyMonitorProfile { topology_key } => {
+            super::monitor_profiles_handlers::handle_apply_monitor_profile(ctx, topology_key).await
+        }
+        IpcCommand::SetPresentationMode { mode } => {
+            super::monitor_profiles_handlers::handle_set_presentation_mode(ctx, mode).await
+        }
         other => dispatch_net_bt_command(other, ctx).await,
     }
 }

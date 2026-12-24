@@ -72,6 +72,12 @@ QtObject {
     property string preferredFileManagerNotice: ""
     property var gamingProfiles: []
     property var gameSession: ({ active: false, steam_app_id: null, keyboard_lock_active: false, keyboard_lock_supported: false, keyboard_lock_escape_chord: "SUPER + SHIFT + Escape", last_restore_ms: null })
+    property var monitorProfiles: []
+    property string presentationMode: "extend"
+    property string monitorTopologyKey: ""
+    property var connectedMonitorFingerprints: []
+    property bool monitorMirrorSupported: false
+    property string activeMonitorProfileKey: ""
 
     property bool screenshotBarOpen: false
     property string screenshotBarMode: "region_editor"
@@ -226,6 +232,45 @@ QtObject {
             return
         }
         store.emitCommand({ type: "set_game_keyboard_lock", enabled: Boolean(enabled) })
+    }
+
+    function requestGetMonitorProfiles() {
+        if (!store.isConnected()) {
+            return
+        }
+        store.emitCommand({ type: "get_monitor_profiles" })
+    }
+
+    function requestUpsertMonitorProfile(label, mode) {
+        if (!store.isConnected()) {
+            return
+        }
+        const cmd = { type: "upsert_monitor_profile", label: String(label || "") }
+        if (mode) {
+            cmd.presentation_mode = String(mode)
+        }
+        store.emitCommand(cmd)
+    }
+
+    function requestDeleteMonitorProfile(topologyKey) {
+        if (!store.isConnected() || !topologyKey) {
+            return
+        }
+        store.emitCommand({ type: "delete_monitor_profile", topology_key: String(topologyKey) })
+    }
+
+    function requestApplyMonitorProfile(topologyKey) {
+        if (!store.isConnected() || !topologyKey) {
+            return
+        }
+        store.emitCommand({ type: "apply_monitor_profile", topology_key: String(topologyKey) })
+    }
+
+    function requestSetPresentationMode(mode) {
+        if (!store.isConnected()) {
+            return
+        }
+        store.emitCommand({ type: "set_presentation_mode", mode: String(mode || "extend") })
     }
 
     function clearWelcomeCapabilities() {
@@ -1163,6 +1208,13 @@ QtObject {
         if (state.game_session) {
             changed += StateDiff.setDeep(store, "gameSession", state.game_session)
         }
+        if (Array.isArray(state.monitor_profiles)) {
+            changed += StateDiff.setDeep(store, "monitorProfiles", state.monitor_profiles)
+        }
+        if (state.presentation_mode) {
+            changed += StateDiff.setString(store, "presentationMode", state.presentation_mode, "extend")
+        }
+        changed += StateDiff.setString(store, "activeMonitorProfileKey", state.active_monitor_profile_key || "", "")
         if (state.settings_hub) {
             changed += StateDiff.setBool(store, "settingsHubVisible", state.settings_hub === "visible")
         }
@@ -1511,6 +1563,34 @@ QtObject {
         }
         if (payload.type === "game_session_changed" && payload.session) {
             return { handled: true, mutations: StateDiff.setDeep(store, "gameSession", payload.session) }
+        }
+        if (payload.type === "monitor_profiles_status_ready" && payload.status) {
+            let changed = 0
+            const st = payload.status
+            changed += StateDiff.setString(store, "monitorTopologyKey", st.topology_key || "", "")
+            if (Array.isArray(st.connected)) {
+                changed += StateDiff.setDeep(store, "connectedMonitorFingerprints", st.connected)
+            }
+            changed += StateDiff.setString(store, "presentationMode", st.presentation_mode || "extend", "extend")
+            changed += StateDiff.setBool(store, "monitorMirrorSupported", Boolean(st.mirror_supported))
+            changed += StateDiff.setString(store, "activeMonitorProfileKey", st.active_profile_key || "", "")
+            if (Array.isArray(st.profiles)) {
+                changed += StateDiff.setDeep(store, "monitorProfiles", st.profiles)
+            }
+            return { handled: true, mutations: changed }
+        }
+        if (payload.type === "monitor_profiles_updated" && Array.isArray(payload.profiles)) {
+            return { handled: true, mutations: StateDiff.setDeep(store, "monitorProfiles", payload.profiles) }
+        }
+        if (payload.type === "presentation_mode_changed") {
+            let changed = StateDiff.setString(store, "presentationMode", payload.mode || "extend", "extend")
+            if (payload.mirror_supported !== undefined) {
+                changed += StateDiff.setBool(store, "monitorMirrorSupported", Boolean(payload.mirror_supported))
+            }
+            if (payload.active_profile_key !== undefined) {
+                changed += StateDiff.setString(store, "activeMonitorProfileKey", payload.active_profile_key || "", "")
+            }
+            return { handled: true, mutations: changed }
         }
         if (payload.type === "preferred_file_manager_launched") {
             const msg = payload.notice ? String(payload.notice) : ""

@@ -11,7 +11,7 @@
 
 **Prioridades:** `[P0]` Pre-Release v1.0 · `[P1]` Alto Impacto v2.0 · `[P2]` Supernova v3.0
 
-**Resumen de las 100 mejoras (`#1`–`#100`):** `33` `[x]` completadas · `0` `[~]` parcial · `67` `[ ]` pendientes *(actualizado: 2026-12-23)*.
+**Resumen de las 100 mejoras (`#1`–`#100`):** `35` `[x]` completadas · `0` `[~]` parcial · `65` `[ ]` pendientes *(actualizado: 2026-12-24)*.
 
 ---
 
@@ -123,7 +123,7 @@ Orden ejecutable inmediato para desbloquear v1.0 sin perder disciplina Zero-Idle
 ### Pilar 6 — Modo Juego Quirúrgico v2
 - [x] **#34 `[P1]`** Perfiles Gaming por `SteamAppId` (VRR, tearing, Performance) + Game Keyboard Lock (restauración `< 20 ms`) *(verificado: `crates/aether-protocol/src/gaming.rs`, `crates/aether-core/src/gaming.rs` con parser `steam_app_*` y `/proc/<pid>/environ` acotado a `64 KiB` + 4 tests unitarios, `HyprlandBackend` usando submap nativo `hl.define_submap`/`hl.dispatch(hl.dsp.submap(...))` y `hl.config(...)` sin mutar dotfiles con cuerda de escape `SUPER + SHIFT + Escape`, `crates/aetherd/src/gaming_runtime.rs` + `server/gaming_handlers.rs` con persistencia atómica `0600` y recovery marker de crash/shutdown, `aetherctl gaming {status,list,set,remove,kbd-lock}`, `shell/hub/HubGamingTab.qml` theme-agnostic + 19 claves i18n nuevas → 776 claves en paridad 8 idiomas; `cargo nextest run` 432/432 PASS, `bench --offline --check-budgets` PASS, latencia real de restauración medida en host **`1.154 ms`** `< 20 ms`, `CLEAN_LOGS=0`, `GIO_PROCS=0`, auditoría visual `grim` aprobada en `pixel-lofi` y `bauhaus-swiss`)*.
 - [ ] **#36 `[P1]`** Adaptadores de Apps Capa 3 (Firefox/Zen `userChrome.css`, Spotify/Spicetify, Discord/Vesktop, Obsidian, Zellij/tmux, Starship).
-- [ ] **#38 `[P1]`** Perfiles Automáticos de Monitores por EDID + Modo Presentación (espejo/extender).
+- [x] **#38 `[P1]`** Perfiles Automáticos de Monitores por EDID + Modo Presentación (espejo/extender) *(verificado: `crates/aether-protocol/src/monitor_profiles.rs`, `crates/aether-core/src/monitor_profiles.rs` con clave BLAKE3 de topología independiente del orden, desambiguación de monitores idénticos, invariante anti-blackout y truncado IPC `< 58 KiB`, `HyprlandBackend` leyendo `j/monitors` para EDID real `make`/`model`/`serial` y aplicando `eval hl.monitor({...})` con fallback `keyword monitor` sin mutar dotfiles, `crates/aetherd/src/{monitor_profiles_runtime.rs,state/monitor_profiles.rs,server/monitor_profiles_handlers.rs}` con persistencia atómica `0600` en `monitor_profiles.json` y hotplug deduplicado estrictamente event-driven, `aetherctl monitor {profiles,present}`, tarjeta EDID y Presentación en `shell/hub/HubDisplayTab.qml` theme-agnostic + 13 claves i18n → 789 claves en paridad 8/8 idiomas; `cargo nextest run` 439/439 PASS, `bench --offline --check-budgets` PASS, smoke test real en `eDP-1` `BOE 0x0C29 0x00000067` + rechazo limpio `no_secondary_monitor`, `CLEAN_LOGS=0`, `GIO_PROCS=0`, auditoría visual `grim` aprobada en `pixel-lofi` y `bauhaus-swiss`)*.
 
 ### Pilar 7 — Motor Visual
 - [x] **#41 `[P1]`** Modo Pixel Art Nativo en el Motor Visual (`rendering_style: "pixel_art"` retrocompatible con `#[serde(default)]` en `manifest.json` v2 + auto-detección de los 6 temas Pixel Art: `smooth: false`, `mipmap: false`, esquinas nítidas `<= 4 px` y shader por defecto `pixel_dissolve`).

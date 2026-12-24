@@ -6,11 +6,12 @@ pub mod niri_kdl;
 
 pub use backend::{
     BackendFuture, CompositorAction, CompositorBackend, CompositorBatch, CompositorEvent,
-    FeatureToggle, SurgicalWindowRule, WorkspaceSnapshot,
+    FeatureToggle, MonitorTopologyEntry, SurgicalWindowRule, WorkspaceSnapshot,
 };
 pub use error::CompositorError;
 pub use hyprland::{
-    HyprlandBackend, HyprlandPaths, format_hyprland_batch, parse_hyprland_event_line,
+    HyprlandBackend, HyprlandPaths, format_hyprland_batch, format_hyprland_monitor_legacy,
+    format_hyprland_monitor_lua, parse_hyprland_event_line, parse_hyprland_monitors_json,
     parse_hyprland_workspace_snapshot,
 };
 pub use niri::{

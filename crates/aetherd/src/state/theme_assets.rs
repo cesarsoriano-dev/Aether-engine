@@ -508,6 +508,9 @@ pub(super) fn default_active_state() -> Result<ActiveState, DaemonError> {
         dev_hud_repo_path: None,
         gaming_profiles: Vec::new(),
         game_session: aether_protocol::ActiveGameSession::default(),
+        monitor_profiles: Vec::new(),
+        presentation_mode: aether_protocol::PresentationMode::Extend,
+        active_monitor_profile_key: None,
         regional_format: aether_protocol::RegionalFormatSettings::default(),
     })
 }

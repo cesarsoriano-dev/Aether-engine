@@ -825,6 +825,19 @@
     "gaming_tearing": "Tearing",
     "gaming_lock_short": "Verrou",
     "gaming_profiles_empty": "Aucun profil enregistré. Ajoutez un SteamAppId ci-dessus.",
-    "gaming_edit": "Modifier"
+    "gaming_edit": "Modifier",
+    "monitor_profiles_title": "Profils EDID et Mode Présentation",
+    "monitor_presentation_label": "Présentation",
+    "monitor_present_extend": "Étendre",
+    "monitor_present_mirror": "Dupliquer",
+    "monitor_mirror_single_hint": "Connectez un second écran pour activer le mode Dupliquer.",
+    "monitor_mirror_unsupported_hint": "La mise en miroir à chaud n'est pas prise en charge par ce compositeur.",
+    "monitor_topology_label": "Topologie",
+    "monitor_profile_label_placeholder": "Nom du profil (ex. Station Bureau)",
+    "monitor_profile_save": "Enregistrer",
+    "monitor_profile_apply": "Appliquer",
+    "monitor_profile_delete": "Supprimer",
+    "monitor_profile_active_badge": "ACTIF",
+    "monitor_profiles_empty": "Aucun profil EDID enregistré. Enregistrez la configuration actuelle ci-dessus."
   }
 }

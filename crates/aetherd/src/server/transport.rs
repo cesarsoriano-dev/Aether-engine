@@ -295,12 +295,24 @@ pub(super) fn spawn_compositor_event_loop(
                                 CompositorEvent::SubmapChanged { name } => Some(name.clone()),
                                 _ => None,
                             };
+                            let monitor_hotplug = matches!(
+                                &event,
+                                CompositorEvent::MonitorAdded { .. }
+                                    | CompositorEvent::MonitorRemoved { .. }
+                            );
                             let desired = {
                                 let mut guard = state.lock().await;
                                 guard.apply_compositor_event(event);
                                 guard.desired_audio_visualizer_state()
                             };
                             if live_reloads_enabled {
+                                if monitor_hotplug {
+                                    super::monitor_profiles_handlers::handle_monitor_hotplug_event(
+                                        &state,
+                                        listener.as_ref(),
+                                    )
+                                    .await;
+                                }
                                 if let Some(name) = submap_changed {
                                     super::gaming_handlers::handle_submap_changed(&state, &name)
                                         .await;

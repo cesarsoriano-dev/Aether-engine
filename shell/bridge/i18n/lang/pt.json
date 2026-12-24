@@ -825,6 +825,19 @@
     "gaming_tearing": "Tearing",
     "gaming_lock_short": "Trava",
     "gaming_profiles_empty": "Nenhum perfil salvo ainda. Adicione um SteamAppId acima.",
-    "gaming_edit": "Editar"
+    "gaming_edit": "Editar",
+    "monitor_profiles_title": "Perfis EDID e Modo de Apresentação",
+    "monitor_presentation_label": "Apresentação",
+    "monitor_present_extend": "Estender",
+    "monitor_present_mirror": "Espelhar",
+    "monitor_mirror_single_hint": "Conecte um segundo monitor para ativar o modo Espelhar.",
+    "monitor_mirror_unsupported_hint": "Espelhamento em tempo de execução não é suportado pelo compositor ativo.",
+    "monitor_topology_label": "Topologia",
+    "monitor_profile_label_placeholder": "Nome do perfil (ex. Dock Escritório)",
+    "monitor_profile_save": "Salvar",
+    "monitor_profile_apply": "Aplicar",
+    "monitor_profile_delete": "Excluir",
+    "monitor_profile_active_badge": "ATIVO",
+    "monitor_profiles_empty": "Nenhum perfil EDID salvo ainda. Salve a configuração atual acima."
   }
 }

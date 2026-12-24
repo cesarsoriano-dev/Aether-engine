@@ -2,8 +2,8 @@ use std::future::Future;
 use std::pin::Pin;
 
 use aether_protocol::{
-    EffectsConfig, GeometryConfig, HexColor, KeyboardLayout, MonitorName, MonitorVrrMode,
-    PointerAccelProfile, WindowId,
+    EffectsConfig, GeometryConfig, HexColor, KeyboardLayout, MonitorName, MonitorProfileOutputRule,
+    MonitorVrrMode, PointerAccelProfile, WindowId,
 };
 
 use crate::error::CompositorError;
@@ -19,6 +19,15 @@ pub struct WorkspaceSnapshot {
     pub active_workspace: u32,
     pub occupied_workspaces: Vec<u32>,
     pub active_window_class: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MonitorTopologyEntry {
+    pub connector: String,
+    pub make: String,
+    pub model: String,
+    pub serial: String,
+    pub output: MonitorProfileOutputRule,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -213,5 +222,26 @@ pub trait CompositorBackend: Send + Sync {
 
     fn query_current_submap<'a>(&'a self) -> BackendFuture<'a, Option<String>> {
         Box::pin(async move { Ok(None) })
+    }
+
+    fn supports_presentation_mirror(&self) -> bool {
+        false
+    }
+
+    fn query_monitor_topology<'a>(&'a self) -> BackendFuture<'a, Vec<MonitorTopologyEntry>> {
+        Box::pin(async move { Ok(Vec::new()) })
+    }
+
+    fn apply_monitor_outputs<'a>(
+        &'a self,
+        _outputs: &'a [MonitorProfileOutputRule],
+    ) -> BackendFuture<'a, ()> {
+        let compositor = self.name();
+        Box::pin(async move {
+            Err(CompositorError::ProtocolReply {
+                compositor,
+                detail: "monitor output configuration unsupported on this compositor".to_owned(),
+            })
+        })
     }
 }

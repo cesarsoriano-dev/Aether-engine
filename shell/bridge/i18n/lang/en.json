@@ -825,6 +825,19 @@
     "gaming_tearing": "Tearing",
     "gaming_lock_short": "Lock",
     "gaming_profiles_empty": "No game profiles saved yet. Add a SteamAppId above.",
-    "gaming_edit": "Edit"
+    "gaming_edit": "Edit",
+    "monitor_profiles_title": "EDID Profiles & Presentation Mode",
+    "monitor_presentation_label": "Presentation",
+    "monitor_present_extend": "Extend",
+    "monitor_present_mirror": "Mirror",
+    "monitor_mirror_single_hint": "Connect a second display to enable Mirror mode.",
+    "monitor_mirror_unsupported_hint": "Runtime mirroring is not supported by the active compositor.",
+    "monitor_topology_label": "Topology",
+    "monitor_profile_label_placeholder": "Profile name (e.g. Office Dock)",
+    "monitor_profile_save": "Save",
+    "monitor_profile_apply": "Apply",
+    "monitor_profile_delete": "Delete",
+    "monitor_profile_active_badge": "ACTIVE",
+    "monitor_profiles_empty": "No EDID profiles saved yet. Save the current display setup above."
   }
 }

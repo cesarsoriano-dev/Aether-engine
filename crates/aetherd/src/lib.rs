@@ -15,6 +15,7 @@ pub mod gaming_runtime;
 pub mod inhibitor;
 pub mod lockscreen;
 pub mod monitor_guard;
+pub mod monitor_profiles_runtime;
 pub mod net_bt_runtime;
 pub mod net_bt_v2_runtime;
 pub mod notifications;
