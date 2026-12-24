@@ -291,12 +291,20 @@ pub(super) fn spawn_compositor_event_loop(
                                 }
                                 _ => None,
                             };
+                            let submap_changed = match &event {
+                                CompositorEvent::SubmapChanged { name } => Some(name.clone()),
+                                _ => None,
+                            };
                             let desired = {
                                 let mut guard = state.lock().await;
                                 guard.apply_compositor_event(event);
                                 guard.desired_audio_visualizer_state()
                             };
                             if live_reloads_enabled {
+                                if let Some(name) = submap_changed {
+                                    super::gaming_handlers::handle_submap_changed(&state, &name)
+                                        .await;
+                                }
                                 if let Some(next_class) = active_class_changed {
                                     super::gaming_handlers::handle_active_window_gaming_transition(
                                         &state,

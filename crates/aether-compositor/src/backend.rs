@@ -56,6 +56,9 @@ pub enum CompositorEvent {
     MonitorRemoved {
         monitor: MonitorName,
     },
+    SubmapChanged {
+        name: String,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -205,6 +208,10 @@ pub trait CompositorBackend: Send + Sync {
     }
 
     fn query_active_window_pid<'a>(&'a self) -> BackendFuture<'a, Option<u32>> {
+        Box::pin(async move { Ok(None) })
+    }
+
+    fn query_current_submap<'a>(&'a self) -> BackendFuture<'a, Option<String>> {
         Box::pin(async move { Ok(None) })
     }
 }

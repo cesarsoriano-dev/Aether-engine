@@ -322,6 +322,22 @@ impl CompositorBackend for HyprlandBackend {
             Ok(pid)
         })
     }
+
+    fn query_current_submap<'a>(&'a self) -> BackendFuture<'a, Option<String>> {
+        Box::pin(async move {
+            let Ok(raw) = self.query_command_raw("submap").await else {
+                return Ok(None);
+            };
+            let trimmed = raw.trim();
+            if trimmed.is_empty() || trimmed.eq_ignore_ascii_case("default") {
+                Ok(Some(String::new()))
+            } else if trimmed.eq_ignore_ascii_case("unknown request") {
+                Ok(None)
+            } else {
+                Ok(Some(trimmed.to_owned()))
+            }
+        })
+    }
 }
 
 #[must_use]
@@ -383,6 +399,9 @@ pub fn parse_hyprland_event_line(line: &str) -> Result<Option<CompositorEvent>, 
         })),
         "monitorremoved" => Ok(Some(CompositorEvent::MonitorRemoved {
             monitor: MonitorName::new(payload)?,
+        })),
+        "submap" => Ok(Some(CompositorEvent::SubmapChanged {
+            name: payload.to_owned(),
         })),
         _ => Ok(None),
     }
@@ -588,4 +607,26 @@ fn parse_first_csv_u32(payload: &str) -> Option<u32> {
 
 fn parse_second_csv_u32(payload: &str) -> Option<u32> {
     payload.split(',').nth(1).and_then(parse_positive_u32)
+}
+
+#[cfg(test)]
+mod submap_event_tests {
+    use super::*;
+
+    #[test]
+    fn parses_hyprland_submap_events() -> Result<(), CompositorError> {
+        assert_eq!(
+            parse_hyprland_event_line("submap>>aether_game_lock\n")?,
+            Some(CompositorEvent::SubmapChanged {
+                name: "aether_game_lock".to_owned()
+            })
+        );
+        assert_eq!(
+            parse_hyprland_event_line("submap>>\n")?,
+            Some(CompositorEvent::SubmapChanged {
+                name: String::new()
+            })
+        );
+        Ok(())
+    }
 }

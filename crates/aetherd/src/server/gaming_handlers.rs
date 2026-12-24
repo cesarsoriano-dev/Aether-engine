@@ -8,8 +8,8 @@ use aether_core::{
     truncate_gaming_profiles_for_ipc, upsert_gaming_profile,
 };
 use aether_protocol::{
-    ActiveGameSession, GamingBaselineSnapshot, GamingProfileRule, GamingStatusPayload, IpcEvent,
-    IpcEventPayload,
+    ActiveGameSession, GAME_KEYBOARD_LOCK_SUBMAP, GamingBaselineSnapshot, GamingProfileRule,
+    GamingStatusPayload, IpcEvent, IpcEventPayload,
 };
 use tokio::sync::Mutex;
 use tracing::{info, warn};
@@ -64,7 +64,49 @@ pub(super) async fn hydrate_and_recover_gaming(
     guard.set_game_keyboard_lock_supported(lock_supported);
 }
 
+async fn reconcile_keyboard_lock_with_submap(
+    state: &Arc<Mutex<DaemonState>>,
+    compositor: Option<&dyn CompositorBackend>,
+) {
+    let was_locked = state.lock().await.game_session().keyboard_lock_active;
+    if !was_locked {
+        return;
+    }
+    let Some(backend) = compositor else {
+        return;
+    };
+    if let Ok(Some(current_submap)) = backend.query_current_submap().await
+        && current_submap != GAME_KEYBOARD_LOCK_SUBMAP
+    {
+        handle_submap_changed(state, &current_submap).await;
+    }
+}
+
+pub(super) async fn handle_submap_changed(state: &Arc<Mutex<DaemonState>>, submap_name: &str) {
+    if submap_name == GAME_KEYBOARD_LOCK_SUBMAP {
+        return;
+    }
+    let (was_locked, recovery_path) = {
+        let guard = state.lock().await;
+        (
+            guard.game_session().keyboard_lock_active,
+            gaming_lock_recovery_path(&guard.xdg_paths()),
+        )
+    };
+    if !was_locked {
+        return;
+    }
+    clear_gaming_recovery_marker(&recovery_path);
+    let mut guard = state.lock().await;
+    let _ = guard.update_game_keyboard_lock_state(false, None);
+    info!(
+        submap = submap_name,
+        "reconciled gaming keyboard lock after external submap exit"
+    );
+}
+
 pub(super) async fn handle_get_gaming_status(ctx: &ServerContext) -> Option<IpcEvent> {
+    reconcile_keyboard_lock_with_submap(&ctx.state, ctx.compositor.as_deref()).await;
     let mut guard = ctx.state.lock().await;
     let supported = ctx
         .compositor
@@ -165,6 +207,9 @@ pub(super) async fn handle_set_game_keyboard_lock(
         ));
     }
 
+    if enabled {
+        reconcile_keyboard_lock_with_submap(&ctx.state, Some(backend.as_ref())).await;
+    }
     let recovery_path = gaming_lock_recovery_path(&ctx.state.lock().await.xdg_paths());
     let started = Instant::now();
     if let Err(err) = backend.set_game_keyboard_lock(enabled).await {
@@ -405,5 +450,60 @@ pub(super) async fn shutdown_gaming(ctx: &ServerContext) {
             guard.set_gaming_baseline(None);
         }
         let _ = guard.update_game_keyboard_lock_state(false, None);
+    }
+}
+
+#[cfg(test)]
+mod submap_tests {
+    use aether_core::XdgPaths;
+    use aether_protocol::{MonitorVrrMode, PerformanceProfile};
+    use tempfile::tempdir;
+
+    use super::*;
+
+    #[tokio::test]
+    async fn external_submap_exit_clears_lock_while_keeping_game_baseline()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let dir = tempdir()?;
+        let xdg = XdgPaths::from_roots(dir.path().join("state"), dir.path().join("cache"));
+        let recovery_path = gaming_lock_recovery_path(&xdg);
+        let mut daemon = DaemonState::load_or_default(
+            xdg.clone(),
+            dir.path().join("themes"),
+            dir.path().join("cfg"),
+        )?;
+        let baseline = GamingBaselineSnapshot {
+            vrr_mode: Some(MonitorVrrMode::Off),
+            allow_tearing: Some(false),
+            performance_profile: PerformanceProfile::Balanced,
+            keyboard_locked: false,
+        };
+        save_gaming_recovery_marker(&recovery_path, &baseline)?;
+        daemon.set_gaming_baseline(Some(baseline.clone()));
+        let _ = daemon.set_game_session_and_broadcast(ActiveGameSession {
+            active: true,
+            steam_app_id: Some("730".to_owned()),
+            keyboard_lock_active: true,
+            applied_vrr: Some(MonitorVrrMode::FullscreenOnly),
+            ..ActiveGameSession::default()
+        });
+        let state = Arc::new(Mutex::new(daemon));
+
+        handle_submap_changed(&state, GAME_KEYBOARD_LOCK_SUBMAP).await;
+        assert!(state.lock().await.game_session().keyboard_lock_active);
+        assert!(recovery_path.is_file());
+
+        handle_submap_changed(&state, "").await;
+        let guard = state.lock().await;
+        assert!(!guard.game_session().keyboard_lock_active);
+        assert!(guard.game_session().active);
+        assert_eq!(guard.game_session().steam_app_id.as_deref(), Some("730"));
+        assert_eq!(
+            guard.game_session().applied_vrr,
+            Some(MonitorVrrMode::FullscreenOnly)
+        );
+        assert_eq!(guard.gaming_baseline(), Some(&baseline));
+        assert!(!recovery_path.exists());
+        Ok(())
     }
 }
