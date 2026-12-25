@@ -891,6 +891,8 @@
     "power_tdp_label": "TDP 프로필",
     "power_tdp_eco": "절전",
     "power_tdp_balanced": "균형",
-    "power_tdp_perf": "고성능"
+    "power_tdp_perf": "고성능",
+    "palette_chip_tr": "번역",
+    "palette_mode_tr": "TR"
   }
 }

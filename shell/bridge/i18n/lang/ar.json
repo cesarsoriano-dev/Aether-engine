@@ -891,6 +891,8 @@
     "power_tdp_label": "ملف TDP",
     "power_tdp_eco": "اقتصادي",
     "power_tdp_balanced": "متوازن",
-    "power_tdp_perf": "أداء"
+    "power_tdp_perf": "أداء",
+    "palette_chip_tr": "ترجمة",
+    "palette_mode_tr": "TR"
   }
 }

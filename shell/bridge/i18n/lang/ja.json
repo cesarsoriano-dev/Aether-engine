@@ -891,6 +891,8 @@
     "power_tdp_label": "TDP プロファイル",
     "power_tdp_eco": "省電力",
     "power_tdp_balanced": "バランス",
-    "power_tdp_perf": "パフォーマンス"
+    "power_tdp_perf": "パフォーマンス",
+    "palette_chip_tr": "翻訳",
+    "palette_mode_tr": "TR"
   }
 }

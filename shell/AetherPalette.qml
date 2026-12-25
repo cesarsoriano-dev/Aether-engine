@@ -100,6 +100,24 @@ PanelWindow {
             return items
         }
 
+        if (mode === "translate") {
+            const entries = PaletteEngine.lookupTechnicalTerms(arg, 16)
+            for (let i = 0; i < entries.length; i++) {
+                const entry = entries[i]
+                items.push({
+                    kind: "copy",
+                    title: entry.title,
+                    subtitle: entry.subtitle,
+                    badge: entry.direction,
+                    icon: "\uf1ab",
+                    iconSource: "",
+                    copyValue: entry.copyValue,
+                    payload: entry.copyValue
+                })
+            }
+            return items
+        }
+
         if (mode === "commands") {
             const catalog = paletteWindow.commandCatalog
             for (let i = 0; i < catalog.length; i++) {
@@ -275,6 +293,7 @@ PanelWindow {
         if (paletteWindow.activeMode === "commands") return AetherI18n.t("palette_mode_cmd")
         if (paletteWindow.activeMode === "jump") return AetherI18n.t("palette_mode_jump")
         if (paletteWindow.activeMode === "calc") return AetherI18n.t("palette_mode_calc")
+        if (paletteWindow.activeMode === "translate") return AetherI18n.t("palette_mode_tr")
         if (paletteWindow.activeMode === "color") return AetherI18n.t("palette_mode_color")
         return AetherI18n.t("palette_mode_apps")
     }
@@ -620,7 +639,8 @@ PanelWindow {
                             { prefix: ">", labelKey: "palette_chip_cmd" },
                             { prefix: "@", labelKey: "palette_chip_jump" },
                             { prefix: "=", labelKey: "palette_chip_calc" },
-                            { prefix: "#", labelKey: "palette_chip_color" }
+                            { prefix: "#", labelKey: "palette_chip_color" },
+                            { prefix: "tr:", labelKey: "palette_chip_tr" }
                         ]
 
                         Rectangle {

@@ -891,6 +891,8 @@
     "power_tdp_label": "TDP Profili",
     "power_tdp_eco": "Eko",
     "power_tdp_balanced": "Dengeli",
-    "power_tdp_perf": "Performans"
+    "power_tdp_perf": "Performans",
+    "palette_chip_tr": "Çevir",
+    "palette_mode_tr": "TR"
   }
 }

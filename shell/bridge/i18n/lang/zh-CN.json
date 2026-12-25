@@ -891,6 +891,8 @@
     "power_tdp_label": "TDP 功耗配置",
     "power_tdp_eco": "节能",
     "power_tdp_balanced": "平衡",
-    "power_tdp_perf": "性能"
+    "power_tdp_perf": "性能",
+    "palette_chip_tr": "翻译",
+    "palette_mode_tr": "TR"
   }
 }

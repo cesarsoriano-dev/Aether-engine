@@ -20,6 +20,9 @@ function detectMode(rawQuery) {
     if (q.startsWith("=")) {
         return { mode: "calc", arg: q.slice(1).trim() }
     }
+    if (/^tr:/i.test(q)) {
+        return { mode: "translate", arg: q.slice(3).trim() }
+    }
     if (parseColorInput(q) !== null) {
         return { mode: "color", arg: q }
     }
@@ -485,4 +488,118 @@ function parseColorInput(raw) {
         )
     }
     return null
+}
+
+const TECH_DICTIONARY = [
+    { en: "borrow checker", es: "verificador de préstamos", cat: "Rust", sum: "Static analyzer enforcing ownership and aliasing rules at compile time." },
+    { en: "ownership", es: "propiedad de memoria", cat: "Rust", sum: "Rule ensuring every value has a single owner responsible for dropping it." },
+    { en: "lifetime", es: "tiempo de vida", cat: "Rust", sum: "Compile-time scope guarantee ensuring references never outlive data." },
+    { en: "trait", es: "rasgo / interfaz", cat: "Rust", sum: "Shared behavior interface implemented across Rust types." },
+    { en: "closure", es: "clausura / función anónima", cat: "Rust", sum: "Anonymous function capturing variables from its enclosing scope." },
+    { en: "zero-copy", es: "cero copias", cat: "Rust", sum: "Data transfer or parsing avoiding redundant memory buffer duplication." },
+    { en: "deadlock", es: "interbloqueo", cat: "Concurrency", sum: "State where tasks wait indefinitely on locks held by each other." },
+    { en: "race condition", es: "condición de carrera", cat: "Concurrency", sum: "Bug where behavior depends on non-deterministic timing of concurrent access." },
+    { en: "backpressure", es: "contrapresión", cat: "Concurrency", sum: "Flow-control signal slowing producers when consumers are saturated." },
+    { en: "mutex", es: "exclusión mutua", cat: "Concurrency", sum: "Synchronization primitive granting exclusive access to shared state." },
+    { en: "daemon", es: "demonio / servicio en segundo plano", cat: "Linux", sum: "Long-running background service managed by systemd or session init." },
+    { en: "socket", es: "conector IPC / socket", cat: "Linux", sum: "Endpoint for local Unix domain or network bidirectional communication." },
+    { en: "symlink", es: "enlace simbólico", cat: "Linux", sum: "Filesystem reference pointing by path to another file or directory." },
+    { en: "kernel", es: "núcleo del sistema", cat: "Linux", sum: "Core operating system layer managing hardware, memory and scheduling." },
+    { en: "cgroup", es: "grupo de control", cat: "Linux", sum: "Linux mechanism accounting and limiting CPU, memory and I/O of processes." },
+    { en: "namespace", es: "espacio de nombres", cat: "Linux", sum: "Kernel isolation boundary for PIDs, mounts, network or user IDs." },
+    { en: "sysfs", es: "sistema de archivos del núcleo (/sys)", cat: "Linux", sum: "Virtual filesystem exposing kernel devices, power and hardware knobs." },
+    { en: "pipe", es: "tubería", cat: "Linux", sum: "Unidirectional byte stream connecting stdout of one process to stdin." },
+    { en: "signal", es: "señal del sistema", cat: "Linux", sum: "Asynchronous OS notification sent to a process (SIGTERM, SIGHUP)." },
+    { en: "mount point", es: "punto de montaje", cat: "Linux", sum: "Directory where a filesystem or block device is attached." },
+    { en: "compositor", es: "compositor gráfico", cat: "Wayland", sum: "Display server combining application surfaces onto outputs." },
+    { en: "surface", es: "superficie gráfica", cat: "Wayland", sum: "Client pixel buffer presented and positioned by the Wayland compositor." },
+    { en: "layer shell", es: "capa de shell (wlr-layer-shell)", cat: "Wayland", sum: "Protocol placing panels, docks, wallpapers and overlays on layers." },
+    { en: "frame pacing", es: "ritmo de fotogramas", cat: "Wayland", sum: "Consistent timing between rendered frames to prevent visual stutter." },
+    { en: "tearing", es: "desgarro de pantalla", cat: "Wayland", sum: "Visual artifact when buffer swaps occur mid-scanout without VSync." },
+    { en: "shader", es: "sombreador GPU", cat: "Wayland", sum: "Small GPU program computing vertex transforms or per-pixel effects." },
+    { en: "fractional scaling", es: "escalado fraccional", cat: "Wayland", sum: "Non-integer HiDPI display scaling such as 125% or 150%." },
+    { en: "clipboard", es: "portapapeles", cat: "Wayland", sum: "Selection buffer transferring text, URIs or images between applications." },
+    { en: "rebase", es: "rebasar historial", cat: "Git", sum: "Replaying commits linearly onto a new base commit." },
+    { en: "cherry-pick", es: "seleccionar commit puntual", cat: "Git", sum: "Applying changes introduced by a single commit onto the current branch." },
+    { en: "stash", es: "guardado temporal", cat: "Git", sum: "Temporarily shelving uncommitted working tree edits for later recovery." },
+    { en: "bisect", es: "búsqueda binaria de regresión", cat: "Git", sum: "Binary search over commit history to isolate a bug-introducing commit." },
+    { en: "worktree", es: "árbol de trabajo adicional", cat: "Git", sum: "Additional checked-out directory sharing the same Git object database." },
+    { en: "fast-forward", es: "avance rápido", cat: "Git", sum: "Branch merge moving the pointer forward cleanly without a merge commit." },
+    { en: "merge conflict", es: "conflicto de fusión", cat: "Git", sum: "Overlapping edits across branches requiring manual resolution." },
+    { en: "latency", es: "latencia", cat: "Networking", sum: "Time elapsed between initiating a request and receiving its response." },
+    { en: "throughput", es: "caudal / rendimiento", cat: "Networking", sum: "Volume of data successfully transferred per unit of time." },
+    { en: "handshake", es: "negociación inicial", cat: "Networking", sum: "Initial protocol exchange establishing session parameters or TLS keys." },
+    { en: "subnet", es: "subred", cat: "Networking", sum: "Logical subdivision of an IP address range defined by a prefix mask." },
+    { en: "proxy", es: "servidor intermediario / proxy", cat: "Networking", sum: "Intermediary forwarding or filtering network requests." },
+    { en: "firewall", es: "cortafuegos", cat: "Networking", sum: "Rule engine filtering inbound and outbound network traffic." },
+    { en: "packet loss", es: "pérdida de paquetes", cat: "Networking", sum: "Percentage of transmitted datagrams failing to reach their destination." },
+    { en: "contrast", es: "contraste visual", cat: "UX", sum: "Perceptual luminance difference between foreground text and background." },
+    { en: "luminance", es: "luminancia", cat: "UX", sum: "Perceived light intensity used in OKLCH and APCA readability checks." },
+    { en: "gamut", es: "gama de colores", cat: "UX", sum: "Complete subset of colors reproducible by a color space or display." },
+    { en: "accessibility", es: "accesibilidad", cat: "UX", sum: "Design ensuring usability across visual, motor and keyboard needs." },
+    { en: "layout mirroring", es: "espejado de diseño (RTL)", cat: "UX", sum: "Horizontal interface reversal supporting right-to-left scripts." },
+    { en: "debounce", es: "antirrebote temporal", cat: "UX", sum: "Delaying handler execution until rapid bursts of events settle." },
+    { en: "throttle", es: "limitación de frecuencia", cat: "UX", sum: "Capping how often an action executes within a time interval." },
+    { en: "zero-idle", es: "cero consumo en reposo", cat: "UX", sum: "Event-driven runtime executing zero wakeups or frames while idle." }
+]
+
+function scoreDictField(field, queryLower) {
+    const lower = String(field || "").toLowerCase()
+    if (lower === queryLower) return 1000
+    if (lower.startsWith(queryLower)) return 750 - lower.length
+    const pos = lower.indexOf(queryLower)
+    if (pos >= 0) return 500 - (pos * 4 + lower.length)
+    return 0
+}
+
+function lookupTechnicalTerms(rawQuery, limit) {
+    const cap = Math.max(1, Math.min(24, Number(limit || 14)))
+    const q = String(rawQuery || "").trim().toLowerCase()
+    const out = []
+    if (q.length === 0) {
+        for (let i = 0; i < Math.min(cap, TECH_DICTIONARY.length); i++) {
+            const e = TECH_DICTIONARY[i]
+            out.push({
+                title: e.en + "  →  " + e.es,
+                subtitle: "[" + e.cat + "] " + e.sum,
+                copyValue: e.es,
+                direction: "EN→ES",
+                score: 100
+            })
+        }
+        return out
+    }
+    for (let i = 0; i < TECH_DICTIONARY.length; i++) {
+        const e = TECH_DICTIONARY[i]
+        const enScore = scoreDictField(e.en, q)
+        const esScore = scoreDictField(e.es, q)
+        const catScore = Math.floor(scoreDictField(e.cat, q) / 2)
+        const sumScore = Math.floor(scoreDictField(e.sum, q) / 4)
+        const bestEn = Math.max(enScore, catScore, sumScore)
+        if (bestEn === 0 && esScore === 0) {
+            continue
+        }
+        if (esScore > enScore) {
+            out.push({
+                title: e.es + "  →  " + e.en,
+                subtitle: "[" + e.cat + "] " + e.sum,
+                copyValue: e.en,
+                direction: "ES→EN",
+                score: esScore
+            })
+        } else {
+            out.push({
+                title: e.en + "  →  " + e.es,
+                subtitle: "[" + e.cat + "] " + e.sum,
+                copyValue: e.es,
+                direction: "EN→ES",
+                score: bestEn
+            })
+        }
+    }
+    out.sort(function (a, b) {
+        if (b.score !== a.score) return b.score - a.score
+        return String(a.title).localeCompare(String(b.title))
+    })
+    return out.slice(0, cap)
 }

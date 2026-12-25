@@ -891,6 +891,8 @@
     "power_tdp_label": "Perfil TDP",
     "power_tdp_eco": "Eco",
     "power_tdp_balanced": "Equilibrado",
-    "power_tdp_perf": "Rendimiento"
+    "power_tdp_perf": "Rendimiento",
+    "palette_chip_tr": "Traducir",
+    "palette_mode_tr": "TR"
   }
 }
