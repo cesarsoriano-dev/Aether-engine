@@ -97,7 +97,7 @@ pub struct LockscreenFailoverReport {
     pub within_budget: bool,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct ZeroIdleAuditReport {
     pub shell_dir: String,
     pub scanned_files: usize,
@@ -106,6 +106,11 @@ pub struct ZeroIdleAuditReport {
     pub timer_count: usize,
     pub unconditional_running_timer_count: usize,
     pub unconditional_running_timer_files: Vec<String>,
+    pub unconditional_infinite_animation_count: usize,
+    pub unconditional_infinite_animation_files: Vec<String>,
+    pub estimated_idle_wakeups_per_sec: f64,
+    pub aot_compiler_available: bool,
+    pub aot_compiler_path: Option<String>,
     pub timer_files: Vec<String>,
     pub within_budget: bool,
 }
@@ -252,6 +257,11 @@ fn report_to_json_value(report: &ReproducibleBenchReport) -> Value {
             "timer_count": report.zero_idle_audit.timer_count,
             "unconditional_running_timer_count": report.zero_idle_audit.unconditional_running_timer_count,
             "unconditional_running_timer_files": report.zero_idle_audit.unconditional_running_timer_files,
+            "unconditional_infinite_animation_count": report.zero_idle_audit.unconditional_infinite_animation_count,
+            "unconditional_infinite_animation_files": report.zero_idle_audit.unconditional_infinite_animation_files,
+            "estimated_idle_wakeups_per_sec": report.zero_idle_audit.estimated_idle_wakeups_per_sec,
+            "aot_compiler_available": report.zero_idle_audit.aot_compiler_available,
+            "aot_compiler_path": report.zero_idle_audit.aot_compiler_path,
             "timer_files": report.zero_idle_audit.timer_files,
             "within_budget": report.zero_idle_audit.within_budget,
         },
@@ -341,11 +351,15 @@ pub fn render_markdown_report(report: &ReproducibleBenchReport) -> String {
     );
     let _ = writeln!(
         out,
-        "| Zero-Idle Static Audit (`shell/`) | {} files · {} `FrameAnimation` · {} idle-loop `Timer` ({} gated) | 0 `FrameAnimation`, 0 idle-loop | {} |",
+        "| Zero-Idle Static Audit (`shell/`) | {} files · {} `FrameAnimation` · {} idle-loop `Timer` ({} gated) · {} infinite-anim · {:.1} wakeups/s | 0 `FrameAnimation`, 0 wakeups/s | {} |",
         report.zero_idle_audit.scanned_files,
         report.zero_idle_audit.frame_animation_count,
         report.zero_idle_audit.unconditional_running_timer_count,
         report.zero_idle_audit.timer_count,
+        report
+            .zero_idle_audit
+            .unconditional_infinite_animation_count,
+        report.zero_idle_audit.estimated_idle_wakeups_per_sec,
         status_label(report.zero_idle_audit.within_budget)
     );
 
@@ -374,6 +388,9 @@ pub fn scan_zero_idle_qml(shell_dir: &Path) -> Result<ZeroIdleAuditReport, CliEr
     let mut timer_files = Vec::new();
     let mut unconditional_running_timer_count = 0usize;
     let mut unconditional_running_timer_files = Vec::new();
+    let mut unconditional_infinite_animation_count = 0usize;
+    let mut unconditional_infinite_animation_files = Vec::new();
+    let mut estimated_idle_wakeups_per_sec = 0.0f64;
 
     for path in &qml_files {
         let rel = path
@@ -389,10 +406,11 @@ pub fn scan_zero_idle_qml(shell_dir: &Path) -> Result<ZeroIdleAuditReport, CliEr
         let frame_hits = count_identifier_occurrences(&source, "FrameAnimation");
         if frame_hits > 0 {
             frame_animation_count = frame_animation_count.saturating_add(frame_hits);
+            estimated_idle_wakeups_per_sec += (frame_hits as f64) * 60.0;
             frame_animation_files.push(rel.clone());
         }
 
-        let (timers, idle_loops) = analyze_qml_timers(&source);
+        let (timers, idle_loops, timer_wakeups) = analyze_qml_timers(&source);
         if timers > 0 {
             timer_count = timer_count.saturating_add(timers);
             timer_files.push(rel.clone());
@@ -400,11 +418,24 @@ pub fn scan_zero_idle_qml(shell_dir: &Path) -> Result<ZeroIdleAuditReport, CliEr
         if idle_loops > 0 {
             unconditional_running_timer_count =
                 unconditional_running_timer_count.saturating_add(idle_loops);
-            unconditional_running_timer_files.push(rel);
+            estimated_idle_wakeups_per_sec += timer_wakeups;
+            unconditional_running_timer_files.push(rel.clone());
+        }
+
+        let infinite_anims = analyze_qml_infinite_animations(&source);
+        if infinite_anims > 0 {
+            unconditional_infinite_animation_count =
+                unconditional_infinite_animation_count.saturating_add(infinite_anims);
+            estimated_idle_wakeups_per_sec += (infinite_anims as f64) * 60.0;
+            unconditional_infinite_animation_files.push(rel);
         }
     }
 
-    let within_budget = frame_animation_count == 0 && unconditional_running_timer_count == 0;
+    let aot_compiler = detect_qt6_qmlcachegen();
+    let within_budget = frame_animation_count == 0
+        && unconditional_running_timer_count == 0
+        && unconditional_infinite_animation_count == 0
+        && estimated_idle_wakeups_per_sec == 0.0;
 
     Ok(ZeroIdleAuditReport {
         shell_dir: shell_dir.display().to_string(),
@@ -414,6 +445,11 @@ pub fn scan_zero_idle_qml(shell_dir: &Path) -> Result<ZeroIdleAuditReport, CliEr
         timer_count,
         unconditional_running_timer_count,
         unconditional_running_timer_files,
+        unconditional_infinite_animation_count,
+        unconditional_infinite_animation_files,
+        estimated_idle_wakeups_per_sec,
+        aot_compiler_available: aot_compiler.is_some(),
+        aot_compiler_path: aot_compiler.map(|path| path.display().to_string()),
         timer_files,
         within_budget,
     })
@@ -658,10 +694,11 @@ fn count_identifier_occurrences(source: &str, ident: &str) -> usize {
     count
 }
 
-fn analyze_qml_timers(source: &str) -> (usize, usize) {
+fn analyze_qml_timers(source: &str) -> (usize, usize, f64) {
     let lines: Vec<&str> = source.lines().collect();
     let mut timers = 0usize;
     let mut idle_loops = 0usize;
+    let mut wakeups_per_sec = 0.0f64;
 
     for (idx, line) in lines.iter().enumerate() {
         if !line.contains("Timer {") {
@@ -671,6 +708,7 @@ fn analyze_qml_timers(source: &str) -> (usize, usize) {
         let mut depth = 0i32;
         let mut has_repeat_true = false;
         let mut has_running_literal_true = false;
+        let mut interval_ms = 1000.0f64;
 
         for scan_line in &lines[idx..] {
             for ch in scan_line.chars() {
@@ -687,16 +725,97 @@ fn analyze_qml_timers(source: &str) -> (usize, usize) {
             if trimmed == "running: true" || trimmed.starts_with("running: true;") {
                 has_running_literal_true = true;
             }
+            if let Some(raw_interval) = trimmed.strip_prefix("interval:")
+                && let Some(parsed) = parse_leading_f64(raw_interval)
+            {
+                interval_ms = parsed.max(1.0);
+            }
             if depth <= 0 {
                 break;
             }
         }
         if has_repeat_true && has_running_literal_true {
             idle_loops = idle_loops.saturating_add(1);
+            wakeups_per_sec += 1000.0 / interval_ms;
         }
     }
 
-    (timers, idle_loops)
+    (timers, idle_loops, wakeups_per_sec)
+}
+
+fn analyze_qml_infinite_animations(source: &str) -> usize {
+    const ANIM_HEADERS: [&str; 7] = [
+        "NumberAnimation",
+        "PropertyAnimation",
+        "RotationAnimation",
+        "SequentialAnimation",
+        "ParallelAnimation",
+        "ColorAnimation",
+        "PauseAnimation",
+    ];
+    let lines: Vec<&str> = source.lines().collect();
+    let mut count = 0usize;
+
+    for (idx, line) in lines.iter().enumerate() {
+        let opens_anim =
+            line.contains('{') && ANIM_HEADERS.iter().any(|header| line.contains(header));
+        if !opens_anim {
+            continue;
+        }
+        let mut depth = 0i32;
+        let mut has_infinite_loops = false;
+        let mut has_running_literal_true = false;
+
+        for scan_line in &lines[idx..] {
+            for ch in scan_line.chars() {
+                if ch == '{' {
+                    depth += 1;
+                } else if ch == '}' {
+                    depth -= 1;
+                }
+            }
+            let trimmed = scan_line.trim();
+            if depth == 1 {
+                if trimmed == "loops: Animation.Infinite"
+                    || trimmed.starts_with("loops: Animation.Infinite;")
+                {
+                    has_infinite_loops = true;
+                }
+                if trimmed == "running: true" || trimmed.starts_with("running: true;") {
+                    has_running_literal_true = true;
+                }
+            }
+            if depth <= 0 {
+                break;
+            }
+        }
+        if has_infinite_loops && has_running_literal_true {
+            count = count.saturating_add(1);
+        }
+    }
+
+    count
+}
+
+fn parse_leading_f64(raw: &str) -> Option<f64> {
+    let token = raw.trim().trim_end_matches(';').trim();
+    token.parse::<f64>().ok().filter(|v| v.is_finite())
+}
+
+#[must_use]
+pub fn detect_qt6_qmlcachegen() -> Option<PathBuf> {
+    const CANDIDATES: [&str; 3] = [
+        "/usr/lib/qt6/qmlcachegen",
+        "/usr/lib/qt6/libexec/qmlcachegen",
+        "/usr/lib/qt6/bin/qmlcachegen",
+    ];
+    for candidate in CANDIDATES {
+        let path = PathBuf::from(candidate);
+        if path.is_file() {
+            return Some(path);
+        }
+    }
+    None
 }
 
 fn percentile_from_sorted(sorted: &[f64], pct: usize) -> f64 {
@@ -777,6 +896,11 @@ mod tests {
                 timer_count: 16,
                 unconditional_running_timer_count: 0,
                 unconditional_running_timer_files: Vec::new(),
+                unconditional_infinite_animation_count: 0,
+                unconditional_infinite_animation_files: Vec::new(),
+                estimated_idle_wakeups_per_sec: 0.0,
+                aot_compiler_available: true,
+                aot_compiler_path: Some("/usr/lib/qt6/qmlcachegen".to_owned()),
                 timer_files: Vec::new(),
                 within_budget: true,
             },
@@ -814,18 +938,26 @@ mod tests {
         assert_eq!(clean.frame_animation_count, 0);
         assert_eq!(clean.timer_count, 1);
         assert_eq!(clean.unconditional_running_timer_count, 0);
+        assert_eq!(clean.unconditional_infinite_animation_count, 0);
+        assert_eq!(clean.estimated_idle_wakeups_per_sec, 0.0);
 
         fs::write(
             dir.path().join("Dirty.qml"),
-            "Item {\n  FrameAnimation { running: true }\n  Timer {\n    interval: 16\n    repeat: true\n    running: true\n  }\n}\n",
+            "Item {\n  FrameAnimation { running: true }\n  Timer {\n    interval: 250\n    repeat: true\n    running: true\n  }\n  SequentialAnimation {\n    loops: Animation.Infinite\n    running: true\n  }\n}\n",
         )?;
         let dirty = scan_zero_idle_qml(dir.path())?;
         assert!(!dirty.within_budget);
         assert_eq!(dirty.frame_animation_count, 1);
         assert_eq!(dirty.unconditional_running_timer_count, 1);
+        assert_eq!(dirty.unconditional_infinite_animation_count, 1);
+        assert!((dirty.estimated_idle_wakeups_per_sec - 124.0).abs() < 1e-6);
         assert_eq!(dirty.frame_animation_files, vec!["Dirty.qml".to_owned()]);
         assert_eq!(
             dirty.unconditional_running_timer_files,
+            vec!["Dirty.qml".to_owned()]
+        );
+        assert_eq!(
+            dirty.unconditional_infinite_animation_files,
             vec!["Dirty.qml".to_owned()]
         );
         Ok(())

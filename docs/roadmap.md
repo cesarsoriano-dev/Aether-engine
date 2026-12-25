@@ -163,7 +163,7 @@ Orden ejecutable inmediato para desbloquear v1.0 sin perder disciplina Zero-Idle
 ## Oleada 5 (v3.0) — Supernova: i3 X11 + Viralidad Total (`[P2]` + `#100`)
 
 ### Pilar 1 — Optimización Extrema
-- [ ] **#7 `[P2]`** Compilación AOT QML (`qmlcachegen`) y Auditoría Automática de Wakeups (`0 FrameAnimation`, `0 wakeups/s` en reposo).
+- [x] **#7 `[P2]`** Compilación AOT QML (`qmlcachegen`) y Auditoría Automática de Wakeups (`0 FrameAnimation`, `0 wakeups/s` en reposo).
 
 ### Pilar 2 — Seguridad de Sesión
 - [ ] **#13 `[P2]`** Período de Gracia (3–10 s) y Bloqueo por Proximidad Bluetooth/USB.
