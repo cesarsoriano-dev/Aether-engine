@@ -11,7 +11,7 @@
 
 **Prioridades:** `[P0]` Pre-Release v1.0 · `[P1]` Alto Impacto v2.0 · `[P2]` Supernova v3.0
 
-**Resumen de las 100 mejoras (`#1`–`#100`):** `46` `[x]` completadas · `0` `[~]` parcial · `54` `[ ]` pendientes *(actualizado: 2026-12-24)*.
+**Resumen de las 100 mejoras (`#1`–`#100`):** `47` `[x]` completadas · `0` `[~]` parcial · `53` `[ ]` pendientes *(actualizado: 2026-12-24)*.
 
 ---
 
@@ -151,7 +151,7 @@ Orden ejecutable inmediato para desbloquear v1.0 sin perder disciplina Zero-Idle
 - [x] **#84 `[P1]`** `aetherctl doctor --fix` (autoreparación guiada interactiva y atómica) *(verificado: `crates/aetherctl/src/doctor_fix.rs` manteniendo `aetherctl doctor` en solo lectura y añadiendo `--fix` con `--dry-run`, `--yes` y `--json` en espacio de usuario: directorios XDG, `onboarding.json` corrupto con respaldo `.aether.bak`, symlinks rotos `aether-*`, integraciones de apps pendientes con `.aether.bak`, miniaturas de portada y chequeo de unidades `systemd --user`; test idempotente en `tempdir` PASS)*.
 
 ### Pilar 12 — Ecosistema, Seguridad y Calidad Comunitaria
-- [ ] **#88 `[P1]`** `aether-icon-forge` — Generador de 60+ Iconos de Sistema por Tema desde `folder.svg.tpl`.
+- [x] **#88 `[P1]`** `aether-icon-forge` — Generador de 60+ Iconos de Sistema por Tema desde `folder.svg.tpl`.
 - [ ] **#91 `[P1]`** Integración Automática de Temas con Flatpak y Snap (overrides seguros `gtk-3.0`/`gtk-4.0` y cursores).
 - [ ] **#94 `[P1]`** Bot de Preview Visual Automático en Pull Requests de GitHub (collage OKLCH, APCA y peso verificado).
 - [ ] **#96 `[P1]`** Fuzzing (`cargo-fuzz`) y Pruebas de Mutación (`cargo-mutants`) sobre NDJSON, `manifest.json` y extractor `.tar.zst`.

@@ -184,9 +184,14 @@ pub enum CliMessage {
     MigrateContradictoryFlags,
     MigrateUnsafePath,
     MigrateInvalidSource,
+    IconsForgeDryRunReady,
+    IconsForgeCompleted,
+    IconsSpecListed,
+    IconsUnsafeOutput,
+    IconsThemeNotFound,
 }
 
-pub const ALL_CLI_MESSAGES: [CliMessage; 86] = [
+pub const ALL_CLI_MESSAGES: [CliMessage; 91] = [
     CliMessage::ErrorPrefix,
     CliMessage::AppsLinked,
     CliMessage::AppsPending,
@@ -273,6 +278,11 @@ pub const ALL_CLI_MESSAGES: [CliMessage; 86] = [
     CliMessage::MigrateContradictoryFlags,
     CliMessage::MigrateUnsafePath,
     CliMessage::MigrateInvalidSource,
+    CliMessage::IconsForgeDryRunReady,
+    CliMessage::IconsForgeCompleted,
+    CliMessage::IconsSpecListed,
+    CliMessage::IconsUnsafeOutput,
+    CliMessage::IconsThemeNotFound,
 ];
 
 const fn pick(lang: UiLanguage, table: [&'static str; 8]) -> &'static str {
@@ -893,6 +903,62 @@ const fn migrate_table_for(msg: CliMessage) -> [&'static str; 8] {
             "Origine migrazione non valida (usa hyprland, sway o i3)",
             "Origem de migração inválida (use hyprland, sway ou i3)",
             "Mana allin astakuy qallariy (hyprland, sway utaq i3 churay)",
+        ],
+        other => icons_table_for(other),
+    }
+}
+
+const fn icons_table_for(msg: CliMessage) -> [&'static str; 8] {
+    match msg {
+        CliMessage::IconsForgeDryRunReady => [
+            "Icon forge dry-run verified (no files written)",
+            "Simulación de forja de íconos verificada (sin escribir archivos)",
+            "Simulación de forja de iconos verificada (sin escribir archivos)",
+            "Icon-Forge-Probelauf geprüft (keine Dateien geschrieben)",
+            "Simulation de forge d'icônes vérifiée (aucun fichier écrit)",
+            "Simulazione forgia icone verificata (nessun file scritto)",
+            "Simulação da forja de ícones verificada (nenhum arquivo gravado)",
+            "Rikchay forja yachapay cheqaqchasqa (mana qillqasqachu)",
+        ],
+        CliMessage::IconsForgeCompleted => [
+            "Themed SVG icon pack forged successfully",
+            "Paquete de íconos SVG temáticos generado correctamente",
+            "Paquete de iconos SVG temáticos generado correctamente",
+            "Thematisches SVG-Icon-Paket erfolgreich erstellt",
+            "Pack d'icônes SVG thématiques généré avec succès",
+            "Pacchetto icone SVG tematiche generato con successo",
+            "Pacote de ícones SVG temáticos gerado com sucesso",
+            "SVG rikchay q'ipi allinta rurasqa",
+        ],
+        CliMessage::IconsSpecListed => [
+            "Icon forge specification listed",
+            "Especificación de forja de íconos listada",
+            "Especificación de forja de iconos listada",
+            "Icon-Forge-Spezifikation aufgelistet",
+            "Spécification de forge d'icônes listée",
+            "Specifica forgia icone elencata",
+            "Especificação da forja de ícones listada",
+            "Rikchay forja yupay rikuchisqa",
+        ],
+        CliMessage::IconsUnsafeOutput => [
+            "Icon forge refused unsafe, system, or Git checkout output path",
+            "Forja rechazada: ruta de salida insegura, de sistema o dentro de Git",
+            "Forja rechazada: ruta de salida no segura, de sistema o dentro de Git",
+            "Icon-Forge abgelehnt: unsicherer, System- oder Git-Ausgabepfad",
+            "Forge refusée : chemin de sortie non sûr, système ou dépôt Git",
+            "Forgia rifiutata: percorso di output non sicuro, di sistema o Git",
+            "Forja recusada: caminho de saída inseguro, do sistema ou Git",
+            "Rikchay forja qarqusqa mana allin utaq Git ñanrayku",
+        ],
+        CliMessage::IconsThemeNotFound => [
+            "Theme manifest not found for icon forge",
+            "Manifiesto de tema no encontrado para la forja de íconos",
+            "Manifiesto de tema no encontrado para la forja de iconos",
+            "Theme-Manifest für Icon-Forge nicht gefunden",
+            "Manifeste de thème introuvable pour la forge d'icônes",
+            "Manifest del tema non trovato per la forgia icone",
+            "Manifesto do tema não encontrado para a forja de ícones",
+            "Tema qillqa manam rikchay forjapaq tarisqachu",
         ],
         other => domain_table_for(other),
     }

@@ -282,6 +282,10 @@ pub enum Command {
         #[arg(long)]
         json: bool,
     },
+    Icons {
+        #[command(subcommand)]
+        action: crate::icons_cli::IconsCommand,
+    },
 }
 
 #[derive(Debug, Subcommand)]

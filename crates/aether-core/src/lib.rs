@@ -18,6 +18,7 @@ pub mod fonts;
 pub mod gallery;
 pub mod gaming;
 pub mod glass;
+pub mod icon_forge;
 pub mod layer3_adapters;
 pub mod layer3_templates;
 pub mod media;
@@ -171,6 +172,11 @@ pub use gaming::{
 pub use glass::{
     GlassCapabilityInputs, glass_surface_alpha, is_software_renderer_hint,
     parse_glass_mode_override, resolve_glass_mode,
+};
+pub use icon_forge::{
+    ICON_FORGE_CATALOG, ICON_FORGE_MIN_COUNT, IconCategory, IconForgeReport, IconSpec,
+    default_icon_forge_output_dir, forge_theme_icons, render_index_theme, validate_svg_hygiene,
+    xml_escape,
 };
 pub use layer3_adapters::{
     FIREFOX_STYLESHEET_HINT, MAX_OBSIDIAN_JSON_BYTES, MAX_PROFILES_INI_BYTES,

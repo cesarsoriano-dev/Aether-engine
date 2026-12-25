@@ -14,6 +14,7 @@ mod downloader_http;
 mod fetch;
 mod font_cli;
 mod gaming_cli;
+mod icons_cli;
 mod migrate_cli;
 mod monitor_cli;
 mod scratchpad_cli;
@@ -244,6 +245,7 @@ async fn execute_feature_command(
             };
             migrate_cli::execute_migrate_command(opts)
         }
+        Command::Icons { action } => icons_cli::execute_icons_command(action),
         _ => Ok(()),
     }
 }
