@@ -870,6 +870,7 @@
     "store_action_confirm_delete": "Excluir",
     "store_action_cancel": "Cancelar",
     "store_loading": "Carregando catálogo de temas...",
-    "store_empty": "Nenhum tema corresponde ao filtro."
+    "store_empty": "Nenhum tema corresponde ao filtro.",
+    "brightness_external": "Brilho do Monitor Externo"
   }
 }

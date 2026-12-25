@@ -870,6 +870,7 @@
     "store_action_confirm_delete": "Удалить",
     "store_action_cancel": "Отмена",
     "store_loading": "Загрузка каталога тем...",
-    "store_empty": "Нет тем, соответствующих фильтру."
+    "store_empty": "Нет тем, соответствующих фильтру.",
+    "brightness_external": "Яркость внешнего монитора"
   }
 }

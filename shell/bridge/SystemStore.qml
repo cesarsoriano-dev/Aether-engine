@@ -91,6 +91,9 @@ QtObject {
     }
 
     property var btPeripherals: []
+    property bool ddcAvailable: false
+    property var ddcDisplays: []
+    property string ddcError: ""
     property bool netAvailable: true
     property bool wifiEnabled: true
     property string wifiActiveSsid: ""
@@ -299,6 +302,16 @@ QtObject {
 
     function requestSystemDetails() {
         store.emitCommand({ type: "get_system_details" })
+    }
+
+    function requestGetDdcDisplays() {
+        store.emitCommand({ type: "get_ddc_displays" })
+    }
+
+    function requestSetDdcBrightness(displayIndex, percent) {
+        const idx = Math.max(1, Math.round(Number(displayIndex || 1)))
+        const pct = Math.max(0, Math.min(100, Math.round(Number(percent || 0))))
+        store.emitCommand({ type: "set_ddc_brightness", display_index: idx, percent: pct })
     }
 
     function pushActiveToast(notificationItem) {
@@ -1100,6 +1113,13 @@ QtObject {
         if (payload.type === "notification_snooze_updated") {
             const untilVal = Number(payload.until_unix || 0)
             return { handled: true, mutations: StateDiff.setScalar(store, "notificationSnoozeUntilUnix", untilVal > 0 ? untilVal : 0) }
+        }
+        if (payload.type === "ddc_displays_state" && payload.state) {
+            const st = payload.state
+            let changed = StateDiff.setBool(store, "ddcAvailable", st.available)
+            changed += StateDiff.setDeep(store, "ddcDisplays", Array.isArray(st.displays) ? st.displays : [])
+            changed += StateDiff.setString(store, "ddcError", st.error, "")
+            return { handled: true, mutations: changed }
         }
         if (payload.type === "error") {
             return {

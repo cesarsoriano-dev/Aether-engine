@@ -5,6 +5,7 @@ use serde::{Deserialize, Serialize, de::DeserializeOwned};
 
 use crate::audio::{AudioDeviceKind, AudioMixerState};
 use crate::bar_surface::{BarSurfaceMode, BarSurfaceSpec, CustomShaderId};
+use crate::ddcci::DdcBrightnessState;
 use crate::error::ProtocolError;
 use crate::files::{
     FileActionReport, FileClipboardState, FileDirectorySnapshot, FileSortField, OpenWithAppEntry,
@@ -139,6 +140,7 @@ pub struct ClipboardPinItem {
 pub enum OsdKind {
     Volume,
     Brightness,
+    ExternalBrightness,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -798,6 +800,11 @@ pub enum IpcCommand {
         value: u8,
         #[serde(default)]
         muted: bool,
+    },
+    GetDdcDisplays,
+    SetDdcBrightness {
+        display_index: u16,
+        percent: u8,
     },
     SetWeatherLocation {
         #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -1513,6 +1520,9 @@ pub enum IpcEventPayload {
         kind: OsdKind,
         value: u8,
         muted: bool,
+    },
+    DdcDisplaysState {
+        state: DdcBrightnessState,
     },
     WeatherUpdated {
         #[serde(default, skip_serializing_if = "Option::is_none")]

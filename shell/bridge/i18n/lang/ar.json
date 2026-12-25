@@ -870,6 +870,7 @@
     "store_action_confirm_delete": "حذف",
     "store_action_cancel": "إلغاء",
     "store_loading": "جارٍ تحميل كتالوج السمات...",
-    "store_empty": "لا توجد سمات تطابق التصفية الحالية."
+    "store_empty": "لا توجد سمات تطابق التصفية الحالية.",
+    "brightness_external": "سطوع الشاشة الخارجية"
   }
 }

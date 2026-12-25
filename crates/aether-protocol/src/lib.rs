@@ -1,6 +1,7 @@
 pub mod asset_quality;
 pub mod audio;
 pub mod bar_surface;
+pub mod ddcci;
 pub mod error;
 pub mod files;
 pub mod files_phase2;
@@ -32,6 +33,7 @@ pub use bar_surface::{
     resolve_effective_bar_surface,
 };
 
+pub use ddcci::{DdcBrightnessState, DdcDisplayInfo};
 pub use error::ProtocolError;
 pub use files::{
     FileActionKind, FileActionReport, FileClipboardMode, FileClipboardState, FileDirectorySnapshot,

@@ -857,6 +857,38 @@ async fn dispatch_files_p4_command(command: IpcCommand, ctx: &ServerContext) -> 
             handle_files_find_duplicates_cancel(ctx, request_id).await
         }
         IpcCommand::FilesGetTerminalHistory => handle_files_get_terminal_history(ctx).await,
+        IpcCommand::GetDdcDisplays => {
+            let state = crate::ddcci_runtime::detect_ddc_displays().await;
+            let rev = ctx.state.lock().await.state_revision();
+            Some(IpcEvent::new(
+                rev,
+                IpcEventPayload::DdcDisplaysState { state },
+            ))
+        }
+        IpcCommand::SetDdcBrightness {
+            display_index,
+            percent,
+        } => {
+            let rev = ctx.state.lock().await.state_revision();
+            match crate::ddcci_runtime::set_ddc_brightness(display_index, percent).await {
+                Ok(applied) => {
+                    let payload = IpcEventPayload::OsdTriggered {
+                        kind: aether_protocol::OsdKind::ExternalBrightness,
+                        value: applied,
+                        muted: false,
+                    };
+                    broadcast_ephemeral_event(&ctx.state, payload.clone()).await;
+                    Some(IpcEvent::new(rev, payload))
+                }
+                Err(message) => Some(IpcEvent::new(
+                    rev,
+                    IpcEventPayload::Error {
+                        code: "ddc_brightness_failed".to_owned(),
+                        message,
+                    },
+                )),
+            }
+        }
         _ => None,
     }
 }

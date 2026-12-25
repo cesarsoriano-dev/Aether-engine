@@ -870,6 +870,7 @@
     "store_action_confirm_delete": "Löschen",
     "store_action_cancel": "Abbrechen",
     "store_loading": "Design-Katalog wird geladen...",
-    "store_empty": "Keine Designs entsprechen dem Filter."
+    "store_empty": "Keine Designs entsprechen dem Filter.",
+    "brightness_external": "Externe Monitorhelligkeit"
   }
 }

@@ -870,6 +870,7 @@
     "store_action_confirm_delete": "Delete",
     "store_action_cancel": "Cancel",
     "store_loading": "Loading theme catalog...",
-    "store_empty": "No themes match the current filter."
+    "store_empty": "No themes match the current filter.",
+    "brightness_external": "External Brightness"
   }
 }

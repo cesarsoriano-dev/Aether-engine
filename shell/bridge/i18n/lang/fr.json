@@ -870,6 +870,7 @@
     "store_action_confirm_delete": "Supprimer",
     "store_action_cancel": "Annuler",
     "store_loading": "Chargement du catalogue...",
-    "store_empty": "Aucun thème ne correspond au filtre."
+    "store_empty": "Aucun thème ne correspond au filtre.",
+    "brightness_external": "Luminosité externe"
   }
 }

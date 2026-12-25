@@ -870,6 +870,7 @@
     "store_action_confirm_delete": "删除",
     "store_action_cancel": "取消",
     "store_loading": "正在加载主题目录...",
-    "store_empty": "没有符合当前筛选条件的主题。"
+    "store_empty": "没有符合当前筛选条件的主题。",
+    "brightness_external": "外接显示器亮度"
   }
 }

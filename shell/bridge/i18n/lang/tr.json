@@ -870,6 +870,7 @@
     "store_action_confirm_delete": "Sil",
     "store_action_cancel": "İptal",
     "store_loading": "Tema kataloğu yükleniyor...",
-    "store_empty": "Geçerli filtreyle eşleşen tema yok."
+    "store_empty": "Geçerli filtreyle eşleşen tema yok.",
+    "brightness_external": "Harici Monitör Parlaklığı"
   }
 }

@@ -870,6 +870,7 @@
     "store_action_confirm_delete": "Elimina",
     "store_action_cancel": "Annulla",
     "store_loading": "Caricamento catalogo temi...",
-    "store_empty": "Nessun tema corrisponde al filtro."
+    "store_empty": "Nessun tema corrisponde al filtro.",
+    "brightness_external": "Luminosità esterna"
   }
 }

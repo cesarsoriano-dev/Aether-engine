@@ -87,6 +87,7 @@ AetherPopoverHost {
         btPowerReadProc.running = true
         audioReadProc.running = true
         brightnessReadProc.running = true
+        AetherBridge.requestGetDdcDisplays()
     }
 
     function connectWifi(ssid) {
@@ -562,6 +563,62 @@ AetherPopoverHost {
                         font.features: ({ "tnum": 1 })
                         Layout.preferredWidth: 36
                         horizontalAlignment: Text.AlignRight
+                    }
+                }
+
+                Repeater {
+                    model: AetherBridge.ddcDisplays
+
+                    delegate: RowLayout {
+                        id: ddcRow
+                        required property var modelData
+                        readonly property int ddcIdx: Number(ddcRow.modelData.display_index || 1)
+                        property real ddcLevel: ddcRow.modelData.brightness !== null && ddcRow.modelData.brightness !== undefined
+                            ? Number(ddcRow.modelData.brightness)
+                            : 50
+
+                        Layout.fillWidth: true
+                        spacing: 8
+
+                        Text {
+                            text: "\uf108"
+                            color: AetherBridge.safeAccent
+                            font.pixelSize: 12
+                            Layout.preferredWidth: 18
+                            horizontalAlignment: Text.AlignHCenter
+                        }
+
+                        Text {
+                            text: "\u2066" + String(ddcRow.modelData.model || ("Display " + ddcRow.ddcIdx)) + "\u2069"
+                            color: AetherBridge.onSurfaceMuted
+                            font.pixelSize: 10
+                            elide: Text.ElideRight
+                            Layout.maximumWidth: 96
+                        }
+
+                        AetherSlider {
+                            Layout.fillWidth: true
+                            from: 0
+                            to: 100
+                            stepSize: 5
+                            value: ddcRow.ddcLevel
+                            onMoved: function (newValue) {
+                                ddcRow.ddcLevel = newValue
+                                const rounded = Math.round(newValue)
+                                AetherBridge.requestSetDdcBrightness(ddcRow.ddcIdx, rounded)
+                                AetherBridge.triggerOsd("external_brightness", rounded)
+                            }
+                        }
+
+                        Text {
+                            text: Math.round(ddcRow.ddcLevel) + "%"
+                            color: AetherBridge.onSurface
+                            font.pixelSize: 11
+                            font.weight: Font.DemiBold
+                            font.features: ({ "tnum": 1 })
+                            Layout.preferredWidth: 36
+                            horizontalAlignment: Text.AlignRight
+                        }
                     }
                 }
             }

@@ -4,6 +4,7 @@ pub mod audio_mixer;
 pub mod chameleon;
 pub mod cli_i18n;
 pub mod color;
+pub mod ddcci;
 pub mod demo;
 pub mod desktop_widgets;
 pub mod dev_hud;
@@ -81,6 +82,10 @@ pub use color::{
     build_harmonic_accent_slots, derive_palette_from_seed, derive_palette_with_overrides,
     ensure_apca_contrast, extract_palette_from_rgb, interpolate_oklch, interpolate_rgb_oklch,
     quantize_dominant_oklch,
+};
+pub use ddcci::{
+    DDC_BRIGHTNESS_MAX, DDC_BRIGHTNESS_MIN, parse_ddcutil_brightness, parse_ddcutil_detect_brief,
+    parse_ddcutil_getvcp_human, parse_ddcutil_getvcp_terse, validate_ddc_brightness,
 };
 pub use demo::{
     DEMO_DEFAULT_INTERVAL_MS, DEMO_DEFAULT_STEPS, DEMO_MAX_INTERVAL_MS, DEMO_MAX_JSON_BYTES,

@@ -213,6 +213,9 @@ Singleton {
     property alias btAdapterName: systemStore.btAdapterName
     property alias btDevices: systemStore.btDevices
     property alias btPeripherals: systemStore.btPeripherals
+    property alias ddcAvailable: systemStore.ddcAvailable
+    property alias ddcDisplays: systemStore.ddcDisplays
+    property alias ddcError: systemStore.ddcError
     property alias btError: systemStore.btError
     property alias btLoading: systemStore.btLoading
     property alias btBusyMac: systemStore.btBusyMac
@@ -474,6 +477,8 @@ Singleton {
     function requestOpenExternalManager(kind) { systemStore.requestOpenExternalManager(kind) }
 
     function triggerOsd(kind, percent) { overlayStore.triggerOsd(kind, percent) }
+    function requestGetDdcDisplays() { systemStore.requestGetDdcDisplays() }
+    function requestSetDdcBrightness(displayIndex, percent) { systemStore.requestSetDdcBrightness(displayIndex, percent) }
     function dismissOsd() { overlayStore.dismissOsd() }
     function openWidgetPopover(kind, data) { overlayStore.openWidgetPopover(kind, data) }
     function closeWidgetPopover() { overlayStore.closeWidgetPopover() }

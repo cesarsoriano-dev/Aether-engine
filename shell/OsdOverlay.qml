@@ -14,7 +14,7 @@ PanelWindow {
     readonly property int revisionToken: AetherBridge.osdRevision
     readonly property bool isMuted: AetherBridge.osdKind === "volume" && (AetherBridge.osdMuted || AetherBridge.osdValue === 0)
     readonly property string iconGlyph: {
-        if (AetherBridge.osdKind === "brightness") {
+        if (AetherBridge.osdKind === "brightness" || AetherBridge.osdKind === "external_brightness") {
             return "\uf185"
         }
         if (osdWindow.isMuted) {
@@ -25,9 +25,11 @@ PanelWindow {
         }
         return "\uf028"
     }
-    readonly property string labelText: AetherBridge.osdKind === "brightness"
-        ? AetherI18n.t("brightness")
-        : (osdWindow.isMuted ? "Silencio" : AetherI18n.t("volume"))
+    readonly property string labelText: AetherBridge.osdKind === "external_brightness"
+        ? AetherI18n.t("brightness_external")
+        : (AetherBridge.osdKind === "brightness"
+            ? AetherI18n.t("brightness")
+            : (osdWindow.isMuted ? "Silencio" : AetherI18n.t("volume")))
 
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.namespace: "aether:osd"
