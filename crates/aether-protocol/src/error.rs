@@ -191,6 +191,9 @@ pub enum ProtocolError {
     #[error("IPC NDJSON frame contains an embedded newline")]
     FrameContainsNewline,
 
+    #[error("invalid declarative widget payload: {0}")]
+    InvalidWidgetPayload(String),
+
     #[error("JSON serialization error: {0}")]
     Json(#[from] serde_json::Error),
 }

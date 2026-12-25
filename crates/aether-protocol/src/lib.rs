@@ -10,6 +10,7 @@ pub mod files_phase4;
 pub mod gaming;
 pub mod glass;
 pub mod ipc;
+pub mod ipc_sdk;
 pub mod manifest;
 pub mod monitor_profiles;
 pub mod net_bt;
@@ -67,6 +68,11 @@ pub use ipc::{
     NetworkDetailSnapshot, OsdKind, ProcessMetricEntry, SystemMetrics, ThemeSummary, WallpaperKind,
     WallpaperState, WallpaperVariant, WidgetUpdate, decode_ndjson, default_pinned_dock_apps,
     encode_ndjson,
+};
+pub use ipc_sdk::{
+    AETHER_IPC_SDK_VERSION, DeclarativeWidgetPayload, MAX_ACTION_ID_LEN, MAX_WIDGET_ELEMENTS,
+    MAX_WIDGET_SPARKLINE_POINTS, MAX_WIDGET_TEXT_LEN, WidgetElement, decode_widget_ndjson,
+    encode_widget_ndjson, so_peercred_allows,
 };
 pub use manifest::{
     ACCENT_SLOT_COUNT, AccentMode, BarMaterial, BarMaterialIntensity, ColorStrategy, EffectsConfig,
