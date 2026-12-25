@@ -228,24 +228,7 @@ pub fn truncate_prune_report_for_ipc(report: &mut ThemePruneReport) {
 
 #[must_use]
 pub fn is_git_repo_themes_dir(themes_root: &Path) -> bool {
-    let canonical = match themes_root.canonicalize() {
-        Ok(p) => p,
-        Err(_) => return false,
-    };
-    let mut cur: Option<&Path> = Some(canonical.as_path());
-    for _ in 0..4 {
-        let Some(dir) = cur else {
-            break;
-        };
-        let git_entry = dir.join(".git");
-        if let Ok(meta) = fs::symlink_metadata(&git_entry)
-            && (meta.is_dir() || meta.is_file())
-        {
-            return true;
-        }
-        cur = dir.parent();
-    }
-    false
+    crate::migrate::is_path_inside_git_checkout(themes_root)
 }
 
 #[must_use]

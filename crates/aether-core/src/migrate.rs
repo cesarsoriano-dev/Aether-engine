@@ -140,6 +140,26 @@ fn is_symlink_path(path: &Path) -> bool {
         .unwrap_or(false)
 }
 
+fn canonicalize_deepest_existing_ancestor(abs: &Path) -> PathBuf {
+    let mut tail = Vec::new();
+    let mut cur = abs;
+    while !cur.exists() {
+        let Some(name) = cur.file_name() else {
+            return abs.to_path_buf();
+        };
+        tail.push(name.to_os_string());
+        let Some(parent) = cur.parent() else {
+            return abs.to_path_buf();
+        };
+        cur = parent;
+    }
+    let mut resolved = cur.canonicalize().unwrap_or_else(|_| cur.to_path_buf());
+    for seg in tail.into_iter().rev() {
+        resolved.push(seg);
+    }
+    resolved
+}
+
 #[must_use]
 pub fn is_path_inside_git_checkout(path: &Path) -> bool {
     let abs = if path.is_absolute() {
@@ -149,7 +169,8 @@ pub fn is_path_inside_git_checkout(path: &Path) -> bool {
     } else {
         path.to_path_buf()
     };
-    let mut cur: Option<&Path> = Some(abs.as_path());
+    let resolved = canonicalize_deepest_existing_ancestor(&abs);
+    let mut cur: Option<&Path> = Some(resolved.as_path());
     for _ in 0..16 {
         let Some(dir) = cur else {
             break;
@@ -858,5 +879,27 @@ bar {
         assert!(is_path_inside_git_checkout(Path::new(
             "themes/pixel-lofi/icons"
         )));
+    }
+
+    #[test]
+    fn blocks_symlinked_parent_dir_pointing_into_git_checkout() {
+        let Ok(tmp) = tempdir() else {
+            return;
+        };
+        let fake_repo = tmp.path().join("fake-repo");
+        let inside_dir = fake_repo.join("themes/demo");
+        assert!(fs::create_dir_all(fake_repo.join(".git")).is_ok());
+        assert!(fs::create_dir_all(&inside_dir).is_ok());
+
+        let outside_parent = tmp.path().join("outside");
+        assert!(fs::create_dir_all(&outside_parent).is_ok());
+        let parent_link = outside_parent.join("linked-parent");
+        assert!(std::os::unix::fs::symlink(&inside_dir, &parent_link).is_ok());
+
+        let non_existent_leaf = parent_link.join("nested/new-output/index.theme");
+        assert!(is_path_inside_git_checkout(&non_existent_leaf));
+
+        let safe_path = outside_parent.join("normal-dir/new-output/index.theme");
+        assert!(!is_path_inside_git_checkout(&safe_path));
     }
 }
