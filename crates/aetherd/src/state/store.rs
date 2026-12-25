@@ -14,6 +14,11 @@ impl DaemonState {
         )
     }
 
+    #[must_use]
+    pub fn store_cache_dir(&self) -> std::path::PathBuf {
+        self.xdg.cache_dir().to_path_buf()
+    }
+
     pub fn toggle_store(&mut self) -> IpcEvent {
         let next = match self.active.store_overlay {
             OverlayVisibility::Visible => OverlayVisibility::Hidden,

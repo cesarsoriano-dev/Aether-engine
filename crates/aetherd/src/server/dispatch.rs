@@ -485,6 +485,9 @@ async fn dispatch_store_command(command: IpcCommand, ctx: &ServerContext) -> Opt
         IpcCommand::InstallStoreTheme { theme_id } => {
             super::store_handlers::handle_install_store_theme(ctx, theme_id).await
         }
+        IpcCommand::PruneThemes { policy, dry_run } => {
+            super::store_handlers::handle_prune_themes(ctx, policy, dry_run).await
+        }
         other => dispatch_net_bt_command(other, ctx).await,
     }
 }

@@ -983,6 +983,12 @@ pub enum IpcCommand {
     InstallStoreTheme {
         theme_id: String,
     },
+    PruneThemes {
+        #[serde(default)]
+        policy: crate::prune::ThemePrunePolicy,
+        #[serde(default = "default_prune_dry_run")]
+        dry_run: bool,
+    },
     SetStreamerMode {
         active: bool,
     },
@@ -1352,6 +1358,10 @@ impl IpcRequest {
     }
 }
 
+const fn default_prune_dry_run() -> bool {
+    true
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)]
 pub enum IpcEventPayload {
@@ -1647,6 +1657,9 @@ pub enum IpcEventPayload {
     },
     StoreActionCompleted {
         outcome: crate::store::StoreActionOutcome,
+    },
+    ThemePruneCompleted {
+        report: crate::prune::ThemePruneReport,
     },
     WelcomeStateChanged {
         state: OverlayVisibility,

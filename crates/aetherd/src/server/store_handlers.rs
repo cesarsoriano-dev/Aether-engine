@@ -1,10 +1,15 @@
+use std::collections::BTreeSet;
+use std::time::{SystemTime, UNIX_EPOCH};
+
 use aether_core::cli_i18n::{CliMessage, cli_text, resolve_cli_language};
 use aether_core::theme_catalog::load_theme_registry;
 use aether_core::{
-    StoreQuery, build_store_catalog, delete_installed_theme_safe, filter_and_paginate_store,
-    resolve_store_registry_path, validate_store_theme_id,
+    StoreQuery, build_store_catalog, delete_installed_theme_safe, execute_theme_prune,
+    filter_and_paginate_store, resolve_store_registry_path, validate_store_theme_id,
 };
-use aether_protocol::{IpcEvent, IpcEventPayload, StoreActionOutcome, UiLanguage};
+use aether_protocol::{
+    IpcEvent, IpcEventPayload, StoreActionOutcome, ThemePrunePolicy, UiLanguage,
+};
 
 use super::ServerContext;
 
@@ -313,4 +318,61 @@ fn store_outcome_event(
             },
         },
     )
+}
+
+pub(super) async fn handle_prune_themes(
+    ctx: &ServerContext,
+    policy: ThemePrunePolicy,
+    dry_run: bool,
+) -> Option<IpcEvent> {
+    let (themes_root, cache_dir, active_theme, ui_lang, revision) = {
+        let guard = ctx.state.lock().await;
+        (
+            guard.themes_root(),
+            guard.store_cache_dir(),
+            guard.active_theme_id().as_str().to_owned(),
+            Some(guard.ui_language()),
+            guard.state_revision(),
+        )
+    };
+    let lang = current_lang(ui_lang);
+    let now_unix = policy.now_unix.unwrap_or_else(|| {
+        SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map_or(0, |d| d.as_secs())
+    });
+
+    let mut report = tokio::task::spawn_blocking(move || {
+        execute_theme_prune(
+            &themes_root,
+            Some(&cache_dir),
+            &active_theme,
+            &BTreeSet::new(),
+            &policy,
+            dry_run,
+            now_unix,
+        )
+    })
+    .await
+    .ok()?;
+
+    let final_rev = if !dry_run && report.ok && report.reclaimed_theme_bytes > 0 {
+        ctx.state.lock().await.refresh_themes_after_store_change()
+    } else {
+        revision
+    };
+
+    let msg_key = match report.code.as_str() {
+        "dry_run_ready" => CliMessage::PruneDryRunReady,
+        "ok" => CliMessage::PruneCompleted,
+        "active_theme_unknown" => CliMessage::PruneActiveUnknown,
+        "git_checkout_protected" => CliMessage::PruneGitProtected,
+        _ => CliMessage::PruneFailed,
+    };
+    report.message = cli_text(lang, msg_key).to_owned();
+
+    Some(IpcEvent::new(
+        final_rev,
+        IpcEventPayload::ThemePruneCompleted { report },
+    ))
 }

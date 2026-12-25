@@ -10,6 +10,7 @@ pub mod ipc;
 pub mod manifest;
 pub mod monitor_profiles;
 pub mod net_bt;
+pub mod prune;
 pub mod screenshot;
 pub mod settings;
 pub mod store;
@@ -71,6 +72,10 @@ pub use monitor_profiles::{
 pub use net_bt::{
     BluetoothDevice, BluetoothDeviceKind, BluetoothState, ExternalManagerKind, NetworkState,
     PeripheralBattery, TailscaleState, VpnProfile, VpnTunnelKind, WifiNetwork,
+};
+pub use prune::{
+    CachePruneSummary, PruneSkipReason, ThemePruneAction, ThemePruneDecision, ThemePrunePolicy,
+    ThemePruneReport,
 };
 pub use screenshot::{
     AnnotationColor, AnnotationOp, AnnotationStrokeWidth, CropRect, ImagePoint,

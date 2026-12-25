@@ -11,7 +11,7 @@
 
 **Prioridades:** `[P0]` Pre-Release v1.0 · `[P1]` Alto Impacto v2.0 · `[P2]` Supernova v3.0
 
-**Resumen de las 100 mejoras (`#1`–`#100`):** `39` `[x]` completadas · `0` `[~]` parcial · `61` `[ ]` pendientes *(actualizado: 2026-12-24)*.
+**Resumen de las 100 mejoras (`#1`–`#100`):** `40` `[x]` completadas · `0` `[~]` parcial · `60` `[ ]` pendientes *(actualizado: 2026-12-24)*.
 
 ---
 
@@ -138,7 +138,7 @@ Orden ejecutable inmediato para desbloquear v1.0 sin perder disciplina Zero-Idle
 ### Pilar 10 — Instalador Selectivo y Tienda de los 50 Temas
 - [x] **#63 `[P1]`** Tienda In-App (`AetherStore.qml`) con miniaturas ligeras (~40 KB) e Instalación/Borrado en 1 clic sin reiniciar shell.
 - [ ] **#64 `[P1]`** Perfiles de Calidad de Activos (*Lite 1080p* ~8 MB vs. *Ultra 4K* ~26 MB).
-- [ ] **#65 `[P1]`** Gestor de Cuota de Disco y Purga Inteligente (`aetherctl theme prune`).
+- [x] **#65 `[P1]`** Gestor de Cuota de Disco y Purga Inteligente (`aetherctl theme prune`).
 
 ### Pilar 11 — Factor BOOM Viral
 - [x] **#71 `[P1]`** `AetherChameleon` — Tema Instantáneo desde Cualquier Imagen (`< 100 ms` paleta OKLCH/APCA + Material 3) *(verificado: `crates/aether-core/src/chameleon.rs` + subcomando `aetherctl theme chameleon` con `--id`/`--name`/`--mode auto|dark|light`/`--harmony`/`--output`/`--dry-run`/`--apply`/`--json`, derivación OKLCH/APCA + `palette_m3.json` y `manifest.json` v2 atómicos validados; 57.5 ms en 2K `prog-prism`, 67.0 ms en 2K `glacial`, 212 ms en WebP gigante de 1.9 MB `evergreen` decode-bound; test determinista en `chameleon_and_doctor.rs`)*.

@@ -149,9 +149,15 @@ pub enum CliMessage {
     StoreAlreadyInstalled,
     StoreInstalled,
     StoreOfflineUnavailable,
+    PruneDryRunReady,
+    PruneCompleted,
+    PruneContradictoryFlags,
+    PruneActiveUnknown,
+    PruneGitProtected,
+    PruneFailed,
 }
 
-pub const ALL_CLI_MESSAGES: [CliMessage; 51] = [
+pub const ALL_CLI_MESSAGES: [CliMessage; 57] = [
     CliMessage::ErrorPrefix,
     CliMessage::AppsLinked,
     CliMessage::AppsPending,
@@ -203,6 +209,12 @@ pub const ALL_CLI_MESSAGES: [CliMessage; 51] = [
     CliMessage::StoreAlreadyInstalled,
     CliMessage::StoreInstalled,
     CliMessage::StoreOfflineUnavailable,
+    CliMessage::PruneDryRunReady,
+    CliMessage::PruneCompleted,
+    CliMessage::PruneContradictoryFlags,
+    CliMessage::PruneActiveUnknown,
+    CliMessage::PruneGitProtected,
+    CliMessage::PruneFailed,
 ];
 
 const fn pick(lang: UiLanguage, table: [&'static str; 8]) -> &'static str {
@@ -437,6 +449,72 @@ const fn store_table_for(msg: CliMessage) -> [&'static str; 8] {
             "Pacchetto remoto non disponibile offline",
             "Pacote remoto indisponível offline",
             "Hawa paquete mana internetpi kanchu",
+        ],
+        other => prune_table_for(other),
+    }
+}
+
+const fn prune_table_for(msg: CliMessage) -> [&'static str; 8] {
+    match msg {
+        CliMessage::PruneDryRunReady => [
+            "Prune dry-run plan ready (no files deleted)",
+            "Plan de purga simulada listo (sin borrar archivos)",
+            "Plan de purga simulada listo (sin borrar archivos)",
+            "Bereinigungs-Testlauf bereit (keine Dateien gelöscht)",
+            "Plan de nettoyage simulé prêt (aucun fichier supprimé)",
+            "Piano di pulizia simulato pronto (nessun file eliminato)",
+            "Plano de limpeza simulado pronto (nenhum arquivo excluído)",
+            "Pichay qhawariy wakichisqa (manam ima qillqapas qichusqachu)",
+        ],
+        CliMessage::PruneCompleted => [
+            "Theme prune completed",
+            "Purga de temas completada",
+            "Purga de temas completada",
+            "Design-Bereinigung abgeschlossen",
+            "Nettoyage des thèmes terminé",
+            "Pulizia dei temi completata",
+            "Limpeza de temas concluída",
+            "Temakuna pichayqa tukusqa",
+        ],
+        CliMessage::PruneContradictoryFlags => [
+            "Cannot combine --dry-run and --apply",
+            "No se puede combinar --dry-run y --apply",
+            "No se puede combinar --dry-run y --apply",
+            "--dry-run und --apply können nicht kombiniert werden",
+            "Impossible de combiner --dry-run et --apply",
+            "Impossibile combinare --dry-run e --apply",
+            "Não é possível combinar --dry-run e --apply",
+            "--dry-run chaynallataq --apply manam kuska churayta atikunchu",
+        ],
+        CliMessage::PruneActiveUnknown => [
+            "Refusing prune: active theme is unknown or missing",
+            "Purga rechazada: el tema activo es desconocido o no existe",
+            "Purga rechazada: el tema activo es desconocido o no existe",
+            "Bereinigung abgelehnt: aktives Design unbekannt oder fehlt",
+            "Nettoyage refusé : le thème actif est inconnu ou introuvable",
+            "Pulizia rifiutata: tema attivo sconosciuto o mancante",
+            "Limpeza recusada: tema ativo desconhecido ou ausente",
+            "Pichay harkasqa: kawsachka temaqa manam riqsisqachu",
+        ],
+        CliMessage::PruneGitProtected => [
+            "Refusing --apply inside a Git repository checkout",
+            "Se rechazó --apply dentro de un repositorio Git",
+            "Se rechazó --apply dentro de un repositorio Git",
+            "--apply innerhalb eines Git-Repositorys abgelehnt",
+            "--apply refusé dans un dépôt Git",
+            "--apply rifiutato all'interno di un repository Git",
+            "--apply recusado dentro de um repositório Git",
+            "Git waqaychanapi --apply harkasqa",
+        ],
+        CliMessage::PruneFailed => [
+            "Theme prune failed",
+            "Error al purgar temas",
+            "Error al purgar temas",
+            "Design-Bereinigung fehlgeschlagen",
+            "Échec du nettoyage des thèmes",
+            "Pulizia dei temi non riuscita",
+            "Falha ao limpar temas",
+            "Temakuna pichayqa pantarqan",
         ],
         other => domain_table_for(other),
     }

@@ -634,6 +634,24 @@ pub enum ThemeCommand {
         #[arg(long)]
         json: bool,
     },
+    Prune {
+        #[arg(long)]
+        max_total_mib: Option<u64>,
+        #[arg(long, default_value_t = 0)]
+        keep_recent: u32,
+        #[arg(long)]
+        older_than_days: Option<u32>,
+        #[arg(long)]
+        no_keep_favorites: bool,
+        #[arg(long)]
+        include_cache: bool,
+        #[arg(long)]
+        dry_run: bool,
+        #[arg(long)]
+        apply: bool,
+        #[arg(long)]
+        json: bool,
+    },
     /// Scaffold a new declarative theme v2 directory.
     New {
         theme_id: String,

@@ -65,6 +65,28 @@ pub(crate) async fn execute_theme_command(
         ThemeCommand::Remove { theme_id, json } => {
             crate::store_cli::execute_theme_remove_command(socket_path, theme_id, json).await?;
         }
+        ThemeCommand::Prune {
+            max_total_mib,
+            keep_recent,
+            older_than_days,
+            no_keep_favorites,
+            include_cache,
+            dry_run,
+            apply,
+            json,
+        } => {
+            let opts = crate::store_cli::ThemePruneCliOptions {
+                max_total_mib,
+                keep_recent,
+                older_than_days,
+                no_keep_favorites,
+                include_cache,
+                dry_run,
+                apply,
+                json,
+            };
+            crate::store_cli::execute_theme_prune_command(socket_path, opts).await?;
+        }
         ThemeCommand::New { theme_id, output } => {
             run_theme_new(&theme_id, &output)?;
         }
