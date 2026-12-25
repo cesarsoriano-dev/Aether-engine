@@ -169,7 +169,7 @@ Orden ejecutable inmediato para desbloquear v1.0 sin perder disciplina Zero-Idle
 - [ ] **#13 `[P2]`** Período de Gracia (3–10 s) y Bloqueo por Proximidad Bluetooth/USB.
 
 ### Pilar 3 — Accesibilidad Visual
-- [ ] **#19 `[P2]`** Perfiles de Accesibilidad Visual en `color.rs` (daltonismo Deuteranopía/Protanopía/Tritanopía, Alto Contraste APCA `|Lc| >= 90`, escala tipográfica 90–140 %).
+- [x] **#19 `[P2]`** Perfiles de Accesibilidad Visual en `color.rs` (daltonismo Deuteranopía/Protanopía/Tritanopía, Alto Contraste APCA `|Lc| >= 90`, escala tipográfica 90–140 %).
 
 ### Pilar 4 — Aplicaciones Nativas Avanzadas
 - [ ] **#22 `[P2]`** `AetherRecorder` — Grabador GPU (`VAAPI`/`NVENC`) y Creador de Live Wallpapers (MP4/WebP/WebM).

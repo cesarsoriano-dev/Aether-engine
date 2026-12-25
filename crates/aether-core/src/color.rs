@@ -13,6 +13,14 @@ pub const MIN_APCA_BASE_TEXT: f64 = 75.0;
 
 pub const MIN_APCA_SYNTAX_TOKEN: f64 = 60.0;
 
+pub const MIN_APCA_HIGH_CONTRAST: f64 = 90.0;
+
+pub const FONT_SCALE_MIN_PERCENT: u16 = 90;
+
+pub const FONT_SCALE_DEFAULT_PERCENT: u16 = 100;
+
+pub const FONT_SCALE_MAX_PERCENT: u16 = 140;
+
 const DARK_SURFACE_LIGHTNESS: f64 = 0.17;
 const DARK_CONTAINER_LIGHTNESS: f64 = 0.22;
 const LIGHT_SURFACE_LIGHTNESS: f64 = 0.97;
@@ -183,6 +191,317 @@ impl ApcaContrast {
     pub fn meets_syntax_threshold(self) -> bool {
         self.abs_lc() >= MIN_APCA_SYNTAX_TOKEN
     }
+
+    #[must_use]
+    pub fn meets_high_contrast_threshold(self) -> bool {
+        self.abs_lc() >= MIN_APCA_HIGH_CONTRAST
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ColorVisionProfile {
+    #[default]
+    Normal,
+    Deuteranopia,
+    Protanopia,
+    Tritanopia,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct VisualAccessibilityProfile {
+    #[serde(default)]
+    pub color_vision: ColorVisionProfile,
+    #[serde(default)]
+    pub high_contrast: bool,
+    #[serde(default = "default_font_scale_percent")]
+    pub font_scale_percent: u16,
+}
+
+const fn default_font_scale_percent() -> u16 {
+    FONT_SCALE_DEFAULT_PERCENT
+}
+
+impl Default for VisualAccessibilityProfile {
+    fn default() -> Self {
+        Self {
+            color_vision: ColorVisionProfile::Normal,
+            high_contrast: false,
+            font_scale_percent: FONT_SCALE_DEFAULT_PERCENT,
+        }
+    }
+}
+
+impl VisualAccessibilityProfile {
+    #[must_use]
+    pub const fn new(
+        color_vision: ColorVisionProfile,
+        high_contrast: bool,
+        font_scale_percent: u16,
+    ) -> Self {
+        Self {
+            color_vision,
+            high_contrast,
+            font_scale_percent: clamp_font_scale_percent(font_scale_percent),
+        }
+    }
+
+    #[must_use]
+    pub const fn clamped_font_scale_percent(self) -> u16 {
+        clamp_font_scale_percent(self.font_scale_percent)
+    }
+
+    #[must_use]
+    pub fn font_scale_factor(self) -> f64 {
+        f64::from(self.clamped_font_scale_percent()) / 100.0
+    }
+
+    #[must_use]
+    pub fn scale_font_px(self, base_px: f64) -> f64 {
+        (base_px.max(1.0) * self.font_scale_factor()).max(1.0)
+    }
+}
+
+#[must_use]
+pub const fn clamp_font_scale_percent(percent: u16) -> u16 {
+    if percent < FONT_SCALE_MIN_PERCENT {
+        FONT_SCALE_MIN_PERCENT
+    } else if percent > FONT_SCALE_MAX_PERCENT {
+        FONT_SCALE_MAX_PERCENT
+    } else {
+        percent
+    }
+}
+
+#[must_use]
+pub fn simulate_color_vision(rgb: RgbColor, profile: ColorVisionProfile) -> RgbColor {
+    if matches!(profile, ColorVisionProfile::Normal) {
+        return rgb;
+    }
+    let r = srgb_channel_to_linear(rgb.red);
+    let g = srgb_channel_to_linear(rgb.green);
+    let b = srgb_channel_to_linear(rgb.blue);
+    let (sr, sg, sb) = apply_cvd_linear_matrix(r, g, b, profile);
+    RgbColor::new(
+        linear_channel_to_srgb(sr),
+        linear_channel_to_srgb(sg),
+        linear_channel_to_srgb(sb),
+    )
+}
+
+#[must_use]
+pub fn daltonize_color(rgb: RgbColor, profile: ColorVisionProfile) -> RgbColor {
+    if matches!(profile, ColorVisionProfile::Normal) {
+        return rgb;
+    }
+    let r = srgb_channel_to_linear(rgb.red);
+    let g = srgb_channel_to_linear(rgb.green);
+    let b = srgb_channel_to_linear(rgb.blue);
+    let (sr, sg, sb) = apply_cvd_linear_matrix(r, g, b, profile);
+    let err_r = r - sr;
+    let err_g = g - sg;
+    let err_b = b - sb;
+
+    let (cr, cg, cb) = match profile {
+        ColorVisionProfile::Normal => (r, g, b),
+        ColorVisionProfile::Protanopia => (r, g + 0.7 * err_r, b + 0.7 * err_r + 0.7 * err_g),
+        ColorVisionProfile::Deuteranopia => (r + 0.7 * err_g, g, b + 0.7 * err_r + 0.7 * err_g),
+        ColorVisionProfile::Tritanopia => (r + 0.7 * err_b, g - 0.7 * err_b, b),
+    };
+
+    RgbColor::new(
+        linear_channel_to_srgb(cr),
+        linear_channel_to_srgb(cg),
+        linear_channel_to_srgb(cb),
+    )
+}
+
+fn apply_cvd_linear_matrix(r: f64, g: f64, b: f64, profile: ColorVisionProfile) -> (f64, f64, f64) {
+    match profile {
+        ColorVisionProfile::Normal => (r, g, b),
+        ColorVisionProfile::Protanopia => (
+            0.152_286 * r + 1.052_583 * g - 0.204_868 * b,
+            0.114_503 * r + 0.786_281 * g + 0.099_216 * b,
+            -0.003_882 * r - 0.048_116 * g + 1.051_998 * b,
+        ),
+        ColorVisionProfile::Deuteranopia => (
+            0.367_322 * r + 0.860_646 * g - 0.227_968 * b,
+            0.280_085 * r + 0.672_501 * g + 0.047_413 * b,
+            -0.011_820 * r + 0.042_940 * g + 0.968_881 * b,
+        ),
+        ColorVisionProfile::Tritanopia => (
+            1.255_528 * r - 0.076_749 * g - 0.178_779 * b,
+            -0.078_411 * r + 0.930_809 * g + 0.147_602 * b,
+            0.004_733 * r + 0.691_367 * g + 0.303_900 * b,
+        ),
+    }
+}
+
+struct AccessibleTransformCtx {
+    seed: OklchColor,
+    surface: RgbColor,
+    min_lc: f64,
+    mode: ThemeMode,
+    vision: ColorVisionProfile,
+}
+
+pub fn apply_visual_accessibility(
+    palette: &ThemePalette,
+    mode: ThemeMode,
+    profile: VisualAccessibilityProfile,
+) -> Result<ThemePalette, CoreError> {
+    if matches!(profile.color_vision, ColorVisionProfile::Normal) && !profile.high_contrast {
+        return Ok(palette.clone());
+    }
+
+    let (surface_rgb, container_rgb) =
+        resolve_accessible_surfaces(palette, mode, profile.high_contrast);
+    let text_min_lc = if profile.high_contrast {
+        MIN_APCA_HIGH_CONTRAST
+    } else {
+        MIN_APCA_BASE_TEXT
+    };
+    let token_min_lc = if profile.high_contrast {
+        MIN_APCA_HIGH_CONTRAST
+    } else {
+        MIN_APCA_SYNTAX_TOKEN
+    };
+
+    let ctx = AccessibleTransformCtx {
+        seed: palette.seed,
+        surface: surface_rgb,
+        min_lc: token_min_lc,
+        mode,
+        vision: profile.color_vision,
+    };
+
+    let on_surface_seed = parse_hex_rgb(&palette.material.on_surface).map_or_else(
+        || OklchColor::new(0.92, 0.01, palette.seed.hue_degrees),
+        RgbColor::to_oklch,
+    );
+    let on_surface_rgb = ensure_apca_contrast(on_surface_seed, surface_rgb, text_min_lc, mode);
+    let material = build_accessible_material(
+        &palette.material,
+        &ctx,
+        container_rgb,
+        on_surface_rgb,
+        profile.high_contrast,
+    )?;
+    let syntax = transform_accessible_syntax(&palette.syntax, &ctx, on_surface_rgb)?;
+
+    Ok(ThemePalette {
+        seed: palette.seed,
+        material,
+        syntax,
+    })
+}
+
+fn resolve_accessible_surfaces(
+    palette: &ThemePalette,
+    mode: ThemeMode,
+    high_contrast: bool,
+) -> (RgbColor, RgbColor) {
+    if high_contrast {
+        return match mode {
+            ThemeMode::Dark => (RgbColor::new(6, 7, 10), RgbColor::new(16, 18, 24)),
+            ThemeMode::Light => (RgbColor::new(253, 253, 255), RgbColor::new(238, 240, 246)),
+        };
+    }
+    let surface = parse_hex_rgb(&palette.material.surface)
+        .unwrap_or_else(|| build_surface_rgb(palette.seed, mode));
+    let container = parse_hex_rgb(&palette.material.surface_container)
+        .unwrap_or_else(|| build_container_rgb(palette.seed, mode));
+    (surface, container)
+}
+
+fn build_accessible_material(
+    base: &MaterialTokens,
+    ctx: &AccessibleTransformCtx,
+    container_rgb: RgbColor,
+    on_surface_rgb: RgbColor,
+    high_contrast: bool,
+) -> Result<MaterialTokens, CoreError> {
+    let primary_rgb = transform_accessible_token(&base.primary, ctx);
+    let secondary_rgb = transform_accessible_token(&base.secondary, ctx);
+    let tertiary_rgb = transform_accessible_token(&base.tertiary, ctx);
+    let on_primary_mode = match ctx.mode {
+        ThemeMode::Dark => ThemeMode::Light,
+        ThemeMode::Light => ThemeMode::Dark,
+    };
+    let on_primary_seed = parse_hex_rgb(&base.on_primary).map_or_else(
+        || OklchColor::new(0.15, 0.01, ctx.seed.hue_degrees),
+        RgbColor::to_oklch,
+    );
+    let on_primary_rgb =
+        ensure_apca_contrast(on_primary_seed, primary_rgb, ctx.min_lc, on_primary_mode);
+    let outline_rgb = if high_contrast {
+        let outline_seed = parse_hex_rgb(&base.outline).map_or_else(
+            || OklchColor::new(0.60, 0.02, ctx.seed.hue_degrees),
+            RgbColor::to_oklch,
+        );
+        ensure_apca_contrast(outline_seed, ctx.surface, MIN_APCA_SYNTAX_TOKEN, ctx.mode)
+    } else {
+        parse_hex_rgb(&base.outline).unwrap_or_else(|| {
+            RgbColor::from_oklch(OklchColor::new(0.50, 0.02, ctx.seed.hue_degrees))
+        })
+    };
+
+    Ok(MaterialTokens {
+        primary: primary_rgb.to_hex_color()?,
+        on_primary: on_primary_rgb.to_hex_color()?,
+        secondary: secondary_rgb.to_hex_color()?,
+        tertiary: tertiary_rgb.to_hex_color()?,
+        surface: ctx.surface.to_hex_color()?,
+        surface_container: container_rgb.to_hex_color()?,
+        on_surface: on_surface_rgb.to_hex_color()?,
+        outline: outline_rgb.to_hex_color()?,
+        accents: transform_accessible_hex_list(&base.accents, ctx)?,
+        accent_slots: transform_accessible_hex_list(&base.accent_slots, ctx)?,
+        accent_text_slots: transform_accessible_hex_list(&base.accent_text_slots, ctx)?,
+        accent_count: base.accent_count,
+        accent_mode: base.accent_mode,
+    })
+}
+
+fn transform_accessible_token(hex: &HexColor, ctx: &AccessibleTransformCtx) -> RgbColor {
+    let raw = parse_hex_rgb(hex).unwrap_or_else(|| RgbColor::from_oklch(ctx.seed));
+    let adapted = daltonize_color(raw, ctx.vision);
+    if ApcaContrast::calculate(adapted, ctx.surface).abs_lc() >= ctx.min_lc {
+        adapted
+    } else {
+        ensure_apca_contrast(adapted.to_oklch(), ctx.surface, ctx.min_lc, ctx.mode)
+    }
+}
+
+fn transform_accessible_hex_list(
+    list: &[HexColor],
+    ctx: &AccessibleTransformCtx,
+) -> Result<Vec<HexColor>, CoreError> {
+    let mut out = Vec::with_capacity(list.len());
+    for hex in list {
+        out.push(transform_accessible_token(hex, ctx).to_hex_color()?);
+    }
+    Ok(out)
+}
+
+fn transform_accessible_syntax(
+    syntax: &SyntaxPalette,
+    ctx: &AccessibleTransformCtx,
+    on_surface_rgb: RgbColor,
+) -> Result<SyntaxPalette, CoreError> {
+    let adapt = |hex: &HexColor| -> Result<HexColor, CoreError> {
+        transform_accessible_token(hex, ctx).to_hex_color()
+    };
+    Ok(SyntaxPalette {
+        background: ctx.surface.to_hex_color()?,
+        foreground: on_surface_rgb.to_hex_color()?,
+        keyword: adapt(&syntax.keyword)?,
+        function: adapt(&syntax.function)?,
+        string: adapt(&syntax.string)?,
+        constant: adapt(&syntax.constant)?,
+        comment: adapt(&syntax.comment)?,
+        type_name: adapt(&syntax.type_name)?,
+    })
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -892,5 +1211,164 @@ mod oklch_transition_tests {
         assert_eq!(interpolate_rgb_oklch(start, end, -0.5), start);
         assert_eq!(interpolate_rgb_oklch(start, end, 1.0), end);
         assert_eq!(interpolate_rgb_oklch(start, end, 1.5), end);
+    }
+}
+
+#[cfg(test)]
+mod accessibility_tests {
+    use aether_protocol::ThemeMode;
+
+    use super::{
+        ApcaContrast, ColorVisionProfile, FONT_SCALE_MAX_PERCENT, FONT_SCALE_MIN_PERCENT,
+        MIN_APCA_HIGH_CONTRAST, OklchColor, RgbColor, VisualAccessibilityProfile,
+        apply_visual_accessibility, clamp_font_scale_percent, daltonize_color,
+        derive_palette_from_seed, parse_hex_rgb, simulate_color_vision,
+    };
+
+    fn rgb_distance(a: RgbColor, b: RgbColor) -> f64 {
+        let dr = f64::from(a.red) - f64::from(b.red);
+        let dg = f64::from(a.green) - f64::from(b.green);
+        let db = f64::from(a.blue) - f64::from(b.blue);
+        (dr * dr + dg * dg + db * db).sqrt()
+    }
+
+    #[test]
+    fn normal_profile_is_exact_identity_for_colors_and_palettes() -> Result<(), crate::CoreError> {
+        let sample = RgbColor::new(212, 74, 98);
+        assert_eq!(
+            simulate_color_vision(sample, ColorVisionProfile::Normal),
+            sample
+        );
+        assert_eq!(daltonize_color(sample, ColorVisionProfile::Normal), sample);
+
+        let palette =
+            derive_palette_from_seed(OklchColor::new(0.62, 0.14, 145.0), ThemeMode::Dark)?;
+        let untouched = apply_visual_accessibility(
+            &palette,
+            ThemeMode::Dark,
+            VisualAccessibilityProfile::default(),
+        )?;
+        assert_eq!(untouched, palette);
+        Ok(())
+    }
+
+    #[test]
+    fn dichromacy_matrices_preserve_neutrals_and_shift_chromatic_primaries() {
+        for profile in [
+            ColorVisionProfile::Deuteranopia,
+            ColorVisionProfile::Protanopia,
+            ColorVisionProfile::Tritanopia,
+        ] {
+            for gray_val in [0u8, 64, 128, 192, 255] {
+                let neutral = RgbColor::new(gray_val, gray_val, gray_val);
+                let sim = simulate_color_vision(neutral, profile);
+                assert!(
+                    (i16::from(sim.red) - i16::from(gray_val)).abs() <= 1
+                        && (i16::from(sim.green) - i16::from(gray_val)).abs() <= 1
+                        && (i16::from(sim.blue) - i16::from(gray_val)).abs() <= 1
+                );
+            }
+        }
+
+        let red = RgbColor::new(220, 40, 40);
+        let green = RgbColor::new(40, 195, 65);
+        let sky_blue = RgbColor::new(40, 150, 235);
+        let teal_green = RgbColor::new(40, 150, 90);
+
+        for profile in [
+            ColorVisionProfile::Deuteranopia,
+            ColorVisionProfile::Protanopia,
+        ] {
+            let raw_sep = rgb_distance(
+                simulate_color_vision(red, profile),
+                simulate_color_vision(green, profile),
+            );
+            let corr_sep = rgb_distance(
+                simulate_color_vision(daltonize_color(red, profile), profile),
+                simulate_color_vision(daltonize_color(green, profile), profile),
+            );
+            assert!(
+                corr_sep > raw_sep,
+                "expected daltonize to separate red/green for {profile:?}: {corr_sep} vs {raw_sep}"
+            );
+        }
+
+        let trit_raw = rgb_distance(
+            simulate_color_vision(sky_blue, ColorVisionProfile::Tritanopia),
+            simulate_color_vision(teal_green, ColorVisionProfile::Tritanopia),
+        );
+        let trit_corr = rgb_distance(
+            simulate_color_vision(
+                daltonize_color(sky_blue, ColorVisionProfile::Tritanopia),
+                ColorVisionProfile::Tritanopia,
+            ),
+            simulate_color_vision(
+                daltonize_color(teal_green, ColorVisionProfile::Tritanopia),
+                ColorVisionProfile::Tritanopia,
+            ),
+        );
+        assert!(
+            trit_corr > trit_raw,
+            "expected daltonize to separate blue/teal confusion pair for Tritanopia: {trit_corr} vs {trit_raw}"
+        );
+    }
+
+    #[test]
+    fn high_contrast_mode_enforces_apca_lc_90_across_dark_and_light() -> Result<(), crate::CoreError>
+    {
+        for mode in [ThemeMode::Dark, ThemeMode::Light] {
+            let base = derive_palette_from_seed(OklchColor::new(0.58, 0.14, 210.0), mode)?;
+            let profile =
+                VisualAccessibilityProfile::new(ColorVisionProfile::Deuteranopia, true, 125);
+            let hc = apply_visual_accessibility(&base, mode, profile)?;
+
+            let surface = parse_hex_rgb(&hc.material.surface).ok_or_else(|| {
+                crate::CoreError::Protocol(aether_protocol::ProtocolError::InvalidHexColor(
+                    hc.material.surface.as_str().to_owned(),
+                ))
+            })?;
+
+            let checked_hexes = [
+                &hc.material.on_surface,
+                &hc.material.primary,
+                &hc.material.secondary,
+                &hc.material.tertiary,
+                &hc.syntax.foreground,
+                &hc.syntax.keyword,
+                &hc.syntax.function,
+                &hc.syntax.string,
+                &hc.syntax.constant,
+                &hc.syntax.comment,
+                &hc.syntax.type_name,
+            ];
+            for hex in checked_hexes {
+                let rgb = parse_hex_rgb(hex).ok_or_else(|| {
+                    crate::CoreError::Protocol(aether_protocol::ProtocolError::InvalidHexColor(
+                        hex.as_str().to_owned(),
+                    ))
+                })?;
+                let contrast = ApcaContrast::calculate(rgb, surface);
+                assert!(
+                    contrast.meets_high_contrast_threshold(),
+                    "mode={mode:?} token={} got |Lc|={} < {MIN_APCA_HIGH_CONTRAST}",
+                    hex.as_str(),
+                    contrast.abs_lc()
+                );
+            }
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn font_scale_clamps_strictly_between_90_and_140_percent() {
+        assert_eq!(clamp_font_scale_percent(50), FONT_SCALE_MIN_PERCENT);
+        assert_eq!(clamp_font_scale_percent(90), 90);
+        assert_eq!(clamp_font_scale_percent(115), 115);
+        assert_eq!(clamp_font_scale_percent(140), 140);
+        assert_eq!(clamp_font_scale_percent(220), FONT_SCALE_MAX_PERCENT);
+
+        let profile = VisualAccessibilityProfile::new(ColorVisionProfile::Normal, false, 125);
+        assert!((profile.font_scale_factor() - 1.25).abs() < 1e-6);
+        assert!((profile.scale_font_px(12.0) - 15.0).abs() < 1e-6);
     }
 }

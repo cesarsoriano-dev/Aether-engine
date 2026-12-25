@@ -120,6 +120,15 @@ QtObject {
     property string regionalTimeFormat: "auto"
     property string regionalTempUnit: "auto"
     property string regionalWeekStart: "auto"
+    property string colorVisionProfile: "normal"
+    property bool highContrastMode: false
+    property int fontScalePercent: 100
+    readonly property real fontScaleFactor: Math.max(90, Math.min(140, store.fontScalePercent)) / 100.0
+    function scaledFontPx(basePx) {
+        const n = Number(basePx)
+        if (!isFinite(n) || n <= 0) return 12
+        return Math.max(8, Math.round(n * store.fontScaleFactor))
+    }
     readonly property string effectiveTimeFormat: {
         if (store.regionalTimeFormat === "hour12" || store.regionalTimeFormat === "hour24") {
             return store.regionalTimeFormat

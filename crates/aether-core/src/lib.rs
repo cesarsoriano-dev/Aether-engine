@@ -77,11 +77,14 @@ pub use cli_i18n::{
     format_profile_not_found, format_unknown_app_target, resolve_cli_language,
 };
 pub use color::{
-    ApcaContrast, COLOR_SAMPLE_SIDE, HarmonicAccentSlots, MIN_APCA_BASE_TEXT,
-    MIN_APCA_SYNTAX_TOKEN, MaterialTokens, OklchColor, RgbColor, SyntaxPalette, ThemePalette,
-    build_harmonic_accent_slots, derive_palette_from_seed, derive_palette_with_overrides,
-    ensure_apca_contrast, extract_palette_from_rgb, interpolate_oklch, interpolate_rgb_oklch,
-    quantize_dominant_oklch,
+    ApcaContrast, COLOR_SAMPLE_SIDE, ColorVisionProfile, FONT_SCALE_DEFAULT_PERCENT,
+    FONT_SCALE_MAX_PERCENT, FONT_SCALE_MIN_PERCENT, HarmonicAccentSlots, MIN_APCA_BASE_TEXT,
+    MIN_APCA_HIGH_CONTRAST, MIN_APCA_SYNTAX_TOKEN, MaterialTokens, OklchColor, RgbColor,
+    SyntaxPalette, ThemePalette, VisualAccessibilityProfile, apply_visual_accessibility,
+    build_harmonic_accent_slots, clamp_font_scale_percent, daltonize_color,
+    derive_palette_from_seed, derive_palette_with_overrides, ensure_apca_contrast,
+    extract_palette_from_rgb, interpolate_oklch, interpolate_rgb_oklch, quantize_dominant_oklch,
+    simulate_color_vision,
 };
 pub use ddcci::{
     DDC_BRIGHTNESS_MAX, DDC_BRIGHTNESS_MIN, parse_ddcutil_brightness, parse_ddcutil_detect_brief,
