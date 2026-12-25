@@ -17,7 +17,20 @@ pub const fn default_regional_for_language(language: UiLanguage) -> EffectiveReg
             temp_unit: TemperatureUnit::Fahrenheit,
             week_start: WeekStartDay::Sunday,
         },
-        _ => EffectiveRegionalFormat {
+        UiLanguage::EsLatam
+        | UiLanguage::EsSpain
+        | UiLanguage::Qu
+        | UiLanguage::De
+        | UiLanguage::Pt
+        | UiLanguage::Fr
+        | UiLanguage::It
+        | UiLanguage::Ja
+        | UiLanguage::ZhCn
+        | UiLanguage::Ko
+        | UiLanguage::Ru
+        | UiLanguage::Pl
+        | UiLanguage::Tr
+        | UiLanguage::Ar => EffectiveRegionalFormat {
             time_format: ClockFormat::Hour24,
             temp_unit: TemperatureUnit::Celsius,
             week_start: WeekStartDay::Monday,

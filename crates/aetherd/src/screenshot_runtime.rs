@@ -567,6 +567,13 @@ pub(crate) async fn resolve_tesseract_lang(ui_lang: UiLanguage) -> String {
         UiLanguage::Fr => "fra",
         UiLanguage::It => "ita",
         UiLanguage::Pt => "por",
+        UiLanguage::Ja => "jpn",
+        UiLanguage::ZhCn => "chi_sim",
+        UiLanguage::Ko => "kor",
+        UiLanguage::Ru => "rus",
+        UiLanguage::Pl => "pol",
+        UiLanguage::Tr => "tur",
+        UiLanguage::Ar => "ara",
         UiLanguage::En | UiLanguage::Qu => "eng",
     };
     let Ok(out) = Command::new("tesseract")

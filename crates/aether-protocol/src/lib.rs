@@ -384,9 +384,31 @@ mod tests {
     #[test]
     fn ui_language_rejects_unsupported_locale() {
         assert!(matches!(
-            "ja".parse::<UiLanguage>(),
+            "xx".parse::<UiLanguage>(),
             Err(ProtocolError::InvalidUiLanguage(_))
         ));
+    }
+
+    #[test]
+    fn ui_language_parses_15_locales_and_rtl_flag() -> Result<(), ProtocolError> {
+        for (raw, expected, rtl) in [
+            ("ja", UiLanguage::Ja, false),
+            ("zh-CN", UiLanguage::ZhCn, false),
+            ("zh-Hans", UiLanguage::ZhCn, false),
+            ("ko", UiLanguage::Ko, false),
+            ("ru", UiLanguage::Ru, false),
+            ("pl", UiLanguage::Pl, false),
+            ("tr", UiLanguage::Tr, false),
+            ("ar", UiLanguage::Ar, true),
+        ] {
+            let parsed: UiLanguage = raw.parse()?;
+            assert_eq!(parsed, expected);
+            assert_eq!(parsed.is_rtl(), rtl);
+        }
+        assert_eq!(UiLanguage::ZhCn.as_code(), "zh-CN");
+        assert!(!UiLanguage::En.is_rtl());
+        assert!(UiLanguage::Ar.is_rtl());
+        Ok(())
     }
 
     #[test]

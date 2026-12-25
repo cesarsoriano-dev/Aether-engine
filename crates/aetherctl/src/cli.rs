@@ -542,6 +542,14 @@ pub enum LanguageArg {
     Pt,
     Fr,
     It,
+    Ja,
+    #[value(name = "zh-cn", alias = "zh-CN", alias = "zh")]
+    ZhCn,
+    Ko,
+    Ru,
+    Pl,
+    Tr,
+    Ar,
 }
 
 #[derive(Debug, Subcommand)]

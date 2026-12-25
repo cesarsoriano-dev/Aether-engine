@@ -31,6 +31,13 @@ pub(crate) async fn execute_language_command(
             LanguageArg::Pt => UiLanguage::Pt,
             LanguageArg::Fr => UiLanguage::Fr,
             LanguageArg::It => UiLanguage::It,
+            LanguageArg::Ja => UiLanguage::Ja,
+            LanguageArg::ZhCn => UiLanguage::ZhCn,
+            LanguageArg::Ko => UiLanguage::Ko,
+            LanguageArg::Ru => UiLanguage::Ru,
+            LanguageArg::Pl => UiLanguage::Pl,
+            LanguageArg::Tr => UiLanguage::Tr,
+            LanguageArg::Ar => UiLanguage::Ar,
         },
     };
     let request = IpcRequest::new(IpcCommand::SetUiLanguage { language });

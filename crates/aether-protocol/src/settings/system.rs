@@ -263,6 +263,28 @@ pub enum UiLanguage {
     Fr,
     #[serde(rename = "it")]
     It,
+    #[serde(rename = "ja")]
+    Ja,
+    #[serde(
+        rename = "zh-CN",
+        alias = "zh-cn",
+        alias = "zh_cn",
+        alias = "zh_CN",
+        alias = "zh-Hans",
+        alias = "zh-hans",
+        alias = "zh"
+    )]
+    ZhCn,
+    #[serde(rename = "ko")]
+    Ko,
+    #[serde(rename = "ru")]
+    Ru,
+    #[serde(rename = "pl")]
+    Pl,
+    #[serde(rename = "tr")]
+    Tr,
+    #[serde(rename = "ar")]
+    Ar,
 }
 
 impl UiLanguage {
@@ -277,7 +299,19 @@ impl UiLanguage {
             Self::Pt => "pt",
             Self::Fr => "fr",
             Self::It => "it",
+            Self::Ja => "ja",
+            Self::ZhCn => "zh-CN",
+            Self::Ko => "ko",
+            Self::Ru => "ru",
+            Self::Pl => "pl",
+            Self::Tr => "tr",
+            Self::Ar => "ar",
         }
+    }
+
+    #[must_use]
+    pub const fn is_rtl(self) -> bool {
+        matches!(self, Self::Ar)
     }
 }
 
@@ -294,6 +328,13 @@ impl FromStr for UiLanguage {
             "pt" => Ok(Self::Pt),
             "fr" => Ok(Self::Fr),
             "it" => Ok(Self::It),
+            "ja" | "ja-jp" | "ja_jp" => Ok(Self::Ja),
+            "zh" | "zh-cn" | "zh_cn" | "zh-hans" | "zh_hans" | "zh-sg" | "zh_sg" => Ok(Self::ZhCn),
+            "ko" | "ko-kr" | "ko_kr" => Ok(Self::Ko),
+            "ru" | "ru-ru" | "ru_ru" => Ok(Self::Ru),
+            "pl" | "pl-pl" | "pl_pl" => Ok(Self::Pl),
+            "tr" | "tr-tr" | "tr_tr" => Ok(Self::Tr),
+            "ar" | "ar-sa" | "ar_sa" | "ar-eg" | "ar_eg" | "ar-ae" | "ar_ae" => Ok(Self::Ar),
             other => Err(ProtocolError::InvalidUiLanguage(other.to_owned())),
         }
     }
