@@ -100,6 +100,7 @@ pub(super) async fn handle_remove_installed_theme(
             let rev = ctx.state.lock().await.state_revision();
             let msg_key = match err.code() {
                 "active_theme_protected" => CliMessage::StoreActiveProtected,
+                "git_checkout_protected" => CliMessage::PruneGitProtected,
                 "invalid_theme_id" | "path_escape_blocked" => CliMessage::StoreInvalidId,
                 "not_installed" => CliMessage::StoreNotInstalled,
                 _ => CliMessage::StoreDeleteFailed,

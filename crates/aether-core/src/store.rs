@@ -16,6 +16,7 @@ pub enum StoreDeleteError {
     InvalidThemeId,
     ActiveThemeProtected,
     PathEscapeBlocked,
+    GitCheckoutProtected,
     NotInstalled,
     Io(String),
 }
@@ -27,6 +28,7 @@ impl StoreDeleteError {
             Self::InvalidThemeId => "invalid_theme_id",
             Self::ActiveThemeProtected => "active_theme_protected",
             Self::PathEscapeBlocked => "path_escape_blocked",
+            Self::GitCheckoutProtected => "git_checkout_protected",
             Self::NotInstalled => "not_installed",
             Self::Io(_) => "delete_failed",
         }
@@ -96,6 +98,9 @@ pub fn delete_installed_theme_safe(
     }
     if theme_id == active_theme_id {
         return Err(StoreDeleteError::ActiveThemeProtected);
+    }
+    if crate::prune::is_git_repo_themes_dir(themes_root) {
+        return Err(StoreDeleteError::GitCheckoutProtected);
     }
     let resolved = safe_resolve_theme_dir(themes_root, theme_id)?;
     fs::remove_dir_all(&resolved).map_err(|err| StoreDeleteError::Io(err.to_string()))?;
@@ -504,6 +509,32 @@ mod tests {
             delete_installed_theme_safe(tmp.path(), "drop-me", "keep-me"),
             Err(StoreDeleteError::NotInstalled)
         );
+    }
+
+    #[test]
+    fn refuses_deleting_inside_git_dir_or_worktree_file() {
+        let (Ok(repo), Ok(wt)) = (tempdir(), tempdir()) else {
+            return;
+        };
+        assert!(fs::create_dir_all(repo.path().join(".git")).is_ok());
+        let repo_themes = repo.path().join("themes");
+        write_fake_theme(&repo_themes, "active-one");
+        write_fake_theme(&repo_themes, "victim-one");
+        assert_eq!(
+            delete_installed_theme_safe(&repo_themes, "victim-one", "active-one"),
+            Err(StoreDeleteError::GitCheckoutProtected)
+        );
+        assert!(repo_themes.join("victim-one").is_dir());
+
+        assert!(fs::write(wt.path().join(".git"), "gitdir: /somewhere/worktree\n").is_ok());
+        let wt_themes = wt.path().join("themes");
+        write_fake_theme(&wt_themes, "active-one");
+        write_fake_theme(&wt_themes, "victim-one");
+        assert_eq!(
+            delete_installed_theme_safe(&wt_themes, "victim-one", "active-one"),
+            Err(StoreDeleteError::GitCheckoutProtected)
+        );
+        assert!(wt_themes.join("victim-one").is_dir());
     }
 
     #[test]

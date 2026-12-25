@@ -232,12 +232,20 @@ pub fn is_git_repo_themes_dir(themes_root: &Path) -> bool {
         Ok(p) => p,
         Err(_) => return false,
     };
-    if canonical.join(".git").exists() {
-        return true;
+    let mut cur: Option<&Path> = Some(canonical.as_path());
+    for _ in 0..4 {
+        let Some(dir) = cur else {
+            break;
+        };
+        let git_entry = dir.join(".git");
+        if let Ok(meta) = fs::symlink_metadata(&git_entry)
+            && (meta.is_dir() || meta.is_file())
+        {
+            return true;
+        }
+        cur = dir.parent();
     }
-    canonical
-        .parent()
-        .is_some_and(|parent| parent.join(".git").exists())
+    false
 }
 
 #[must_use]
