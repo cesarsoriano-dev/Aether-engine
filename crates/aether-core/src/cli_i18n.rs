@@ -189,9 +189,15 @@ pub enum CliMessage {
     IconsSpecListed,
     IconsUnsafeOutput,
     IconsThemeNotFound,
+    SandboxStatusOk,
+    SandboxDryRunReady,
+    SandboxApplied,
+    SandboxRolledBack,
+    SandboxMissingDependency,
+    SandboxInvalidInput,
 }
 
-pub const ALL_CLI_MESSAGES: [CliMessage; 91] = [
+pub const ALL_CLI_MESSAGES: [CliMessage; 97] = [
     CliMessage::ErrorPrefix,
     CliMessage::AppsLinked,
     CliMessage::AppsPending,
@@ -283,6 +289,12 @@ pub const ALL_CLI_MESSAGES: [CliMessage; 91] = [
     CliMessage::IconsSpecListed,
     CliMessage::IconsUnsafeOutput,
     CliMessage::IconsThemeNotFound,
+    CliMessage::SandboxStatusOk,
+    CliMessage::SandboxDryRunReady,
+    CliMessage::SandboxApplied,
+    CliMessage::SandboxRolledBack,
+    CliMessage::SandboxMissingDependency,
+    CliMessage::SandboxInvalidInput,
 ];
 
 const fn pick(lang: UiLanguage, table: [&'static str; 8]) -> &'static str {
@@ -959,6 +971,72 @@ const fn icons_table_for(msg: CliMessage) -> [&'static str; 8] {
             "Manifest del tema non trovato per la forgia icone",
             "Manifesto do tema não encontrado para a forja de ícones",
             "Tema qillqa manam rikchay forjapaq tarisqachu",
+        ],
+        other => sandbox_table_for(other),
+    }
+}
+
+const fn sandbox_table_for(msg: CliMessage) -> [&'static str; 8] {
+    match msg {
+        CliMessage::SandboxStatusOk => [
+            "Flatpak/Snap theme integration status",
+            "Estado de integración de temas Flatpak/Snap",
+            "Estado de integración de temas Flatpak/Snap",
+            "Flatpak/Snap-Theme-Integrationsstatus",
+            "État de l'intégration des thèmes Flatpak/Snap",
+            "Stato integrazione temi Flatpak/Snap",
+            "Status da integração de temas Flatpak/Snap",
+            "Flatpak/Snap tema t'inkiy kaynin",
+        ],
+        CliMessage::SandboxDryRunReady => [
+            "Sandbox override dry-run plan ready (no files modified)",
+            "Plan de overrides Flatpak/Snap (simulación) listo (sin cambios)",
+            "Plan de overrides Flatpak/Snap (simulación) listo (sin cambios)",
+            "Sandbox-Override-Probelauf bereit (keine Dateien geändert)",
+            "Plan d'overrides Flatpak/Snap (simulation) prêt (aucun changement)",
+            "Piano override sandbox (simulazione) pronto (nessun file modificato)",
+            "Plano de overrides sandbox (simulação) pronto (nenhum arquivo alterado)",
+            "Sandbox yachapay wakichisqa (mana qillqasqachu)",
+        ],
+        CliMessage::SandboxApplied => [
+            "Flatpak read-only theme overrides applied with backup protection",
+            "Overrides de solo lectura Flatpak aplicados con respaldo seguro",
+            "Overrides de solo lectura Flatpak aplicados con copia de seguridad",
+            "Schreibgeschützte Flatpak-Theme-Overrides mit Sicherung angewendet",
+            "Overrides Flatpak en lecture seule appliqués avec sauvegarde",
+            "Override Flatpak in sola lettura applicati con backup",
+            "Overrides Flatpak somente leitura aplicados com backup",
+            "Flatpak ñawirinallapaq overrides churasqa waqaychaywan",
+        ],
+        CliMessage::SandboxRolledBack => [
+            "Aether Flatpak theme overrides reverted cleanly",
+            "Overrides Flatpak de Aether revertidos limpiamente",
+            "Overrides Flatpak de Aether revertidos limpiamente",
+            "Aether Flatpak-Theme-Overrides sauber zurückgesetzt",
+            "Overrides Flatpak d'Aether annulés proprement",
+            "Override Flatpak di Aether ripristinati correttamente",
+            "Overrides Flatpak do Aether revertidos com sucesso",
+            "Aether Flatpak overrides allinta kutichisqa",
+        ],
+        CliMessage::SandboxMissingDependency => [
+            "Required binary missing on host (flatpak/snap)",
+            "Binario requerido no disponible en el equipo (flatpak/snap)",
+            "Binario requerido no disponible en el equipo (flatpak/snap)",
+            "Erforderliches Programm fehlt auf dem Host (flatpak/snap)",
+            "Binaire requis absent sur l'hôte (flatpak/snap)",
+            "Binario richiesto mancante sull'host (flatpak/snap)",
+            "Binário necessário ausente no sistema (flatpak/snap)",
+            "Munasqa programa manam kaypi kanchu (flatpak/snap)",
+        ],
+        CliMessage::SandboxInvalidInput => [
+            "Invalid theme/cursor value or unsafe override path",
+            "Valor de tema/cursor inválido o ruta de override insegura",
+            "Valor de tema/cursor no válido o ruta de override no segura",
+            "Ungültiger Theme-/Cursor-Wert oder unsicherer Override-Pfad",
+            "Valeur de thème/curseur invalide ou chemin non sûr",
+            "Valore tema/cursore non valido o percorso non sicuro",
+            "Valor de tema/cursor inválido ou caminho inseguro",
+            "Mana allin tema/cursor chani utaq mana allin ñan",
         ],
         other => domain_table_for(other),
     }

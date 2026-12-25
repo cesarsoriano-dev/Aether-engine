@@ -33,6 +33,7 @@ pub mod prune;
 pub mod regional;
 pub mod rollback;
 pub mod rules;
+pub mod sandbox_themes;
 pub mod scratchpad;
 pub mod screenshot_editor;
 pub mod signing;
@@ -247,6 +248,13 @@ pub use rules::{
     GUARD_AMBER_HEX, GUARD_RED_HEX, GameModeSignal, Osc133Marker, VisualGuardSeverity,
     WindowGameClass, classify_window_game, evaluate_visual_guard, has_steam_app_id,
     parse_osc133_marker, visual_guard_border_color,
+};
+pub use sandbox_themes::{
+    FLATPAK_MANAGED_ENV_KEYS, FLATPAK_REQUIRED_FS_GRANTS, FlatpakOverrideStatus,
+    SandboxThemeReport, SandboxThemeValues, SandboxTools, SnapThemeStatus, apply_sandbox_themes,
+    default_flatpak_override_path, inspect_sandbox_themes, is_broad_forbidden_flatpak_grant,
+    merge_flatpak_override_text, remove_aether_flatpak_overrides, rollback_sandbox_themes,
+    snap_theme_guidance_commands, validate_sandbox_env_value,
 };
 pub use scratchpad::{
     BarInsets, MAX_PIP_SAVED_WINDOWS, MAX_SCRATCHPAD_SLUG_LEN, PipGeometryParams, PipRestoreStore,

@@ -452,6 +452,10 @@ pub enum AppsCommand {
         #[arg(long)]
         json: bool,
     },
+    Sandbox {
+        #[command(subcommand)]
+        action: crate::sandbox_cli::SandboxCommand,
+    },
 }
 
 #[derive(Debug, Subcommand)]

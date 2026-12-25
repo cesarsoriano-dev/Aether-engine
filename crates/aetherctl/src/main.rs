@@ -17,6 +17,7 @@ mod gaming_cli;
 mod icons_cli;
 mod migrate_cli;
 mod monitor_cli;
+mod sandbox_cli;
 mod scratchpad_cli;
 mod screenshot;
 mod store_cli;

@@ -216,7 +216,11 @@ pub(crate) async fn execute_apps_command(
     socket_path: &std::path::Path,
     action: AppsCommand,
 ) -> Result<(), CliError> {
+    if let AppsCommand::Sandbox { action } = action {
+        return crate::sandbox_cli::execute_sandbox_command(action);
+    }
     let (request, json) = match action {
+        AppsCommand::Sandbox { .. } => return Ok(()),
         AppsCommand::Status { json } => {
             (IpcRequest::new(IpcCommand::GetAppIntegrationStatus), json)
         }
