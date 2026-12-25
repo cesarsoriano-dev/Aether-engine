@@ -1,10 +1,13 @@
 use std::env;
+use std::fmt;
 use std::fs;
 use std::io::{Cursor, Read};
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Component, Path, PathBuf};
-use std::process::Command;
+use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicU64, Ordering};
+use std::thread;
+use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
 
@@ -18,6 +21,8 @@ pub const SYNC_MAX_TOTAL_BYTES: u64 = 16 * 1024 * 1024;
 pub const SYNC_MAX_FILE_COUNT: usize = 128;
 pub const SYNC_ENCRYPTED_BUNDLE_NAME: &str = "aether-dotfiles.tar.zst.age";
 pub const SYNC_DEFAULT_BRANCH: &str = "main";
+pub const SYNC_SUBPROCESS_TIMEOUT_SECS: u64 = 60;
+pub const SYNC_DEFAULT_GIT_SSH_COMMAND: &str = "ssh -o BatchMode=yes -o ConnectTimeout=15";
 
 pub const DEFAULT_SYNC_ALLOWLIST: [&str; 14] = [
     ".config/aether/migrated-hyprland.conf",
@@ -406,22 +411,107 @@ fn decode_and_validate_tar_zst(archive_path: &Path) -> Result<Vec<StagedDotfile>
     Ok(files)
 }
 
-fn run_cmd_checked(bin: &Path, args: &[&str], cwd: Option<&Path>) -> Result<(), String> {
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum SyncSubprocessError {
+    SpawnFailed(String),
+    TimedOut { timeout_ms: u64 },
+    NonZeroExit(String),
+}
+
+impl fmt::Display for SyncSubprocessError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::SpawnFailed(msg) => write!(f, "spawn_failed: {msg}"),
+            Self::TimedOut { timeout_ms } => write!(f, "command_timeout: {timeout_ms}ms"),
+            Self::NonZeroExit(msg) => f.write_str(msg),
+        }
+    }
+}
+
+fn is_git_binary(bin: &Path) -> bool {
+    bin.file_name()
+        .and_then(|name| name.to_str())
+        .is_some_and(|name| name.eq_ignore_ascii_case("git"))
+}
+
+fn spawn_pipe_reader<R: Read + Send + 'static>(pipe: Option<R>) -> thread::JoinHandle<Vec<u8>> {
+    thread::spawn(move || {
+        let mut buf = Vec::new();
+        if let Some(mut reader) = pipe {
+            let _ = reader.read_to_end(&mut buf);
+        }
+        buf
+    })
+}
+
+fn run_cmd_checked_with_timeout(
+    bin: &Path,
+    args: &[&str],
+    cwd: Option<&Path>,
+    timeout: Duration,
+) -> Result<(), SyncSubprocessError> {
     let mut cmd = Command::new(bin);
-    cmd.args(args);
+    cmd.args(args)
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
     if let Some(dir) = cwd {
         cmd.current_dir(dir);
     }
-    let output = cmd.output().map_err(|e| e.to_string())?;
-    if output.status.success() {
+    if is_git_binary(bin) {
+        cmd.env("GIT_TERMINAL_PROMPT", "0");
+        if env::var_os("GIT_SSH_COMMAND").is_none() {
+            cmd.env("GIT_SSH_COMMAND", SYNC_DEFAULT_GIT_SSH_COMMAND);
+        }
+    }
+    let mut child = cmd
+        .spawn()
+        .map_err(|e| SyncSubprocessError::SpawnFailed(e.to_string()))?;
+    let stdout_handle = spawn_pipe_reader(child.stdout.take());
+    let stderr_handle = spawn_pipe_reader(child.stderr.take());
+    let start = Instant::now();
+    let status = loop {
+        match child.try_wait() {
+            Ok(Some(st)) => break st,
+            Ok(None) => {
+                if start.elapsed() >= timeout {
+                    let _ = child.kill();
+                    let _ = child.wait();
+                    let timeout_ms = u64::try_from(timeout.as_millis()).unwrap_or(u64::MAX);
+                    return Err(SyncSubprocessError::TimedOut { timeout_ms });
+                }
+                thread::sleep(Duration::from_millis(10));
+            }
+            Err(e) => {
+                let _ = child.kill();
+                let _ = child.wait();
+                let _ = stdout_handle.join();
+                let _ = stderr_handle.join();
+                return Err(SyncSubprocessError::SpawnFailed(e.to_string()));
+            }
+        }
+    };
+    let _ = stdout_handle.join();
+    let stderr_bytes = stderr_handle.join().unwrap_or_default();
+    if status.success() {
         return Ok(());
     }
-    let stderr = String::from_utf8_lossy(&output.stderr).trim().to_owned();
-    Err(if stderr.is_empty() {
-        format!("exit status {:?}", output.status.code())
+    let stderr = String::from_utf8_lossy(&stderr_bytes).trim().to_owned();
+    Err(SyncSubprocessError::NonZeroExit(if stderr.is_empty() {
+        format!("exit status {:?}", status.code())
     } else {
         stderr
-    })
+    }))
+}
+
+fn run_cmd_checked(bin: &Path, args: &[&str], cwd: Option<&Path>) -> Result<(), String> {
+    run_cmd_checked_with_timeout(
+        bin,
+        args,
+        cwd,
+        Duration::from_secs(SYNC_SUBPROCESS_TIMEOUT_SECS),
+    )
+    .map_err(|e| e.to_string())
 }
 
 fn sync_error_report(
@@ -1047,5 +1137,21 @@ out_path.write_bytes(transformed)
             p
         };
         assert!(!created_path.exists());
+    }
+
+    #[test]
+    fn enforces_subprocess_timeout_without_hanging_or_zombies() {
+        let Ok(tmp) = tempdir() else {
+            return;
+        };
+        let script = tmp.path().join("slow-child.sh");
+        assert!(fs::write(&script, "#!/usr/bin/env bash\nexec sleep 5\n").is_ok());
+        assert!(fs::set_permissions(&script, fs::Permissions::from_mode(0o700)).is_ok());
+
+        let start = Instant::now();
+        let res = run_cmd_checked_with_timeout(&script, &[], None, Duration::from_millis(150));
+        let elapsed = start.elapsed();
+        assert_eq!(res, Err(SyncSubprocessError::TimedOut { timeout_ms: 150 }));
+        assert!(elapsed < Duration::from_secs(2));
     }
 }

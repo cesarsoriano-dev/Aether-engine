@@ -12,9 +12,11 @@ use crate::storage::write_atomic;
 pub const FLATPAK_REQUIRED_FS_GRANTS: [&str; 4] = [
     "xdg-config/gtk-3.0:ro",
     "xdg-config/gtk-4.0:ro",
-    "~/.local/share/icons:ro",
-    "~/.local/share/themes:ro",
+    "xdg-data/icons:ro",
+    "xdg-data/themes:ro",
 ];
+
+const FLATPAK_LEGACY_FS_GRANTS: [&str; 2] = ["~/.local/share/icons:ro", "~/.local/share/themes:ro"];
 
 pub const FLATPAK_MANAGED_ENV_KEYS: [&str; 3] = ["GTK_THEME", "XCURSOR_THEME", "ICON_THEME"];
 
@@ -294,7 +296,10 @@ pub fn remove_aether_flatpak_overrides(existing: &str) -> (String, bool) {
     {
         let remaining: Vec<String> = parse_semicolon_list(&raw_fs)
             .into_iter()
-            .filter(|g| !FLATPAK_REQUIRED_FS_GRANTS.contains(&g.as_str()))
+            .filter(|g| {
+                !FLATPAK_REQUIRED_FS_GRANTS.contains(&g.as_str())
+                    && !FLATPAK_LEGACY_FS_GRANTS.contains(&g.as_str())
+            })
             .collect();
         if remaining.is_empty() {
             ctx.remove("filesystems");
@@ -721,5 +726,40 @@ mod tests {
         assert!(std::os::unix::fs::symlink(&real, &sym).is_ok());
         let sym_res = apply_sandbox_themes(&sym, &vals, both_present(), false);
         assert!(!sym_res.ok && sym_res.code == "unsafe_path");
+    }
+
+    #[test]
+    fn applies_xdg_data_grants_and_rolls_back_both_new_and_legacy_grants() {
+        let Ok(tmp) = tempdir() else {
+            return;
+        };
+        let path = default_flatpak_override_path(tmp.path());
+        assert!(fs::create_dir_all(path.parent().unwrap_or(tmp.path())).is_ok());
+        assert!(
+            fs::write(
+                &path,
+                "[Context]\nfilesystems=xdg-music:ro;~/.local/share/icons:ro;~/.local/share/themes:ro;\n",
+            )
+            .is_ok()
+        );
+
+        let vals = SandboxThemeValues {
+            icon_theme: Some("aether-pixel-lofi".to_owned()),
+            ..SandboxThemeValues::default()
+        };
+        let applied = apply_sandbox_themes(&path, &vals, both_present(), false);
+        assert!(applied.ok && applied.wrote_file);
+        let merged = fs::read_to_string(&path).unwrap_or_default();
+        assert!(merged.contains("xdg-data/icons:ro"));
+        assert!(merged.contains("xdg-data/themes:ro"));
+
+        let rb = rollback_sandbox_themes(&path, both_present(), false);
+        assert!(rb.ok && !rb.removed_file);
+        let after = fs::read_to_string(&path).unwrap_or_default();
+        assert!(after.contains("xdg-music:ro"));
+        assert!(!after.contains("xdg-data/icons:ro"));
+        assert!(!after.contains("xdg-data/themes:ro"));
+        assert!(!after.contains("~/.local/share/icons:ro"));
+        assert!(!after.contains("~/.local/share/themes:ro"));
     }
 }
