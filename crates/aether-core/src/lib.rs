@@ -16,6 +16,7 @@ pub mod files_phase4;
 pub mod fonts;
 pub mod gallery;
 pub mod gaming;
+pub mod glass;
 pub mod layer3_adapters;
 pub mod layer3_templates;
 pub mod media;
@@ -159,6 +160,10 @@ pub use gaming::{
     parse_steam_app_id_from_environ, read_steam_app_id_for_pid, resolve_game_profile_transition,
     resolve_steam_app_id, truncate_gaming_profiles_for_ipc, upsert_gaming_profile,
     validate_gaming_profile,
+};
+pub use glass::{
+    GlassCapabilityInputs, glass_surface_alpha, is_software_renderer_hint,
+    parse_glass_mode_override, resolve_glass_mode,
 };
 pub use layer3_adapters::{
     FIREFOX_STYLESHEET_HINT, MAX_OBSIDIAN_JSON_BYTES, MAX_PROFILES_INI_BYTES,

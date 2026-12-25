@@ -4,13 +4,15 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use aether_core::cli_i18n::{CliMessage, cli_text, resolve_cli_language};
 use aether_core::theme_catalog::load_theme_registry;
 use aether_core::{
-    StoreQuery, asset_quality_spec, build_store_catalog, delete_installed_theme_safe,
-    estimate_profile_footprint_mib, execute_theme_prune, filter_and_paginate_store,
+    GlassCapabilityInputs, StoreQuery, asset_quality_spec, build_store_catalog,
+    delete_installed_theme_safe, estimate_profile_footprint_mib, execute_theme_prune,
+    filter_and_paginate_store, glass_surface_alpha, is_software_renderer_hint, resolve_glass_mode,
     resolve_store_registry_path, validate_store_theme_id,
 };
 use aether_protocol::{
-    AssetQualityProfile, AssetQualityStatusPayload, IpcEvent, IpcEventPayload, StoreActionOutcome,
-    ThemePrunePolicy, UiLanguage,
+    AssetQualityProfile, AssetQualityStatusPayload, EffectiveGlassMode, GlassModeOverride,
+    GlassStatusPayload, IpcEvent, IpcEventPayload, StoreActionOutcome, ThemePrunePolicy,
+    UiLanguage,
 };
 
 use super::ServerContext;
@@ -440,6 +442,116 @@ pub(super) async fn handle_set_asset_quality_profile(
         cli_text(lang, CliMessage::QualityUpdated).to_owned(),
     );
     let ev = IpcEvent::new(rev, IpcEventPayload::AssetQualityProfileChanged { status });
+    guard.broadcast(&ev);
+    Some(ev)
+}
+
+fn detect_software_renderer_env() -> bool {
+    for var in [
+        "LIBGL_ALWAYS_SOFTWARE",
+        "MESA_LOADER_DRIVER_OVERRIDE",
+        "GALLIUM_DRIVER",
+    ] {
+        if let Ok(val) = std::env::var(var)
+            && is_software_renderer_hint(&val)
+        {
+            return true;
+        }
+    }
+    false
+}
+
+async fn probe_compositor_blur(ctx: &ServerContext) -> (bool, bool) {
+    let Some(compositor) = ctx.compositor.as_ref() else {
+        return (false, false);
+    };
+    compositor
+        .query_blur_capability()
+        .await
+        .unwrap_or((false, false))
+}
+
+fn build_glass_status(
+    inputs: GlassCapabilityInputs,
+    effective: EffectiveGlassMode,
+    code: &str,
+    message: String,
+) -> GlassStatusPayload {
+    GlassStatusPayload {
+        override_mode: inputs.user_override,
+        effective_mode: effective,
+        compositor_supports_blur: inputs.compositor_supports_blur,
+        blur_enabled: inputs.blur_enabled,
+        software_renderer: inputs.software_renderer,
+        eco_mode: inputs.eco_mode,
+        alpha: glass_surface_alpha(effective),
+        code: code.to_owned(),
+        message,
+    }
+}
+
+pub(super) async fn handle_get_glass_status(ctx: &ServerContext) -> Option<IpcEvent> {
+    let (compositor_supports_blur, blur_enabled) = probe_compositor_blur(ctx).await;
+    let software_renderer = detect_software_renderer_env();
+    let (override_mode, eco_mode, ui_lang, rev) = {
+        let guard = ctx.state.lock().await;
+        (
+            guard.glass_mode_override(),
+            guard.is_eco_mode(),
+            Some(guard.ui_language()),
+            guard.state_revision(),
+        )
+    };
+    let inputs = GlassCapabilityInputs {
+        compositor_supports_blur,
+        blur_enabled,
+        software_renderer,
+        eco_mode,
+        user_override: override_mode,
+    };
+    let effective = resolve_glass_mode(inputs);
+    ctx.state.lock().await.sync_effective_glass_mode(effective);
+    let lang = current_lang(ui_lang);
+    let status = build_glass_status(
+        inputs,
+        effective,
+        "ok",
+        cli_text(lang, CliMessage::GlassStatusOk).to_owned(),
+    );
+    Some(IpcEvent::new(
+        rev,
+        IpcEventPayload::GlassStatusReady { status },
+    ))
+}
+
+pub(super) async fn handle_set_glass_mode_override(
+    ctx: &ServerContext,
+    mode: GlassModeOverride,
+) -> Option<IpcEvent> {
+    let (compositor_supports_blur, blur_enabled) = probe_compositor_blur(ctx).await;
+    let software_renderer = detect_software_renderer_env();
+    let mut guard = ctx.state.lock().await;
+    let eco_mode = guard.is_eco_mode();
+    let lang = current_lang(Some(guard.ui_language()));
+    let inputs = GlassCapabilityInputs {
+        compositor_supports_blur,
+        blur_enabled,
+        software_renderer,
+        eco_mode,
+        user_override: mode,
+    };
+    let effective = resolve_glass_mode(inputs);
+    let rev = match guard.set_glass_mode(mode, effective) {
+        Ok(r) => r,
+        Err(_) => guard.state_revision(),
+    };
+    let status = build_glass_status(
+        inputs,
+        effective,
+        "ok",
+        cli_text(lang, CliMessage::GlassUpdated).to_owned(),
+    );
+    let ev = IpcEvent::new(rev, IpcEventPayload::GlassModeChanged { status });
     guard.broadcast(&ev);
     Some(ev)
 }

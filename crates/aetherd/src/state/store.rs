@@ -1,5 +1,6 @@
 use aether_protocol::{
-    AssetQualityProfile, IpcEvent, IpcEventPayload, OverlayVisibility, ThemeSummary,
+    AssetQualityProfile, EffectiveGlassMode, GlassModeOverride, IpcEvent, IpcEventPayload,
+    OverlayVisibility, ThemeSummary,
 };
 
 use super::DaemonState;
@@ -38,6 +39,31 @@ impl DaemonState {
         self.active.asset_quality = profile;
         self.bump_and_persist()?;
         Ok(self.active.state_revision)
+    }
+
+    #[must_use]
+    pub const fn glass_mode_override(&self) -> GlassModeOverride {
+        self.active.glass.override_mode
+    }
+
+    #[must_use]
+    pub const fn is_eco_mode(&self) -> bool {
+        self.active.eco_mode
+    }
+
+    pub fn set_glass_mode(
+        &mut self,
+        override_mode: GlassModeOverride,
+        effective_mode: EffectiveGlassMode,
+    ) -> Result<u64, crate::error::DaemonError> {
+        self.active.glass.override_mode = override_mode;
+        self.active.glass.effective_mode = effective_mode;
+        self.bump_and_persist()?;
+        Ok(self.active.state_revision)
+    }
+
+    pub fn sync_effective_glass_mode(&mut self, effective_mode: EffectiveGlassMode) {
+        self.active.glass.effective_mode = effective_mode;
     }
 
     pub fn toggle_store(&mut self) -> IpcEvent {

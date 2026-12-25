@@ -140,12 +140,32 @@ QtObject {
     readonly property color tertiarySubtle: Qt.rgba(tertiaryColor.r, tertiaryColor.g, tertiaryColor.b, 0.16)
     readonly property color primaryGlow: Qt.rgba(accentColor.r, accentColor.g, accentColor.b, 0.28)
     readonly property color luminousHalo: Qt.rgba(accentColor.r, accentColor.g, accentColor.b, 0.26)
-    readonly property color glassSurfaceTop: Qt.rgba(surfaceContainerColor.r, surfaceContainerColor.g, surfaceContainerColor.b, 0.74)
-    readonly property color glassSurfaceBottom: Qt.rgba(surfaceColor.r, surfaceColor.g, surfaceColor.b, 0.86)
-    readonly property color glassPopoverTop: Qt.rgba(surfaceContainerColor.r, surfaceContainerColor.g, surfaceContainerColor.b, 0.84)
-    readonly property color glassPopoverBottom: Qt.rgba(surfaceColor.r, surfaceColor.g, surfaceColor.b, 0.92)
-    readonly property color glassBarBg: Qt.rgba(surfaceColor.r, surfaceColor.g, surfaceColor.b, 0.72)
-    readonly property color glassPillBg: Qt.rgba(surfaceContainerColor.r, surfaceContainerColor.g, surfaceContainerColor.b, 0.70)
+    property string glassModeOverride: "auto"
+    property string effectiveGlassMode: "real_blur"
+    readonly property real glassSurfaceTopAlpha: effectiveGlassMode === "solid_apca_fallback"
+        ? 0.98
+        : (effectiveGlassMode === "translucent_tinted" ? 0.88 : 0.74)
+    readonly property real glassSurfaceBottomAlpha: effectiveGlassMode === "solid_apca_fallback"
+        ? 1.00
+        : (effectiveGlassMode === "translucent_tinted" ? 0.94 : 0.86)
+    readonly property real glassPopoverTopAlpha: effectiveGlassMode === "solid_apca_fallback"
+        ? 0.98
+        : (effectiveGlassMode === "translucent_tinted" ? 0.92 : 0.84)
+    readonly property real glassPopoverBottomAlpha: effectiveGlassMode === "solid_apca_fallback"
+        ? 1.00
+        : (effectiveGlassMode === "translucent_tinted" ? 0.96 : 0.92)
+    readonly property real glassBarBgAlpha: effectiveGlassMode === "solid_apca_fallback"
+        ? 0.98
+        : (effectiveGlassMode === "translucent_tinted" ? 0.86 : 0.72)
+    readonly property real glassPillBgAlpha: effectiveGlassMode === "solid_apca_fallback"
+        ? 0.96
+        : (effectiveGlassMode === "translucent_tinted" ? 0.84 : 0.70)
+    readonly property color glassSurfaceTop: Qt.rgba(surfaceContainerColor.r, surfaceContainerColor.g, surfaceContainerColor.b, glassSurfaceTopAlpha)
+    readonly property color glassSurfaceBottom: Qt.rgba(surfaceColor.r, surfaceColor.g, surfaceColor.b, glassSurfaceBottomAlpha)
+    readonly property color glassPopoverTop: Qt.rgba(surfaceContainerColor.r, surfaceContainerColor.g, surfaceContainerColor.b, glassPopoverTopAlpha)
+    readonly property color glassPopoverBottom: Qt.rgba(surfaceColor.r, surfaceColor.g, surfaceColor.b, glassPopoverBottomAlpha)
+    readonly property color glassBarBg: Qt.rgba(surfaceColor.r, surfaceColor.g, surfaceColor.b, glassBarBgAlpha)
+    readonly property color glassPillBg: Qt.rgba(surfaceContainerColor.r, surfaceContainerColor.g, surfaceContainerColor.b, glassPillBgAlpha)
     readonly property color specularHighlight: themeMode === "light"
         ? Qt.rgba(1.0, 1.0, 1.0, 0.35)
         : Qt.rgba(1.0, 1.0, 1.0, 0.15)
@@ -645,6 +665,12 @@ QtObject {
         if (state.bar_surface_mode) {
             changed += StateDiff.setString(store, "barSurfaceMode", state.bar_surface_mode, "theme")
         }
+        if (state.glass && state.glass.override_mode) {
+            changed += StateDiff.setString(store, "glassModeOverride", state.glass.override_mode, "auto")
+        }
+        if (state.glass && state.glass.effective_mode) {
+            changed += StateDiff.setString(store, "effectiveGlassMode", state.glass.effective_mode, "real_blur")
+        }
         if (state.custom_bar_surface) {
             changed += StateDiff.setDeep(store, "customBarSurface", state.custom_bar_surface)
         }
@@ -760,6 +786,16 @@ QtObject {
             }
             if (Array.isArray(payload.available_themes)) {
                 changed += StateDiff.setDeep(store, "availableCursorThemes", payload.available_themes)
+            }
+            return { handled: true, mutations: changed }
+        }
+        if ((payload.type === "glass_status_ready" || payload.type === "glass_mode_changed") && payload.status) {
+            let changed = 0
+            if (payload.status.override_mode) {
+                changed += StateDiff.setString(store, "glassModeOverride", payload.status.override_mode, "auto")
+            }
+            if (payload.status.effective_mode) {
+                changed += StateDiff.setString(store, "effectiveGlassMode", payload.status.effective_mode, "real_blur")
             }
             return { handled: true, mutations: changed }
         }

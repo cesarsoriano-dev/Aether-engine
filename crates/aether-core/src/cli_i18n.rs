@@ -170,9 +170,12 @@ pub enum CliMessage {
     FontUnknown,
     FontChecksumUnavailable,
     FontInstalled,
+    GlassStatusOk,
+    GlassUpdated,
+    GlassInvalidMode,
 }
 
-pub const ALL_CLI_MESSAGES: [CliMessage; 72] = [
+pub const ALL_CLI_MESSAGES: [CliMessage; 75] = [
     CliMessage::ErrorPrefix,
     CliMessage::AppsLinked,
     CliMessage::AppsPending,
@@ -245,6 +248,9 @@ pub const ALL_CLI_MESSAGES: [CliMessage; 72] = [
     CliMessage::FontUnknown,
     CliMessage::FontChecksumUnavailable,
     CliMessage::FontInstalled,
+    CliMessage::GlassStatusOk,
+    CliMessage::GlassUpdated,
+    CliMessage::GlassInvalidMode,
 ];
 
 const fn pick(lang: UiLanguage, table: [&'static str; 8]) -> &'static str {
@@ -707,6 +713,42 @@ const fn quality_table_for(msg: CliMessage) -> [&'static str; 8] {
             "Font installato nella directory utente",
             "Fonte instalada no diretório do usuário",
             "Qillqaqa churakusqa",
+        ],
+        other => glass_table_for(other),
+    }
+}
+
+const fn glass_table_for(msg: CliMessage) -> [&'static str; 8] {
+    match msg {
+        CliMessage::GlassStatusOk => [
+            "Adaptive glassmorphism status",
+            "Estado del glassmorphism adaptativo",
+            "Estado del glassmorphism adaptativo",
+            "Adaptiver Glassmorphismus-Status",
+            "État du glassmorphisme adaptatif",
+            "Stato del glassmorphism adattivo",
+            "Status do glassmorphism adaptativo",
+            "Tikrakuq qispina rikchay kaynin",
+        ],
+        CliMessage::GlassUpdated => [
+            "Adaptive glassmorphism mode updated",
+            "Modo de glassmorphism adaptativo actualizado",
+            "Modo de glassmorphism adaptativo actualizado",
+            "Adaptiver Glassmorphismus-Modus aktualisiert",
+            "Mode de glassmorphisme adaptatif mis à jour",
+            "Modalità glassmorphism adattivo aggiornata",
+            "Modo de glassmorphism adaptativo atualizado",
+            "Tikrakuq qispina ñan musuqyachisqa",
+        ],
+        CliMessage::GlassInvalidMode => [
+            "Invalid glass mode (use auto, blur, or solid)",
+            "Modo de cristal inválido (usa auto, blur o solid)",
+            "Modo de cristal no válido (usa auto, blur o solid)",
+            "Ungültiger Glasmodus (auto, blur oder solid verwenden)",
+            "Mode verre invalide (utilisez auto, blur ou solid)",
+            "Modalità vetro non valida (usa auto, blur o solid)",
+            "Modo de vidro inválido (use auto, blur ou solid)",
+            "Mana allin qispina ñan (auto, blur utaq solid churay)",
         ],
         other => domain_table_for(other),
     }

@@ -357,4 +357,8 @@ pub trait CompositorBackend: Send + Sync {
             })
         })
     }
+
+    fn query_blur_capability<'a>(&'a self) -> BackendFuture<'a, (bool, bool)> {
+        Box::pin(async move { Ok((false, false)) })
+    }
 }

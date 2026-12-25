@@ -353,6 +353,8 @@ pub struct ActiveState {
     pub store_overlay: OverlayVisibility,
     #[serde(default)]
     pub asset_quality: crate::asset_quality::AssetQualityProfile,
+    #[serde(default)]
+    pub glass: crate::glass::GlassRuntimeState,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -1002,6 +1004,10 @@ pub enum IpcCommand {
     GetAssetQualityProfile,
     SetAssetQualityProfile {
         profile: crate::asset_quality::AssetQualityProfile,
+    },
+    GetGlassStatus,
+    SetGlassModeOverride {
+        mode: crate::glass::GlassModeOverride,
     },
     SetStreamerMode {
         active: bool,
@@ -1686,6 +1692,12 @@ pub enum IpcEventPayload {
     },
     AssetQualityProfileChanged {
         status: crate::asset_quality::AssetQualityStatusPayload,
+    },
+    GlassStatusReady {
+        status: crate::glass::GlassStatusPayload,
+    },
+    GlassModeChanged {
+        status: crate::glass::GlassStatusPayload,
     },
     WelcomeStateChanged {
         state: OverlayVisibility,

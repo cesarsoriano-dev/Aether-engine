@@ -11,7 +11,7 @@
 
 **Prioridades:** `[P0]` Pre-Release v1.0 · `[P1]` Alto Impacto v2.0 · `[P2]` Supernova v3.0
 
-**Resumen de las 100 mejoras (`#1`–`#100`):** `41` `[x]` completadas · `0` `[~]` parcial · `59` `[ ]` pendientes *(actualizado: 2026-12-24)*.
+**Resumen de las 100 mejoras (`#1`–`#100`):** `44` `[x]` completadas · `0` `[~]` parcial · `56` `[ ]` pendientes *(actualizado: 2026-12-24)*.
 
 ---
 
@@ -133,7 +133,7 @@ Orden ejecutable inmediato para desbloquear v1.0 sin perder disciplina Zero-Idle
 - [ ] **#52 `[P1]`** Backend Nativo Sway y SwayFX (`sway.rs`: gaps, bordes, XKB, XCursor y auto-detección de SwayFX para blur/corners).
 - [ ] **#58 `[P1]`** Migrador Automático de Dotfiles (`aetherctl migrate` desde Hyprland, Sway o i3 con respaldos `.aether.bak`).
 - [ ] **#59 `[P1]`** Matriz de Pruebas Headless Multi-Compositor en CI (`wlroots headless` y `Xvfb` para Hyprland, Niri, Sway e i3).
-- [ ] **#60 `[P1]`** Glassmorphism Adaptativo por Capacidades GPU/Compositor (blur real vs. degradación con contraste APCA).
+- [x] **#60 `[P1]`** Glassmorphism Adaptativo por Capacidades GPU/Compositor (blur real vs. degradación con contraste APCA).
 
 ### Pilar 10 — Instalador Selectivo y Tienda de los 50 Temas
 - [x] **#63 `[P1]`** Tienda In-App (`AetherStore.qml`) con miniaturas ligeras (~40 KB) e Instalación/Borrado en 1 clic sin reiniciar shell.

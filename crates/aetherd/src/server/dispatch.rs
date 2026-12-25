@@ -504,6 +504,10 @@ async fn dispatch_store_command(command: IpcCommand, ctx: &ServerContext) -> Opt
         IpcCommand::SetAssetQualityProfile { profile } => {
             super::store_handlers::handle_set_asset_quality_profile(ctx, profile).await
         }
+        IpcCommand::GetGlassStatus => super::store_handlers::handle_get_glass_status(ctx).await,
+        IpcCommand::SetGlassModeOverride { mode } => {
+            super::store_handlers::handle_set_glass_mode_override(ctx, mode).await
+        }
         other => dispatch_net_bt_command(other, ctx).await,
     }
 }

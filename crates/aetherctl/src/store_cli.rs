@@ -44,6 +44,19 @@ pub enum ThemeQualityCommand {
 }
 
 #[derive(Debug, Clone, Subcommand)]
+pub enum ThemeGlassCommand {
+    Status {
+        #[arg(long)]
+        json: bool,
+    },
+    Set {
+        mode: String,
+        #[arg(long)]
+        json: bool,
+    },
+}
+
+#[derive(Debug, Clone, Subcommand)]
 pub enum StoreCommand {
     Toggle,
     Open,
@@ -299,6 +312,51 @@ pub(crate) async fn execute_theme_quality_command(
                 status.target_theme_mib,
                 status.estimated_catalog_mib,
                 status.installed_theme_count
+            );
+        }
+        _ => print_json(&ev)?,
+    }
+    Ok(())
+}
+
+pub(crate) async fn execute_theme_glass_command(
+    socket_path: &Path,
+    action: ThemeGlassCommand,
+) -> Result<(), CliError> {
+    let lang = current_env_cli_language(None);
+    let (cmd, json) = match action {
+        ThemeGlassCommand::Status { json } => (IpcCommand::GetGlassStatus, json),
+        ThemeGlassCommand::Set { mode, json } => {
+            let Some(parsed) = aether_core::parse_glass_mode_override(&mode) else {
+                let msg = cli_text(lang, CliMessage::GlassInvalidMode).to_owned();
+                return Err(CliError::Localized(msg));
+            };
+            (IpcCommand::SetGlassModeOverride { mode: parsed }, json)
+        }
+    };
+    let ev = send_ipc_request(socket_path, &IpcRequest::new(cmd)).await?;
+    if json {
+        print_json(&ev)?;
+        return Ok(());
+    }
+    match &ev.payload {
+        IpcEventPayload::GlassStatusReady { status }
+        | IpcEventPayload::GlassModeChanged { status } => {
+            println!(
+                "[{}] override={} effective={} blur_supported={} blur_enabled={} sw_renderer={} eco={} alpha={}/{}/{}/{}/{}/{}",
+                status.code,
+                status.override_mode.as_str(),
+                status.effective_mode.as_str(),
+                status.compositor_supports_blur,
+                status.blur_enabled,
+                status.software_renderer,
+                status.eco_mode,
+                status.alpha.surface_top_pct,
+                status.alpha.surface_bottom_pct,
+                status.alpha.popover_top_pct,
+                status.alpha.popover_bottom_pct,
+                status.alpha.bar_bg_pct,
+                status.alpha.pill_bg_pct,
             );
         }
         _ => print_json(&ev)?,

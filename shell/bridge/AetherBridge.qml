@@ -92,6 +92,8 @@ Singleton {
     property alias resolvedBarMaterial: themeStore.resolvedBarMaterial
     property alias barMaterialIntensity: themeStore.barMaterialIntensity
     property alias barSurfaceMode: themeStore.barSurfaceMode
+    property alias glassModeOverride: themeStore.glassModeOverride
+    property alias effectiveGlassMode: themeStore.effectiveGlassMode
     property alias customBarSurface: themeStore.customBarSurface
     property alias resolvedBarSurface: themeStore.resolvedBarSurface
     property alias resolvedCustomBarShaderPath: themeStore.resolvedCustomBarShaderPath

@@ -507,6 +507,30 @@ impl CompositorBackend for HyprlandBackend {
             self.send_command_payload(&legacy).await
         })
     }
+
+    fn query_blur_capability<'a>(&'a self) -> BackendFuture<'a, (bool, bool)> {
+        Box::pin(async move {
+            let Ok(raw) = self
+                .query_command_raw("j/getoption decoration:blur:enabled")
+                .await
+            else {
+                return Ok((true, true));
+            };
+            let enabled = serde_json::from_str::<serde_json::Value>(&raw)
+                .ok()
+                .and_then(|v| {
+                    v.get("bool")
+                        .and_then(serde_json::Value::as_bool)
+                        .or_else(|| {
+                            v.get("int")
+                                .and_then(serde_json::Value::as_i64)
+                                .map(|i| i != 0)
+                        })
+                })
+                .unwrap_or(true);
+            Ok((true, enabled))
+        })
+    }
 }
 
 fn parse_window_value(v: &serde_json::Value) -> Option<crate::backend::CompositorWindowInfo> {

@@ -7,6 +7,7 @@ pub mod files_phase2;
 pub mod files_phase3;
 pub mod files_phase4;
 pub mod gaming;
+pub mod glass;
 pub mod ipc;
 pub mod manifest;
 pub mod monitor_profiles;
@@ -53,6 +54,9 @@ pub use gaming::{
     ActiveGameSession, GAME_KEYBOARD_LOCK_ESCAPE_CHORD, GAME_KEYBOARD_LOCK_SUBMAP,
     GamingBaselineSnapshot, GamingProfileRule, GamingStatusPayload, MAX_GAMING_LABEL_LEN,
     MAX_GAMING_PROFILES,
+};
+pub use glass::{
+    EffectiveGlassMode, GlassModeOverride, GlassRuntimeState, GlassStatusPayload, GlassSurfaceAlpha,
 };
 pub use ipc::{
     ActiveState, BuildStatus, ClipboardPinItem, DevHudContainerRuntime, DevHudGitStatus,

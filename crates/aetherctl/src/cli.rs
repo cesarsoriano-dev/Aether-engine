@@ -668,6 +668,10 @@ pub enum ThemeCommand {
         #[command(subcommand)]
         action: crate::store_cli::ThemeQualityCommand,
     },
+    Glass {
+        #[command(subcommand)]
+        action: crate::store_cli::ThemeGlassCommand,
+    },
     /// Scaffold a new declarative theme v2 directory.
     New {
         theme_id: String,
