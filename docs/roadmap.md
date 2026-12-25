@@ -182,7 +182,7 @@ Orden ejecutable inmediato para desbloquear v1.0 sin perder disciplina Zero-Idle
 - [x] **#33 `[P2]`** `AetherFetch` v2 — Escalado Pixel-Perfect, plantillas `user.toml` y respaldo Sixel / Unicode half-block.
 
 ### Pilar 6 — Gaming y Audio Temático
-- [ ] **#35 `[P2]`** Telemetría FPS/Frametime (MangoHud/Gamescope), indicador HDR/VRR e inyección de paleta OKLCH a MangoHud.
+- [x] **#35 `[P2]`** Telemetría FPS/Frametime (MangoHud/Gamescope), indicador HDR/VRR e inyección de paleta OKLCH a MangoHud.
 - [x] **#37 `[P2]`** Perfiles Acústicos Temáticos en `sound.rs` (PCM puro: chiptune 8-bit, campanas, madera zen, tubos analógicos, clicks).
 
 ### Pilar 7 — Motor Visual Avanzado

@@ -477,6 +477,13 @@ pub(super) fn render_and_write_theme_templates(
         .with_fetch_asset(active.resolved_fetch_asset.as_deref());
     let rendered = render_all_templates(&ctx)?;
     write_rendered_templates(xdg, &rendered)?;
+    let _ = aether_core::write_mangohud_config_atomic(
+        xdg,
+        active.active_theme.as_str(),
+        &palette,
+        &aether_core::GamingTelemetryConfig::default(),
+        None,
+    );
     Ok(())
 }
 

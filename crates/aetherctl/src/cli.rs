@@ -1022,6 +1022,17 @@ pub enum GamingCommand {
         #[arg(long)]
         json: bool,
     },
+    HdrVrr {
+        monitor: String,
+        #[arg(long, value_enum)]
+        hdr: Option<ToggleStateArg>,
+        #[arg(long, value_enum)]
+        vrr: Option<GamingVrrArg>,
+        #[arg(long)]
+        app_id: Option<String>,
+        #[arg(long)]
+        json: bool,
+    },
 }
 
 #[derive(Debug, Clone, Copy, ValueEnum)]

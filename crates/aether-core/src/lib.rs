@@ -23,6 +23,7 @@ pub mod glass;
 pub mod icon_forge;
 pub mod layer3_adapters;
 pub mod layer3_templates;
+pub mod mangohud;
 pub mod media;
 pub mod media_cache;
 pub mod migrate;
@@ -205,6 +206,13 @@ pub use layer3_adapters::{
     parse_obsidian_vault_path, resolve_mozilla_userchrome_target, resolve_obsidian_snippet_target,
 };
 pub use layer3_templates::Layer3RenderedTemplates;
+pub use mangohud::{
+    DisplayHdrVrrState, GAMING_HDR_VRR_STATE_FILENAME, GamingTelemetryConfig,
+    MANGOHUD_GENERATED_FILENAME, MangoHudOklchPalette, derive_mangohud_oklch_palette,
+    detect_gamescope_session, gaming_hdr_vrr_state_path, load_hdr_vrr_states, mangohud_env_vars,
+    mangohud_generated_path, render_mangohud_config, save_hdr_vrr_states_atomic,
+    upsert_hdr_vrr_state, write_mangohud_config_atomic,
+};
 pub use media::{
     ContentHash, Dimensions, GifFirstFrameDecoder, ImageDecoder, JpegImageDecoder,
     MAX_IMAGE_DIMENSION, PngImageDecoder, ProcessedMedia, RgbImage, THUMBNAIL_MAX_SIDE,

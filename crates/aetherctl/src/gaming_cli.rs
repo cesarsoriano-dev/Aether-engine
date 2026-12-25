@@ -153,5 +153,47 @@ pub(crate) async fn execute_gaming_command(
             .await?;
             print_json(&reply)
         }
+        GamingCommand::HdrVrr {
+            monitor,
+            hdr,
+            vrr,
+            app_id,
+            json,
+        } => run_gaming_hdr_vrr(&monitor, hdr, vrr, app_id, json),
     }
+}
+
+fn run_gaming_hdr_vrr(
+    monitor: &str,
+    hdr: Option<ToggleStateArg>,
+    vrr: Option<GamingVrrArg>,
+    app_id: Option<String>,
+    json: bool,
+) -> Result<(), CliError> {
+    let xdg = aether_core::XdgPaths::from_env()?;
+    let path = aether_core::gaming_hdr_vrr_state_path(&xdg);
+    let mut states = aether_core::load_hdr_vrr_states(&path);
+    let hdr_bool = hdr.map(|h| matches!(h, ToggleStateArg::On));
+    let vrr_mode = vrr.map(|v| match v {
+        GamingVrrArg::Off => MonitorVrrMode::Off,
+        GamingVrrArg::On => MonitorVrrMode::On,
+        GamingVrrArg::Fullscreen => MonitorVrrMode::FullscreenOnly,
+    });
+    let updated =
+        aether_core::upsert_hdr_vrr_state(&mut states, monitor, hdr_bool, vrr_mode, app_id)?;
+    aether_core::save_hdr_vrr_states_atomic(&path, &states)?;
+    if json {
+        let rendered =
+            serde_json::to_string_pretty(&updated).map_err(aether_protocol::ProtocolError::from)?;
+        println!("{rendered}");
+    } else {
+        println!(
+            "monitor={} hdr={} vrr={:?} app={}",
+            updated.monitor,
+            updated.hdr_enabled,
+            updated.vrr_mode,
+            updated.steam_app_id.as_deref().unwrap_or("global")
+        );
+    }
+    Ok(())
 }
