@@ -12,6 +12,7 @@ mod dev_commands;
 mod doctor_fix;
 mod downloader_http;
 mod fetch;
+mod fetch_v2;
 mod font_cli;
 mod gaming_cli;
 mod icons_cli;

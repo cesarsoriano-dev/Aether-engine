@@ -13,6 +13,11 @@ use image::codecs::gif::GifDecoder;
 use image::codecs::webp::WebPDecoder;
 
 use crate::client::{CliError, send_ipc_request};
+use crate::fetch_v2::{
+    FetchRendererMode, collect_local_fetch_snapshot, combine_art_and_info_lines,
+    detect_fetch_renderer, encode_sixel_frame, fetch_user_config_path, load_fetch_user_config,
+    render_fetch_module_lines, render_unicode_half_block, scale_nearest_neighbor_rgba,
+};
 
 pub const KITTY_CHUNK_SIZE: usize = 4096;
 
@@ -175,16 +180,78 @@ pub async fn run_fetch(config: &FetchConfig) -> Result<(), CliError> {
         source,
     })?;
 
-    if should_use_kitty_animated_fastfetch(&bytes) {
-        return run_kitty_animated_fastfetch(config);
+    let user_cfg = fetch_user_config_path()
+        .map(|p| load_fetch_user_config(&p))
+        .unwrap_or_default();
+    let columns = user_cfg.columns.unwrap_or(config.columns);
+    let rows = user_cfg.rows.unwrap_or(config.rows);
+    let renderer = detect_fetch_renderer(
+        user_cfg.renderer,
+        env::var("TERM").ok().as_deref(),
+        env::var("TERM_PROGRAM").ok().as_deref(),
+        env::var("KITTY_WINDOW_ID").ok().as_deref(),
+        env::var("AETHER_FETCH_SIXEL").ok().as_deref(),
+    );
+
+    if renderer == FetchRendererMode::Kitty && should_use_kitty_animated_fastfetch(&bytes) {
+        let mut adjusted = config.clone();
+        adjusted.columns = columns;
+        adjusted.rows = rows;
+        return run_kitty_animated_fastfetch(&adjusted);
     }
 
-    let frames = decode_fetch_frames(&bytes)?;
+    let mut frames = decode_fetch_frames(&bytes)?;
     let _ = config.loops;
+    if user_cfg.pixel_art_mode
+        && let Some(first) = frames.first_mut()
+        && first.width <= 128
+        && first.height <= 128
+    {
+        *first = scale_nearest_neighbor_rgba(first, first.width * 2, first.height * 2);
+    }
 
-    let sequences =
-        build_kitty_in_place_sequences(&frames, FETCH_IMAGE_ID, config.columns, config.rows);
-    write_sequences_to_stdout(&sequences)
+    match renderer {
+        FetchRendererMode::Kitty | FetchRendererMode::Auto => {
+            let sequences = build_kitty_in_place_sequences(&frames, FETCH_IMAGE_ID, columns, rows);
+            write_sequences_to_stdout(&sequences)
+        }
+        FetchRendererMode::Sixel => {
+            let Some(first) = frames.first() else {
+                return Ok(());
+            };
+            let seq = encode_sixel_frame(first, columns.saturating_mul(8), rows.saturating_mul(14));
+            write_sequences_to_stdout(&[seq])
+        }
+        FetchRendererMode::HalfBlock => {
+            let Some(first) = frames.first() else {
+                return Ok(());
+            };
+            let art = render_unicode_half_block(first, columns, rows);
+            let theme_label = config
+                .asset_path
+                .parent()
+                .and_then(|p| p.file_name())
+                .and_then(|n| n.to_str())
+                .unwrap_or("aether");
+            let snap = collect_local_fetch_snapshot(theme_label);
+            let info = render_fetch_module_lines(&user_cfg, &snap);
+            let combined = combine_art_and_info_lines(&art, &info);
+            let mut stdout = io::stdout().lock();
+            for line in &combined {
+                stdout
+                    .write_all(line.as_bytes())
+                    .and_then(|()| stdout.write_all(b"\n"))
+                    .map_err(|source| CliError::Io {
+                        path: PathBuf::from("stdout"),
+                        source,
+                    })?;
+            }
+            stdout.flush().map_err(|source| CliError::Io {
+                path: PathBuf::from("stdout"),
+                source,
+            })
+        }
+    }
 }
 
 fn existing_path(raw: Option<&str>) -> Option<PathBuf> {

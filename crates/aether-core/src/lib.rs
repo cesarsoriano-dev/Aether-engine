@@ -10,6 +10,7 @@ pub mod desktop_widgets;
 pub mod dev_hud;
 pub mod downloader;
 pub mod error;
+pub mod fetch_config;
 pub mod files;
 pub mod files_ops;
 pub mod files_phase2;
@@ -124,6 +125,9 @@ pub use downloader::{
     retry_backoff_ms, verify_blake3_digest, write_chunk_at,
 };
 pub use error::CoreError;
+pub use fetch_config::{
+    FetchRendererMode, FetchUserConfig, parse_fetch_user_toml, unquote_toml_str,
+};
 pub use files::{
     FILES_THUMB_CACHE_QUOTA_BYTES, FILES_THUMB_MAX_SIDE, FilesError, ListDirOptions,
     MAX_FILES_DIR_ENTRIES, MAX_FILES_THUMB_SOURCE_BYTES, MAX_QUICKLOOK_TEXT_BYTES,
