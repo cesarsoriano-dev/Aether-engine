@@ -871,6 +871,8 @@
     "store_action_cancel": "Annuler",
     "store_loading": "Chargement du catalogue...",
     "store_empty": "Aucun thème ne correspond au filtre.",
-    "brightness_external": "Luminosité externe"
+    "brightness_external": "Luminosité externe",
+    "lock_auth_fingerprint": "Empreinte",
+    "lock_auth_fido2": "FIDO2"
   }
 }

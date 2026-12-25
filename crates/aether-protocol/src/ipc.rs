@@ -359,6 +359,45 @@ pub struct ActiveState {
     pub glass: crate::glass::GlassRuntimeState,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum AuthFactorKind {
+    Password,
+    Fingerprint,
+    Fido2,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct AuthFactorsState {
+    #[serde(default = "default_true_flag")]
+    pub password: bool,
+    #[serde(default)]
+    pub fingerprint_available: bool,
+    #[serde(default)]
+    pub fido2_available: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub active_auth_provider: Option<AuthFactorKind>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub last_auth_hint: Option<String>,
+}
+
+const fn default_true_flag() -> bool {
+    true
+}
+
+impl Default for AuthFactorsState {
+    fn default() -> Self {
+        Self {
+            password: true,
+            fingerprint_available: false,
+            fido2_available: false,
+            active_auth_provider: Some(AuthFactorKind::Password),
+            last_auth_hint: None,
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct LockscreenPublicPayload {
@@ -395,6 +434,8 @@ pub struct LockscreenPublicPayload {
     pub auth_failures: AuthFailureTelemetry,
     #[serde(default)]
     pub backoff_remaining_ms: u64,
+    #[serde(default)]
+    pub auth_factors: AuthFactorsState,
 }
 
 const fn default_effective_motion_ms() -> u32 {

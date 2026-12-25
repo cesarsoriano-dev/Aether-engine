@@ -871,6 +871,8 @@
     "store_action_cancel": "Cancel",
     "store_loading": "Loading theme catalog...",
     "store_empty": "No themes match the current filter.",
-    "brightness_external": "External Brightness"
+    "brightness_external": "External Brightness",
+    "lock_auth_fingerprint": "Fingerprint",
+    "lock_auth_fido2": "FIDO2"
   }
 }

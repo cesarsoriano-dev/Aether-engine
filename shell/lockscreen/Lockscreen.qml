@@ -396,6 +396,10 @@ ShellRoot {
                             failedAttempts: lockState.failedAttempts
                             failedAttemptsText: lockState.failedAttemptsLabel(lockState.failedAttempts)
                             touchKeyboardOpen: lockRoot.touchKeyboardOpen
+                            fingerprintAvailable: lockState.fingerprintAvailable
+                            fido2Available: lockState.fido2Available
+                            fingerprintLabel: lockState.authFactorLabel("fingerprint")
+                            fido2Label: lockState.authFactorLabel("fido2")
                             pillBg: lockState.pillBg
                             glassBorder: lockState.glassBorder
                             surfaceText: lockState.surfaceText

@@ -871,6 +871,8 @@
     "store_action_cancel": "Cancelar",
     "store_loading": "Cargando catálogo de temas...",
     "store_empty": "Ningún tema coincide con el filtro.",
-    "brightness_external": "Brillo Monitor Externo"
+    "brightness_external": "Brillo Monitor Externo",
+    "lock_auth_fingerprint": "Huella",
+    "lock_auth_fido2": "FIDO2"
   }
 }

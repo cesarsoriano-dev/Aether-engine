@@ -871,6 +871,8 @@
     "store_action_cancel": "キャンセル",
     "store_loading": "テーマカタログを読み込み中...",
     "store_empty": "条件に一致するテーマはありません。",
-    "brightness_external": "外部モニターの明るさ"
+    "brightness_external": "外部モニターの明るさ",
+    "lock_auth_fingerprint": "指紋",
+    "lock_auth_fido2": "FIDO2"
   }
 }

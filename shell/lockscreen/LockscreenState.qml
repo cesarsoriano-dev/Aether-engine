@@ -43,6 +43,10 @@ Item {
     property double lastFailedUnix: 0
     property int backoffRemainingMs: 0
     property int backoffTotalMs: 0
+    property bool fingerprintAvailable: false
+    property bool fido2Available: false
+    property string activeAuthProvider: "password"
+    property string lastAuthHint: ""
     property bool capsLockOn: false
     property bool numLockOn: false
     property bool readySent: false
@@ -316,6 +320,20 @@ Item {
             lockState.backoffRemainingMs = ms
             lockState.backoffTotalMs = ms > 0 ? Math.max(lockState.backoffTotalMs, ms) : 0
         }
+        if (p.auth_factors && typeof p.auth_factors === "object") {
+            lockState.fingerprintAvailable = Boolean(p.auth_factors.fingerprint_available)
+            lockState.fido2Available = Boolean(p.auth_factors.fido2_available)
+            lockState.activeAuthProvider = String(p.auth_factors.active_auth_provider || "password")
+            lockState.lastAuthHint = String(p.auth_factors.last_auth_hint || "")
+        }
+    }
+
+    function authFactorLabel(kind) {
+        const key = kind === "fido2" ? "lock_auth_fido2" : "lock_auth_fingerprint"
+        if (lockState.localeDict && lockState.localeDict[key] !== undefined) {
+            return String(lockState.localeDict[key])
+        }
+        return kind === "fido2" ? "FIDO2" : "Touch"
     }
 
     function sendCommand(cmd) {

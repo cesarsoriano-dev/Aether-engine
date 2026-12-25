@@ -871,6 +871,8 @@
     "store_action_cancel": "Sayachiy",
     "store_loading": "Tema listata chaqnachkan...",
     "store_empty": "Manam ima temapas tinkunchu.",
-    "brightness_external": "Hawa qhawana k'anchaynin"
+    "brightness_external": "Hawa qhawana k'anchaynin",
+    "lock_auth_fingerprint": "Ruk'ana",
+    "lock_auth_fido2": "FIDO2"
   }
 }

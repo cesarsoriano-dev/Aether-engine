@@ -15,6 +15,10 @@ RowLayout {
     required property int failedAttempts
     required property string failedAttemptsText
     required property bool touchKeyboardOpen
+    property bool fingerprintAvailable: false
+    property bool fido2Available: false
+    property string fingerprintLabel: ""
+    property string fido2Label: ""
     required property color pillBg
     required property color glassBorder
     required property color surfaceText
@@ -24,6 +28,66 @@ RowLayout {
     required property color dangerColor
 
     spacing: 8
+
+    Rectangle {
+        visible: inputSecRoot.fingerprintAvailable
+        implicitWidth: fpRow.implicitWidth + 18
+        implicitHeight: 34
+        radius: 17
+        color: inputSecRoot.pillBg
+        border.width: 1
+        border.color: Qt.rgba(inputSecRoot.primary.r, inputSecRoot.primary.g, inputSecRoot.primary.b, 0.45)
+
+        RowLayout {
+            id: fpRow
+            anchors.centerIn: parent
+            spacing: 6
+
+            Text {
+                text: "\uf577"
+                color: inputSecRoot.primary
+                font.pixelSize: 12
+            }
+
+            Text {
+                visible: inputSecRoot.fingerprintLabel.length > 0
+                text: inputSecRoot.fingerprintLabel
+                color: inputSecRoot.surfaceText
+                font.pixelSize: 10
+                font.weight: Font.DemiBold
+            }
+        }
+    }
+
+    Rectangle {
+        visible: inputSecRoot.fido2Available
+        implicitWidth: fidoRow.implicitWidth + 18
+        implicitHeight: 34
+        radius: 17
+        color: inputSecRoot.pillBg
+        border.width: 1
+        border.color: Qt.rgba(inputSecRoot.primary.r, inputSecRoot.primary.g, inputSecRoot.primary.b, 0.45)
+
+        RowLayout {
+            id: fidoRow
+            anchors.centerIn: parent
+            spacing: 6
+
+            Text {
+                text: "\uf084"
+                color: inputSecRoot.primary
+                font.pixelSize: 11
+            }
+
+            Text {
+                visible: inputSecRoot.fido2Label.length > 0
+                text: inputSecRoot.fido2Label
+                color: inputSecRoot.surfaceText
+                font.pixelSize: 10
+                font.weight: Font.DemiBold
+            }
+        }
+    }
 
     Rectangle {
         visible: inputSecRoot.failedAttempts > 0

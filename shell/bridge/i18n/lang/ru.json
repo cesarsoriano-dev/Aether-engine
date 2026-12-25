@@ -871,6 +871,8 @@
     "store_action_cancel": "Отмена",
     "store_loading": "Загрузка каталога тем...",
     "store_empty": "Нет тем, соответствующих фильтру.",
-    "brightness_external": "Яркость внешнего монитора"
+    "brightness_external": "Яркость внешнего монитора",
+    "lock_auth_fingerprint": "Отпечаток",
+    "lock_auth_fido2": "FIDO2"
   }
 }

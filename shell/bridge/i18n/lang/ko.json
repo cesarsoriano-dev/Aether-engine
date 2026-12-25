@@ -871,6 +871,8 @@
     "store_action_cancel": "취소",
     "store_loading": "테마 카탈로그 불러오는 중...",
     "store_empty": "현재 필터와 일치하는 테마가 없습니다.",
-    "brightness_external": "외부 모니터 밝기"
+    "brightness_external": "외부 모니터 밝기",
+    "lock_auth_fingerprint": "지문",
+    "lock_auth_fido2": "FIDO2"
   }
 }

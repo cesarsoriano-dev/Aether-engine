@@ -871,6 +871,8 @@
     "store_action_cancel": "İptal",
     "store_loading": "Tema kataloğu yükleniyor...",
     "store_empty": "Geçerli filtreyle eşleşen tema yok.",
-    "brightness_external": "Harici Monitör Parlaklığı"
+    "brightness_external": "Harici Monitör Parlaklığı",
+    "lock_auth_fingerprint": "Parmak izi",
+    "lock_auth_fido2": "FIDO2"
   }
 }

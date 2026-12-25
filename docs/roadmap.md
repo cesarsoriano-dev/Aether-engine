@@ -98,7 +98,7 @@ Orden ejecutable inmediato para desbloquear v1.0 sin perder disciplina Zero-Idle
 - [x] **#6 `[P1]`** Desacoplamiento Reactivo de `shell/bridge/AetherBridge.qml` en Sub-Stores (`ThemeStore`, `WidgetsStore`, `SystemStore`, `OverlayStore`) *(verificado: `AetherBridge.qml` reducido de `1,998 -> 375 LOC` (`-81.2 %`) como fachada 100 % retrocompatible con `property alias`, `IpcTransport.qml` y diffing por campo en `StateDiff.js`; `HubWidgetsTab.qml` subdividido de `1,108 -> 256 LOC` (`-76.9 %`) en 4 secciones cohesivas bajo `shell/hub/widgets/`)*.
 
 ### Pilar 2 — Lockscreen de Próxima Generación y Seguridad de Sesión
-- [ ] **#9 `[P1]`** Autenticación Biométrica Paralela (`fprintd` + FIDO2/YubiKey + PAM sin esperas secuenciales).
+- [x] **#9 `[P1]`** Autenticación Biométrica Paralela (`fprintd` + FIDO2/YubiKey + PAM sin esperas secuenciales).
 - [x] **#10 `[P1]`** Controles MPRIS, Clima Open-Meteo y Batería en Lockscreen Zero-Idle (0 FPS sin interacción) *(verificado: `LockMediaPlugin.qml` con ecualizador activo solo en `Playing`, `LockAtmospherePlugin.qml` leyendo clima cacheado de `weather.rs` sin HTTP y batería UPower con alerta `< 20 %`)*.
 - [x] **#11 `[P1]`** Indicador XKB, Aviso CapsLock/NumLock y Teclado Táctil bajo demanda *(verificado: `LockInputSecurityPlugin.qml` con conmutador XKB clicable, badges `CAPS`/`NUM` vía eventos + `/sys/class/leds` y `LockTouchKeyboard.qml` cargado perezosamente bajo `Loader` sin dependencias externas)*.
 - [x] **#12 `[P1]`** Modo Privacidad de Notificaciones en Sesión Bloqueada (solo contadores hasta autenticarse) *(verificado: `LockPrivacyPlugin.qml` muestra únicamente `unread_notifications` localizado cuando `> 0`; el payload público nunca serializa remitentes, títulos ni cuerpos)*.

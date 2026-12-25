@@ -1,3 +1,4 @@
+pub mod auth_parallel;
 pub mod payload;
 pub mod security;
 
@@ -14,6 +15,12 @@ use tracing::{error, info, warn};
 
 use crate::error::DaemonError;
 
+pub use auth_parallel::{
+    AuthCancelSignal, AuthFactorProvider, AuthOutcome, BIOMETRIC_AUTH_TIMEOUT,
+    BIOMETRIC_PROBE_TIMEOUT, ParallelAuthError, ParallelAuthResult, detect_auth_factors_state,
+    fido2_token_list_has_device, fprintd_list_has_enrolled_fingers, probe_fido2_available,
+    probe_fprintd_available, run_parallel_auth,
+};
 pub use payload::{
     LOCKSCREEN_STATE_FILENAME, build_public_lockscreen_payload, lockscreen_state_path,
     remove_lockscreen_payload, write_lockscreen_payload_atomic,

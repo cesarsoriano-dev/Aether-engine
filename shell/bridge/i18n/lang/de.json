@@ -871,6 +871,8 @@
     "store_action_cancel": "Abbrechen",
     "store_loading": "Design-Katalog wird geladen...",
     "store_empty": "Keine Designs entsprechen dem Filter.",
-    "brightness_external": "Externe Monitorhelligkeit"
+    "brightness_external": "Externe Monitorhelligkeit",
+    "lock_auth_fingerprint": "Fingerabdruck",
+    "lock_auth_fido2": "FIDO2"
   }
 }

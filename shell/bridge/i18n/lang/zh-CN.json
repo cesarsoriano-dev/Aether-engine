@@ -871,6 +871,8 @@
     "store_action_cancel": "取消",
     "store_loading": "正在加载主题目录...",
     "store_empty": "没有符合当前筛选条件的主题。",
-    "brightness_external": "外接显示器亮度"
+    "brightness_external": "外接显示器亮度",
+    "lock_auth_fingerprint": "指纹",
+    "lock_auth_fido2": "FIDO2"
   }
 }

@@ -871,6 +871,8 @@
     "store_action_cancel": "Anuluj",
     "store_loading": "Ładowanie katalogu motywów...",
     "store_empty": "Żaden motyw nie pasuje do bieżącego filtra.",
-    "brightness_external": "Jasność monitora zewnętrznego"
+    "brightness_external": "Jasność monitora zewnętrznego",
+    "lock_auth_fingerprint": "Odcisk palca",
+    "lock_auth_fido2": "FIDO2"
   }
 }

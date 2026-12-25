@@ -14,11 +14,13 @@ use super::{ServerContext, map_mutation_error};
 pub(super) async fn handle_lock_session(ctx: &ServerContext) -> Option<IpcEvent> {
     let _ = handle_play_system_sound(ctx, SystemSoundEvent::SessionLock).await;
     let backoff_remaining_ms = ctx.auth_backoff.lock().await.remaining_cooldown_ms();
+    let detected_factors = crate::lockscreen::detect_auth_factors_state().await;
 
     let payload = {
         let mut guard = ctx.state.lock().await;
         guard.hide_all_overlays_for_lock();
-        let snapshot = guard.lockscreen_public_payload(backoff_remaining_ms);
+        let mut snapshot = guard.lockscreen_public_payload(backoff_remaining_ms);
+        snapshot.auth_factors = detected_factors;
         guard.broadcast_ephemeral(IpcEventPayload::SessionLocked);
         snapshot
     };
@@ -70,8 +72,16 @@ pub(super) async fn handle_lockscreen_ready(ctx: &ServerContext) -> Option<IpcEv
 
 pub(super) async fn handle_get_lockscreen_snapshot(ctx: &ServerContext) -> Option<IpcEvent> {
     let backoff_remaining_ms = ctx.auth_backoff.lock().await.remaining_cooldown_ms();
+    let detected_factors = crate::lockscreen::detect_auth_factors_state().await;
     let guard = ctx.state.lock().await;
-    Some(guard.lockscreen_snapshot_event(backoff_remaining_ms))
+    let mut payload = guard.lockscreen_public_payload(backoff_remaining_ms);
+    payload.auth_factors = detected_factors;
+    Some(aether_protocol::IpcEvent::new(
+        guard.state_revision(),
+        IpcEventPayload::LockscreenSnapshot {
+            payload: Box::new(payload),
+        },
+    ))
 }
 
 pub(super) async fn handle_record_lock_auth_failure(ctx: &ServerContext) -> Option<IpcEvent> {
