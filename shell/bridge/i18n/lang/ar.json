@@ -873,6 +873,9 @@
     "store_empty": "لا توجد سمات تطابق التصفية الحالية.",
     "brightness_external": "سطوع الشاشة الخارجية",
     "lock_auth_fingerprint": "بصمة الإصبع",
-    "lock_auth_fido2": "FIDO2"
+    "lock_auth_fido2": "FIDO2",
+    "pomodoro_zen_off": "صامت",
+    "pomodoro_zen_brown": "ضجيج بني",
+    "pomodoro_zen_rain": "مطر"
   }
 }

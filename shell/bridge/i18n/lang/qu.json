@@ -873,6 +873,9 @@
     "store_empty": "Manam ima temapas tinkunchu.",
     "brightness_external": "Hawa qhawana k'anchaynin",
     "lock_auth_fingerprint": "Ruk'ana",
-    "lock_auth_fido2": "FIDO2"
+    "lock_auth_fido2": "FIDO2",
+    "pomodoro_zen_off": "Ch'in",
+    "pomodoro_zen_brown": "P'aqu",
+    "pomodoro_zen_rain": "Para"
   }
 }

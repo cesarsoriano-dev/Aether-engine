@@ -335,6 +335,7 @@ async fn shutdown_background_tasks(ctx: &ServerContext) {
     notification_handlers::shutdown_notification_snooze(ctx);
     gaming_handlers::shutdown_gaming(ctx).await;
     shutdown_net_bt(ctx).await;
+    ctx.controllers.lock().await.sound.stop_zen_ambient();
     ctx.controllers.lock().await.night_light.stop();
 }
 

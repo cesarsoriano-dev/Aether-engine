@@ -117,7 +117,7 @@ pub use settings::{
     WeatherForecastDay, WeatherLocation, WeatherSnapshot, WeekStartDay, WidgetAnchor,
     WidgetGaugeStyle, WidgetGlowLevel, WidgetKind, WidgetLayoutPreset, WidgetPlacement,
     WidgetScale, WidgetStyleSource, WidgetSurfaceStyle, WidgetToggle, WidgetVisibility,
-    default_widget_placements,
+    ZenAmbientSound, default_widget_placements,
 };
 pub use store::{StoreActionOutcome, StoreThemeItem};
 pub use streamer::{StreamerModeBaseline, StreamerPrivacyConfig};

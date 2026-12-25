@@ -47,8 +47,8 @@ use super::media_widget_handlers::{
     handle_remove_desktop_widget, handle_set_audio_playback_state, handle_set_cursor_size,
     handle_set_cursor_theme, handle_set_desktop_pet_asset, handle_set_motion_preference,
     handle_set_sound_effects_mode, handle_set_widget_edit_mode, handle_set_widget_placement,
-    handle_set_window_border, handle_start_screenshot_session, handle_unpin_screenshot,
-    handle_update_desktop_widgets_config, sync_audio_visualizer,
+    handle_set_window_border, handle_set_zen_focus_ambient, handle_start_screenshot_session,
+    handle_unpin_screenshot, handle_update_desktop_widgets_config, sync_audio_visualizer,
 };
 use super::net_bt_handlers::{
     handle_bluetooth_device_action, handle_bluetooth_scan, handle_get_bluetooth_state,
@@ -220,6 +220,10 @@ async fn dispatch_shell_and_widgets_command(
         }
         IpcCommand::SetSoundEffectsMode { mode } => handle_set_sound_effects_mode(ctx, mode).await,
         IpcCommand::PlaySystemSound { event } => handle_play_system_sound(ctx, event).await,
+        IpcCommand::SetZenFocusAmbient {
+            sound,
+            volume_percent,
+        } => handle_set_zen_focus_ambient(ctx, sound, volume_percent).await,
         IpcCommand::SyncAppIntegrations => handle_sync_app_integrations(ctx).await,
         IpcCommand::SyncAppIntegrationTarget { target } => {
             handle_sync_app_integration_target(ctx, target).await

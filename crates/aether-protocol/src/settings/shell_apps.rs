@@ -267,6 +267,35 @@ impl FromStr for SystemSoundEvent {
     }
 }
 
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum ZenAmbientSound {
+    #[default]
+    Off,
+    BrownNoise,
+    SoftRain,
+}
+
+impl ZenAmbientSound {
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Off => "off",
+            Self::BrownNoise => "brown_noise",
+            Self::SoftRain => "soft_rain",
+        }
+    }
+
+    #[must_use]
+    pub const fn cache_filename(self) -> Option<&'static str> {
+        match self {
+            Self::Off => None,
+            Self::BrownNoise => Some("zen_brown_noise.wav"),
+            Self::SoftRain => Some("zen_soft_rain.wav"),
+        }
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum IntegrationTier {

@@ -34,6 +34,25 @@ AetherGlassCard {
         return (mm < 10 ? "0" : "") + mm + ":" + (ss < 10 ? "0" : "") + ss
     }
 
+    function syncZenAmbient() {
+        const shouldPlay = focusCard.timerRunning
+            && !focusCard.isBreakPhase
+            && AetherBridge.desktopWidgetsActive
+            && AetherBridge.focusZenSound !== "off"
+        AetherBridge.requestSetZenFocusAmbient(
+            shouldPlay ? AetherBridge.focusZenSound : "off",
+            AetherBridge.focusZenVolume
+        )
+    }
+
+    onTimerRunningChanged: focusCard.syncZenAmbient()
+    onIsBreakPhaseChanged: focusCard.syncZenAmbient()
+    Component.onDestruction: {
+        if (AetherBridge.focusZenActive) {
+            AetherBridge.requestSetZenFocusAmbient("off", AetherBridge.focusZenVolume)
+        }
+    }
+
     function selectPhase(breakPhase) {
         focusCard.timerRunning = false
         focusCard.isBreakPhase = Boolean(breakPhase)
@@ -254,6 +273,60 @@ AetherGlassCard {
                 icon: "\uf021"
                 text: AetherI18n.t("pomodoro_reset")
                 onClicked: focusCard.resetTimer()
+            }
+        }
+
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: 6
+
+            Repeater {
+                model: [
+                    { id: "off", icon: "\uf6a9", labelKey: "pomodoro_zen_off" },
+                    { id: "brown_noise", icon: "\uf83e", labelKey: "pomodoro_zen_brown" },
+                    { id: "soft_rain", icon: "\uf73d", labelKey: "pomodoro_zen_rain" }
+                ]
+
+                delegate: Rectangle {
+                    id: zenPill
+                    required property var modelData
+                    readonly property bool selected: AetherBridge.focusZenSound === zenPill.modelData.id
+                    Layout.fillWidth: true
+                    implicitHeight: 22
+                    radius: 11
+                    color: zenPill.selected ? AetherBridge.primarySubtle : "transparent"
+                    border.width: 1
+                    border.color: zenPill.selected ? AetherBridge.primary : AetherBridge.outline
+
+                    Row {
+                        anchors.centerIn: parent
+                        spacing: 4
+
+                        Text {
+                            text: zenPill.modelData.icon
+                            color: zenPill.selected ? AetherBridge.primary : AetherBridge.onSurfaceMuted
+                            font.pixelSize: 9
+                            anchors.verticalCenter: parent.verticalCenter
+                        }
+
+                        Text {
+                            text: AetherI18n.t(zenPill.modelData.labelKey)
+                            color: zenPill.selected ? AetherBridge.primary : AetherBridge.onSurfaceMuted
+                            font.pixelSize: 9
+                            font.bold: zenPill.selected
+                            anchors.verticalCenter: parent.verticalCenter
+                        }
+                    }
+
+                    MouseArea {
+                        anchors.fill: parent
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: {
+                            AetherBridge.focusZenSound = zenPill.modelData.id
+                            focusCard.syncZenAmbient()
+                        }
+                    }
+                }
             }
         }
     }

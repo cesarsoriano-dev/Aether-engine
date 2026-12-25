@@ -873,6 +873,9 @@
     "store_empty": "Żaden motyw nie pasuje do bieżącego filtra.",
     "brightness_external": "Jasność monitora zewnętrznego",
     "lock_auth_fingerprint": "Odcisk palca",
-    "lock_auth_fido2": "FIDO2"
+    "lock_auth_fido2": "FIDO2",
+    "pomodoro_zen_off": "Brak",
+    "pomodoro_zen_brown": "Brązowy",
+    "pomodoro_zen_rain": "Deszcz"
   }
 }

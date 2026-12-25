@@ -287,10 +287,12 @@ pub use solar::{
 };
 pub use sound::{
     AcousticProfile, AcousticProfileConfig, SAMPLE_RATE_HZ, SoundPlaybackDecision,
+    ZEN_AMBIENT_DEFAULT_DURATION_MS, ZEN_AMBIENT_DEFAULT_SEED, ZEN_AMBIENT_FADE_MS,
     acoustic_profile_for_theme, encode_pcm_f64_to_wav, ensure_cached_sound_file,
-    ensure_cached_sound_file_for_profile, evaluate_sound_playback, normalize_samples_safely,
-    resolve_acoustic_profile, synthesize_pcm_samples_for_profile, synthesize_wav_bytes,
-    synthesize_wav_bytes_for_profile,
+    ensure_cached_sound_file_for_profile, ensure_cached_zen_ambient_file, evaluate_sound_playback,
+    normalize_samples_safely, resolve_acoustic_profile, synthesize_pcm_samples_for_profile,
+    synthesize_wav_bytes, synthesize_wav_bytes_for_profile, synthesize_zen_ambient_samples,
+    synthesize_zen_ambient_wav,
 };
 pub use storage::{XdgPaths, write_atomic, write_atomic_with_mode};
 pub use store::{

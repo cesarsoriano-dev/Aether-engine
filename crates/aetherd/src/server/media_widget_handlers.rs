@@ -8,7 +8,7 @@ use aether_protocol::{
     DesktopWidgetsConfig, EditModeState, IpcEvent, IpcEventPayload, MAX_SCREENSHOT_DELAY_SECS,
     MotionPreference, NotificationUrgency, PetAssetSource, ScreenshotCaptureMode,
     ScreenshotExportAction, SoundEffectsMode, SystemSoundEvent, ThemeId, WidgetKind,
-    WidgetLayoutPreset, WidgetPlacement,
+    WidgetLayoutPreset, WidgetPlacement, ZenAmbientSound,
 };
 use tokio::sync::{Mutex, watch};
 
@@ -78,6 +78,41 @@ pub(super) async fn handle_play_system_sound(
             });
     }
     Some(IpcEvent::new(rev, IpcEventPayload::Pong))
+}
+
+pub(super) async fn handle_set_zen_focus_ambient(
+    ctx: &ServerContext,
+    sound: ZenAmbientSound,
+    volume_percent: u8,
+) -> Option<IpcEvent> {
+    let (xdg, rev, (sound_mode, notif_mode, game_mode)) = {
+        let guard = ctx.state.lock().await;
+        (
+            guard.xdg_paths(),
+            guard.state_revision(),
+            guard.sound_gating_state(),
+        )
+    };
+    let clamped_vol = volume_percent.min(100);
+    let active = ctx.controllers.lock().await.sound.set_zen_ambient(
+        &crate::sound_runtime::ZenAmbientRequest {
+            xdg: &xdg,
+            sound,
+            volume_percent: clamped_vol,
+            sound_mode,
+            notification_mode: notif_mode,
+            game_mode,
+            live_playback: ctx.live_reloads_enabled,
+        },
+    );
+    let payload = IpcEventPayload::ZenFocusAmbientChanged {
+        sound: if active { sound } else { ZenAmbientSound::Off },
+        active,
+        volume_percent: clamped_vol,
+    };
+    let event = IpcEvent::new(rev, payload);
+    ctx.state.lock().await.broadcast(&event);
+    None
 }
 
 pub(super) async fn handle_update_desktop_widgets_config(

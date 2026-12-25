@@ -150,6 +150,9 @@ Singleton {
     property alias focusSessionLabel: widgetsStore.focusSessionLabel
     property alias focusCompletedCount: widgetsStore.focusCompletedCount
     property alias focusTimerConfigRevision: widgetsStore.focusTimerConfigRevision
+    property alias focusZenSound: widgetsStore.focusZenSound
+    property alias focusZenVolume: widgetsStore.focusZenVolume
+    property alias focusZenActive: widgetsStore.focusZenActive
     property alias weatherData: widgetsStore.weatherData
     property alias weatherStatus: widgetsStore.weatherStatus
     property alias weatherErrorReason: widgetsStore.weatherErrorReason
@@ -433,6 +436,7 @@ Singleton {
     function requestSetMotionPreference(preference) { systemStore.requestSetMotionPreference(preference) }
     function requestSetSoundEffectsMode(enabled) { systemStore.requestSetSoundEffectsMode(enabled) }
     function requestPlaySound(eventName) { systemStore.requestPlaySound(eventName) }
+    function requestSetZenFocusAmbient(sound, volumePercent) { widgetsStore.requestSetZenFocusAmbient(sound, volumePercent) }
     function requestSyncAppIntegrations() { systemStore.requestSyncAppIntegrations() }
     function requestRefreshAppIntegrations() { systemStore.requestRefreshAppIntegrations() }
     function requestRefreshMonitors() { systemStore.requestRefreshMonitors() }

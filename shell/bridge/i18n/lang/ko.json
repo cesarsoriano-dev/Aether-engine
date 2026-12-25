@@ -873,6 +873,9 @@
     "store_empty": "현재 필터와 일치하는 테마가 없습니다.",
     "brightness_external": "외부 모니터 밝기",
     "lock_auth_fingerprint": "지문",
-    "lock_auth_fido2": "FIDO2"
+    "lock_auth_fido2": "FIDO2",
+    "pomodoro_zen_off": "끄기",
+    "pomodoro_zen_brown": "브라운",
+    "pomodoro_zen_rain": "빗소리"
   }
 }

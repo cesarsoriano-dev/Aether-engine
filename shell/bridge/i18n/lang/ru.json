@@ -873,6 +873,9 @@
     "store_empty": "Нет тем, соответствующих фильтру.",
     "brightness_external": "Яркость внешнего монитора",
     "lock_auth_fingerprint": "Отпечаток",
-    "lock_auth_fido2": "FIDO2"
+    "lock_auth_fido2": "FIDO2",
+    "pomodoro_zen_off": "Тихо",
+    "pomodoro_zen_brown": "Коричн.",
+    "pomodoro_zen_rain": "Дождь"
   }
 }

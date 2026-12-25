@@ -873,6 +873,9 @@
     "store_empty": "Nenhum tema corresponde ao filtro.",
     "brightness_external": "Brilho do Monitor Externo",
     "lock_auth_fingerprint": "Digital",
-    "lock_auth_fido2": "FIDO2"
+    "lock_auth_fido2": "FIDO2",
+    "pomodoro_zen_off": "Sem",
+    "pomodoro_zen_brown": "Marrom",
+    "pomodoro_zen_rain": "Chuva"
   }
 }

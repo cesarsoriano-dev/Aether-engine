@@ -1,10 +1,15 @@
 use std::f64::consts::TAU;
 use std::path::PathBuf;
 
-use aether_protocol::{GameModeState, NotificationMode, SoundEffectsMode, SystemSoundEvent};
+use aether_protocol::{
+    GameModeState, NotificationMode, SoundEffectsMode, SystemSoundEvent, ZenAmbientSound,
+};
 use serde::{Deserialize, Serialize};
 
 pub const SAMPLE_RATE_HZ: u32 = 44_100;
+pub const ZEN_AMBIENT_DEFAULT_SEED: u64 = 0x5A45_4E5F_464F_4355;
+pub const ZEN_AMBIENT_DEFAULT_DURATION_MS: u32 = 4_000;
+pub const ZEN_AMBIENT_FADE_MS: u32 = 120;
 const CHANNELS: u16 = 1;
 const BITS_PER_SAMPLE: u16 = 16;
 const WAV_HEADER_BYTES: usize = 44;
@@ -379,6 +384,186 @@ fn write_wav_header(buf: &mut Vec<u8>, data_bytes: u32) {
     buf.extend_from_slice(&data_bytes.to_le_bytes());
 }
 
+struct SplitMixPrng {
+    state: u64,
+}
+
+impl SplitMixPrng {
+    const fn new(seed: u64) -> Self {
+        Self {
+            state: if seed == 0 {
+                ZEN_AMBIENT_DEFAULT_SEED
+            } else {
+                seed
+            },
+        }
+    }
+
+    fn next_u64(&mut self) -> u64 {
+        self.state = self.state.wrapping_add(0x9E37_79B9_7F4A_7C15);
+        let mut z = self.state;
+        z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+        z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
+        z ^ (z >> 31)
+    }
+
+    fn next_unit_f64(&mut self) -> f64 {
+        let bits = self.next_u64() >> 11;
+        (bits as f64) * (1.0 / ((1u64 << 53) as f64))
+    }
+
+    fn next_bipolar(&mut self) -> f64 {
+        self.next_unit_f64() * 2.0 - 1.0
+    }
+}
+
+#[must_use]
+pub fn synthesize_zen_ambient_samples(
+    sound: ZenAmbientSound,
+    duration_ms: u32,
+    seed: u64,
+    volume_percent: u8,
+) -> Vec<f64> {
+    if matches!(sound, ZenAmbientSound::Off) || duration_ms == 0 {
+        return Vec::new();
+    }
+    let clamped_ms = duration_ms.clamp(50, 30_000);
+    let sample_count = ((u64::from(clamped_ms) * u64::from(SAMPLE_RATE_HZ)) / 1000) as usize;
+    let gain = f64::from(volume_percent.min(100)) / 100.0;
+    if gain <= f64::EPSILON {
+        return vec![0.0; sample_count];
+    }
+
+    let mut samples = match sound {
+        ZenAmbientSound::Off => Vec::new(),
+        ZenAmbientSound::BrownNoise => render_brown_noise(sample_count, seed),
+        ZenAmbientSound::SoftRain => render_soft_rain(sample_count, seed),
+    };
+
+    apply_edge_fades(&mut samples, ZEN_AMBIENT_FADE_MS);
+    for sample in &mut samples {
+        *sample = (*sample * gain * 0.42).clamp(-1.0, 1.0);
+    }
+    normalize_samples_safely(&mut samples, PEAK_CEILING);
+    samples
+}
+
+#[must_use]
+pub fn synthesize_zen_ambient_wav(
+    sound: ZenAmbientSound,
+    duration_ms: u32,
+    seed: u64,
+    volume_percent: u8,
+) -> Vec<u8> {
+    let samples = synthesize_zen_ambient_samples(sound, duration_ms, seed, volume_percent);
+    if samples.is_empty() {
+        return Vec::new();
+    }
+    encode_pcm_f64_to_wav(&samples)
+}
+
+pub fn ensure_cached_zen_ambient_file(
+    xdg: &XdgPaths,
+    sound: ZenAmbientSound,
+    volume_percent: u8,
+) -> Result<Option<PathBuf>, CoreError> {
+    let Some(base_name) = sound.cache_filename() else {
+        return Ok(None);
+    };
+    let clamped_vol = volume_percent.min(100);
+    let filename = format!("v{clamped_vol}_{base_name}");
+    let target = xdg.cached_sound_path(&filename);
+    if target.is_file() {
+        return Ok(Some(target));
+    }
+    let wav = synthesize_zen_ambient_wav(
+        sound,
+        ZEN_AMBIENT_DEFAULT_DURATION_MS,
+        ZEN_AMBIENT_DEFAULT_SEED,
+        clamped_vol,
+    );
+    write_atomic(&target, &wav)?;
+    Ok(Some(target))
+}
+
+fn render_brown_noise(sample_count: usize, seed: u64) -> Vec<f64> {
+    let mut prng = SplitMixPrng::new(seed);
+    let mut samples = Vec::with_capacity(sample_count);
+    let mut integrator = 0.0f64;
+    let mut prev_x = 0.0f64;
+    let mut prev_y = 0.0f64;
+
+    for _ in 0..sample_count {
+        let white = prng.next_bipolar();
+        integrator = (integrator + white * 0.045) * 0.996;
+        let dc_blocked = integrator - prev_x + 0.995 * prev_y;
+        prev_x = integrator;
+        prev_y = dc_blocked;
+        samples.push((dc_blocked * 2.2).tanh());
+    }
+    samples
+}
+
+fn render_soft_rain(sample_count: usize, seed: u64) -> Vec<f64> {
+    let mut prng = SplitMixPrng::new(seed ^ 0xA5A5_5A5A_1357_9BDF);
+    let mut samples = vec![0.0f64; sample_count];
+    let mut lp_state = 0.0f64;
+    let mut hp_prev_x = 0.0f64;
+    let mut hp_prev_y = 0.0f64;
+
+    for sample in &mut samples {
+        let white = prng.next_bipolar();
+        lp_state = lp_state * 0.72 + white * 0.28;
+        let band = lp_state - hp_prev_x + 0.94 * hp_prev_y;
+        hp_prev_x = lp_state;
+        hp_prev_y = band;
+        *sample = band * 0.55;
+    }
+
+    let mut cursor = (SAMPLE_RATE_HZ as usize) / 40;
+    while cursor < sample_count {
+        let drop_len = ((SAMPLE_RATE_HZ as usize) / 55).min(sample_count.saturating_sub(cursor));
+        let freq_hz = 950.0 + prng.next_unit_f64() * 2_250.0;
+        let amp = 0.14 + prng.next_unit_f64() * 0.26;
+        let decay = 18.0 + prng.next_unit_f64() * 20.0;
+
+        for offset in 0..drop_len {
+            let t = offset as f64 / f64::from(SAMPLE_RATE_HZ);
+            let p = offset as f64 / (drop_len.max(1) as f64);
+            let attack = (t / 0.001_2).min(1.0);
+            let env = attack * (-decay * p).exp();
+            let droplet = (TAU * freq_hz * t).sin() * amp * env;
+            samples[cursor + offset] += droplet;
+        }
+
+        let step_ms = 22 + (prng.next_u64() % 110) as usize;
+        cursor = cursor.saturating_add((step_ms * SAMPLE_RATE_HZ as usize) / 1000);
+    }
+
+    for sample in &mut samples {
+        *sample = (*sample * 1.15).tanh();
+    }
+    samples
+}
+
+fn apply_edge_fades(samples: &mut [f64], fade_ms: u32) {
+    let total = samples.len();
+    if total == 0 {
+        return;
+    }
+    let fade_samples = (((u64::from(fade_ms) * u64::from(SAMPLE_RATE_HZ)) / 1000) as usize)
+        .min(total / 2)
+        .max(1);
+    for (idx, sample) in samples.iter_mut().take(fade_samples).enumerate() {
+        let ratio = idx as f64 / fade_samples as f64;
+        *sample *= ratio;
+    }
+    for (offset, sample) in samples.iter_mut().rev().take(fade_samples).enumerate() {
+        let ratio = offset as f64 / fade_samples as f64;
+        *sample *= ratio;
+    }
+}
+
 #[cfg(test)]
 mod acoustic_profile_tests {
     use super::*;
@@ -497,5 +682,70 @@ mod acoustic_profile_tests {
             AcousticProfile::ZenWood
         );
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod zen_ambient_tests {
+    use super::*;
+
+    #[test]
+    fn brown_noise_and_soft_rain_are_deterministic_non_clipping_and_faded() {
+        for sound in [ZenAmbientSound::BrownNoise, ZenAmbientSound::SoftRain] {
+            let a = synthesize_zen_ambient_samples(sound, 600, ZEN_AMBIENT_DEFAULT_SEED, 70);
+            let b = synthesize_zen_ambient_samples(sound, 600, ZEN_AMBIENT_DEFAULT_SEED, 70);
+            assert_eq!(a, b);
+            assert!(!a.is_empty());
+
+            let mut peak = 0.0f64;
+            let mut sum_sq = 0.0f64;
+            for &s in &a {
+                assert!(s.is_finite());
+                assert!((-1.0..=1.0).contains(&s));
+                peak = peak.max(s.abs());
+                sum_sq += s * s;
+            }
+            let rms = (sum_sq / (a.len() as f64)).sqrt();
+            assert!(peak <= PEAK_CEILING + 1e-6);
+            assert!(rms > 0.005, "sound={sound:?} rms={rms}");
+            if let (Some(&first), Some(&last)) = (a.first(), a.last()) {
+                assert!(first.abs() < 0.02);
+                assert!(last.abs() < 0.02);
+            }
+
+            let wav = synthesize_zen_ambient_wav(sound, 600, ZEN_AMBIENT_DEFAULT_SEED, 70);
+            assert_eq!(&wav[0..4], b"RIFF");
+            assert_eq!(&wav[8..12], b"WAVE");
+            assert_eq!(wav.len(), WAV_HEADER_BYTES + a.len() * 2);
+        }
+    }
+
+    #[test]
+    fn brown_noise_exhibits_low_frequency_continuity_and_differs_from_rain() {
+        let brown = synthesize_zen_ambient_samples(ZenAmbientSound::BrownNoise, 500, 42, 80);
+        let rain = synthesize_zen_ambient_samples(ZenAmbientSound::SoftRain, 500, 42, 80);
+        assert_ne!(brown, rain);
+
+        let mut dot = 0.0f64;
+        let mut norm = 0.0f64;
+        for win in brown.windows(2) {
+            dot += win[0] * win[1];
+            norm += win[0] * win[0];
+        }
+        let lag1_corr = if norm > f64::EPSILON { dot / norm } else { 0.0 };
+        assert!(
+            lag1_corr > 0.85,
+            "expected smooth brown noise lag-1 correlation > 0.85, got {lag1_corr}"
+        );
+    }
+
+    #[test]
+    fn off_and_zero_volume_produce_empty_or_silent_output() {
+        assert!(synthesize_zen_ambient_samples(ZenAmbientSound::Off, 500, 1, 70).is_empty());
+        assert!(synthesize_zen_ambient_wav(ZenAmbientSound::Off, 500, 1, 70).is_empty());
+
+        let silent = synthesize_zen_ambient_samples(ZenAmbientSound::BrownNoise, 200, 1, 0);
+        assert!(!silent.is_empty());
+        assert!(silent.iter().all(|&s| s == 0.0));
     }
 }

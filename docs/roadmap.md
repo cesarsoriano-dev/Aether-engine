@@ -211,7 +211,7 @@ Orden ejecutable inmediato para desbloquear v1.0 sin perder disciplina Zero-Idle
 ### Pilar 11 — Factor BOOM Avanzado
 - [ ] **#72 `[P2]`** Sincronización Hardware RGB (OpenRGB / QMK / Keyboard Backlight por evento IPC, cero polling).
 - [ ] **#75 `[P2]`** Share-My-Rice (clonación de escritorio por código QR o enlace compacto).
-- [ ] **#78 `[P2]`** Modo Enfoque Zen (Pomodoro + ruido marrón/lluvia PCM puro en `sound.rs`).
+- [x] **#78 `[P2]`** Modo Enfoque Zen (Pomodoro + ruido marrón/lluvia PCM puro en `sound.rs`).
 - [ ] **#79 `[P2]`** Perfiles de Tabletas Gráficas por App (Wacom/Huion/OpenTabletDriver para Krita/Blender/Inkscape).
 - [ ] **#81 `[P2]`** Control de Energía Avanzado y Límite de Carga de Batería (80 % vía `sysfs` + perfiles TDP).
 - [ ] **#83 `[P2]`** Traductor y Diccionario Técnico Local en `AetherPalette` (prefijo `tr:`).

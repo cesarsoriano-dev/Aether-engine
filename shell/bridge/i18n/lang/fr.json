@@ -873,6 +873,9 @@
     "store_empty": "Aucun thème ne correspond au filtre.",
     "brightness_external": "Luminosité externe",
     "lock_auth_fingerprint": "Empreinte",
-    "lock_auth_fido2": "FIDO2"
+    "lock_auth_fido2": "FIDO2",
+    "pomodoro_zen_off": "Silence",
+    "pomodoro_zen_brown": "Brun",
+    "pomodoro_zen_rain": "Pluie"
   }
 }

@@ -873,6 +873,9 @@
     "store_empty": "Ningún tema coincide con el filtro.",
     "brightness_external": "Brillo Monitor Externo",
     "lock_auth_fingerprint": "Huella",
-    "lock_auth_fido2": "FIDO2"
+    "lock_auth_fido2": "FIDO2",
+    "pomodoro_zen_off": "Sin",
+    "pomodoro_zen_brown": "Marrón",
+    "pomodoro_zen_rain": "Lluvia"
   }
 }

@@ -21,7 +21,7 @@ pub use shell_apps::{
     DockVisibilityMode, GameModeState, GpuPowerState, IntegrationPresence, IntegrationTier,
     MAX_NOTIFICATION_HISTORY, MAX_NOTIFICATION_RULES, MotionPreference, NotificationDisposition,
     NotificationRule, NotificationRuleAction, NotificationUrgency, OverlayVisibility, ReadStatus,
-    SoundEffectsMode, StoredNotification, SystemSoundEvent, WallpaperTransition,
+    SoundEffectsMode, StoredNotification, SystemSoundEvent, WallpaperTransition, ZenAmbientSound,
 };
 pub use system::{
     BarMaterialMode, BarPosition, BarStyle, CaffeineMode, ColorTemperature, KeyboardLayout,

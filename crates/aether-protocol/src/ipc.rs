@@ -43,6 +43,7 @@ use crate::settings::{
     SystemSoundEvent, TemperatureUnit, UiLanguage, VisualizerStyle, WallpaperTransition,
     WeatherFetchState, WeatherLocation, WeatherSnapshot, WeekStartDay, WidgetGaugeStyle,
     WidgetGlowLevel, WidgetKind, WidgetLayoutPreset, WidgetPlacement, WidgetSurfaceStyle,
+    ZenAmbientSound,
 };
 use crate::types::{HexColor, MonitorName, SafeRelativePath, ThemeId, WidgetId, WindowId};
 
@@ -459,6 +460,10 @@ const fn default_active_workspace() -> u32 {
     1
 }
 
+const fn default_zen_ambient_volume() -> u8 {
+    55
+}
+
 fn default_occupied_workspaces() -> Vec<u32> {
     vec![1]
 }
@@ -778,6 +783,11 @@ pub enum IpcCommand {
     },
     PlaySystemSound {
         event: SystemSoundEvent,
+    },
+    SetZenFocusAmbient {
+        sound: ZenAmbientSound,
+        #[serde(default = "default_zen_ambient_volume")]
+        volume_percent: u8,
     },
     SyncAppIntegrations,
     SyncAppIntegrationTarget {
@@ -1515,6 +1525,11 @@ pub enum IpcEventPayload {
     },
     SoundEffectsModeChanged {
         mode: SoundEffectsMode,
+    },
+    ZenFocusAmbientChanged {
+        sound: ZenAmbientSound,
+        active: bool,
+        volume_percent: u8,
     },
     AppIntegrationsUpdated {
         entries: Vec<AppIntegrationEntry>,

@@ -73,6 +73,9 @@ QtObject {
     property string focusSessionLabel: "Sesión de enfoque"
     property int focusCompletedCount: 0
     property int focusTimerConfigRevision: 0
+    property string focusZenSound: "off"
+    property int focusZenVolume: 55
+    property bool focusZenActive: false
 
     property var weatherData: null
     property string weatherStatus: "loading"
@@ -89,6 +92,17 @@ QtObject {
         if (store.clearErrorFn) {
             store.clearErrorFn()
         }
+    }
+
+    function requestSetZenFocusAmbient(sound, volumePercent) {
+        const mode = String(sound || "off")
+        const vol = Math.max(0, Math.min(100, Math.round(Number(volumePercent !== undefined ? volumePercent : store.focusZenVolume))))
+        store.focusZenActive = mode !== "off" && vol > 0
+        emitCommand({
+            type: "set_zen_focus_ambient",
+            sound: mode,
+            volume_percent: vol
+        })
     }
 
     function placementFor(kind) {

@@ -873,6 +873,9 @@
     "store_empty": "Keine Designs entsprechen dem Filter.",
     "brightness_external": "Externe Monitorhelligkeit",
     "lock_auth_fingerprint": "Fingerabdruck",
-    "lock_auth_fido2": "FIDO2"
+    "lock_auth_fido2": "FIDO2",
+    "pomodoro_zen_off": "Aus",
+    "pomodoro_zen_brown": "Braun",
+    "pomodoro_zen_rain": "Regen"
   }
 }

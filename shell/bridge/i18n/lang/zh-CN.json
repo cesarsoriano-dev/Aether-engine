@@ -873,6 +873,9 @@
     "store_empty": "没有符合当前筛选条件的主题。",
     "brightness_external": "外接显示器亮度",
     "lock_auth_fingerprint": "指纹",
-    "lock_auth_fido2": "FIDO2"
+    "lock_auth_fido2": "FIDO2",
+    "pomodoro_zen_off": "关闭",
+    "pomodoro_zen_brown": "棕噪",
+    "pomodoro_zen_rain": "雨声"
   }
 }
