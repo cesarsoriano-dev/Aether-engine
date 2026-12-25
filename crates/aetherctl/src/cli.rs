@@ -252,6 +252,22 @@ pub enum Command {
         #[command(subcommand)]
         action: ScreenshotCommand,
     },
+    Demo {
+        #[arg(long)]
+        themes: Option<String>,
+        #[arg(long, default_value_t = 4)]
+        count: usize,
+        #[arg(long, default_value_t = 2500)]
+        interval_ms: u64,
+        #[arg(long)]
+        overlay_preview: bool,
+        #[arg(long)]
+        safe: bool,
+        #[arg(long)]
+        dry_run: bool,
+        #[arg(long)]
+        json: bool,
+    },
 }
 
 #[derive(Debug, Subcommand)]

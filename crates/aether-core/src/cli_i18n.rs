@@ -173,9 +173,14 @@ pub enum CliMessage {
     GlassStatusOk,
     GlassUpdated,
     GlassInvalidMode,
+    DemoDryRunReady,
+    DemoCompleted,
+    DemoInterruptedRestored,
+    DemoNoThemes,
+    DemoRestoreFailed,
 }
 
-pub const ALL_CLI_MESSAGES: [CliMessage; 75] = [
+pub const ALL_CLI_MESSAGES: [CliMessage; 80] = [
     CliMessage::ErrorPrefix,
     CliMessage::AppsLinked,
     CliMessage::AppsPending,
@@ -251,6 +256,11 @@ pub const ALL_CLI_MESSAGES: [CliMessage; 75] = [
     CliMessage::GlassStatusOk,
     CliMessage::GlassUpdated,
     CliMessage::GlassInvalidMode,
+    CliMessage::DemoDryRunReady,
+    CliMessage::DemoCompleted,
+    CliMessage::DemoInterruptedRestored,
+    CliMessage::DemoNoThemes,
+    CliMessage::DemoRestoreFailed,
 ];
 
 const fn pick(lang: UiLanguage, table: [&'static str; 8]) -> &'static str {
@@ -749,6 +759,62 @@ const fn glass_table_for(msg: CliMessage) -> [&'static str; 8] {
             "Modalità vetro non valida (usa auto, blur o solid)",
             "Modo de vidro inválido (use auto, blur ou solid)",
             "Mana allin qispina ñan (auto, blur utaq solid churay)",
+        ],
+        other => demo_table_for(other),
+    }
+}
+
+const fn demo_table_for(msg: CliMessage) -> [&'static str; 8] {
+    match msg {
+        CliMessage::DemoDryRunReady => [
+            "Showcase demo dry-run plan ready",
+            "Plan de demostración (simulación) listo",
+            "Plan de demostración (simulación) listo",
+            "Showcase-Demo-Probelaufplan bereit",
+            "Plan de démonstration (simulation) prêt",
+            "Piano dimostrativo (simulazione) pronto",
+            "Plano de demonstração (simulação) pronto",
+            "Qhawachiy yachapay wakichisqa",
+        ],
+        CliMessage::DemoCompleted => [
+            "Showcase demo completed and original state restored",
+            "Demostración finalizada y estado original restaurado",
+            "Demostración finalizada y estado original restaurado",
+            "Showcase-Demo abgeschlossen und Ausgangszustand wiederhergestellt",
+            "Démonstration terminée et état initial restauré",
+            "Dimostrazione completata e stato originale ripristinato",
+            "Demonstração concluída e estado original restaurado",
+            "Qhawachiy tukusqa, ñawpaq kaynin kutichisqa",
+        ],
+        CliMessage::DemoInterruptedRestored => [
+            "Showcase demo interrupted; original state restored",
+            "Demostración interrumpida; estado original restaurado",
+            "Demostración interrumpida; estado original restaurado",
+            "Showcase-Demo unterbrochen; Ausgangszustand wiederhergestellt",
+            "Démonstration interrompue ; état initial restauré",
+            "Dimostrazione interrotta; stato originale ripristinato",
+            "Demonstração interrompida; estado original restaurado",
+            "Qhawachiy sayachisqa; ñawpaq kaynin kutichisqa",
+        ],
+        CliMessage::DemoNoThemes => [
+            "No valid themes available for showcase demo",
+            "No hay temas válidos disponibles para la demostración",
+            "No hay temas válidos disponibles para la demostración",
+            "Keine gültigen Themen für die Showcase-Demo verfügbar",
+            "Aucun thème valide disponible pour la démonstration",
+            "Nessun tema valido disponibile per la dimostrazione",
+            "Nenhum tema válido disponível para a demonstração",
+            "Manam allin qhawachiy temakuna kanchu",
+        ],
+        CliMessage::DemoRestoreFailed => [
+            "Failed to restore original desktop state after demo",
+            "No se pudo restaurar el estado original tras la demostración",
+            "No se ha podido restaurar el estado original tras la demostración",
+            "Ausgangszustand nach der Demo konnte nicht wiederhergestellt werden",
+            "Impossible de restaurer l'état initial après la démonstration",
+            "Impossibile ripristinare lo stato originale dopo la dimostrazione",
+            "Falha ao restaurar o estado original após a demonstração",
+            "Qhawachiy qhipaman ñawpaq kaynin mana kutichiy atisqachu",
         ],
         other => domain_table_for(other),
     }

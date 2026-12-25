@@ -4,6 +4,7 @@ pub mod audio_mixer;
 pub mod chameleon;
 pub mod cli_i18n;
 pub mod color;
+pub mod demo;
 pub mod desktop_widgets;
 pub mod dev_hud;
 pub mod downloader;
@@ -76,6 +77,11 @@ pub use color::{
     build_harmonic_accent_slots, derive_palette_from_seed, derive_palette_with_overrides,
     ensure_apca_contrast, extract_palette_from_rgb, interpolate_oklch, interpolate_rgb_oklch,
     quantize_dominant_oklch,
+};
+pub use demo::{
+    DEMO_DEFAULT_INTERVAL_MS, DEMO_DEFAULT_STEPS, DEMO_MAX_INTERVAL_MS, DEMO_MAX_JSON_BYTES,
+    DEMO_MAX_STEPS, DEMO_MIN_INTERVAL_MS, DEMO_MIN_STEPS, DemoAction, DemoPlan, DemoPlanRequest,
+    DemoRestorePlan, DemoStep, build_demo_plan, parse_theme_list_arg,
 };
 pub use desktop_widgets::{
     MAX_PET_ASSET_BYTES, PatrolLaneBounds, PetPatrolEngine, PetPatrolLane, PetPatrolState,

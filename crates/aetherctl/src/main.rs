@@ -7,6 +7,7 @@ mod commands_system;
 mod commands_theme;
 mod commands_widgets;
 mod cursor_build;
+mod demo_cli;
 mod dev_commands;
 mod doctor_fix;
 mod downloader_http;
@@ -204,6 +205,26 @@ async fn execute_feature_command(
         }
         Command::Pip { action } => scratchpad_cli::execute_pip_command(socket_path, action).await,
         Command::Font { action } => font_cli::execute_font_command(action).await,
+        Command::Demo {
+            themes,
+            count,
+            interval_ms,
+            overlay_preview,
+            safe,
+            dry_run,
+            json,
+        } => {
+            let opts = demo_cli::DemoCliOptions {
+                themes,
+                count,
+                interval_ms,
+                overlay_preview,
+                safe,
+                dry_run,
+                json,
+            };
+            demo_cli::execute_demo_command(socket_path, opts).await
+        }
         _ => Ok(()),
     }
 }
