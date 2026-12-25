@@ -222,7 +222,7 @@ Orden ejecutable inmediato para desbloquear v1.0 sin perder disciplina Zero-Idle
 - [ ] **#87 `[P2]`** API Local REST/WebSocket Opcional (solo `localhost` con token para Stream Deck / Home Assistant).
 - [ ] **#89 `[P2]`** Editor Visual de Curvas Bézier y Resortes en `ThemeStudio` v3.
 - [ ] **#90 `[P2]`** Soporte Multi-Usuario y Sesión Invitado Efímera (aislamiento por UID `SO_PEERCRED` y limpieza automática).
-- [ ] **#92 `[P2]`** Modo Dinámico MPRIS Album-Art (coloración OKLCH por carátula musical).
+- [x] **#92 `[P2]`** Modo Dinámico MPRIS Album-Art (coloración OKLCH por carátula musical).
 - [ ] **#93 `[P2]`** Sistema Opcional PetXP para las 50 Mascotas (100 % local, desactivable).
 - [ ] **#95 `[P2]`** Registros Comunitarios Múltiples Firmados con Ed25519.
 - [ ] **#98 `[P2]`** Live ISO / Imagen VM Demo de Prueba en 2 Minutos (Arch/NixOS o script QEMU).

@@ -9,16 +9,13 @@ use aether_core::{
     resolve_effective_widget_appearance, write_rendered_templates,
 };
 use aether_protocol::{
-    AccentMode, ActiveState, AuthFailureTelemetry, BarMaterial, BarMaterialIntensity,
-    BarMaterialMode, BarPosition, BarStyle, BarSurfaceEffect, BarSurfaceMode,
-    BarSurfaceResolveContext, BarSurfaceSpec, CaffeineMode, ClockQuote, CursorSize,
-    CursorThemeSource, DesktopWidgetsConfig, DesktopWidgetsSuspendReason, DockVisibilityMode,
-    EditModeState, GameModeState, GeometryConfig, HexColor, IPC_PROTOCOL_VERSION, KeyboardLayout,
-    MonitorName, MotionPreference, NightLightState, NotificationMode, OverlayVisibility,
-    PaletteHarmony, PerformanceProfile, PointerAccelProfile, RenderingStyle, SafeRelativePath,
-    SettingsHubState, SoundEffectsMode, ThemeId, ThemeManifest, ThemeMode, UiLanguage,
-    VisualizerStyle, WallpaperState, WallpaperTransition, WeatherFetchState, WidgetGaugeStyle,
-    WidgetGlowLevel, WidgetSurfaceStyle, default_pinned_dock_apps, is_retro_pixel_art_theme_id,
+    ActiveState, BarMaterialIntensity, BarMaterialMode, BarPosition, BarStyle, BarSurfaceEffect,
+    BarSurfaceMode, BarSurfaceResolveContext, CursorThemeSource, DesktopWidgetsSuspendReason,
+    DockVisibilityMode, GeometryConfig, HexColor, IPC_PROTOCOL_VERSION, MonitorName,
+    MotionPreference, PaletteHarmony, PerformanceProfile, PointerAccelProfile, RenderingStyle,
+    SafeRelativePath, SoundEffectsMode, ThemeId, ThemeManifest, ThemeMode, UiLanguage,
+    VisualizerStyle, WallpaperState, WeatherFetchState, WidgetGaugeStyle, WidgetGlowLevel,
+    WidgetSurfaceStyle, default_pinned_dock_apps, is_retro_pixel_art_theme_id,
     resolve_effective_bar_material, resolve_effective_bar_surface, resolve_runtime_bar_material,
 };
 
@@ -422,106 +419,42 @@ const fn default_geometry() -> GeometryConfig {
 }
 
 pub(super) fn default_active_state() -> Result<ActiveState, DaemonError> {
-    Ok(ActiveState {
-        protocol_version: IPC_PROTOCOL_VERSION,
-        state_revision: 0,
-        active_theme: ThemeId::new(DEFAULT_THEME_ID)?,
-        mode: ThemeMode::Dark,
-        rendering_style: RenderingStyle::Standard,
-        accent_color: HexColor::new(DEFAULT_ACCENT_HEX)?,
-        secondary_color: None,
-        tertiary_color: None,
-        palette_harmony: PaletteHarmony::Analogous,
-        accents: Vec::new(),
-        accent_slots: Vec::new(),
-        accent_text_slots: Vec::new(),
-        accent_mode: AccentMode::Mono,
-        geometry: default_geometry(),
-        wallpapers: BTreeMap::new(),
-        available_wallpapers: Vec::new(),
-        available_themes: Vec::new(),
-        eco_mode: false,
-        serial_ports: Vec::new(),
-        keyboard_layout: KeyboardLayout::default(),
-        night_light: NightLightState::Disabled,
-        performance_profile: PerformanceProfile::Balanced,
-        pointer_accel: PointerAccelProfile::Adaptive,
-        notification_mode: NotificationMode::Normal,
-        caffeine_mode: CaffeineMode::Inactive,
-        settings_hub: SettingsHubState::Hidden,
-        active_workspace: 1,
-        occupied_workspaces: vec![1],
-        active_window_class: None,
-        ui_language: UiLanguage::EsLatam,
-        launcher: OverlayVisibility::Hidden,
-        command_palette: OverlayVisibility::Hidden,
-        clipboard: OverlayVisibility::Hidden,
-        files_overlay: OverlayVisibility::Hidden,
-        wallpaper_picker: OverlayVisibility::Hidden,
-        session_overlay: OverlayVisibility::Hidden,
-        screenshot_session: None,
-        widget_gallery: OverlayVisibility::Hidden,
-        widget_edit_mode: EditModeState::Inactive,
-        favorite_apps: Vec::new(),
-        pinned_dock_apps: default_pinned_dock_apps(),
-        dock_mode: DockVisibilityMode::IntelliHide,
-        motion_preference: MotionPreference::Full,
-        effective_motion_ms: MotionPreference::FULL_DURATION_MS,
-        sound_effects_mode: SoundEffectsMode::Enabled,
-        game_mode: GameModeState::Inactive,
-        app_integrations: Vec::new(),
-        desktop_widgets: DesktopWidgetsConfig::default(),
-        desktop_widgets_state: DesktopWidgetsSuspendReason::Active,
-        resolved_pet_asset: None,
-        resolved_fetch_asset: None,
-        resolved_widget_style: WidgetSurfaceStyle::LuminousGlass,
-        resolved_gauge_style: WidgetGaugeStyle::RadialArc,
-        resolved_clock_quote: ClockQuote::default(),
-        resolved_glow_level: WidgetGlowLevel::Subtle,
-        resolved_visualizer_style: VisualizerStyle::LiquidWave,
-        cursor_size: CursorSize::default(),
-        cursor_theme_source: CursorThemeSource::ThemeDefault,
-        resolved_cursor_theme: String::from("default"),
-        available_cursor_themes: Vec::new(),
-        wallpaper_transition_shader: None,
-        wallpaper_transition: WallpaperTransition::Auto,
-        bar_style: BarStyle::FloatingIslands,
-        bar_position: BarPosition::Top,
-        bar_material_mode: BarMaterialMode::Theme,
-        resolved_bar_material: BarMaterial::GlassClean,
-        bar_material_intensity: BarMaterialIntensity::default(),
-        bar_surface_mode: BarSurfaceMode::Theme,
-        custom_bar_surface: BarSurfaceSpec::default(),
-        resolved_bar_surface: BarSurfaceSpec::default(),
-        resolved_custom_bar_shader_path: None,
-        available_custom_bar_shaders: Vec::new(),
-        quick_notes: Vec::new(),
-        calendar_events: Vec::new(),
-        weather: None,
-        weather_state: WeatherFetchState::Loading,
-        notifications: Vec::new(),
-        unread_notifications: 0,
-        auth_failures: AuthFailureTelemetry::default(),
-        welcome_overlay: OverlayVisibility::Hidden,
-        onboarding_completed: false,
-        welcome_version: 0,
-        welcome_launch_mode: aether_protocol::WelcomeLaunchMode::Hidden,
-        welcome_profile_preset: aether_protocol::WelcomeProfilePreset::Daily,
-        preferred_file_manager: aether_protocol::PreferredFileManager::AetherFiles,
-        preferred_terminal: aether_protocol::PreferredTerminal::Auto,
-        dev_hud_repo_path: None,
-        gaming_profiles: Vec::new(),
-        game_session: aether_protocol::ActiveGameSession::default(),
-        monitor_profiles: Vec::new(),
-        presentation_mode: aether_protocol::PresentationMode::Extend,
-        active_monitor_profile_key: None,
-        streamer_mode: false,
-        streamer_privacy: aether_protocol::StreamerPrivacyConfig::default(),
-        store_overlay: OverlayVisibility::Hidden,
-        asset_quality: aether_protocol::AssetQualityProfile::Ultra,
-        glass: aether_protocol::GlassRuntimeState::default(),
-        regional_format: aether_protocol::RegionalFormatSettings::default(),
-    })
+    let mut state: ActiveState = serde_json::from_value(serde_json::json!({
+        "protocol_version": IPC_PROTOCOL_VERSION,
+        "state_revision": 0,
+        "active_theme": DEFAULT_THEME_ID,
+        "mode": ThemeMode::Dark,
+        "accent_color": DEFAULT_ACCENT_HEX,
+        "wallpapers": {}
+    }))
+    .map_err(aether_protocol::ProtocolError::from)?;
+    state.geometry = default_geometry();
+    state.ui_language = UiLanguage::EsLatam;
+    state.pinned_dock_apps = default_pinned_dock_apps();
+    state.dock_mode = DockVisibilityMode::IntelliHide;
+    state.motion_preference = MotionPreference::Full;
+    state.effective_motion_ms = MotionPreference::FULL_DURATION_MS;
+    state.sound_effects_mode = SoundEffectsMode::Enabled;
+    state.performance_profile = PerformanceProfile::Balanced;
+    state.pointer_accel = PointerAccelProfile::Adaptive;
+    state.desktop_widgets_state = DesktopWidgetsSuspendReason::Active;
+    state.resolved_widget_style = WidgetSurfaceStyle::LuminousGlass;
+    state.resolved_gauge_style = WidgetGaugeStyle::RadialArc;
+    state.resolved_glow_level = WidgetGlowLevel::Subtle;
+    state.resolved_visualizer_style = VisualizerStyle::LiquidWave;
+    state.cursor_theme_source = CursorThemeSource::ThemeDefault;
+    state.resolved_cursor_theme = String::from("default");
+    state.bar_style = BarStyle::FloatingIslands;
+    state.bar_position = BarPosition::Top;
+    state.bar_material_mode = BarMaterialMode::Theme;
+    state.bar_surface_mode = BarSurfaceMode::Theme;
+    state.weather_state = WeatherFetchState::Loading;
+    state.welcome_profile_preset = aether_protocol::WelcomeProfilePreset::Daily;
+    state.preferred_file_manager = aether_protocol::PreferredFileManager::AetherFiles;
+    state.presentation_mode = aether_protocol::PresentationMode::Extend;
+    state.asset_quality = aether_protocol::AssetQualityProfile::Ultra;
+    state.mpris_dynamic_palette = false;
+    Ok(state)
 }
 
 pub(super) fn render_and_write_theme_templates(

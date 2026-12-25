@@ -358,6 +358,8 @@ pub struct ActiveState {
     pub asset_quality: crate::asset_quality::AssetQualityProfile,
     #[serde(default)]
     pub glass: crate::glass::GlassRuntimeState,
+    #[serde(default)]
+    pub mpris_dynamic_palette: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]

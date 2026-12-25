@@ -1,6 +1,6 @@
 use aether_protocol::{
-    ACCENT_SLOT_COUNT, AccentMode, HexColor, MAX_PALETTE_ACCENTS, PaletteHarmony, PaletteOverrides,
-    ThemeMode,
+    ACCENT_SLOT_COUNT, AccentMode, AudioPlaybackState, GameModeState, HexColor,
+    MAX_PALETTE_ACCENTS, PaletteHarmony, PaletteOverrides, ThemeMode,
 };
 use serde::{Deserialize, Serialize};
 
@@ -501,6 +501,123 @@ fn transform_accessible_syntax(
         constant: adapt(&syntax.constant)?,
         comment: adapt(&syntax.comment)?,
         type_name: adapt(&syntax.type_name)?,
+    })
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct MprisDynamicPaletteConfig {
+    #[serde(default)]
+    pub mpris_dynamic_palette: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct MprisAlbumArtPalette {
+    pub primary: HexColor,
+    pub secondary: HexColor,
+    pub tertiary: HexColor,
+    pub on_primary: HexColor,
+    pub seed: OklchColor,
+}
+
+#[must_use]
+pub const fn should_apply_mpris_dynamic_palette(
+    config: MprisDynamicPaletteConfig,
+    playback: AudioPlaybackState,
+    eco_mode: bool,
+    game_mode: GameModeState,
+) -> bool {
+    config.mpris_dynamic_palette
+        && matches!(playback, AudioPlaybackState::Playing)
+        && !eco_mode
+        && !matches!(game_mode, GameModeState::Active)
+}
+
+pub fn extract_mpris_album_art_palette(
+    pixels_rgb: &[u8],
+    surface: RgbColor,
+    mode: ThemeMode,
+) -> Result<MprisAlbumArtPalette, CoreError> {
+    let seed_oklch = dominant_oklch_from_rgb_slice(pixels_rgb);
+    derive_mpris_album_art_palette_from_oklch(seed_oklch, surface, mode)
+}
+
+pub fn derive_mpris_album_art_palette_from_seed(
+    seed_rgb: RgbColor,
+    surface: RgbColor,
+    mode: ThemeMode,
+) -> Result<MprisAlbumArtPalette, CoreError> {
+    derive_mpris_album_art_palette_from_oklch(seed_rgb.to_oklch(), surface, mode)
+}
+
+fn dominant_oklch_from_rgb_slice(pixels_rgb: &[u8]) -> OklchColor {
+    let mut sum_l = 0.0;
+    let mut sum_c = 0.0;
+    let mut sum_cos = 0.0;
+    let mut sum_sin = 0.0;
+    let mut total_weight = 0.0;
+
+    for pixel in pixels_rgb.chunks_exact(3) {
+        let oklch = RgbColor::new(pixel[0], pixel[1], pixel[2]).to_oklch();
+        let weight = 0.05 + oklch.chroma * oklch.chroma * 12.0;
+        let hue_rad = oklch.hue_degrees.to_radians();
+        sum_l += oklch.lightness * weight;
+        sum_c += oklch.chroma * weight;
+        sum_cos += hue_rad.cos() * weight;
+        sum_sin += hue_rad.sin() * weight;
+        total_weight += weight;
+    }
+
+    if total_weight <= f64::EPSILON {
+        return OklchColor::new(0.58, 0.12, 150.0);
+    }
+    OklchColor::new(
+        sum_l / total_weight,
+        sum_c / total_weight,
+        sum_sin.atan2(sum_cos).to_degrees().rem_euclid(360.0),
+    )
+}
+
+fn derive_mpris_album_art_palette_from_oklch(
+    seed: OklchColor,
+    surface: RgbColor,
+    mode: ThemeMode,
+) -> Result<MprisAlbumArtPalette, CoreError> {
+    let clamped_chroma = seed.chroma.clamp(ACCENT_CHROMA_MIN, 0.18);
+    let base_l = match mode {
+        ThemeMode::Dark => 0.72,
+        ThemeMode::Light => 0.44,
+    };
+    let anchor = OklchColor::new(base_l, clamped_chroma, seed.hue_degrees);
+    let primary_rgb = ensure_apca_contrast(anchor, surface, MIN_APCA_SYNTAX_TOKEN, mode);
+    let secondary_rgb = ensure_apca_contrast(
+        anchor.with_hue_shift(32.0),
+        surface,
+        MIN_APCA_SYNTAX_TOKEN,
+        mode,
+    );
+    let tertiary_rgb = ensure_apca_contrast(
+        anchor.with_hue_shift(-32.0),
+        surface,
+        MIN_APCA_SYNTAX_TOKEN,
+        mode,
+    );
+    let on_primary_mode = match mode {
+        ThemeMode::Dark => ThemeMode::Light,
+        ThemeMode::Light => ThemeMode::Dark,
+    };
+    let on_primary_rgb = ensure_apca_contrast(
+        OklchColor::new(0.15, 0.01, seed.hue_degrees),
+        primary_rgb,
+        MIN_APCA_SYNTAX_TOKEN,
+        on_primary_mode,
+    );
+
+    Ok(MprisAlbumArtPalette {
+        primary: primary_rgb.to_hex_color()?,
+        secondary: secondary_rgb.to_hex_color()?,
+        tertiary: tertiary_rgb.to_hex_color()?,
+        on_primary: on_primary_rgb.to_hex_color()?,
+        seed: anchor,
     })
 }
 
@@ -1370,5 +1487,99 @@ mod accessibility_tests {
         let profile = VisualAccessibilityProfile::new(ColorVisionProfile::Normal, false, 125);
         assert!((profile.font_scale_factor() - 1.25).abs() < 1e-6);
         assert!((profile.scale_font_px(12.0) - 15.0).abs() < 1e-6);
+    }
+}
+
+#[cfg(test)]
+mod mpris_dynamic_palette_tests {
+    use aether_protocol::{AudioPlaybackState, GameModeState, ThemeMode};
+
+    use super::{
+        ApcaContrast, MIN_APCA_SYNTAX_TOKEN, MprisDynamicPaletteConfig, RgbColor,
+        derive_mpris_album_art_palette_from_seed, extract_mpris_album_art_palette, parse_hex_rgb,
+        should_apply_mpris_dynamic_palette,
+    };
+
+    #[test]
+    fn opt_in_defaults_false_and_gates_pause_eco_and_game_mode() -> Result<(), serde_json::Error> {
+        let default_cfg: MprisDynamicPaletteConfig = serde_json::from_str("{}")?;
+        assert!(!default_cfg.mpris_dynamic_palette);
+        assert!(!should_apply_mpris_dynamic_palette(
+            default_cfg,
+            AudioPlaybackState::Playing,
+            false,
+            GameModeState::Inactive,
+        ));
+
+        let enabled = MprisDynamicPaletteConfig {
+            mpris_dynamic_palette: true,
+        };
+        assert!(should_apply_mpris_dynamic_palette(
+            enabled,
+            AudioPlaybackState::Playing,
+            false,
+            GameModeState::Inactive,
+        ));
+        assert!(!should_apply_mpris_dynamic_palette(
+            enabled,
+            AudioPlaybackState::Stopped,
+            false,
+            GameModeState::Inactive,
+        ));
+        assert!(!should_apply_mpris_dynamic_palette(
+            enabled,
+            AudioPlaybackState::Playing,
+            true,
+            GameModeState::Inactive,
+        ));
+        assert!(!should_apply_mpris_dynamic_palette(
+            enabled,
+            AudioPlaybackState::Playing,
+            false,
+            GameModeState::Active,
+        ));
+        Ok(())
+    }
+
+    #[test]
+    fn album_art_extractor_guarantees_apca_contrast_across_extreme_covers()
+    -> Result<(), crate::CoreError> {
+        let covers = [
+            vec![8u8, 8, 10, 12, 10, 14],
+            vec![250u8, 248, 245, 240, 242, 244],
+            vec![229u8, 25, 55, 210, 40, 70],
+            Vec::new(),
+        ];
+
+        for (mode, surface) in [
+            (ThemeMode::Dark, RgbColor::new(18, 22, 20)),
+            (ThemeMode::Light, RgbColor::new(247, 248, 250)),
+        ] {
+            for pixels in &covers {
+                let palette = extract_mpris_album_art_palette(pixels, surface, mode)?;
+                for hex in [&palette.primary, &palette.secondary, &palette.tertiary] {
+                    let rgb = parse_hex_rgb(hex).ok_or_else(|| {
+                        crate::CoreError::Protocol(aether_protocol::ProtocolError::InvalidHexColor(
+                            hex.as_str().to_owned(),
+                        ))
+                    })?;
+                    let lc = ApcaContrast::calculate(rgb, surface).abs_lc();
+                    assert!(
+                        lc >= MIN_APCA_SYNTAX_TOKEN,
+                        "mode={mode:?} accent={} got |Lc|={lc} < {MIN_APCA_SYNTAX_TOKEN}",
+                        hex.as_str()
+                    );
+                }
+            }
+        }
+
+        let seeded = derive_mpris_album_art_palette_from_seed(
+            RgbColor::new(50, 120, 245),
+            RgbColor::new(18, 22, 20),
+            ThemeMode::Dark,
+        )?;
+        assert_ne!(seeded.primary, seeded.secondary);
+        assert_ne!(seeded.secondary, seeded.tertiary);
+        Ok(())
     }
 }

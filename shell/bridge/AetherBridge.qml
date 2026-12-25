@@ -38,6 +38,8 @@ Singleton {
     readonly property alias targetTertiary: themeStore.targetTertiaryColor
     property alias paletteHarmony: themeStore.paletteHarmony
     property alias accentPalette: themeStore.accentPalette
+    property alias mprisDynamicPalette: themeStore.mprisDynamicPalette
+    property alias mprisOverrideActive: themeStore.mprisOverrideActive
     property alias accentSlots: themeStore.accentSlots
     property alias accentTextSlots: themeStore.accentTextSlots
     property alias accentMode: themeStore.accentMode
@@ -437,6 +439,7 @@ Singleton {
     function requestSetSoundEffectsMode(enabled) { systemStore.requestSetSoundEffectsMode(enabled) }
     function requestPlaySound(eventName) { systemStore.requestPlaySound(eventName) }
     function requestSetZenFocusAmbient(sound, volumePercent) { widgetsStore.requestSetZenFocusAmbient(sound, volumePercent) }
+    function applyMprisAlbumArtSeed(seedColor, isPlaying) { themeStore.applyMprisAlbumArtSeed(seedColor, isPlaying) }
     function requestSyncAppIntegrations() { systemStore.requestSyncAppIntegrations() }
     function requestRefreshAppIntegrations() { systemStore.requestRefreshAppIntegrations() }
     function requestRefreshMonitors() { systemStore.requestRefreshMonitors() }
@@ -653,6 +656,7 @@ Singleton {
         id: themeStore
         motionDurationMs: systemStore.effectiveMotionMs
         ecoMode: systemStore.ecoMode
+        gameModeActive: systemStore.gameModeActive
         sendCommandFn: function (cmd) { ipcTransport.sendCommand(cmd) }
         requestSnapshotFn: function () { ipcTransport.requestFullSnapshot() }
         clearErrorFn: function () { systemStore.clearError() }

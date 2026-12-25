@@ -80,11 +80,13 @@ pub use cli_i18n::{
 pub use color::{
     ApcaContrast, COLOR_SAMPLE_SIDE, ColorVisionProfile, FONT_SCALE_DEFAULT_PERCENT,
     FONT_SCALE_MAX_PERCENT, FONT_SCALE_MIN_PERCENT, HarmonicAccentSlots, MIN_APCA_BASE_TEXT,
-    MIN_APCA_HIGH_CONTRAST, MIN_APCA_SYNTAX_TOKEN, MaterialTokens, OklchColor, RgbColor,
-    SyntaxPalette, ThemePalette, VisualAccessibilityProfile, apply_visual_accessibility,
-    build_harmonic_accent_slots, clamp_font_scale_percent, daltonize_color,
+    MIN_APCA_HIGH_CONTRAST, MIN_APCA_SYNTAX_TOKEN, MaterialTokens, MprisAlbumArtPalette,
+    MprisDynamicPaletteConfig, OklchColor, RgbColor, SyntaxPalette, ThemePalette,
+    VisualAccessibilityProfile, apply_visual_accessibility, build_harmonic_accent_slots,
+    clamp_font_scale_percent, daltonize_color, derive_mpris_album_art_palette_from_seed,
     derive_palette_from_seed, derive_palette_with_overrides, ensure_apca_contrast,
-    extract_palette_from_rgb, interpolate_oklch, interpolate_rgb_oklch, quantize_dominant_oklch,
+    extract_mpris_album_art_palette, extract_palette_from_rgb, interpolate_oklch,
+    interpolate_rgb_oklch, quantize_dominant_oklch, should_apply_mpris_dynamic_palette,
     simulate_color_vision,
 };
 pub use ddcci::{

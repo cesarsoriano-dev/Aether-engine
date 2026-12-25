@@ -10,6 +10,82 @@ QtObject {
     property var clearErrorFn: null
     property int motionDurationMs: 180
     property bool ecoMode: false
+    property bool gameModeActive: false
+    property bool mprisDynamicPalette: false
+    property bool mprisOverrideActive: false
+    property color savedThemeAccentColor: Qt.rgba(0, 0, 0, 0)
+    property color savedThemeSecondaryColor: Qt.rgba(0, 0, 0, 0)
+    property color savedThemeTertiaryColor: Qt.rgba(0, 0, 0, 0)
+
+    onMprisDynamicPaletteChanged: {
+        if (!store.mprisDynamicPalette) {
+            store.restoreThemePaletteFromMpris()
+        }
+    }
+    onEcoModeChanged: {
+        if (store.ecoMode) {
+            store.restoreThemePaletteFromMpris()
+        }
+    }
+    onGameModeActiveChanged: {
+        if (store.gameModeActive) {
+            store.restoreThemePaletteFromMpris()
+        }
+    }
+
+    function restoreThemePaletteFromMpris() {
+        if (!store.mprisOverrideActive) {
+            return
+        }
+        store.mprisOverrideActive = false
+        store.targetAccentColor = store.savedThemeAccentColor
+        store.targetSecondaryColor = store.savedThemeSecondaryColor
+        store.targetTertiaryColor = store.savedThemeTertiaryColor
+        store.fromAccentColor = store.savedThemeAccentColor
+        store.fromSecondaryColor = store.savedThemeSecondaryColor
+        store.fromTertiaryColor = store.savedThemeTertiaryColor
+        store.colorMixProgress = 1.0
+    }
+
+    function applyMprisAlbumArtSeed(seedColor, isPlaying) {
+        const allow = store.mprisDynamicPalette
+            && Boolean(isPlaying)
+            && !store.ecoMode
+            && !store.gameModeActive
+            && Boolean(seedColor)
+        if (!allow) {
+            store.restoreThemePaletteFromMpris()
+            return
+        }
+        const parsed = Qt.color(seedColor)
+        if (!parsed || parsed.a <= 0.01) {
+            store.restoreThemePaletteFromMpris()
+            return
+        }
+        if (!store.mprisOverrideActive) {
+            store.savedThemeAccentColor = store.targetAccentColor
+            store.savedThemeSecondaryColor = store.targetSecondaryColor
+            store.savedThemeTertiaryColor = store.targetTertiaryColor
+            store.mprisOverrideActive = true
+        }
+        const ok = Oklch.rgbToOklch(parsed.r, parsed.g, parsed.b)
+        const baseL = store.themeMode === "light" ? 0.44 : 0.72
+        const baseC = Math.max(0.09, Math.min(0.18, ok.c))
+        const pRgb = Oklch.oklchToRgb(baseL, baseC, ok.h)
+        const sRgb = Oklch.oklchToRgb(baseL, baseC, (ok.h + 32.0) % 360.0)
+        const tRgb = Oklch.oklchToRgb(baseL, baseC, (ok.h + 328.0) % 360.0)
+        store.fromAccentColor = store.accentColor
+        store.fromSecondaryColor = store.secondaryColor
+        store.fromTertiaryColor = store.tertiaryColor
+        store.targetAccentColor = Qt.rgba(pRgb.r, pRgb.g, pRgb.b, 1.0)
+        store.targetSecondaryColor = Qt.rgba(sRgb.r, sRgb.g, sRgb.b, 1.0)
+        store.targetTertiaryColor = Qt.rgba(tRgb.r, tRgb.g, tRgb.b, 1.0)
+        if (store.effectiveColorTransitionMs > 0) {
+            store.colorTransitionAnim.restart()
+        } else {
+            store.colorMixProgress = 1.0
+        }
+    }
 
     property string activeTheme: "evergreen"
     property string themeMode: "dark"
@@ -618,6 +694,9 @@ QtObject {
         }
         if (state.accent_mode) {
             changed += StateDiff.setString(store, "accentMode", state.accent_mode, store.accentMode)
+        }
+        if (state.mpris_dynamic_palette !== undefined) {
+            changed += StateDiff.setBool(store, "mprisDynamicPalette", state.mpris_dynamic_palette)
         }
         if (state.geometry) {
             changed += StateDiff.setInt(store, "geometryRounding", state.geometry.rounding, 16)
