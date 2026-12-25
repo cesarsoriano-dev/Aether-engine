@@ -1,5 +1,6 @@
 pub mod auth_parallel;
 pub mod payload;
+pub mod proximity;
 pub mod security;
 
 use std::env;
@@ -24,6 +25,12 @@ pub use auth_parallel::{
 pub use payload::{
     LOCKSCREEN_STATE_FILENAME, build_public_lockscreen_payload, lockscreen_state_path,
     remove_lockscreen_payload, write_lockscreen_payload_atomic,
+};
+pub use proximity::{
+    DEFAULT_USB_SYSFS_ROOT, GraceWindowTracker, PROXIMITY_PROBE_TIMEOUT, ProximityLockAction,
+    ProximityPresenceProbe, SystemProximityProbe, evaluate_grace_unlock_with_secret_cleanup,
+    evaluate_proximity_transition, is_valid_bt_mac, parse_bluetoothctl_connected,
+    probe_bluetooth_connected, usb_sysfs_contains_device,
 };
 pub use security::{AuthBackoffGuard, BACKOFF_SCHEDULE_SECS, PamSecretBuffer};
 

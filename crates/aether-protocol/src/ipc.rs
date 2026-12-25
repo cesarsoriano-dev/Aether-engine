@@ -455,6 +455,73 @@ impl Default for AuthFactorsState {
     }
 }
 
+pub const LOCKSCREEN_GRACE_MIN_SECS: u8 = 3;
+pub const LOCKSCREEN_GRACE_DEFAULT_SECS: u8 = 5;
+pub const LOCKSCREEN_GRACE_MAX_SECS: u8 = 10;
+
+const fn default_lockscreen_grace_secs() -> u8 {
+    LOCKSCREEN_GRACE_DEFAULT_SECS
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum ProximityDeviceKind {
+    #[default]
+    Bluetooth,
+    UsbToken,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct LockscreenGraceProximityConfig {
+    #[serde(default)]
+    pub grace_enabled: bool,
+    #[serde(default = "default_lockscreen_grace_secs")]
+    pub grace_secs: u8,
+    #[serde(default)]
+    pub proximity_enabled: bool,
+    #[serde(default)]
+    pub proximity_kind: ProximityDeviceKind,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub trusted_device_id: Option<String>,
+}
+
+impl Default for LockscreenGraceProximityConfig {
+    fn default() -> Self {
+        Self {
+            grace_enabled: false,
+            grace_secs: LOCKSCREEN_GRACE_DEFAULT_SECS,
+            proximity_enabled: false,
+            proximity_kind: ProximityDeviceKind::Bluetooth,
+            trusted_device_id: None,
+        }
+    }
+}
+
+impl LockscreenGraceProximityConfig {
+    #[must_use]
+    pub const fn clamped_grace_secs(&self) -> u8 {
+        if self.grace_secs < LOCKSCREEN_GRACE_MIN_SECS {
+            LOCKSCREEN_GRACE_MIN_SECS
+        } else if self.grace_secs > LOCKSCREEN_GRACE_MAX_SECS {
+            LOCKSCREEN_GRACE_MAX_SECS
+        } else {
+            self.grace_secs
+        }
+    }
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct LockscreenGraceState {
+    #[serde(default)]
+    pub grace_active: bool,
+    #[serde(default)]
+    pub grace_remaining_ms: u64,
+    #[serde(default)]
+    pub proximity_device_present: bool,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct LockscreenPublicPayload {
@@ -493,6 +560,8 @@ pub struct LockscreenPublicPayload {
     pub backoff_remaining_ms: u64,
     #[serde(default)]
     pub auth_factors: AuthFactorsState,
+    #[serde(default)]
+    pub grace_state: LockscreenGraceState,
 }
 
 const fn default_effective_motion_ms() -> u32 {

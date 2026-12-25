@@ -74,6 +74,7 @@ pub fn build_public_lockscreen_payload(
         auth_failures: active.auth_failures,
         backoff_remaining_ms,
         auth_factors: aether_protocol::AuthFactorsState::default(),
+        grace_state: aether_protocol::LockscreenGraceState::default(),
     }
 }
 

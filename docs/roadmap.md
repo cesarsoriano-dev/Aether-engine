@@ -166,7 +166,7 @@ Orden ejecutable inmediato para desbloquear v1.0 sin perder disciplina Zero-Idle
 - [x] **#7 `[P2]`** Compilación AOT QML (`qmlcachegen`) y Auditoría Automática de Wakeups (`0 FrameAnimation`, `0 wakeups/s` en reposo).
 
 ### Pilar 2 — Seguridad de Sesión
-- [ ] **#13 `[P2]`** Período de Gracia (3–10 s) y Bloqueo por Proximidad Bluetooth/USB.
+- [x] **#13 `[P2]`** Período de Gracia (3–10 s) y Bloqueo por Proximidad Bluetooth/USB.
 
 ### Pilar 3 — Accesibilidad Visual
 - [x] **#19 `[P2]`** Perfiles de Accesibilidad Visual en `color.rs` (daltonismo Deuteranopía/Protanopía/Tritanopía, Alto Contraste APCA `|Lc| >= 90`, escala tipográfica 90–140 %).

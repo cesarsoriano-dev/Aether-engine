@@ -65,9 +65,11 @@ pub use ipc::{
     ActiveState, AdvancedTelemetrySnapshot, AuthFactorKind, AuthFactorsState, BuildStatus,
     ClipboardPinItem, DevHudContainerRuntime, DevHudGitStatus, DevHudPayload, DevHudPortEntry,
     DiskIoSummary, IPC_PROTOCOL_VERSION, IpcCommand, IpcEvent, IpcEventPayload, IpcRequest,
-    LockscreenPublicPayload, MAX_IPC_FRAME_BYTES, MonitorVrrMode, NetworkDetailSnapshot,
-    NvmeSmartSummary, OsdKind, PowerControlStatePayload, ProcessMetricEntry, SystemMetrics,
-    ThemeSummary, WallpaperKind, WallpaperState, WallpaperVariant, WidgetUpdate, decode_ndjson,
+    LOCKSCREEN_GRACE_DEFAULT_SECS, LOCKSCREEN_GRACE_MAX_SECS, LOCKSCREEN_GRACE_MIN_SECS,
+    LockscreenGraceProximityConfig, LockscreenGraceState, LockscreenPublicPayload,
+    MAX_IPC_FRAME_BYTES, MonitorVrrMode, NetworkDetailSnapshot, NvmeSmartSummary, OsdKind,
+    PowerControlStatePayload, ProcessMetricEntry, ProximityDeviceKind, SystemMetrics, ThemeSummary,
+    WallpaperKind, WallpaperState, WallpaperVariant, WidgetUpdate, decode_ndjson,
     default_pinned_dock_apps, encode_ndjson,
 };
 pub use ipc_sdk::{
