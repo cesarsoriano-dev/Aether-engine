@@ -1,0 +1,117 @@
+name: Aether Headless Multi-Compositor Matrix
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "crates/aether-compositor/**"
+      - "crates/aether-core/src/migrate.rs"
+      - "crates/aether-core/src/scratchpad.rs"
+      - "crates/aether-core/src/glass.rs"
+      - ".github/workflows/compositor-matrix.yml"
+  pull_request:
+    paths:
+      - "crates/aether-compositor/**"
+      - "crates/aether-core/src/migrate.rs"
+      - "crates/aether-core/src/scratchpad.rs"
+      - "crates/aether-core/src/glass.rs"
+      - ".github/workflows/compositor-matrix.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  compositor-contract-matrix:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - compositor: hyprland
+            env_prefix: "WLR_BACKENDS=headless WLR_LIBINPUT_NO_DEVICES=1"
+            install_xvfb: false
+            compositor_filter: "test(hyprland) | test(both_backends)"
+            core_filter: "test(hyprland) | test(scratchpad)"
+          - compositor: niri
+            env_prefix: "WLR_BACKENDS=headless WLR_LIBINPUT_NO_DEVICES=1"
+            install_xvfb: false
+            compositor_filter: "test(niri) | test(both_backends)"
+            core_filter: "test(scratchpad)"
+          - compositor: sway
+            env_prefix: "WLR_BACKENDS=headless WLR_LIBINPUT_NO_DEVICES=1"
+            install_xvfb: false
+            compositor_filter: ""
+            core_filter: "test(sway) | test(scratchpad)"
+          - compositor: i3
+            env_prefix: ""
+            install_xvfb: true
+            compositor_filter: ""
+            core_filter: "test(i3) | test(scratchpad)"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: taiki-e/install-action@nextest
+
+      - name: Install Xvfb for X11 i3 headless leg
+        if: matrix.install_xvfb
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb
+
+      - name: Run aether-compositor contract tests (${{ matrix.compositor }})
+        if: matrix.compositor_filter != ''
+        run: |
+          set -euo pipefail
+          env ${{ matrix.env_prefix }} cargo nextest run -p aether-compositor -E '${{ matrix.compositor_filter }}'
+
+      - name: Run aether-core compositor parser & scratchpad tests (${{ matrix.compositor }})
+        run: |
+          set -euo pipefail
+          if [ "${{ matrix.install_xvfb }}" = "true" ]; then
+            xvfb-run -a cargo nextest run -p aether-core -E '${{ matrix.core_filter }}'
+          else
+            env ${{ matrix.env_prefix }} cargo nextest run -p aether-core -E '${{ matrix.core_filter }}'
+          fi
+
+  headless-runtime-smoke:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [sway-headless, i3-xvfb]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Sway headless wlroots smoke probe
+        if: matrix.target == 'sway-headless'
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          if apt-cache show sway >/dev/null 2>&1; then
+            sudo apt-get install -y --no-install-recommends sway
+            sway --version
+            XDG_RUNTIME_DIR="$(mktemp -d)"
+            chmod 0700 "${XDG_RUNTIME_DIR}"
+            export XDG_RUNTIME_DIR WLR_BACKENDS=headless WLR_LIBINPUT_NO_DEVICES=1 WLR_RENDERER=pixman
+            timeout 5s sway -c /dev/null --validate
+          else
+            echo "sway package unavailable in runner apt repos; skipping binary smoke probe."
+          fi
+
+      - name: i3 Xvfb headless smoke probe
+        if: matrix.target == 'i3-xvfb'
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          if apt-cache show i3-wm >/dev/null 2>&1; then
+            sudo apt-get install -y --no-install-recommends xvfb i3-wm
+            i3 --version
+            xvfb-run -a timeout 5s i3 -C -c /dev/null
+          else
+            echo "i3-wm package unavailable in runner apt repos; skipping binary smoke probe."
+          fi
