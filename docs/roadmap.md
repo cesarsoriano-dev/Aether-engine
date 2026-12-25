@@ -172,7 +172,7 @@ Orden ejecutable inmediato para desbloquear v1.0 sin perder disciplina Zero-Idle
 - [x] **#19 `[P2]`** Perfiles de Accesibilidad Visual en `color.rs` (daltonismo Deuteranopía/Protanopía/Tritanopía, Alto Contraste APCA `|Lc| >= 90`, escala tipográfica 90–140 %).
 
 ### Pilar 4 — Aplicaciones Nativas Avanzadas
-- [ ] **#22 `[P2]`** `AetherRecorder` — Grabador GPU (`VAAPI`/`NVENC`) y Creador de Live Wallpapers (MP4/WebP/WebM).
+- [x] **#22 `[P2]`** `AetherRecorder` — Grabador GPU (`VAAPI`/`NVENC`) y Creador de Live Wallpapers (MP4/WebP/WebM).
 - [x] **#23 `[P2]`** `AetherVault` — Perfiles de Workspace y Restauración en 1 clic (*Rust Dev*, *Gaming*, *Diseño*).
 
 ### Pilar 5 — Widgets Avanzados

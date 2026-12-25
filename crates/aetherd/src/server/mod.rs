@@ -13,6 +13,7 @@ mod media_widget_handlers;
 mod monitor_profiles_handlers;
 mod net_bt_handlers;
 mod notification_handlers;
+mod recorder_handlers;
 mod scratchpad_handlers;
 mod shell_handlers;
 mod store_handlers;
@@ -75,6 +76,7 @@ struct ServerContext {
     files_clipboard: Arc<std::sync::Mutex<aether_protocol::FileClipboardState>>,
     files_jobs: crate::files_jobs::FileJobManager,
     files_undo: Arc<std::sync::Mutex<aether_core::FileUndoStack>>,
+    recorder: crate::recorder_runtime::RecorderCoordinator,
     owner_uid: u32,
     live_reloads_enabled: bool,
 }
@@ -314,6 +316,7 @@ fn build_server_context(init: ServerContextInit) -> ServerContext {
         )),
         files_jobs: crate::files_jobs::FileJobManager::new(),
         files_undo: Arc::new(std::sync::Mutex::new(aether_core::FileUndoStack::new())),
+        recorder: crate::recorder_runtime::RecorderCoordinator::new(),
         owner_uid: init.owner_uid,
         live_reloads_enabled: init.live_reloads_enabled,
     }
@@ -334,6 +337,7 @@ async fn shutdown_background_tasks(ctx: &ServerContext) {
     files_p2_handlers::shutdown_files_jobs(ctx);
     notification_handlers::shutdown_notification_snooze(ctx);
     gaming_handlers::shutdown_gaming(ctx).await;
+    recorder_handlers::shutdown_recorder(ctx);
     shutdown_net_bt(ctx).await;
     ctx.controllers.lock().await.sound.stop_zen_ambient();
     ctx.controllers.lock().await.night_light.stop();

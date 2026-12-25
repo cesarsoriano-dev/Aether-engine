@@ -982,6 +982,18 @@ pub enum IpcCommand {
     SetTdpProfile {
         profile: String,
     },
+    GetRecorderStatus,
+    StartRecording {
+        #[serde(default)]
+        target: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        geometry: Option<String>,
+        #[serde(default)]
+        max_duration_secs: u32,
+        #[serde(default)]
+        export_live_wallpaper: bool,
+    },
+    StopRecording,
     TriggerOsd {
         kind: OsdKind,
         value: u8,
@@ -1576,6 +1588,27 @@ const fn default_prune_dry_run() -> bool {
     true
 }
 
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct RecorderStatusPayload {
+    #[serde(default)]
+    pub active: bool,
+    #[serde(default)]
+    pub backend: String,
+    #[serde(default)]
+    pub encoder: String,
+    #[serde(default)]
+    pub target: String,
+    #[serde(default)]
+    pub max_duration_secs: u32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub output_path: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub live_wallpaper_webp: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub note: Option<String>,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)]
 pub enum IpcEventPayload {
@@ -1972,6 +2005,9 @@ pub enum IpcEventPayload {
     },
     PeripheralBatteriesUpdated {
         peripherals: Vec<PeripheralBattery>,
+    },
+    RecorderStatusChanged {
+        status: RecorderStatusPayload,
     },
     AudioMixerStateUpdated {
         state: AudioMixerState,

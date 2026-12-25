@@ -294,6 +294,10 @@ pub enum Command {
         #[command(subcommand)]
         action: crate::tablet_cli::TabletCommand,
     },
+    Recorder {
+        #[command(subcommand)]
+        action: crate::recorder_cli::RecorderCommand,
+    },
 }
 
 #[derive(Debug, Subcommand)]

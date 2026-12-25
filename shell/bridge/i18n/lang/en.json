@@ -893,6 +893,7 @@
     "power_tdp_balanced": "Balanced",
     "power_tdp_perf": "Performance",
     "palette_chip_tr": "Translate",
-    "palette_mode_tr": "TR"
+    "palette_mode_tr": "TR",
+    "recorder_bar_badge": "REC"
   }
 }

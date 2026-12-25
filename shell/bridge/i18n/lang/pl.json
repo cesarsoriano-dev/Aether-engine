@@ -893,6 +893,7 @@
     "power_tdp_balanced": "Zrównoważony",
     "power_tdp_perf": "Wydajność",
     "palette_chip_tr": "Tłumacz",
-    "palette_mode_tr": "TR"
+    "palette_mode_tr": "TR",
+    "recorder_bar_badge": "NAGR"
   }
 }

@@ -35,6 +35,7 @@ pub mod notes_ics;
 pub mod notifications_v2;
 pub mod power;
 pub mod prune;
+pub mod recorder;
 pub mod regional;
 pub mod rgb_sync;
 pub mod rollback;
@@ -282,6 +283,14 @@ pub use prune::{
     extract_theme_thumb_owner, is_blake3_cache_filename, is_git_repo_themes_dir,
     is_stale_temp_filename, scan_and_prune_cache, scan_theme_prune_candidates,
     truncate_prune_report_for_ipc,
+};
+pub use recorder::{
+    DEFAULT_VAAPI_RENDER_NODE, GpuEncoderKind, LIVE_WALLPAPER_MAX_BYTES,
+    RECORDER_DEFAULT_DURATION_SECS, RECORDER_MAX_DURATION_SECS, RECORDER_MIN_DURATION_SECS,
+    RecorderBackend, RecorderLaunchPlan, build_live_wallpaper_webp_args,
+    build_recorder_launch_plan, clamp_recording_duration, normalize_recording_target,
+    select_gpu_encoder, select_recorder_backend, validate_capture_geometry,
+    validate_live_wallpaper_size,
 };
 pub use regional::{
     EffectiveRegionalFormat, celsius_to_fahrenheit, default_regional_for_language,

@@ -321,6 +321,25 @@ async fn dispatch_telemetry_power_command(
             handle_set_battery_charge_threshold(ctx, percent).await
         }
         IpcCommand::SetTdpProfile { profile } => handle_set_tdp_profile(ctx, profile).await,
+        IpcCommand::GetRecorderStatus => {
+            super::recorder_handlers::handle_get_recorder_status(ctx).await
+        }
+        IpcCommand::StartRecording {
+            target,
+            geometry,
+            max_duration_secs,
+            export_live_wallpaper,
+        } => {
+            super::recorder_handlers::handle_start_recording(
+                ctx,
+                target,
+                geometry,
+                max_duration_secs,
+                export_live_wallpaper,
+            )
+            .await
+        }
+        IpcCommand::StopRecording => super::recorder_handlers::handle_stop_recording(ctx).await,
         other => dispatch_studio_and_widget_layout_command(other, ctx).await,
     }
 }

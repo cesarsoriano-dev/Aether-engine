@@ -893,6 +893,7 @@
     "power_tdp_balanced": "バランス",
     "power_tdp_perf": "パフォーマンス",
     "palette_chip_tr": "翻訳",
-    "palette_mode_tr": "TR"
+    "palette_mode_tr": "TR",
+    "recorder_bar_badge": "録画"
   }
 }

@@ -79,6 +79,8 @@ QtObject {
     property bool monitorMirrorSupported: false
     property string activeMonitorProfileKey: ""
     property bool streamerMode: false
+    property bool recorderActive: false
+    property string recorderOutput: ""
     property var streamerPrivacy: ({ mask_ips: true, silence_notifications: true, hide_clipboard: true, guard_ssh_docker: true })
     property bool storeVisible: false
     property var storeCatalog: []
@@ -296,6 +298,13 @@ QtObject {
             return
         }
         store.emitCommand({ type: "toggle_streamer_mode" })
+    }
+
+    function requestStopRecording() {
+        if (!store.isConnected()) {
+            return
+        }
+        store.emitCommand({ type: "stop_recording" })
     }
 
     function requestUpdateStreamerPrivacy(configObj) {
@@ -1697,6 +1706,12 @@ QtObject {
             if (payload.privacy) {
                 changed += StateDiff.setDeep(store, "streamerPrivacy", payload.privacy)
             }
+            return { handled: true, mutations: changed }
+        }
+        if (payload.type === "recorder_status_changed") {
+            const st = payload.status || {}
+            let changed = StateDiff.setBool(store, "recorderActive", Boolean(st.active))
+            changed += StateDiff.setString(store, "recorderOutput", st.output_path || "", "")
             return { handled: true, mutations: changed }
         }
         if (payload.type === "store_toggled") {

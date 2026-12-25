@@ -170,6 +170,39 @@ PanelWindow {
         }
     }
 
+    component RecorderPill: Rectangle {
+        id: recorderPillRoot
+        property bool vertical: false
+        property bool compact: false
+
+        visible: AetherBridge.recorderActive
+        implicitWidth: vertical ? 28 : (compact ? recorderPillLabel.implicitWidth + 14 : recorderPillLabel.implicitWidth + 18)
+        implicitHeight: vertical ? 26 : (compact ? 20 : 24)
+        radius: vertical ? 8 : Math.max(6, barWindow.islandRadius - 5)
+        color: AetherBridge.primarySubtle
+        border.width: 1
+        border.color: AetherBridge.safeAccent
+
+        AetherIconLabel {
+            id: recorderPillLabel
+            anchors.centerIn: parent
+            icon: "\uf111"
+            text: recorderPillRoot.vertical ? "" : AetherI18n.t("recorder_bar_badge")
+            iconColor: AetherBridge.safeAccent
+            textColor: AetherBridge.safeAccent
+            iconSize: recorderPillRoot.compact ? 8 : 9
+            fontSize: recorderPillRoot.compact ? 9 : 10
+            bold: true
+            gap: 5
+        }
+
+        MouseArea {
+            anchors.fill: parent
+            cursorShape: Qt.PointingHandCursor
+            onClicked: AetherBridge.requestStopRecording()
+        }
+    }
+
     component ScreenshotPill: Rectangle {
         id: shotPill
         property bool vertical: false
@@ -649,6 +682,10 @@ PanelWindow {
                 }
 
                 StreamerPill {
+                    compact: true
+                }
+
+                RecorderPill {
                     compact: true
                 }
 
@@ -1254,6 +1291,8 @@ PanelWindow {
                     }
 
                     StreamerPill {}
+
+                    RecorderPill {}
 
                     NetBtPill {}
 

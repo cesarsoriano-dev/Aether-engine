@@ -349,6 +349,8 @@ Singleton {
     property alias activeMonitorProfileKey: overlayStore.activeMonitorProfileKey
     property alias streamerMode: overlayStore.streamerMode
     property alias streamerPrivacy: overlayStore.streamerPrivacy
+    property alias recorderActive: overlayStore.recorderActive
+    property alias recorderOutput: overlayStore.recorderOutput
     property alias storeVisible: overlayStore.storeVisible
     property alias storeCatalog: overlayStore.storeCatalog
     property alias storeBusy: overlayStore.storeBusy
@@ -609,6 +611,7 @@ Singleton {
     function requestSetPresentationMode(mode) { overlayStore.requestSetPresentationMode(mode) }
     function requestSetStreamerMode(active) { overlayStore.requestSetStreamerMode(active) }
     function requestToggleStreamerMode() { overlayStore.requestToggleStreamerMode() }
+    function requestStopRecording() { overlayStore.requestStopRecording() }
     function requestUpdateStreamerPrivacy(configObj) { overlayStore.requestUpdateStreamerPrivacy(configObj) }
     function requestToggleStore() { overlayStore.requestToggleStore() }
     function requestCloseStore() { overlayStore.requestCloseStore() }

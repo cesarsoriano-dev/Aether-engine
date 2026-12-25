@@ -18,6 +18,7 @@ mod gaming_cli;
 mod icons_cli;
 mod migrate_cli;
 mod monitor_cli;
+mod recorder_cli;
 mod sandbox_cli;
 mod scratchpad_cli;
 mod screenshot;
@@ -254,6 +255,9 @@ async fn execute_feature_command(
         Command::Icons { action } => icons_cli::execute_icons_command(action),
         Command::Sync { action } => sync_cli::execute_sync_command(action),
         Command::Tablet { action } => tablet_cli::execute_tablet_command(action),
+        Command::Recorder { action } => {
+            recorder_cli::execute_recorder_command(socket_path, action).await
+        }
         _ => Ok(()),
     }
 }
