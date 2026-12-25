@@ -11,7 +11,7 @@
 
 **Prioridades:** `[P0]` Pre-Release v1.0 · `[P1]` Alto Impacto v2.0 · `[P2]` Supernova v3.0
 
-**Resumen de las 100 mejoras (`#1`–`#100`):** `51` `[x]` completadas · `0` `[~]` parcial · `49` `[ ]` pendientes *(actualizado: 2026-12-24)*.
+**Resumen de las 100 mejoras (`#1`–`#100`):** `52` `[x]` completadas · `0` `[~]` parcial · `48` `[ ]` pendientes *(actualizado: 2026-12-24)*.
 
 ---
 
@@ -129,7 +129,7 @@ Orden ejecutable inmediato para desbloquear v1.0 sin perder disciplina Zero-Idle
 - [x] **#41 `[P1]`** Modo Pixel Art Nativo en el Motor Visual (`rendering_style: "pixel_art"` retrocompatible con `#[serde(default)]` en `manifest.json` v2 + auto-detección de los 6 temas Pixel Art: `smooth: false`, `mipmap: false`, esquinas nítidas `<= 4 px` y shader por defecto `pixel_dissolve`).
 
 ### Pilar 9 — Soporte Multi-Compositor Total: Sway / SwayFX
-- [ ] **#51 `[P1]`** Núcleo Compartido `i3ipc_common.rs` en `crates/aether-compositor` (cliente binario `i3-ipc` Tokio compartido entre Sway e i3).
+- [x] **#51 `[P1]`** Núcleo Compartido `i3ipc_common.rs` en `crates/aether-compositor` (cliente binario `i3-ipc` Tokio compartido entre Sway e i3).
 - [ ] **#52 `[P1]`** Backend Nativo Sway y SwayFX (`sway.rs`: gaps, bordes, XKB, XCursor y auto-detección de SwayFX para blur/corners).
 - [x] **#58 `[P1]`** Migrador Automático de Dotfiles (`aetherctl migrate` desde Hyprland, Sway o i3 con respaldos `.aether.bak`).
 - [x] **#59 `[P1]`** Matriz de Pruebas Headless Multi-Compositor en CI (`wlroots headless` y `Xvfb` para Hyprland, Niri, Sway e i3).
