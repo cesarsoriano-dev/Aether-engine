@@ -178,9 +178,15 @@ pub enum CliMessage {
     DemoInterruptedRestored,
     DemoNoThemes,
     DemoRestoreFailed,
+    MigrateDryRunReady,
+    MigrateCompleted,
+    MigrateUnsupportedLua,
+    MigrateContradictoryFlags,
+    MigrateUnsafePath,
+    MigrateInvalidSource,
 }
 
-pub const ALL_CLI_MESSAGES: [CliMessage; 80] = [
+pub const ALL_CLI_MESSAGES: [CliMessage; 86] = [
     CliMessage::ErrorPrefix,
     CliMessage::AppsLinked,
     CliMessage::AppsPending,
@@ -261,6 +267,12 @@ pub const ALL_CLI_MESSAGES: [CliMessage; 80] = [
     CliMessage::DemoInterruptedRestored,
     CliMessage::DemoNoThemes,
     CliMessage::DemoRestoreFailed,
+    CliMessage::MigrateDryRunReady,
+    CliMessage::MigrateCompleted,
+    CliMessage::MigrateUnsupportedLua,
+    CliMessage::MigrateContradictoryFlags,
+    CliMessage::MigrateUnsafePath,
+    CliMessage::MigrateInvalidSource,
 ];
 
 const fn pick(lang: UiLanguage, table: [&'static str; 8]) -> &'static str {
@@ -815,6 +827,72 @@ const fn demo_table_for(msg: CliMessage) -> [&'static str; 8] {
             "Impossibile ripristinare lo stato originale dopo la dimostrazione",
             "Falha ao restaurar o estado original após a demonstração",
             "Qhawachiy qhipaman ñawpaq kaynin mana kutichiy atisqachu",
+        ],
+        other => migrate_table_for(other),
+    }
+}
+
+const fn migrate_table_for(msg: CliMessage) -> [&'static str; 8] {
+    match msg {
+        CliMessage::MigrateDryRunReady => [
+            "Migration dry-run plan ready (no files modified)",
+            "Plan de migración (simulación) listo (sin modificar archivos)",
+            "Plan de migración (simulación) listo (sin modificar archivos)",
+            "Migrations-Probelauf bereit (keine Dateien geändert)",
+            "Plan de migration (simulation) prêt (aucun fichier modifié)",
+            "Piano di migrazione (simulazione) pronto (nessun file modificato)",
+            "Plano de migração (simulação) pronto (nenhum arquivo alterado)",
+            "Astakuy yachapay wakichisqa (mana ima qillqapas tikrasqachu)",
+        ],
+        CliMessage::MigrateCompleted => [
+            "Dotfile migration applied with backup protection",
+            "Migración de dotfiles aplicada con respaldo seguro",
+            "Migración de dotfiles aplicada con copia de seguridad",
+            "Dotfile-Migration mit Sicherung angewendet",
+            "Migration des dotfiles appliquée avec sauvegarde",
+            "Migrazione dotfiles applicata con backup",
+            "Migração de dotfiles aplicada com backup seguro",
+            "Dotfile astakuy ruwasqa waqaychaywan",
+        ],
+        CliMessage::MigrateUnsupportedLua => [
+            "Hyprland Lua config detected; manual review required (file untouched)",
+            "Configuración Hyprland Lua detectada; requiere revisión manual (sin cambios)",
+            "Configuración Hyprland Lua detectada; requiere revisión manual (sin cambios)",
+            "Hyprland-Lua-Konfiguration erkannt; manuelle Prüfung nötig (unverändert)",
+            "Configuration Hyprland Lua détectée ; révision manuelle requise (intacte)",
+            "Configurazione Hyprland Lua rilevata; revisione manuale richiesta (invariata)",
+            "Configuração Hyprland Lua detectada; revisão manual necessária (inalterada)",
+            "Hyprland Lua tarisqa; makiwan qhawayta munan (mana tikrasqachu)",
+        ],
+        CliMessage::MigrateContradictoryFlags => [
+            "Cannot combine --dry-run and --apply",
+            "No se pueden combinar --dry-run y --apply",
+            "No se pueden combinar --dry-run y --apply",
+            "--dry-run und --apply können nicht kombiniert werden",
+            "Impossible de combiner --dry-run et --apply",
+            "Impossibile combinare --dry-run e --apply",
+            "Não é possível combinar --dry-run e --apply",
+            "--dry-run wan --apply wanqa manam kuska churay atikunchu",
+        ],
+        CliMessage::MigrateUnsafePath => [
+            "Migration refused due to unsafe path or symlink",
+            "Migración rechazada por ruta insegura o enlace simbólico",
+            "Migración rechazada por ruta no segura o enlace simbólico",
+            "Migration wegen unsicherem Pfad oder Symlink abgelehnt",
+            "Migration refusée : chemin non sûr ou lien symbolique",
+            "Migrazione rifiutata: percorso non sicuro o symlink",
+            "Migração recusada por caminho inseguro ou symlink",
+            "Astakuy qarqusqa mana allin ñanrayku",
+        ],
+        CliMessage::MigrateInvalidSource => [
+            "Invalid migration source (use hyprland, sway, or i3)",
+            "Origen de migración inválido (usa hyprland, sway o i3)",
+            "Origen de migración no válido (usa hyprland, sway o i3)",
+            "Ungültige Migrationsquelle (hyprland, sway oder i3 verwenden)",
+            "Source de migration invalide (utilisez hyprland, sway ou i3)",
+            "Origine migrazione non valida (usa hyprland, sway o i3)",
+            "Origem de migração inválida (use hyprland, sway ou i3)",
+            "Mana allin astakuy qallariy (hyprland, sway utaq i3 churay)",
         ],
         other => domain_table_for(other),
     }

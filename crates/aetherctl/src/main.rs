@@ -14,6 +14,7 @@ mod downloader_http;
 mod fetch;
 mod font_cli;
 mod gaming_cli;
+mod migrate_cli;
 mod monitor_cli;
 mod scratchpad_cli;
 mod screenshot;
@@ -224,6 +225,24 @@ async fn execute_feature_command(
                 json,
             };
             demo_cli::execute_demo_command(socket_path, opts).await
+        }
+        Command::Migrate {
+            from,
+            input,
+            output,
+            dry_run,
+            apply,
+            json,
+        } => {
+            let opts = migrate_cli::MigrateCliOptions {
+                from,
+                input,
+                output,
+                dry_run,
+                apply,
+                json,
+            };
+            migrate_cli::execute_migrate_command(opts)
         }
         _ => Ok(()),
     }

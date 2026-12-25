@@ -268,6 +268,20 @@ pub enum Command {
         #[arg(long)]
         json: bool,
     },
+    Migrate {
+        #[arg(long)]
+        from: Option<String>,
+        #[arg(long)]
+        input: Option<PathBuf>,
+        #[arg(long)]
+        output: Option<PathBuf>,
+        #[arg(long)]
+        dry_run: bool,
+        #[arg(long)]
+        apply: bool,
+        #[arg(long)]
+        json: bool,
+    },
 }
 
 #[derive(Debug, Subcommand)]

@@ -22,6 +22,7 @@ pub mod layer3_adapters;
 pub mod layer3_templates;
 pub mod media;
 pub mod media_cache;
+pub mod migrate;
 pub mod monitor_profiles;
 pub mod monitors;
 pub mod net_bt;
@@ -186,6 +187,12 @@ pub use media::{
 pub use media_cache::{
     Blake3LruCache, CacheEvictionReport, DEFAULT_MEDIA_CACHE_QUOTA_BYTES, PreloadOutcome,
     speculative_preload_next_wallpaper, touch_entry_mtime,
+};
+pub use migrate::{
+    MIGRATE_MAX_INPUT_BYTES, MigrateGeometrySummary, MigrateReport, MigrateSource, MigratedEntry,
+    MigratedEntryKind, UnmappedLine, detect_default_migrate_input, detect_migrate_source_from_path,
+    execute_dotfile_migration, is_path_inside_git_checkout, parse_config_text,
+    parse_migrate_source, resolve_migrate_dry_run,
 };
 pub use monitor_profiles::{
     SAFE_MONITOR_PROFILES_IPC_BYTES, build_extend_outputs, build_mirror_outputs,
