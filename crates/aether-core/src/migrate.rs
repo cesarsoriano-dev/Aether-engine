@@ -142,8 +142,15 @@ fn is_symlink_path(path: &Path) -> bool {
 
 #[must_use]
 pub fn is_path_inside_git_checkout(path: &Path) -> bool {
-    let mut cur = path.parent();
-    for _ in 0..8 {
+    let abs = if path.is_absolute() {
+        path.to_path_buf()
+    } else if let Ok(cwd) = std::env::current_dir() {
+        cwd.join(path)
+    } else {
+        path.to_path_buf()
+    };
+    let mut cur: Option<&Path> = Some(abs.as_path());
+    for _ in 0..16 {
         let Some(dir) = cur else {
             break;
         };
@@ -844,5 +851,12 @@ bar {
             resolve_migrate_dry_run(true, true),
             Err("contradictory_flags")
         );
+    }
+
+    #[test]
+    fn detects_relative_path_inside_current_git_checkout() {
+        assert!(is_path_inside_git_checkout(Path::new(
+            "themes/pixel-lofi/icons"
+        )));
     }
 }
