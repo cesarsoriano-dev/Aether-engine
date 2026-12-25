@@ -10,6 +10,8 @@ Singleton {
 
     readonly property string lang: AetherBridge.uiLanguage || I18nRuntime.DEFAULT_LANG
     readonly property string activeCode: I18nRuntime.normalizeLangCode(i18n.lang)
+    readonly property bool isRtl: I18nRuntime.isRtlLanguage(i18n.activeCode)
+    readonly property int textDirection: i18n.isRtl ? Qt.RightToLeft : Qt.LeftToRight
     readonly property string i18nBaseUrl: String(Qt.resolvedUrl("i18n/"))
     readonly property var availableLanguages: {
         const codes = I18nRuntime.FALLBACK_LANG_CODES

@@ -54,9 +54,9 @@ ColumnLayout {
 
     GridLayout {
         Layout.fillWidth: true
-        columns: 4
-        columnSpacing: 10
-        rowSpacing: 10
+        columns: 3
+        columnSpacing: 8
+        rowSpacing: 8
 
         Repeater {
             model: I18nRuntime.FALLBACK_LANG_CODES
@@ -68,11 +68,11 @@ ColumnLayout {
                 readonly property bool selected: AetherI18n.activeCode === I18nRuntime.normalizeLangCode(code)
 
                 Layout.fillWidth: true
-                implicitHeight: 62
+                implicitHeight: 46
                 interactive: true
                 active: langCard.selected
                 cardRadius: langStep.rowRadius
-                padding: 12
+                padding: 10
                 onClicked: AetherBridge.requestSetUiLanguage(langCard.code)
 
                 RowLayout {

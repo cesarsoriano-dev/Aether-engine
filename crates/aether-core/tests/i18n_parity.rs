@@ -2,6 +2,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use aether_core::ALL_UI_LANGUAGES;
 use aether_protocol::UiLanguage;
 use serde_json::{Map, Value};
 
@@ -18,19 +19,10 @@ fn lang_dir() -> PathBuf {
 }
 
 fn ui_language_codes() -> Vec<&'static str> {
-    [
-        UiLanguage::EsLatam,
-        UiLanguage::EsSpain,
-        UiLanguage::Qu,
-        UiLanguage::En,
-        UiLanguage::De,
-        UiLanguage::Pt,
-        UiLanguage::Fr,
-        UiLanguage::It,
-    ]
-    .into_iter()
-    .map(UiLanguage::as_code)
-    .collect()
+    ALL_UI_LANGUAGES
+        .into_iter()
+        .map(UiLanguage::as_code)
+        .collect()
 }
 
 fn load_locale_object(path: &Path) -> Result<Map<String, Value>, String> {

@@ -1,7 +1,10 @@
 .pragma library
 
 var DEFAULT_LANG = "es-419"
-var FALLBACK_LANG_CODES = ["es-419", "es-ES", "qu", "en", "de", "pt", "fr", "it"]
+var FALLBACK_LANG_CODES = [
+    "es-419", "es-ES", "qu", "en", "de", "pt", "fr", "it",
+    "ja", "zh-CN", "ko", "ru", "pl", "tr", "ar"
+]
 
 var LANGUAGE_LABELS = {
     "es-419": "Español (LATAM)",
@@ -49,7 +52,32 @@ function normalizeLangCode(rawCode) {
     if (lower === "es-es" || lower === "es_es" || lower === "es_spain") {
         return "es-ES"
     }
+    if (lower === "zh" || lower === "zh-cn" || lower === "zh_cn" || lower === "zh-hans" || lower === "zh_hans" || lower === "zh-sg" || lower === "zh_sg") {
+        return "zh-CN"
+    }
+    if (lower === "ja" || lower === "ja-jp" || lower === "ja_jp") {
+        return "ja"
+    }
+    if (lower === "ko" || lower === "ko-kr" || lower === "ko_kr") {
+        return "ko"
+    }
+    if (lower === "ru" || lower === "ru-ru" || lower === "ru_ru") {
+        return "ru"
+    }
+    if (lower === "pl" || lower === "pl-pl" || lower === "pl_pl") {
+        return "pl"
+    }
+    if (lower === "tr" || lower === "tr-tr" || lower === "tr_tr") {
+        return "tr"
+    }
+    if (lower === "ar" || lower.indexOf("ar-") === 0 || lower.indexOf("ar_") === 0) {
+        return "ar"
+    }
     return raw
+}
+
+function isRtlLanguage(rawCode) {
+    return normalizeLangCode(rawCode) === "ar"
 }
 
 function urlToPath(rawUrl) {

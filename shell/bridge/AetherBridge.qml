@@ -187,6 +187,8 @@ Singleton {
     property alias doNotDisturb: systemStore.doNotDisturb
     property alias caffeineActive: systemStore.caffeineActive
     property alias uiLanguage: systemStore.uiLanguage
+    readonly property bool isRtl: systemStore.isRtl
+    readonly property int textDirection: systemStore.textDirection
     property alias activeWorkspace: systemStore.activeWorkspace
     property alias occupiedWorkspaces: systemStore.occupiedWorkspaces
     property alias activeWindowClass: systemStore.activeWindowClass

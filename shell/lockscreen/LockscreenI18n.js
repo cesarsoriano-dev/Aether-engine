@@ -14,6 +14,9 @@ function normalizeLangCode(rawCode) {
     if (lower === "es-es" || lower === "es_es" || lower === "es_spain") {
         return "es-ES"
     }
+    if (lower === "zh" || lower === "zh-cn" || lower === "zh_cn" || lower === "zh-hans") {
+        return "zh-CN"
+    }
     return raw
 }
 

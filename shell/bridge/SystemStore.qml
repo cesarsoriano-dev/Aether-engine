@@ -42,6 +42,11 @@ QtObject {
     property bool doNotDisturb: false
     property bool caffeineActive: false
     property string uiLanguage: "es-419"
+    readonly property bool isRtl: {
+        const lower = String(store.uiLanguage || "").trim().toLowerCase()
+        return lower === "ar" || lower.indexOf("ar-") === 0 || lower.indexOf("ar_") === 0
+    }
+    readonly property int textDirection: store.isRtl ? Qt.RightToLeft : Qt.LeftToRight
     property int activeWorkspace: 1
     property var occupiedWorkspaces: [1]
     property string activeWindowClass: ""
@@ -264,7 +269,15 @@ QtObject {
 
     function requestSetUiLanguage(langCode) {
         const raw = String(langCode || "es-419").trim()
-        const normalized = raw.toLowerCase() === "es-es" ? "es-ES" : (raw.toLowerCase() === "es" ? "es-419" : raw)
+        const lower = raw.toLowerCase()
+        let normalized = raw
+        if (lower === "es-es" || lower === "es_es") {
+            normalized = "es-ES"
+        } else if (lower === "es" || lower === "es-419") {
+            normalized = "es-419"
+        } else if (lower === "zh" || lower === "zh-cn" || lower === "zh_cn" || lower === "zh-hans") {
+            normalized = "zh-CN"
+        }
         StateDiff.setScalar(store, "uiLanguage", normalized)
         store.emitCommand({ type: "set_ui_language", language: normalized })
     }
