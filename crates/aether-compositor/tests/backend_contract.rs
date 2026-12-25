@@ -5,8 +5,10 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 use aether_compositor::{
     CompositorAction, CompositorBackend, CompositorBatch, CompositorError, CompositorEvent,
-    FeatureToggle, HyprlandBackend, HyprlandPaths, NiriBackend, SurgicalWindowRule,
-    WorkspaceSnapshot,
+    FeatureToggle, HyprlandBackend, HyprlandPaths, I3_EVENT_OUTPUT, I3_EVENT_SHUTDOWN,
+    I3_EVENT_WINDOW, I3_EVENT_WORKSPACE, I3_MSG_GET_TREE, I3_MSG_GET_VERSION,
+    I3_MSG_GET_WORKSPACES, I3_MSG_RUN_COMMAND, I3_MSG_SUBSCRIBE, NiriBackend, SurgicalWindowRule,
+    SwayBackend, WorkspaceSnapshot, read_i3_ipc_frame, write_i3_ipc_frame,
 };
 use aether_protocol::{
     EffectsConfig, GeometryConfig, HexColor, KeyboardLayout, MonitorName, PointerAccelProfile,
@@ -208,6 +210,136 @@ async fn spawn_niri_harness(
     })
 }
 
+async fn handle_sway_mock_connection(
+    mut stream: tokio::net::UnixStream,
+    sock_inner: PathBuf,
+    rec_inner: Arc<Mutex<Vec<String>>>,
+    fail_commands: bool,
+    is_swayfx: bool,
+) {
+    let Ok(Some(req)) = read_i3_ipc_frame(&mut stream, &sock_inner).await else {
+        return;
+    };
+    match req.msg_type {
+        I3_MSG_GET_VERSION => {
+            let body = if is_swayfx {
+                br#"{"human_readable":"0.4.0","variant":"swayfx"}"#.as_slice()
+            } else {
+                br#"{"human_readable":"1.10.1","variant":"sway"}"#.as_slice()
+            };
+            let _ = write_i3_ipc_frame(&mut stream, I3_MSG_GET_VERSION, body, &sock_inner).await;
+        }
+        I3_MSG_RUN_COMMAND => {
+            if let Ok(cmd) = req.payload_str() {
+                rec_inner.lock().await.push(cmd.to_owned());
+            }
+            let reply = if fail_commands {
+                br#"[{"success":false,"error":"mock failure"}]"#.as_slice()
+            } else {
+                br#"[{"success":true}]"#.as_slice()
+            };
+            let _ = write_i3_ipc_frame(&mut stream, I3_MSG_RUN_COMMAND, reply, &sock_inner).await;
+        }
+        I3_MSG_GET_WORKSPACES => {
+            let body = concat!(
+                r#"[{"num":1,"focused":false,"representation":"H[alacritty]"},"#,
+                r#"{"num":2,"focused":true,"representation":"H[firefox]"},"#,
+                r#"{"num":3,"focused":false,"representation":"H[]"},"#,
+                r#"{"num":4,"focused":false,"representation":"H[foot]"}]"#
+            );
+            let _ = write_i3_ipc_frame(
+                &mut stream,
+                I3_MSG_GET_WORKSPACES,
+                body.as_bytes(),
+                &sock_inner,
+            )
+            .await;
+        }
+        I3_MSG_GET_TREE => {
+            let body = r#"{"id":1,"type":"root","nodes":[{"id":2,"type":"workspace","name":"2","nodes":[{"id":42,"type":"con","focused":true,"app_id":"firefox","name":"Docs"}]}]}"#;
+            let _ = write_i3_ipc_frame(&mut stream, I3_MSG_GET_TREE, body.as_bytes(), &sock_inner)
+                .await;
+        }
+        I3_MSG_SUBSCRIBE => {
+            let _ = write_i3_ipc_frame(
+                &mut stream,
+                I3_MSG_SUBSCRIBE,
+                br#"{"success":true}"#,
+                &sock_inner,
+            )
+            .await;
+            let events: &[(u32, &[u8])] = &[
+                (
+                    I3_EVENT_WINDOW,
+                    br#"{"change":"new","container":{"id":42,"app_id":"ghostty","name":"nvim"}}"#,
+                ),
+                (
+                    I3_EVENT_WINDOW,
+                    br#"{"change":"focus","container":{"id":42,"app_id":"ghostty","name":"nvim"}}"#,
+                ),
+                (
+                    I3_EVENT_WORKSPACE,
+                    br#"{"change":"focus","current":{"num":3}}"#,
+                ),
+                (
+                    I3_EVENT_OUTPUT,
+                    br#"{"change":"added","output":{"name":"DP-1","active":true}}"#,
+                ),
+                (
+                    I3_EVENT_OUTPUT,
+                    br#"{"change":"removed","output":{"name":"HDMI-A-1","active":false}}"#,
+                ),
+                (
+                    I3_EVENT_WINDOW,
+                    br#"{"change":"close","container":{"id":42}}"#,
+                ),
+                (I3_EVENT_SHUTDOWN, br#"{"change":"exit"}"#),
+            ];
+            for (ev_type, payload) in events {
+                let _ = write_i3_ipc_frame(&mut stream, *ev_type, payload, &sock_inner).await;
+            }
+        }
+        _ => {}
+    }
+}
+
+async fn spawn_sway_harness(
+    fail_commands: bool,
+    is_swayfx: bool,
+) -> Result<ContractHarness, Box<dyn std::error::Error>> {
+    let tempdir = TempDirGuard::new("sway-contract")?;
+    let sock_path = tempdir.path().join("sway.sock");
+    let listener = UnixListener::bind(&sock_path)?;
+    let recorded = Arc::new(Mutex::new(Vec::new()));
+    let sock_srv = sock_path.clone();
+
+    let rec_cmd = Arc::clone(&recorded);
+    let server_task = tokio::spawn(async move {
+        while let Ok((stream, _)) = listener.accept().await {
+            let rec_inner = Arc::clone(&rec_cmd);
+            let sock_inner = sock_srv.clone();
+            tokio::spawn(handle_sway_mock_connection(
+                stream,
+                sock_inner,
+                rec_inner,
+                fail_commands,
+                is_swayfx,
+            ));
+        }
+    });
+
+    let backend = SwayBackend::from_socket_path(sock_path);
+    Ok(ContractHarness {
+        backend: Box::new(backend),
+        expected_name: "sway",
+        window_id: "42",
+        recorded_commands: recorded,
+        kdl_fragment_path: None,
+        tasks: vec![server_task],
+        _tempdir: tempdir,
+    })
+}
+
 async fn assert_shared_contract(
     harness: &ContractHarness,
 ) -> Result<(), Box<dyn std::error::Error>> {
@@ -326,6 +458,15 @@ async fn niri_backend_satisfies_shared_compositor_contract()
 }
 
 #[tokio::test]
+async fn sway_backend_satisfies_shared_compositor_contract()
+-> Result<(), Box<dyn std::error::Error>> {
+    let vanilla = spawn_sway_harness(false, false).await?;
+    assert_shared_contract(&vanilla).await?;
+    let swayfx = spawn_sway_harness(false, true).await?;
+    assert_shared_contract(&swayfx).await
+}
+
+#[tokio::test]
 async fn both_backends_propagate_protocol_errors_consistently()
 -> Result<(), Box<dyn std::error::Error>> {
     let hypr = spawn_hyprland_harness(true).await?;
@@ -344,6 +485,16 @@ async fn both_backends_propagate_protocol_errors_consistently()
         niri_err,
         Err(CompositorError::ProtocolReply {
             compositor: "niri",
+            ..
+        })
+    ));
+
+    let sway = spawn_sway_harness(true, false).await?;
+    let sway_err = sway.backend.switch_workspace(2).await;
+    assert!(matches!(
+        sway_err,
+        Err(CompositorError::ProtocolReply {
+            compositor: "sway",
             ..
         })
     ));

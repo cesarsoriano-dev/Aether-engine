@@ -4,6 +4,7 @@ pub mod hyprland;
 pub mod i3ipc_common;
 pub mod niri;
 pub mod niri_kdl;
+pub mod sway;
 
 pub use backend::{
     BackendFuture, CompositorAction, CompositorBackend, CompositorBatch, CompositorEvent,
@@ -30,6 +31,11 @@ pub use niri::{
     NiriBackend, format_niri_actions, parse_niri_event_line, parse_niri_workspace_snapshot,
 };
 pub use niri_kdl::{NiriKdlState, default_niri_kdl_path, render_niri_kdl, write_niri_kdl_atomic};
+pub use sway::{
+    SwayBackend, SwayVersionInfo, detect_swayfx_from_version_json, format_sway_batch,
+    format_sway_effects, format_sway_geometry, format_sway_surgical_rule, parse_sway_event_frame,
+    parse_sway_outputs_json, validate_sway_token,
+};
 
 #[cfg(test)]
 mod tests {

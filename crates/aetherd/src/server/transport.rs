@@ -6,7 +6,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use aether_compositor::{
     CompositorBackend, CompositorEvent, FeatureToggle, HyprlandBackend, HyprlandPaths, NiriBackend,
-    SurgicalWindowRule,
+    SurgicalWindowRule, SwayBackend,
 };
 use aether_core::{
     DEFAULT_MEDIA_CACHE_QUOTA_BYTES, PreloadOutcome, XdgPaths,
@@ -94,6 +94,9 @@ pub(super) fn detect_compositor_backend() -> Option<Arc<dyn CompositorBackend>> 
     }
     if let Ok(niri) = NiriBackend::from_env() {
         return Some(Arc::new(niri));
+    }
+    if let Ok(sway) = SwayBackend::from_env() {
+        return Some(Arc::new(sway));
     }
     None
 }

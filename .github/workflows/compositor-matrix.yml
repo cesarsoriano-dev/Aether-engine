@@ -45,12 +45,12 @@ jobs:
           - compositor: sway
             env_prefix: "WLR_BACKENDS=headless WLR_LIBINPUT_NO_DEVICES=1"
             install_xvfb: false
-            compositor_filter: ""
+            compositor_filter: "test(i3ipc_common) | test(sway) | test(both_backends)"
             core_filter: "test(sway) | test(scratchpad)"
           - compositor: i3
             env_prefix: ""
             install_xvfb: true
-            compositor_filter: ""
+            compositor_filter: "test(i3ipc_common)"
             core_filter: "test(i3) | test(scratchpad)"
     steps:
       - uses: actions/checkout@v4
