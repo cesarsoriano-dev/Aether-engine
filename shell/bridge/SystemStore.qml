@@ -94,6 +94,17 @@ QtObject {
     property bool ddcAvailable: false
     property var ddcDisplays: []
     property string ddcError: ""
+    property var powerControlState: ({
+        available: false,
+        writable: false,
+        battery_name: "",
+        current_percent: -1,
+        threshold_percent: 100,
+        tdp_profile: "balanced",
+        platform_profile_available: false,
+        platform_profile_writable: false
+    })
+    property string powerControlError: ""
     property bool netAvailable: true
     property bool wifiEnabled: true
     property string wifiActiveSsid: ""
@@ -321,6 +332,19 @@ QtObject {
         const idx = Math.max(1, Math.round(Number(displayIndex || 1)))
         const pct = Math.max(0, Math.min(100, Math.round(Number(percent || 0))))
         store.emitCommand({ type: "set_ddc_brightness", display_index: idx, percent: pct })
+    }
+
+    function requestGetPowerControlState() {
+        store.emitCommand({ type: "get_power_control_state" })
+    }
+
+    function requestSetBatteryChargeThreshold(percent) {
+        const pct = Math.max(20, Math.min(100, Math.round(Number(percent || 80))))
+        store.emitCommand({ type: "set_battery_charge_threshold", percent: pct })
+    }
+
+    function requestSetTdpProfile(profile) {
+        store.emitCommand({ type: "set_tdp_profile", profile: String(profile || "balanced") })
     }
 
     function pushActiveToast(notificationItem) {
@@ -1128,6 +1152,11 @@ QtObject {
             let changed = StateDiff.setBool(store, "ddcAvailable", st.available)
             changed += StateDiff.setDeep(store, "ddcDisplays", Array.isArray(st.displays) ? st.displays : [])
             changed += StateDiff.setString(store, "ddcError", st.error, "")
+            return { handled: true, mutations: changed }
+        }
+        if (payload.type === "power_control_state_updated" && payload.state) {
+            let changed = StateDiff.setDeep(store, "powerControlState", payload.state)
+            changed += StateDiff.setString(store, "powerControlError", payload.ok ? "" : (payload.error || ""), "")
             return { handled: true, mutations: changed }
         }
         if (payload.type === "error") {

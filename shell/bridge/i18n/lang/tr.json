@@ -883,6 +883,14 @@
     "studio_lock_preview_btn": "Kilit Ekranı Önizle",
     "studio_lock_preview_hide": "Önizlemeyi Gizle",
     "studio_lock_preview_safe_note": "Güvenli Önizleme",
-    "studio_lock_preview_placeholder": "Parola alanı (önizleme)"
+    "studio_lock_preview_placeholder": "Parola alanı (önizleme)",
+    "power_advanced_title": "Gelişmiş Güç ve Pil Koruması",
+    "power_battery_limit_label": "Pil Şarj Sınırı",
+    "power_battery_unsupported": "Bu donanımda desteklenmiyor",
+    "power_battery_readonly": "Salt okunur",
+    "power_tdp_label": "TDP Profili",
+    "power_tdp_eco": "Eko",
+    "power_tdp_balanced": "Dengeli",
+    "power_tdp_perf": "Performans"
   }
 }

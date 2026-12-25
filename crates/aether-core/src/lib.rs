@@ -30,6 +30,7 @@ pub mod monitors;
 pub mod net_bt;
 pub mod net_bt_v2;
 pub mod notifications_v2;
+pub mod power;
 pub mod prune;
 pub mod regional;
 pub mod rollback;
@@ -244,6 +245,13 @@ pub use notifications_v2::{
     SAFE_NOTIFICATION_RULES_IPC_BYTES, clamp_snooze_minutes, evaluate_notification_disposition,
     group_notifications_by_app, rule_matches, sanitize_rule_app_filter, sanitize_rule_keyword,
     truncate_notification_rules_for_ipc,
+};
+pub use power::{
+    BATTERY_THRESHOLD_MAX_PERCENT, BATTERY_THRESHOLD_MIN_PERCENT,
+    BATTERY_THRESHOLD_RECOMMENDED_PERCENT, BatteryChargeControlState, DEFAULT_ACPI_PLATFORM_ROOT,
+    DEFAULT_PLATFORM_PROFILE_PATH, DEFAULT_POWER_SUPPLY_ROOT, PowerControlError, TdpProfile,
+    apply_tdp_profile_in, discover_battery_threshold_node, probe_power_control_state_in,
+    validate_battery_threshold, validate_sysfs_power_node, write_battery_threshold_in,
 };
 pub use prune::{
     PRUNE_IPC_MAX_BYTES, ThemePruneCandidate, compute_theme_prune_plan, execute_theme_prune,

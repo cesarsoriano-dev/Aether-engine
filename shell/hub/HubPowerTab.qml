@@ -15,6 +15,8 @@ ColumnLayout {
 
     property string pendingPowerAction: ""
 
+    Component.onCompleted: AetherBridge.requestGetPowerControlState()
+
     function executePowerAction(verb) {
         powerProc.command = ["systemctl", verb]
         powerProc.running = true
@@ -123,6 +125,105 @@ ColumnLayout {
                         onClicked: powerTab.executePowerAction(powerTab.pendingPowerAction)
                     }
                 }
+            }
+        }
+    }
+
+    AetherGlassCard {
+        Layout.fillWidth: true
+        implicitHeight: advPowerCol.implicitHeight + 24
+
+        ColumnLayout {
+            id: advPowerCol
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.top: parent.top
+            spacing: 10
+
+            Text {
+                text: AetherI18n.t("power_advanced_title")
+                color: AetherBridge.primary
+                font.pixelSize: 12
+                font.bold: true
+            }
+
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 8
+
+                Text {
+                    text: AetherI18n.t("power_battery_limit_label")
+                    color: AetherBridge.onSurface
+                    font.pixelSize: 12
+                    Layout.fillWidth: true
+                }
+
+                Text {
+                    visible: !AetherBridge.powerControlState.available
+                    text: AetherI18n.t("power_battery_unsupported")
+                    color: AetherBridge.onSurfaceMuted
+                    font.pixelSize: 11
+                }
+
+                Text {
+                    visible: AetherBridge.powerControlState.available && !AetherBridge.powerControlState.writable
+                    text: (AetherBridge.powerControlState.threshold_percent || 100) + "% · " + AetherI18n.t("power_battery_readonly")
+                    color: AetherBridge.onSurfaceMuted
+                    font.pixelSize: 11
+                }
+
+                Repeater {
+                    model: [80, 90, 100]
+
+                    delegate: AetherButton {
+                        id: thresholdBtn
+                        required property int modelData
+                        visible: AetherBridge.powerControlState.available && AetherBridge.powerControlState.writable
+                        text: thresholdBtn.modelData + "%"
+                        active: Number(AetherBridge.powerControlState.threshold_percent) === thresholdBtn.modelData
+                        implicitHeight: 28
+                        onClicked: AetherBridge.requestSetBatteryChargeThreshold(thresholdBtn.modelData)
+                    }
+                }
+            }
+
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 8
+
+                Text {
+                    text: AetherI18n.t("power_tdp_label")
+                    color: AetherBridge.onSurface
+                    font.pixelSize: 12
+                    Layout.fillWidth: true
+                }
+
+                Repeater {
+                    model: [
+                        { id: "eco", key: "power_tdp_eco" },
+                        { id: "balanced", key: "power_tdp_balanced" },
+                        { id: "performance", key: "power_tdp_perf" }
+                    ]
+
+                    delegate: AetherButton {
+                        id: tdpBtn
+                        required property var modelData
+                        text: AetherI18n.t(tdpBtn.modelData.key)
+                        active: String(AetherBridge.powerControlState.tdp_profile || "balanced") === tdpBtn.modelData.id
+                        enabled: Boolean(AetherBridge.powerControlState.platform_profile_writable)
+                        implicitHeight: 28
+                        onClicked: AetherBridge.requestSetTdpProfile(tdpBtn.modelData.id)
+                    }
+                }
+            }
+
+            Text {
+                visible: AetherBridge.powerControlError.length > 0
+                text: AetherBridge.powerControlError
+                color: AetherBridge.dangerColor
+                font.pixelSize: 11
+                wrapMode: Text.WordWrap
+                Layout.fillWidth: true
             }
         }
     }

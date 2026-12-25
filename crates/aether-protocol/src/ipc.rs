@@ -106,6 +106,22 @@ pub struct SystemMetrics {
     pub net_state: NetworkConnectionState,
 }
 
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct PowerControlStatePayload {
+    pub available: bool,
+    pub writable: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub battery_name: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub current_percent: Option<u8>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub threshold_percent: Option<u8>,
+    pub tdp_profile: String,
+    pub platform_profile_available: bool,
+    pub platform_profile_writable: bool,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct DiskIoSummary {
@@ -890,6 +906,13 @@ pub enum IpcCommand {
     TerminateProcess {
         pid: u32,
     },
+    GetPowerControlState,
+    SetBatteryChargeThreshold {
+        percent: u8,
+    },
+    SetTdpProfile {
+        profile: String,
+    },
     TriggerOsd {
         kind: OsdKind,
         value: u8,
@@ -1621,6 +1644,12 @@ pub enum IpcEventPayload {
     },
     ProcessSignalResult {
         pid: u32,
+        ok: bool,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        error: Option<String>,
+    },
+    PowerControlStateUpdated {
+        state: PowerControlStatePayload,
         ok: bool,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         error: Option<String>,

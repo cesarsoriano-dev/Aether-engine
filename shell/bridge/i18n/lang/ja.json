@@ -883,6 +883,14 @@
     "studio_lock_preview_btn": "ロック画面プレビュー",
     "studio_lock_preview_hide": "プレビューを隠す",
     "studio_lock_preview_safe_note": "安全なプレビュー",
-    "studio_lock_preview_placeholder": "パスワード入力 (プレビュー)"
+    "studio_lock_preview_placeholder": "パスワード入力 (プレビュー)",
+    "power_advanced_title": "高度な電源・バッテリー管理",
+    "power_battery_limit_label": "充電上限しきい値",
+    "power_battery_unsupported": "非対応ハードウェア",
+    "power_battery_readonly": "読み取り専用",
+    "power_tdp_label": "TDP プロファイル",
+    "power_tdp_eco": "省電力",
+    "power_tdp_balanced": "バランス",
+    "power_tdp_perf": "パフォーマンス"
   }
 }

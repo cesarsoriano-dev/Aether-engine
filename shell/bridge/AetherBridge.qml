@@ -221,6 +221,8 @@ Singleton {
     property alias ddcAvailable: systemStore.ddcAvailable
     property alias ddcDisplays: systemStore.ddcDisplays
     property alias ddcError: systemStore.ddcError
+    property alias powerControlState: systemStore.powerControlState
+    property alias powerControlError: systemStore.powerControlError
     property alias btError: systemStore.btError
     property alias btLoading: systemStore.btLoading
     property alias btBusyMac: systemStore.btBusyMac
@@ -486,6 +488,9 @@ Singleton {
     function triggerOsd(kind, percent) { overlayStore.triggerOsd(kind, percent) }
     function requestGetDdcDisplays() { systemStore.requestGetDdcDisplays() }
     function requestSetDdcBrightness(displayIndex, percent) { systemStore.requestSetDdcBrightness(displayIndex, percent) }
+    function requestGetPowerControlState() { systemStore.requestGetPowerControlState() }
+    function requestSetBatteryChargeThreshold(percent) { systemStore.requestSetBatteryChargeThreshold(percent) }
+    function requestSetTdpProfile(profile) { systemStore.requestSetTdpProfile(profile) }
     function dismissOsd() { overlayStore.dismissOsd() }
     function openWidgetPopover(kind, data) { overlayStore.openWidgetPopover(kind, data) }
     function closeWidgetPopover() { overlayStore.closeWidgetPopover() }

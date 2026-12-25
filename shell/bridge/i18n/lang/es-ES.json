@@ -883,6 +883,14 @@
     "studio_lock_preview_btn": "Probar Lockscreen",
     "studio_lock_preview_hide": "Ocultar vista previa",
     "studio_lock_preview_safe_note": "Simulación segura",
-    "studio_lock_preview_placeholder": "Campo de contraseña (vista previa)"
+    "studio_lock_preview_placeholder": "Campo de contraseña (vista previa)",
+    "power_advanced_title": "Control Avanzado de Energía y Batería",
+    "power_battery_limit_label": "Límite de carga de batería",
+    "power_battery_unsupported": "No compatible en este equipo",
+    "power_battery_readonly": "Solo lectura",
+    "power_tdp_label": "Perfil TDP",
+    "power_tdp_eco": "Eco",
+    "power_tdp_balanced": "Equilibrado",
+    "power_tdp_perf": "Rendimiento"
   }
 }

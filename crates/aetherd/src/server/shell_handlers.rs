@@ -188,6 +188,78 @@ pub(super) async fn handle_terminate_process(ctx: &ServerContext, pid: u32) -> O
     ))
 }
 
+fn current_power_control_payload() -> aether_protocol::PowerControlStatePayload {
+    let probed = aether_core::probe_power_control_state_in(
+        std::path::Path::new(aether_core::DEFAULT_POWER_SUPPLY_ROOT),
+        std::path::Path::new(aether_core::DEFAULT_PLATFORM_PROFILE_PATH),
+    );
+    aether_protocol::PowerControlStatePayload {
+        available: probed.available,
+        writable: probed.writable,
+        battery_name: probed.battery_name,
+        current_percent: probed.current_percent,
+        threshold_percent: probed.threshold_percent,
+        tdp_profile: probed.tdp_profile.as_str().to_owned(),
+        platform_profile_available: probed.platform_profile_available,
+        platform_profile_writable: probed.platform_profile_writable,
+    }
+}
+
+pub(super) async fn handle_get_power_control_state(ctx: &ServerContext) -> Option<IpcEvent> {
+    let rev = ctx.state.lock().await.state_revision();
+    let state = current_power_control_payload();
+    Some(IpcEvent::new(
+        rev,
+        IpcEventPayload::PowerControlStateUpdated {
+            state,
+            ok: true,
+            error: None,
+        },
+    ))
+}
+
+pub(super) async fn handle_set_battery_charge_threshold(
+    ctx: &ServerContext,
+    percent: u8,
+) -> Option<IpcEvent> {
+    let rev = ctx.state.lock().await.state_revision();
+    let (ok, error) = match aether_core::write_battery_threshold_in(
+        std::path::Path::new(aether_core::DEFAULT_POWER_SUPPLY_ROOT),
+        percent,
+    ) {
+        Ok(_) => (true, None),
+        Err(err) => (false, Some(err.to_string())),
+    };
+    let state = current_power_control_payload();
+    Some(IpcEvent::new(
+        rev,
+        IpcEventPayload::PowerControlStateUpdated { state, ok, error },
+    ))
+}
+
+pub(super) async fn handle_set_tdp_profile(
+    ctx: &ServerContext,
+    profile_raw: String,
+) -> Option<IpcEvent> {
+    let rev = ctx.state.lock().await.state_revision();
+    let (ok, error) = match aether_core::TdpProfile::parse_label(&profile_raw) {
+        Some(profile) => match aether_core::apply_tdp_profile_in(
+            std::path::Path::new(aether_core::DEFAULT_PLATFORM_PROFILE_PATH),
+            std::path::Path::new(aether_core::DEFAULT_ACPI_PLATFORM_ROOT),
+            profile,
+        ) {
+            Ok(_) => (true, None),
+            Err(err) => (false, Some(err.to_string())),
+        },
+        None => (false, Some(format!("unknown TDP profile: {profile_raw}"))),
+    };
+    let state = current_power_control_payload();
+    Some(IpcEvent::new(
+        rev,
+        IpcEventPayload::PowerControlStateUpdated { state, ok, error },
+    ))
+}
+
 pub(super) async fn handle_trigger_osd(
     ctx: &ServerContext,
     kind: aether_protocol::OsdKind,

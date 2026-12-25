@@ -66,9 +66,9 @@ pub use ipc::{
     ClipboardPinItem, DevHudContainerRuntime, DevHudGitStatus, DevHudPayload, DevHudPortEntry,
     DiskIoSummary, IPC_PROTOCOL_VERSION, IpcCommand, IpcEvent, IpcEventPayload, IpcRequest,
     LockscreenPublicPayload, MAX_IPC_FRAME_BYTES, MonitorVrrMode, NetworkDetailSnapshot,
-    NvmeSmartSummary, OsdKind, ProcessMetricEntry, SystemMetrics, ThemeSummary, WallpaperKind,
-    WallpaperState, WallpaperVariant, WidgetUpdate, decode_ndjson, default_pinned_dock_apps,
-    encode_ndjson,
+    NvmeSmartSummary, OsdKind, PowerControlStatePayload, ProcessMetricEntry, SystemMetrics,
+    ThemeSummary, WallpaperKind, WallpaperState, WallpaperVariant, WidgetUpdate, decode_ndjson,
+    default_pinned_dock_apps, encode_ndjson,
 };
 pub use ipc_sdk::{
     AETHER_IPC_SDK_VERSION, DeclarativeWidgetPayload, MAX_ACTION_ID_LEN, MAX_WIDGET_ELEMENTS,

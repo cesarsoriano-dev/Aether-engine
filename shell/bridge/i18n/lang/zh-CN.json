@@ -883,6 +883,14 @@
     "studio_lock_preview_btn": "锁屏安全预览",
     "studio_lock_preview_hide": "隐藏预览",
     "studio_lock_preview_safe_note": "安全模拟预览",
-    "studio_lock_preview_placeholder": "密码输入框 (预览)"
+    "studio_lock_preview_placeholder": "密码输入框 (预览)",
+    "power_advanced_title": "高级电源与电池保护",
+    "power_battery_limit_label": "电池充电上限",
+    "power_battery_unsupported": "当前硬件不支持",
+    "power_battery_readonly": "只读",
+    "power_tdp_label": "TDP 功耗配置",
+    "power_tdp_eco": "节能",
+    "power_tdp_balanced": "平衡",
+    "power_tdp_perf": "性能"
   }
 }

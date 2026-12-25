@@ -883,6 +883,14 @@
     "studio_lock_preview_btn": "Wichq'ana qhaway",
     "studio_lock_preview_hide": "Qhawayta pakay",
     "studio_lock_preview_safe_note": "Allin qhaway",
-    "studio_lock_preview_placeholder": "Yaykuna rimay (qhaway)"
+    "studio_lock_preview_placeholder": "Yaykuna rimay (qhaway)",
+    "power_advanced_title": "Kallpa kamachiy chaymanta batiriya",
+    "power_battery_limit_label": "Batiriya hunt'achiy saywa",
+    "power_battery_unsupported": "Mana yanapasqachu",
+    "power_battery_readonly": "Ñawirinallapaq",
+    "power_tdp_label": "TDP rikch'ay",
+    "power_tdp_eco": "Pisi",
+    "power_tdp_balanced": "Chawpi",
+    "power_tdp_perf": "Kallpasapa"
   }
 }

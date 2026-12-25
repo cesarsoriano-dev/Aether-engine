@@ -213,7 +213,7 @@ Orden ejecutable inmediato para desbloquear v1.0 sin perder disciplina Zero-Idle
 - [ ] **#75 `[P2]`** Share-My-Rice (clonación de escritorio por código QR o enlace compacto).
 - [x] **#78 `[P2]`** Modo Enfoque Zen (Pomodoro + ruido marrón/lluvia PCM puro en `sound.rs`).
 - [ ] **#79 `[P2]`** Perfiles de Tabletas Gráficas por App (Wacom/Huion/OpenTabletDriver para Krita/Blender/Inkscape).
-- [ ] **#81 `[P2]`** Control de Energía Avanzado y Límite de Carga de Batería (80 % vía `sysfs` + perfiles TDP).
+- [x] **#81 `[P2]`** Control de Energía Avanzado y Límite de Carga de Batería (80 % vía `sysfs` + perfiles TDP).
 - [ ] **#83 `[P2]`** Traductor y Diccionario Técnico Local en `AetherPalette` (prefijo `tr:`).
 - [ ] **#85 `[P2]`** Benchmark Comparativo Reproducible vs. GNOME/KDE/Waybar (RAM, CPU idle y latencia).
 

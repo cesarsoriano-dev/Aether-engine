@@ -883,6 +883,14 @@
     "studio_lock_preview_btn": "Тест экрана блокировки",
     "studio_lock_preview_hide": "Скрыть предпросмотр",
     "studio_lock_preview_safe_note": "Безопасный макет",
-    "studio_lock_preview_placeholder": "Поле пароля (предпросмотр)"
+    "studio_lock_preview_placeholder": "Поле пароля (предпросмотр)",
+    "power_advanced_title": "Расширенное питание и батарея",
+    "power_battery_limit_label": "Порог заряда батареи",
+    "power_battery_unsupported": "Не поддерживается",
+    "power_battery_readonly": "Только чтение",
+    "power_tdp_label": "Профиль TDP",
+    "power_tdp_eco": "Эко",
+    "power_tdp_balanced": "Баланс",
+    "power_tdp_perf": "Максимум"
   }
 }

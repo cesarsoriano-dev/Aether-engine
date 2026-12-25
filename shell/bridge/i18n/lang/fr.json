@@ -883,6 +883,14 @@
     "studio_lock_preview_btn": "Tester l'écran verrouillé",
     "studio_lock_preview_hide": "Masquer l'aperçu",
     "studio_lock_preview_safe_note": "Simulation sûre",
-    "studio_lock_preview_placeholder": "Champ mot de passe (aperçu)"
+    "studio_lock_preview_placeholder": "Champ mot de passe (aperçu)",
+    "power_advanced_title": "Gestion avancée d'énergie et batterie",
+    "power_battery_limit_label": "Limite de charge batterie",
+    "power_battery_unsupported": "Non pris en charge",
+    "power_battery_readonly": "Lecture seule",
+    "power_tdp_label": "Profil TDP",
+    "power_tdp_eco": "Éco",
+    "power_tdp_balanced": "Équilibré",
+    "power_tdp_perf": "Performance"
   }
 }

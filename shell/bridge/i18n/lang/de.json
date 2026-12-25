@@ -883,6 +883,14 @@
     "studio_lock_preview_btn": "Sperrbildschirm testen",
     "studio_lock_preview_hide": "Vorschau ausblenden",
     "studio_lock_preview_safe_note": "Sichere Vorschau",
-    "studio_lock_preview_placeholder": "Passwortfeld (Vorschau)"
+    "studio_lock_preview_placeholder": "Passwortfeld (Vorschau)",
+    "power_advanced_title": "Erweiterte Energie- & Akkusteuerung",
+    "power_battery_limit_label": "Akku-Ladelimit",
+    "power_battery_unsupported": "Nicht unterstützt",
+    "power_battery_readonly": "Schreibgeschützt",
+    "power_tdp_label": "TDP-Profil",
+    "power_tdp_eco": "Eco",
+    "power_tdp_balanced": "Ausgewogen",
+    "power_tdp_perf": "Leistung"
   }
 }

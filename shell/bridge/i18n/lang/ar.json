@@ -883,6 +883,14 @@
     "studio_lock_preview_btn": "معاينة شاشة القفل",
     "studio_lock_preview_hide": "إخفاء المعاينة",
     "studio_lock_preview_safe_note": "محاكاة آمنة",
-    "studio_lock_preview_placeholder": "حقل كلمة المرور (معاينة)"
+    "studio_lock_preview_placeholder": "حقل كلمة المرور (معاينة)",
+    "power_advanced_title": "التحكم المتقدم في الطاقة والبطارية",
+    "power_battery_limit_label": "حد شحن البطارية",
+    "power_battery_unsupported": "غير مدعوم على هذا الجهاز",
+    "power_battery_readonly": "للقراءة فقط",
+    "power_tdp_label": "ملف TDP",
+    "power_tdp_eco": "اقتصادي",
+    "power_tdp_balanced": "متوازن",
+    "power_tdp_perf": "أداء"
   }
 }
