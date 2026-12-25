@@ -22,6 +22,7 @@ mod scratchpad_cli;
 mod screenshot;
 mod store_cli;
 mod streamer_cli;
+mod sync_cli;
 mod theme_selector_tui;
 mod themes_cli;
 
@@ -247,6 +248,7 @@ async fn execute_feature_command(
             migrate_cli::execute_migrate_command(opts)
         }
         Command::Icons { action } => icons_cli::execute_icons_command(action),
+        Command::Sync { action } => sync_cli::execute_sync_command(action),
         _ => Ok(()),
     }
 }

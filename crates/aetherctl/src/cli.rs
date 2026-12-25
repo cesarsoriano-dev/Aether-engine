@@ -286,6 +286,10 @@ pub enum Command {
         #[command(subcommand)]
         action: crate::icons_cli::IconsCommand,
     },
+    Sync {
+        #[command(subcommand)]
+        action: crate::sync_cli::SyncCommand,
+    },
 }
 
 #[derive(Debug, Subcommand)]

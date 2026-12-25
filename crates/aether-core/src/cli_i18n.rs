@@ -195,9 +195,16 @@ pub enum CliMessage {
     SandboxRolledBack,
     SandboxMissingDependency,
     SandboxInvalidInput,
+    SyncStatusOk,
+    SyncInitOk,
+    SyncDryRunReady,
+    SyncPushOk,
+    SyncPullOk,
+    SyncMissingDependency,
+    SyncFailed,
 }
 
-pub const ALL_CLI_MESSAGES: [CliMessage; 97] = [
+pub const ALL_CLI_MESSAGES: [CliMessage; 104] = [
     CliMessage::ErrorPrefix,
     CliMessage::AppsLinked,
     CliMessage::AppsPending,
@@ -295,6 +302,13 @@ pub const ALL_CLI_MESSAGES: [CliMessage; 97] = [
     CliMessage::SandboxRolledBack,
     CliMessage::SandboxMissingDependency,
     CliMessage::SandboxInvalidInput,
+    CliMessage::SyncStatusOk,
+    CliMessage::SyncInitOk,
+    CliMessage::SyncDryRunReady,
+    CliMessage::SyncPushOk,
+    CliMessage::SyncPullOk,
+    CliMessage::SyncMissingDependency,
+    CliMessage::SyncFailed,
 ];
 
 const fn pick(lang: UiLanguage, table: [&'static str; 8]) -> &'static str {
@@ -1037,6 +1051,82 @@ const fn sandbox_table_for(msg: CliMessage) -> [&'static str; 8] {
             "Valore tema/cursore non valido o percorso non sicuro",
             "Valor de tema/cursor inválido ou caminho inseguro",
             "Mana allin tema/cursor chani utaq mana allin ñan",
+        ],
+        other => sync_table_for(other),
+    }
+}
+
+const fn sync_table_for(msg: CliMessage) -> [&'static str; 8] {
+    match msg {
+        CliMessage::SyncStatusOk => [
+            "AetherSync encrypted backup status",
+            "Estado del respaldo cifrado AetherSync",
+            "Estado de la copia cifrada AetherSync",
+            "AetherSync verschlüsselter Backup-Status",
+            "État de la sauvegarde chiffrée AetherSync",
+            "Stato backup cifrato AetherSync",
+            "Status do backup criptografado AetherSync",
+            "AetherSync pakasqa waqaychay kaynin",
+        ],
+        CliMessage::SyncInitOk => [
+            "AetherSync configuration initialized",
+            "Configuración de AetherSync inicializada",
+            "Configuración de AetherSync inicializada",
+            "AetherSync-Konfiguration initialisiert",
+            "Configuration AetherSync initialisée",
+            "Configurazione AetherSync inizializzata",
+            "Configuração do AetherSync inicializada",
+            "AetherSync wakichiy qallarisqa",
+        ],
+        CliMessage::SyncDryRunReady => [
+            "AetherSync dry-run plan ready (no remote or local changes)",
+            "Plan de AetherSync (simulación) listo (sin cambios)",
+            "Plan de AetherSync (simulación) listo (sin cambios)",
+            "AetherSync-Probelaufplan bereit (keine Änderungen)",
+            "Plan AetherSync (simulation) prêt (aucun changement)",
+            "Piano AetherSync (simulazione) pronto (nessuna modifica)",
+            "Plano AetherSync (simulação) pronto (sem alterações)",
+            "AetherSync yachapay wakichisqa (mana tikrasqachu)",
+        ],
+        CliMessage::SyncPushOk => [
+            "Encrypted dotfiles snapshot pushed successfully",
+            "Respaldo cifrado de dotfiles enviado correctamente",
+            "Copia cifrada de dotfiles enviada correctamente",
+            "Verschlüsselter Dotfiles-Snapshot erfolgreich übertragen",
+            "Instantané chiffré des dotfiles envoyé avec succès",
+            "Snapshot cifrato dei dotfiles inviato con successo",
+            "Snapshot criptografado de dotfiles enviado com sucesso",
+            "Pakasqa dotfiles waqaychay allinta apachisqa",
+        ],
+        CliMessage::SyncPullOk => [
+            "Encrypted dotfiles snapshot restored with backup protection",
+            "Respaldo cifrado restaurado con copia de seguridad",
+            "Copia cifrada restaurada con respaldo seguro",
+            "Verschlüsselter Snapshot mit Sicherung wiederhergestellt",
+            "Instantané chiffré restauré avec sauvegarde",
+            "Snapshot cifrato ripristinato con backup",
+            "Snapshot criptografado restaurado com backup",
+            "Pakasqa dotfiles waqaychay kutichisqa",
+        ],
+        CliMessage::SyncMissingDependency => [
+            "Encryption tool missing (age/git required; plaintext push refused)",
+            "Falta herramienta de cifrado (se requiere age/git; envío en texto plano rechazado)",
+            "Falta herramienta de cifrado (se requiere age/git; envío sin cifrar rechazado)",
+            "Verschlüsselungswerkzeug fehlt (age/git erforderlich; Klartext abgelehnt)",
+            "Outil de chiffrement manquant (age/git requis ; envoi en clair refusé)",
+            "Strumento di cifratura mancante (age/git richiesti; invio in chiaro rifiutato)",
+            "Ferramenta de criptografia ausente (age/git necessários; texto puro recusado)",
+            "Pakaq programa manam kanchu (age/git munasqa; mana pakasqa qarqusqa)",
+        ],
+        CliMessage::SyncFailed => [
+            "AetherSync operation failed",
+            "Operación de AetherSync fallida",
+            "Operación de AetherSync fallida",
+            "AetherSync-Vorgang fehlgeschlagen",
+            "Échec de l'opération AetherSync",
+            "Operazione AetherSync non riuscita",
+            "Falha na operação do AetherSync",
+            "AetherSync ruway pantasqa",
         ],
         other => domain_table_for(other),
     }

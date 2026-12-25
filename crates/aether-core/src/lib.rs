@@ -43,6 +43,7 @@ pub mod store;
 pub mod streamer;
 pub mod studio;
 pub mod supply_chain;
+pub mod sync;
 pub mod telemetry;
 pub mod templates;
 pub mod theme_catalog;
@@ -297,6 +298,14 @@ pub use supply_chain::{
     theme_audit_limits, verify_and_unpack_signed_theme_archive,
     verify_and_unpack_signed_with_limits, verify_and_unpack_theme_archive,
     verify_and_unpack_with_limits, verify_sha256_digest,
+};
+pub use sync::{
+    DEFAULT_SYNC_ALLOWLIST, SYNC_DEFAULT_BRANCH, SYNC_ENCRYPTED_BUNDLE_NAME, SYNC_MAX_FILE_COUNT,
+    SYNC_MAX_SINGLE_FILE_BYTES, SYNC_MAX_TOTAL_BYTES, StagedDotfile, SyncConfig, SyncReport,
+    SyncToolAvailability, SyncTools, collect_allowlisted_dotfiles, default_sync_config_path,
+    execute_sync_pull, execute_sync_push, init_sync_config, inspect_sync_status,
+    is_blocked_secret_path, load_sync_config, validate_age_recipient, validate_sync_branch,
+    validate_sync_repo_url,
 };
 pub use telemetry::{
     CpuCounters, MemoryUsage, NetCounters, SystemMetricsCollector, compute_cpu_percent,
