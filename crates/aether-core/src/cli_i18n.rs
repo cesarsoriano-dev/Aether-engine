@@ -163,9 +163,12 @@ pub enum CliMessage {
     PipNoActiveWindow,
     PipInvalidPlacement,
     PipUnsupported,
+    QualityStatusOk,
+    QualityUpdated,
+    QualityInvalidProfile,
 }
 
-pub const ALL_CLI_MESSAGES: [CliMessage; 65] = [
+pub const ALL_CLI_MESSAGES: [CliMessage; 68] = [
     CliMessage::ErrorPrefix,
     CliMessage::AppsLinked,
     CliMessage::AppsPending,
@@ -231,6 +234,9 @@ pub const ALL_CLI_MESSAGES: [CliMessage; 65] = [
     CliMessage::PipNoActiveWindow,
     CliMessage::PipInvalidPlacement,
     CliMessage::PipUnsupported,
+    CliMessage::QualityStatusOk,
+    CliMessage::QualityUpdated,
+    CliMessage::QualityInvalidProfile,
 ];
 
 const fn pick(lang: UiLanguage, table: [&'static str; 8]) -> &'static str {
@@ -617,6 +623,42 @@ const fn scratchpad_table_for(msg: CliMessage) -> [&'static str; 8] {
             "PiP intelligente non supportato su questo compositor",
             "PiP inteligente não é suportado neste compositor",
             "Kay compositorpiqa manam PiP kanchu",
+        ],
+        other => quality_table_for(other),
+    }
+}
+
+const fn quality_table_for(msg: CliMessage) -> [&'static str; 8] {
+    match msg {
+        CliMessage::QualityStatusOk => [
+            "Asset quality profile",
+            "Perfil de calidad de activos",
+            "Perfil de calidad de activos",
+            "Asset-Qualitätsprofil",
+            "Profil de qualité des ressources",
+            "Profilo qualità risorse",
+            "Perfil de qualidade de ativos",
+            "Rikchay allin kaynin",
+        ],
+        CliMessage::QualityUpdated => [
+            "Asset quality profile updated",
+            "Perfil de calidad de activos actualizado",
+            "Perfil de calidad de activos actualizado",
+            "Asset-Qualitätsprofil aktualisiert",
+            "Profil de qualité des ressources mis à jour",
+            "Profilo qualità risorse aggiornato",
+            "Perfil de qualidade de ativos atualizado",
+            "Rikchay allin kaynin musuqyachisqa",
+        ],
+        CliMessage::QualityInvalidProfile => [
+            "Invalid asset quality profile (use lite or ultra)",
+            "Perfil de calidad inválido (usa lite o ultra)",
+            "Perfil de calidad no válido (usa lite o ultra)",
+            "Ungültiges Qualitätsprofil (lite oder ultra verwenden)",
+            "Profil de qualité invalide (utilisez lite ou ultra)",
+            "Profilo qualità non valido (usa lite o ultra)",
+            "Perfil de qualidade inválido (use lite ou ultra)",
+            "Mana allin rikchay perfil (lite utaq ultra churay)",
         ],
         other => domain_table_for(other),
     }

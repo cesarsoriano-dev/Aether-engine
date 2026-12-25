@@ -87,6 +87,9 @@ pub(crate) async fn execute_theme_command(
             };
             crate::store_cli::execute_theme_prune_command(socket_path, opts).await?;
         }
+        ThemeCommand::Quality { action } => {
+            crate::store_cli::execute_theme_quality_command(socket_path, action).await?;
+        }
         ThemeCommand::New { theme_id, output } => {
             run_theme_new(&theme_id, &output)?;
         }

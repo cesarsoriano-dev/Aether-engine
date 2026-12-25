@@ -1,4 +1,6 @@
-use aether_protocol::{IpcEvent, IpcEventPayload, OverlayVisibility, ThemeSummary};
+use aether_protocol::{
+    AssetQualityProfile, IpcEvent, IpcEventPayload, OverlayVisibility, ThemeSummary,
+};
 
 use super::DaemonState;
 use super::theme_assets::refresh_theme_metadata;
@@ -17,6 +19,25 @@ impl DaemonState {
     #[must_use]
     pub fn store_cache_dir(&self) -> std::path::PathBuf {
         self.xdg.cache_dir().to_path_buf()
+    }
+
+    #[must_use]
+    pub const fn asset_quality_profile(&self) -> AssetQualityProfile {
+        self.active.asset_quality
+    }
+
+    #[must_use]
+    pub fn installed_theme_count(&self) -> u32 {
+        self.active.available_themes.len() as u32
+    }
+
+    pub fn set_asset_quality_profile(
+        &mut self,
+        profile: AssetQualityProfile,
+    ) -> Result<u64, crate::error::DaemonError> {
+        self.active.asset_quality = profile;
+        self.bump_and_persist()?;
+        Ok(self.active.state_revision)
     }
 
     pub fn toggle_store(&mut self) -> IpcEvent {

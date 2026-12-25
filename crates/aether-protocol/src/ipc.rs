@@ -351,6 +351,8 @@ pub struct ActiveState {
     pub streamer_privacy: crate::streamer::StreamerPrivacyConfig,
     #[serde(default)]
     pub store_overlay: OverlayVisibility,
+    #[serde(default)]
+    pub asset_quality: crate::asset_quality::AssetQualityProfile,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -997,6 +999,10 @@ pub enum IpcCommand {
         placement: String,
     },
     GetPipStatus,
+    GetAssetQualityProfile,
+    SetAssetQualityProfile {
+        profile: crate::asset_quality::AssetQualityProfile,
+    },
     SetStreamerMode {
         active: bool,
     },
@@ -1674,6 +1680,12 @@ pub enum IpcEventPayload {
     },
     PipStatusReady {
         status: crate::scratchpad::PipStatusPayload,
+    },
+    AssetQualityProfileReady {
+        status: crate::asset_quality::AssetQualityStatusPayload,
+    },
+    AssetQualityProfileChanged {
+        status: crate::asset_quality::AssetQualityStatusPayload,
     },
     WelcomeStateChanged {
         state: OverlayVisibility,

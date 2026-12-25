@@ -1,4 +1,5 @@
 pub mod app_integrations;
+pub mod asset_quality;
 pub mod audio_mixer;
 pub mod chameleon;
 pub mod cli_i18n;
@@ -46,6 +47,11 @@ pub use app_integrations::{
     inspect_app_integrations_in, resolve_config_home, rollback_app_integration_target,
     rollback_app_integration_target_in, rollback_atomic_symlink, sync_app_integration_target,
     sync_app_integration_target_in, sync_app_integrations, sync_app_integrations_in,
+};
+pub use asset_quality::{
+    AssetQualitySpec, AssetVariantCandidate, LITE_TARGET_THEME_MIB, ULTRA_TARGET_THEME_MIB,
+    asset_quality_spec, estimate_profile_footprint_bytes, estimate_profile_footprint_mib,
+    parse_asset_quality_profile, select_asset_for_profile,
 };
 pub use audio_mixer::{
     AudioMixerError, MAX_AUDIO_DEVICES, MAX_AUDIO_STREAMS, MAX_AUDIO_VOLUME_PERCENT,

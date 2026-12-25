@@ -1,3 +1,4 @@
+pub mod asset_quality;
 pub mod audio;
 pub mod bar_surface;
 pub mod error;
@@ -19,6 +20,7 @@ pub mod streamer;
 pub mod types;
 pub mod welcome;
 
+pub use asset_quality::{AssetQualityProfile, AssetQualityStatusPayload};
 pub use audio::{AudioAppStream, AudioDevice, AudioDeviceKind, AudioMixerState, RnnoiseState};
 
 pub use bar_surface::{

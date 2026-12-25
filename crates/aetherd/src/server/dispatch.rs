@@ -498,6 +498,12 @@ async fn dispatch_store_command(command: IpcCommand, ctx: &ServerContext) -> Opt
             super::scratchpad_handlers::handle_set_pip_placement(ctx, placement).await
         }
         IpcCommand::GetPipStatus => super::scratchpad_handlers::handle_get_pip_status(ctx).await,
+        IpcCommand::GetAssetQualityProfile => {
+            super::store_handlers::handle_get_asset_quality_profile(ctx).await
+        }
+        IpcCommand::SetAssetQualityProfile { profile } => {
+            super::store_handlers::handle_set_asset_quality_profile(ctx, profile).await
+        }
         other => dispatch_net_bt_command(other, ctx).await,
     }
 }

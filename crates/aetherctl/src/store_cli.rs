@@ -31,6 +31,19 @@ pub(crate) fn resolve_prune_dry_run(dry_run: bool, apply: bool) -> Result<bool, 
 }
 
 #[derive(Debug, Clone, Subcommand)]
+pub enum ThemeQualityCommand {
+    Status {
+        #[arg(long)]
+        json: bool,
+    },
+    Set {
+        profile: String,
+        #[arg(long)]
+        json: bool,
+    },
+}
+
+#[derive(Debug, Clone, Subcommand)]
 pub enum StoreCommand {
     Toggle,
     Open,
@@ -252,6 +265,45 @@ fn print_human_prune_report(report: &ThemePruneReport) {
             );
         }
     }
+}
+
+pub(crate) async fn execute_theme_quality_command(
+    socket_path: &Path,
+    action: ThemeQualityCommand,
+) -> Result<(), CliError> {
+    let lang = current_env_cli_language(None);
+    let (cmd, json) = match action {
+        ThemeQualityCommand::Status { json } => (IpcCommand::GetAssetQualityProfile, json),
+        ThemeQualityCommand::Set { profile, json } => {
+            let Some(parsed) = aether_core::parse_asset_quality_profile(&profile) else {
+                let msg = cli_text(lang, CliMessage::QualityInvalidProfile).to_owned();
+                return Err(CliError::Localized(msg));
+            };
+            (IpcCommand::SetAssetQualityProfile { profile: parsed }, json)
+        }
+    };
+    let ev = send_ipc_request(socket_path, &IpcRequest::new(cmd)).await?;
+    if json {
+        print_json(&ev)?;
+        return Ok(());
+    }
+    match &ev.payload {
+        IpcEventPayload::AssetQualityProfileReady { status }
+        | IpcEventPayload::AssetQualityProfileChanged { status } => {
+            println!(
+                "[{}] profile={} max={}x{} target_mib={} est_catalog_mib={} themes={}",
+                status.code,
+                status.profile.as_str(),
+                status.max_width_px,
+                status.max_height_px,
+                status.target_theme_mib,
+                status.estimated_catalog_mib,
+                status.installed_theme_count
+            );
+        }
+        _ => print_json(&ev)?,
+    }
+    Ok(())
 }
 
 #[cfg(test)]

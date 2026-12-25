@@ -660,6 +660,10 @@ pub enum ThemeCommand {
         #[arg(long)]
         json: bool,
     },
+    Quality {
+        #[command(subcommand)]
+        action: crate::store_cli::ThemeQualityCommand,
+    },
     /// Scaffold a new declarative theme v2 directory.
     New {
         theme_id: String,

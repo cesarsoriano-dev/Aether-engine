@@ -4,11 +4,13 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use aether_core::cli_i18n::{CliMessage, cli_text, resolve_cli_language};
 use aether_core::theme_catalog::load_theme_registry;
 use aether_core::{
-    StoreQuery, build_store_catalog, delete_installed_theme_safe, execute_theme_prune,
-    filter_and_paginate_store, resolve_store_registry_path, validate_store_theme_id,
+    StoreQuery, asset_quality_spec, build_store_catalog, delete_installed_theme_safe,
+    estimate_profile_footprint_mib, execute_theme_prune, filter_and_paginate_store,
+    resolve_store_registry_path, validate_store_theme_id,
 };
 use aether_protocol::{
-    IpcEvent, IpcEventPayload, StoreActionOutcome, ThemePrunePolicy, UiLanguage,
+    AssetQualityProfile, AssetQualityStatusPayload, IpcEvent, IpcEventPayload, StoreActionOutcome,
+    ThemePrunePolicy, UiLanguage,
 };
 
 use super::ServerContext;
@@ -376,4 +378,68 @@ pub(super) async fn handle_prune_themes(
         final_rev,
         IpcEventPayload::ThemePruneCompleted { report },
     ))
+}
+
+fn build_quality_status(
+    profile: AssetQualityProfile,
+    installed_theme_count: u32,
+    code: &str,
+    message: String,
+) -> AssetQualityStatusPayload {
+    let spec = asset_quality_spec(profile);
+    AssetQualityStatusPayload {
+        profile,
+        max_width_px: spec.max_width_px,
+        max_height_px: spec.max_height_px,
+        target_theme_mib: spec.target_theme_mib,
+        estimated_catalog_mib: estimate_profile_footprint_mib(profile, installed_theme_count),
+        installed_theme_count,
+        code: code.to_owned(),
+        message,
+    }
+}
+
+pub(super) async fn handle_get_asset_quality_profile(ctx: &ServerContext) -> Option<IpcEvent> {
+    let (profile, count, ui_lang, rev) = {
+        let guard = ctx.state.lock().await;
+        (
+            guard.asset_quality_profile(),
+            guard.installed_theme_count(),
+            Some(guard.ui_language()),
+            guard.state_revision(),
+        )
+    };
+    let lang = current_lang(ui_lang);
+    let status = build_quality_status(
+        profile,
+        count,
+        "ok",
+        cli_text(lang, CliMessage::QualityStatusOk).to_owned(),
+    );
+    Some(IpcEvent::new(
+        rev,
+        IpcEventPayload::AssetQualityProfileReady { status },
+    ))
+}
+
+pub(super) async fn handle_set_asset_quality_profile(
+    ctx: &ServerContext,
+    profile: AssetQualityProfile,
+) -> Option<IpcEvent> {
+    let mut guard = ctx.state.lock().await;
+    let lang = current_lang(Some(guard.ui_language()));
+    let count = guard.installed_theme_count();
+    let rev = match guard.set_asset_quality_profile(profile) {
+        Ok(r) => r,
+        Err(_) => guard.state_revision(),
+    };
+    let status = build_quality_status(
+        profile,
+        count,
+        "ok",
+        cli_text(lang, CliMessage::QualityUpdated).to_owned(),
+    );
+    let ev = IpcEvent::new(rev, IpcEventPayload::AssetQualityProfileChanged { status });
+    guard.broadcast(&ev);
+    Some(ev)
 }
