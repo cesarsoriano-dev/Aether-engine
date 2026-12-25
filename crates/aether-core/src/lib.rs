@@ -29,6 +29,7 @@ pub mod monitor_profiles;
 pub mod monitors;
 pub mod net_bt;
 pub mod net_bt_v2;
+pub mod notes_ics;
 pub mod notifications_v2;
 pub mod power;
 pub mod prune;
@@ -240,6 +241,13 @@ pub use net_bt_v2::{
     format_wifi_qr_payload, merge_upower_batteries_into_bt, normalize_wifi_qr_security,
     parse_nmcli_vpn_profiles, parse_tailscale_status_json, upower_device_type_name,
     validate_vpn_profile_id,
+};
+pub use notes_ics::{
+    IcsCalendarEvent, MAX_ICS_EVENTS, MAX_ICS_FILE_BYTES, MAX_ICS_FILES, MAX_ICS_SCAN_DEPTH,
+    QUICK_NOTES_MARKDOWN_FILENAME, ics_events_to_calendar_items, load_local_ics_events,
+    parse_ics_dtstart, parse_ics_events, parse_quick_notes_markdown, quick_notes_markdown_path,
+    serialize_quick_notes_markdown, sync_quick_notes_markdown_atomic, unescape_ics_text,
+    unfold_ics_lines,
 };
 pub use notifications_v2::{
     MAX_RULE_APP_CHARS, MAX_RULE_KEYWORD_CHARS, MAX_SNOOZE_MINUTES, NotificationGroup,

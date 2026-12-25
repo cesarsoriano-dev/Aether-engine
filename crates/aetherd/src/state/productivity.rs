@@ -1,6 +1,8 @@
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use aether_core::set_widget_visibility;
+use aether_core::{
+    quick_notes_markdown_path, set_widget_visibility, sync_quick_notes_markdown_atomic,
+};
 use aether_protocol::{
     CalendarEventDraft, CalendarEventItem, DesktopWidgetsSuspendReason, IpcEvent, IpcEventPayload,
     MAX_CALENDAR_EVENTS, MAX_QUICK_NOTES, ProtocolError, QuickNoteDraft, QuickNoteItem,
@@ -36,6 +38,7 @@ impl DaemonState {
             updated_at: current_unix_secs(),
         });
         self.bump_and_persist()?;
+        self.sync_notes_markdown_mirror()?;
         let event = IpcEvent::new(
             self.active.state_revision,
             IpcEventPayload::QuickNotesChanged {
@@ -93,6 +96,7 @@ impl DaemonState {
             .quick_notes
             .sort_by(|a, b| b.pinned.cmp(&a.pinned).then_with(|| b.id.cmp(&a.id)));
         self.bump_and_persist()?;
+        self.sync_notes_markdown_mirror()?;
         let event = IpcEvent::new(
             self.active.state_revision,
             IpcEventPayload::QuickNotesChanged {
@@ -112,6 +116,7 @@ impl DaemonState {
             .quick_notes
             .sort_by(|a, b| b.pinned.cmp(&a.pinned).then_with(|| b.id.cmp(&a.id)));
         self.bump_and_persist()?;
+        self.sync_notes_markdown_mirror()?;
         let event = IpcEvent::new(
             self.active.state_revision,
             IpcEventPayload::QuickNotesChanged {
@@ -128,6 +133,7 @@ impl DaemonState {
             note.updated_at = current_unix_secs();
         }
         self.bump_and_persist()?;
+        self.sync_notes_markdown_mirror()?;
         let event = IpcEvent::new(
             self.active.state_revision,
             IpcEventPayload::QuickNotesChanged {
@@ -141,6 +147,7 @@ impl DaemonState {
     pub fn remove_quick_note(&mut self, id: u64) -> Result<IpcEvent, DaemonError> {
         self.active.quick_notes.retain(|n| n.id != id);
         self.bump_and_persist()?;
+        self.sync_notes_markdown_mirror()?;
         let event = IpcEvent::new(
             self.active.state_revision,
             IpcEventPayload::QuickNotesChanged {
@@ -149,6 +156,14 @@ impl DaemonState {
         );
         self.broadcast(&event);
         Ok(event)
+    }
+
+    fn sync_notes_markdown_mirror(&self) -> Result<(), DaemonError> {
+        sync_quick_notes_markdown_atomic(
+            &quick_notes_markdown_path(&self.xdg),
+            &self.active.quick_notes,
+        )?;
+        Ok(())
     }
 
     pub fn save_calendar_event(
