@@ -1,7 +1,22 @@
+use std::fs;
+use std::path::Path;
 use std::process::Stdio;
+use std::time::Duration;
 
-use aether_protocol::{NetworkDetailSnapshot, ProcessMetricEntry};
+use aether_core::{
+    collect_proc_entries_from_dir, parse_proc_diskstats, parse_proc_status_uid_and_rss_kib,
+    parse_smartctl_json, select_top_processes_by_cpu, select_top_processes_by_ram,
+    unavailable_nvme_smart, validate_sigterm_target,
+};
+use aether_protocol::{
+    AdvancedTelemetrySnapshot, DiskIoSummary, NetworkDetailSnapshot, NvmeSmartSummary,
+    ProcessMetricEntry,
+};
 use tokio::process::Command;
+use tokio::time::timeout;
+
+const SMARTCTL_TIMEOUT: Duration = Duration::from_millis(800);
+const TOP_PROCESS_LIMIT: usize = 5;
 
 pub async fn collect_top_processes() -> Vec<ProcessMetricEntry> {
     let Ok(output) = Command::new("ps")
@@ -116,4 +131,111 @@ async fn read_active_ssid() -> Option<String> {
         }
     }
     None
+}
+
+pub async fn collect_advanced_telemetry() -> AdvancedTelemetrySnapshot {
+    let entries = collect_proc_entries_from_dir(Path::new("/proc"));
+    let total_ticks: u64 = entries
+        .iter()
+        .fold(0u64, |acc, item| acc.saturating_add(item.cpu_ticks))
+        .max(1);
+
+    let to_metric = |item: aether_core::ProcSnapshotEntry| -> ProcessMetricEntry {
+        let share_tenths = item
+            .cpu_ticks
+            .saturating_mul(1000)
+            .checked_div(total_ticks)
+            .unwrap_or(0);
+        ProcessMetricEntry {
+            pid: item.pid,
+            name: item.name,
+            cpu_percent_tenths: u16::try_from(share_tenths.min(1000)).unwrap_or(1000),
+            mem_mib: item.rss_mib,
+        }
+    };
+
+    let top_cpu = select_top_processes_by_cpu(&entries, TOP_PROCESS_LIMIT)
+        .into_iter()
+        .map(to_metric)
+        .collect();
+    let top_ram = select_top_processes_by_ram(&entries, TOP_PROCESS_LIMIT)
+        .into_iter()
+        .map(to_metric)
+        .collect();
+
+    let disk_io = collect_disk_io_stats();
+    let nvme_smart = collect_nvme_smart_on_demand(&disk_io).await;
+
+    AdvancedTelemetrySnapshot {
+        top_cpu,
+        top_ram,
+        disk_io,
+        nvme_smart,
+    }
+}
+
+#[must_use]
+pub fn collect_disk_io_stats() -> Vec<DiskIoSummary> {
+    let Ok(body) = fs::read_to_string("/proc/diskstats") else {
+        return Vec::new();
+    };
+    parse_proc_diskstats(&body)
+}
+
+pub async fn collect_nvme_smart_on_demand(disks: &[DiskIoSummary]) -> Vec<NvmeSmartSummary> {
+    let mut results = Vec::new();
+    for disk in disks {
+        if !disk.device.starts_with("nvme") {
+            continue;
+        }
+        let dev_path = format!("/dev/{}", disk.device);
+        let mut cmd = Command::new("smartctl");
+        cmd.args(["-j", "-A", &dev_path])
+            .stdin(Stdio::null())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null())
+            .kill_on_drop(true);
+
+        let summary = match timeout(SMARTCTL_TIMEOUT, cmd.output()).await {
+            Ok(Ok(output)) if !output.stdout.is_empty() => {
+                let text = String::from_utf8_lossy(&output.stdout);
+                parse_smartctl_json(&dev_path, &text)
+            }
+            _ => unavailable_nvme_smart(&dev_path),
+        };
+        results.push(summary);
+    }
+    results
+}
+
+pub async fn send_safe_sigterm(pid: u32, owner_uid: u32) -> Result<(), String> {
+    let status_path = format!("/proc/{pid}/status");
+    let target_uid = fs::read_to_string(&status_path)
+        .ok()
+        .and_then(|text| parse_proc_status_uid_and_rss_kib(&text).0);
+
+    validate_sigterm_target(pid, target_uid, owner_uid, std::process::id())
+        .map_err(|err| err.to_string())?;
+
+    let mut cmd = Command::new("kill");
+    cmd.args(["-TERM", "--", &pid.to_string()])
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::piped())
+        .kill_on_drop(true);
+
+    let output = timeout(Duration::from_millis(800), cmd.output())
+        .await
+        .map_err(|_| format!("timed out signaling PID {pid}"))?
+        .map_err(|err| format!("failed to execute kill for PID {pid}: {err}"))?;
+
+    if !output.status.success() {
+        let stderr = String::from_utf8_lossy(&output.stderr).trim().to_owned();
+        return Err(if stderr.is_empty() {
+            format!("SIGTERM failed for PID {pid}")
+        } else {
+            stderr
+        });
+    }
+    Ok(())
 }

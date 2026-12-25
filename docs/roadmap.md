@@ -178,7 +178,7 @@ Orden ejecutable inmediato para desbloquear v1.0 sin perder disciplina Zero-Idle
 ### Pilar 5 — Widgets Avanzados
 - [ ] **#29 `[P2]`** Mascota Interactiva v2 (reacción contextual IPC: builds `exit 0`, Guardia SSH `root/prod`, modo Eco, música).
 - [ ] **#30 `[P2]`** Sincronización Markdown/ICS en Notas (Obsidian/Logseq) y Calendario (`.ics`/CalDAV local).
-- [ ] **#31 `[P2]`** Widget de Telemetría Avanzada (top 5 CPU/RAM con `SIGTERM`, I/O de disco y NVMe S.M.A.R.T. bajo demanda).
+- [x] **#31 `[P2]`** Widget de Telemetría Avanzada (top 5 CPU/RAM con `SIGTERM`, I/O de disco y NVMe S.M.A.R.T. bajo demanda).
 - [ ] **#33 `[P2]`** `AetherFetch` v2 — Escalado Pixel-Perfect, plantillas `user.toml` y respaldo Sixel / Unicode half-block.
 
 ### Pilar 6 — Gaming y Audio Temático

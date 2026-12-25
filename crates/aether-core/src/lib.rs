@@ -332,9 +332,13 @@ pub use sync::{
     validate_sync_repo_url,
 };
 pub use telemetry::{
-    CpuCounters, MemoryUsage, NetCounters, SystemMetricsCollector, compute_cpu_percent,
-    compute_disk_percent, compute_net_kib_per_sec, is_nvidia_gpu_awake, parse_proc_meminfo,
-    parse_proc_net_dev, parse_proc_stat_cpu, read_hwmon_temperature_c,
+    CpuCounters, MemoryUsage, NetCounters, ProcSnapshotEntry, SignalValidationError,
+    SystemMetricsCollector, collect_proc_entries_from_dir, compute_cpu_percent,
+    compute_disk_percent, compute_net_kib_per_sec, is_nvidia_gpu_awake, parse_proc_diskstats,
+    parse_proc_meminfo, parse_proc_net_dev, parse_proc_stat_cpu, parse_proc_stat_entry,
+    parse_proc_status_uid_and_rss_kib, parse_smartctl_json, read_hwmon_temperature_c,
+    select_top_processes_by_cpu, select_top_processes_by_ram, unavailable_nvme_smart,
+    validate_sigterm_target,
 };
 pub use templates::{
     RenderedTemplates, TemplateContext, render_all_templates, write_rendered_templates,

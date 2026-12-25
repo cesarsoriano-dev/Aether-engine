@@ -167,6 +167,27 @@ pub(super) async fn handle_get_system_details(ctx: &ServerContext) -> Option<Ipc
     ))
 }
 
+pub(super) async fn handle_get_advanced_telemetry(ctx: &ServerContext) -> Option<IpcEvent> {
+    let rev = ctx.state.lock().await.state_revision();
+    let snapshot = crate::details::collect_advanced_telemetry().await;
+    Some(IpcEvent::new(
+        rev,
+        IpcEventPayload::AdvancedTelemetryReady { snapshot },
+    ))
+}
+
+pub(super) async fn handle_terminate_process(ctx: &ServerContext, pid: u32) -> Option<IpcEvent> {
+    let rev = ctx.state.lock().await.state_revision();
+    let (ok, error) = match crate::details::send_safe_sigterm(pid, ctx.owner_uid).await {
+        Ok(()) => (true, None),
+        Err(msg) => (false, Some(msg)),
+    };
+    Some(IpcEvent::new(
+        rev,
+        IpcEventPayload::ProcessSignalResult { pid, ok, error },
+    ))
+}
+
 pub(super) async fn handle_trigger_osd(
     ctx: &ServerContext,
     kind: aether_protocol::OsdKind,

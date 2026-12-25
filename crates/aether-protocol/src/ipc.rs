@@ -108,6 +108,44 @@ pub struct SystemMetrics {
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
+pub struct DiskIoSummary {
+    pub device: String,
+    pub sectors_read: u64,
+    pub sectors_written: u64,
+    pub read_mib: u64,
+    pub written_mib: u64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct NvmeSmartSummary {
+    pub device: String,
+    pub available: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub temperature_c: Option<i16>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub percentage_used: Option<u8>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub power_on_hours: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub critical_warning: Option<u8>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct AdvancedTelemetrySnapshot {
+    #[serde(default)]
+    pub top_cpu: Vec<ProcessMetricEntry>,
+    #[serde(default)]
+    pub top_ram: Vec<ProcessMetricEntry>,
+    #[serde(default)]
+    pub disk_io: Vec<DiskIoSummary>,
+    #[serde(default)]
+    pub nvme_smart: Vec<NvmeSmartSummary>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
 pub struct ProcessMetricEntry {
     pub pid: u32,
     pub name: String,
@@ -848,6 +886,10 @@ pub enum IpcCommand {
         id: u64,
     },
     GetSystemDetails,
+    GetAdvancedTelemetry,
+    TerminateProcess {
+        pid: u32,
+    },
     TriggerOsd {
         kind: OsdKind,
         value: u8,
@@ -1573,6 +1615,15 @@ pub enum IpcEventPayload {
     SystemDetails {
         top_processes: Vec<ProcessMetricEntry>,
         network: NetworkDetailSnapshot,
+    },
+    AdvancedTelemetryReady {
+        snapshot: AdvancedTelemetrySnapshot,
+    },
+    ProcessSignalResult {
+        pid: u32,
+        ok: bool,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        error: Option<String>,
     },
     OsdTriggered {
         kind: OsdKind,
