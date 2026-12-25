@@ -187,7 +187,7 @@ Orden ejecutable inmediato para desbloquear v1.0 sin perder disciplina Zero-Idle
 
 ### Pilar 7 — Motor Visual Avanzado
 - [x] **#39 `[P2]`** Biblioteca de 6 Shaders QSB de Firma Zero-Idle (`crossfade_organic`, `radial_mist`, `prismatic_wipe`, `glacial_fracture`, `pixel_dissolve`, `eclipse_iris` en `shell/shaders/*.{frag,frag.qsb}`, compilados con `qsb --qt6`, doble buffer `ShaderEffect` lazy `~580 ms` con `0 FPS` en reposo, selector IPC + Hub + `aetherctl wallpaper transition`).
-- [ ] **#40 `[P2]`** Motor de Automatización Solar Claro/Oscuro (astronomía local con `tokio::time::sleep_until`, cero polling).
+- [x] **#40 `[P2]`** Motor de Automatización Solar Claro/Oscuro (astronomía local con `tokio::time::sleep_until`, cero polling).
 - [ ] **#42 `[P2]`** `ThemeStudio` v2 — Multi-Acento (2–12 acentos), previsualización de cursor y prueba de lockscreen.
 - [x] **#43 `[P2]`** Interpolación Perceptual OKLCH en Transiciones de Color (`interpolate_oklch` / `interpolate_rgb_oklch` en `crates/aether-core/src/color.rs` + `shell/bridge/OklchTransition.js` + `ThemeStore.qml` event-driven sin grises sRGB ni `FrameAnimation`).
 - [ ] **#44 `[P2]`** Fondos Dinámicos por Franja Horaria (`dawn`/`day`/`dusk`/`night`) dentro del Mismo Tema.

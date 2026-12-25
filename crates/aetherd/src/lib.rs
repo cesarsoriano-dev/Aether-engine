@@ -25,6 +25,7 @@ pub mod portals;
 pub mod screenshot_runtime;
 pub mod server;
 pub mod settings_runtime;
+pub mod solar_runtime;
 pub mod sound_runtime;
 pub mod state;
 pub mod streamer_runtime;

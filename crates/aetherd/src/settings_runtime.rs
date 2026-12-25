@@ -25,6 +25,7 @@ use crate::error::DaemonError;
 use crate::inhibitor::{
     InhibitorCookie, acquire_screensaver_inhibitor, release_screensaver_inhibitor,
 };
+use crate::solar_runtime::SolarSchedulerController;
 use crate::sound_runtime::SoundRuntime;
 use crate::state::{DaemonState, PendingMonitorConfig};
 
@@ -115,6 +116,7 @@ pub struct RuntimeControllers {
     pub caffeine: CaffeineController,
     pub sound: SoundRuntime,
     pub audio_visualizer: AudioVisualizerController,
+    pub solar: SolarSchedulerController,
 }
 
 impl RuntimeControllers {
@@ -125,6 +127,7 @@ impl RuntimeControllers {
             caffeine: CaffeineController::new(),
             sound: SoundRuntime::new(),
             audio_visualizer: AudioVisualizerController::new(),
+            solar: SolarSchedulerController::new(),
         }
     }
 }

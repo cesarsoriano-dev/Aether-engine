@@ -38,6 +38,7 @@ pub mod sandbox_themes;
 pub mod scratchpad;
 pub mod screenshot_editor;
 pub mod signing;
+pub mod solar;
 pub mod sound;
 pub mod storage;
 pub mod store;
@@ -278,6 +279,11 @@ pub use signing::{
     OFFICIAL_ED25519_PUBLIC_KEY_HEX, SIGNING_KEY_ENV, SignaturePolicy, TrustedPublicKey,
     resolve_trusted_public_key, sign_file_detached, verify_detached_signature,
     verify_signed_registry_bytes,
+};
+pub use solar::{
+    SOLAR_OFFSET_MAX_MINUTES, SOLAR_OFFSET_MIN_MINUTES, SOLAR_ZENITH_OFFICIAL_DEG,
+    SolarCoordinates, SolarDayTimes, SolarEvaluation, SolarScheduleConfig, SolarTransition,
+    compute_solar_day_times, duration_until_next_transition, evaluate_solar_schedule,
 };
 pub use sound::{
     SoundPlaybackDecision, ensure_cached_sound_file, evaluate_sound_playback, synthesize_wav_bytes,
