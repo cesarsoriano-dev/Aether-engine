@@ -11,7 +11,7 @@
 
 **Prioridades:** `[P0]` Pre-Release v1.0 · `[P1]` Alto Impacto v2.0 · `[P2]` Supernova v3.0
 
-**Resumen de las 100 mejoras (`#1`–`#100`):** `38` `[x]` completadas · `0` `[~]` parcial · `62` `[ ]` pendientes *(actualizado: 2026-12-24)*.
+**Resumen de las 100 mejoras (`#1`–`#100`):** `39` `[x]` completadas · `0` `[~]` parcial · `61` `[ ]` pendientes *(actualizado: 2026-12-24)*.
 
 ---
 
@@ -136,7 +136,7 @@ Orden ejecutable inmediato para desbloquear v1.0 sin perder disciplina Zero-Idle
 - [ ] **#60 `[P1]`** Glassmorphism Adaptativo por Capacidades GPU/Compositor (blur real vs. degradación con contraste APCA).
 
 ### Pilar 10 — Instalador Selectivo y Tienda de los 50 Temas
-- [ ] **#63 `[P1]`** Tienda In-App (`AetherStore.qml`) con miniaturas ligeras (~40 KB) e Instalación/Borrado en 1 clic sin reiniciar shell.
+- [x] **#63 `[P1]`** Tienda In-App (`AetherStore.qml`) con miniaturas ligeras (~40 KB) e Instalación/Borrado en 1 clic sin reiniciar shell.
 - [ ] **#64 `[P1]`** Perfiles de Calidad de Activos (*Lite 1080p* ~8 MB vs. *Ultra 4K* ~26 MB).
 - [ ] **#65 `[P1]`** Gestor de Cuota de Disco y Purga Inteligente (`aetherctl theme prune`).
 

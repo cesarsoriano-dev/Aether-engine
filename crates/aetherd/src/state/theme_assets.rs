@@ -517,6 +517,7 @@ pub(super) fn default_active_state() -> Result<ActiveState, DaemonError> {
         active_monitor_profile_key: None,
         streamer_mode: false,
         streamer_privacy: aether_protocol::StreamerPrivacyConfig::default(),
+        store_overlay: OverlayVisibility::Hidden,
         regional_format: aether_protocol::RegionalFormatSettings::default(),
     })
 }

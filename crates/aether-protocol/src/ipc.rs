@@ -349,6 +349,8 @@ pub struct ActiveState {
     pub streamer_mode: bool,
     #[serde(default)]
     pub streamer_privacy: crate::streamer::StreamerPrivacyConfig,
+    #[serde(default)]
+    pub store_overlay: OverlayVisibility,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -957,6 +959,30 @@ pub enum IpcCommand {
         mode: crate::monitor_profiles::PresentationMode,
     },
     GetStreamerStatus,
+    ToggleStore,
+    SetStoreOverlay {
+        state: OverlayVisibility,
+    },
+    GetStoreCatalog {
+        #[serde(default)]
+        page: u32,
+        #[serde(default)]
+        page_size: u32,
+        #[serde(default)]
+        filter_mode: Option<String>,
+        #[serde(default)]
+        filter_installed: Option<String>,
+        #[serde(default)]
+        filter_source: Option<String>,
+        #[serde(default)]
+        query: Option<String>,
+    },
+    RemoveInstalledTheme {
+        theme_id: String,
+    },
+    InstallStoreTheme {
+        theme_id: String,
+    },
     SetStreamerMode {
         active: bool,
     },
@@ -1606,6 +1632,21 @@ pub enum IpcEventPayload {
     StreamerModeChanged {
         active: bool,
         privacy: crate::streamer::StreamerPrivacyConfig,
+    },
+    StoreToggled {
+        state: OverlayVisibility,
+    },
+    StoreCatalogReady {
+        items: Vec<crate::store::StoreThemeItem>,
+        total_matching: u32,
+        total_catalog: u32,
+        installed_count: u32,
+        page: u32,
+        page_size: u32,
+        active_theme: String,
+    },
+    StoreActionCompleted {
+        outcome: crate::store::StoreActionOutcome,
     },
     WelcomeStateChanged {
         state: OverlayVisibility,

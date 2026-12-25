@@ -143,6 +143,10 @@ pub enum Command {
         #[command(subcommand)]
         action: StreamerCommand,
     },
+    Store {
+        #[command(subcommand)]
+        action: crate::store_cli::StoreCommand,
+    },
     /// Control the unified Aether Settings Hub overlay (`Super + Enter`).
     Settings {
         #[command(subcommand)]
@@ -625,6 +629,11 @@ pub enum WidgetCommand {
 pub enum ThemeCommand {
     /// Apply a theme by validated `ThemeId`.
     Apply { theme_id: String },
+    Remove {
+        theme_id: String,
+        #[arg(long)]
+        json: bool,
+    },
     /// Scaffold a new declarative theme v2 directory.
     New {
         theme_id: String,

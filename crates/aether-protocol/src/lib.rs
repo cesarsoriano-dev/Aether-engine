@@ -12,6 +12,7 @@ pub mod monitor_profiles;
 pub mod net_bt;
 pub mod screenshot;
 pub mod settings;
+pub mod store;
 pub mod streamer;
 pub mod types;
 pub mod welcome;
@@ -97,6 +98,7 @@ pub use settings::{
     WidgetScale, WidgetStyleSource, WidgetSurfaceStyle, WidgetToggle, WidgetVisibility,
     default_widget_placements,
 };
+pub use store::{StoreActionOutcome, StoreThemeItem};
 pub use streamer::{StreamerModeBaseline, StreamerPrivacyConfig};
 pub use types::{HexColor, MonitorName, SafeRelativePath, ThemeId, WidgetId, WindowId};
 pub use welcome::{

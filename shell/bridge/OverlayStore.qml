@@ -80,6 +80,15 @@ QtObject {
     property string activeMonitorProfileKey: ""
     property bool streamerMode: false
     property var streamerPrivacy: ({ mask_ips: true, silence_notifications: true, hide_clipboard: true, guard_ssh_docker: true })
+    property bool storeVisible: false
+    property var storeCatalog: []
+    property bool storeBusy: false
+    property string storeMessage: ""
+    property bool storeMessageIsError: false
+    property int storeTotalMatching: 0
+    property int storeTotalCatalog: 0
+    property int storeInstalledCount: 0
+    property int storePage: 0
 
     property bool screenshotBarOpen: false
     property string screenshotBarMode: "region_editor"
@@ -294,6 +303,67 @@ QtObject {
             return
         }
         store.emitCommand({ type: "update_streamer_privacy_config", config: configObj })
+    }
+
+    function requestToggleStore() {
+        if (!store.isConnected()) {
+            return
+        }
+        store.emitCommand({ type: "toggle_store" })
+    }
+
+    function requestCloseStore() {
+        if (!store.isConnected()) {
+            store.storeVisible = false
+            return
+        }
+        store.emitCommand({ type: "set_store_overlay", state: "hidden" })
+    }
+
+    function requestGetStoreCatalog(page, pageSize, filterMode, filterInstalled, filterSource, query) {
+        if (!store.isConnected()) {
+            return
+        }
+        store.storeBusy = true
+        store.emitCommand({
+            type: "get_store_catalog",
+            page: Math.max(0, Number(page || 0)),
+            page_size: Math.max(1, Number(pageSize || 24)),
+            filter_mode: filterMode || "all",
+            filter_installed: filterInstalled || "all",
+            filter_source: filterSource || "all",
+            query: query || ""
+        })
+    }
+
+    function requestInstallStoreTheme(themeId) {
+        if (!store.isConnected() || !themeId) {
+            return
+        }
+        store.storeBusy = true
+        store.storeMessage = ""
+        store.emitCommand({ type: "install_store_theme", theme_id: String(themeId) })
+    }
+
+    function requestRemoveStoreTheme(themeId) {
+        if (!store.isConnected() || !themeId) {
+            return
+        }
+        store.storeBusy = true
+        store.storeMessage = ""
+        store.emitCommand({ type: "remove_installed_theme", theme_id: String(themeId) })
+    }
+
+    function clearStoreCatalog() {
+        store.storeCatalog = []
+        store.storeBusy = false
+        store.storeMessage = ""
+        store.storeMessageIsError = false
+    }
+
+    function clearStoreMessage() {
+        store.storeMessage = ""
+        store.storeMessageIsError = false
     }
 
     function clearWelcomeCapabilities() {
@@ -1242,6 +1312,9 @@ QtObject {
         if (state.streamer_privacy) {
             changed += StateDiff.setDeep(store, "streamerPrivacy", state.streamer_privacy)
         }
+        if (state.store_overlay) {
+            changed += StateDiff.setBool(store, "storeVisible", state.store_overlay === "visible")
+        }
         if (state.settings_hub) {
             changed += StateDiff.setBool(store, "settingsHubVisible", state.settings_hub === "visible")
         }
@@ -1625,6 +1698,29 @@ QtObject {
                 changed += StateDiff.setDeep(store, "streamerPrivacy", payload.privacy)
             }
             return { handled: true, mutations: changed }
+        }
+        if (payload.type === "store_toggled") {
+            const changed = StateDiff.setBool(store, "storeVisible", payload.state === "visible")
+            return { handled: true, mutations: changed }
+        }
+        if (payload.type === "store_catalog_ready") {
+            store.storeBusy = false
+            store.storeCatalog = Array.isArray(payload.items) ? payload.items : []
+            store.storeTotalMatching = Number(payload.total_matching || 0)
+            store.storeTotalCatalog = Number(payload.total_catalog || 0)
+            store.storeInstalledCount = Number(payload.installed_count || 0)
+            store.storePage = Number(payload.page || 0)
+            return { handled: true, mutations: 1 }
+        }
+        if (payload.type === "store_action_completed") {
+            store.storeBusy = false
+            const outcome = payload.outcome || {}
+            store.storeMessage = String(outcome.message || "")
+            store.storeMessageIsError = !Boolean(outcome.ok)
+            if (Boolean(outcome.ok)) {
+                store.requestGetStoreCatalog(store.storePage, 24, "all", "all", "all", "")
+            }
+            return { handled: true, mutations: 1 }
         }
         if (payload.type === "preferred_file_manager_launched") {
             const msg = payload.notice ? String(payload.notice) : ""

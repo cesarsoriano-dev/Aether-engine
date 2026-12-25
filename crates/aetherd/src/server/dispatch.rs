@@ -450,6 +450,41 @@ async fn dispatch_welcome_command(command: IpcCommand, ctx: &ServerContext) -> O
         IpcCommand::UpdateStreamerPrivacyConfig { config } => {
             super::streamer_handlers::handle_update_streamer_privacy_config(ctx, config).await
         }
+        other => dispatch_store_command(other, ctx).await,
+    }
+}
+
+async fn dispatch_store_command(command: IpcCommand, ctx: &ServerContext) -> Option<IpcEvent> {
+    match command {
+        IpcCommand::ToggleStore => Some(ctx.state.lock().await.toggle_store()),
+        IpcCommand::SetStoreOverlay { state } => {
+            Some(ctx.state.lock().await.set_store_overlay(state))
+        }
+        IpcCommand::GetStoreCatalog {
+            page,
+            page_size,
+            filter_mode,
+            filter_installed,
+            filter_source,
+            query,
+        } => {
+            super::store_handlers::handle_get_store_catalog(
+                ctx,
+                page,
+                page_size,
+                filter_mode,
+                filter_installed,
+                filter_source,
+                query,
+            )
+            .await
+        }
+        IpcCommand::RemoveInstalledTheme { theme_id } => {
+            super::store_handlers::handle_remove_installed_theme(ctx, theme_id).await
+        }
+        IpcCommand::InstallStoreTheme { theme_id } => {
+            super::store_handlers::handle_install_store_theme(ctx, theme_id).await
+        }
         other => dispatch_net_bt_command(other, ctx).await,
     }
 }

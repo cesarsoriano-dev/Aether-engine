@@ -335,6 +335,15 @@ Singleton {
     property alias activeMonitorProfileKey: overlayStore.activeMonitorProfileKey
     property alias streamerMode: overlayStore.streamerMode
     property alias streamerPrivacy: overlayStore.streamerPrivacy
+    property alias storeVisible: overlayStore.storeVisible
+    property alias storeCatalog: overlayStore.storeCatalog
+    property alias storeBusy: overlayStore.storeBusy
+    property alias storeMessage: overlayStore.storeMessage
+    property alias storeMessageIsError: overlayStore.storeMessageIsError
+    property alias storeTotalMatching: overlayStore.storeTotalMatching
+    property alias storeTotalCatalog: overlayStore.storeTotalCatalog
+    property alias storeInstalledCount: overlayStore.storeInstalledCount
+    property alias storePage: overlayStore.storePage
     property alias activeWidgetPopoverKind: overlayStore.activeWidgetPopoverKind
     property alias activeWidgetPopoverData: overlayStore.activeWidgetPopoverData
     property alias osdVisible: overlayStore.osdVisible
@@ -580,6 +589,13 @@ Singleton {
     function requestSetStreamerMode(active) { overlayStore.requestSetStreamerMode(active) }
     function requestToggleStreamerMode() { overlayStore.requestToggleStreamerMode() }
     function requestUpdateStreamerPrivacy(configObj) { overlayStore.requestUpdateStreamerPrivacy(configObj) }
+    function requestToggleStore() { overlayStore.requestToggleStore() }
+    function requestCloseStore() { overlayStore.requestCloseStore() }
+    function requestGetStoreCatalog(page, pageSize, filterMode, filterInstalled, filterSource, query) { overlayStore.requestGetStoreCatalog(page, pageSize, filterMode, filterInstalled, filterSource, query) }
+    function requestInstallStoreTheme(themeId) { overlayStore.requestInstallStoreTheme(themeId) }
+    function requestRemoveStoreTheme(themeId) { overlayStore.requestRemoveStoreTheme(themeId) }
+    function clearStoreCatalog() { overlayStore.clearStoreCatalog() }
+    function clearStoreMessage() { overlayStore.clearStoreMessage() }
 
     function hydrateSnapshot(state) {
         let total = 0

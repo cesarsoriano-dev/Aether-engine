@@ -62,6 +62,9 @@ pub(crate) async fn execute_theme_command(
             let reply = send_ipc_request(socket_path, &request).await?;
             print_json(&reply)?;
         }
+        ThemeCommand::Remove { theme_id, json } => {
+            crate::store_cli::execute_theme_remove_command(socket_path, theme_id, json).await?;
+        }
         ThemeCommand::New { theme_id, output } => {
             run_theme_new(&theme_id, &output)?;
         }

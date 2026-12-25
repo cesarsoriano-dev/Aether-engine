@@ -212,6 +212,21 @@ ShellRoot {
         }
     }
 
+    Loader {
+        id: storeLoader
+        active: AetherBridge.storeVisible
+        asynchronous: true
+        onActiveChanged: {
+            if (!active) {
+                AetherBridge.clearStoreCatalog()
+                gc()
+            }
+        }
+        sourceComponent: AetherStore {
+            onCloseRequested: AetherBridge.requestCloseStore()
+        }
+    }
+
     LazyToolHost {
         id: lazyToolHost
     }

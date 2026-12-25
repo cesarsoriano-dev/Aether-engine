@@ -30,6 +30,7 @@ pub mod screenshot_editor;
 pub mod signing;
 pub mod sound;
 pub mod storage;
+pub mod store;
 pub mod streamer;
 pub mod studio;
 pub mod supply_chain;
@@ -216,6 +217,12 @@ pub use sound::{
     SoundPlaybackDecision, ensure_cached_sound_file, evaluate_sound_playback, synthesize_wav_bytes,
 };
 pub use storage::{XdgPaths, write_atomic, write_atomic_with_mode};
+pub use store::{
+    STORE_DEFAULT_PAGE_SIZE, STORE_MAX_PAGE_SIZE, StoreDeleteError, StorePage, StoreQuery,
+    build_store_catalog, classify_store_source, delete_installed_theme_safe,
+    filter_and_paginate_store, measure_theme_dir_bytes, resolve_store_registry_path,
+    resolve_theme_thumbnail_path, safe_resolve_theme_dir, validate_store_theme_id,
+};
 pub use streamer::{
     MASKED_IPV4, MASKED_IPV6, MASKED_KEY, MASKED_REPO, MASKED_SECRET, MASKED_SSH,
     StreamerTransition, redact_dev_hud_payload, redact_ip_addresses, redact_ssh_docker_text,

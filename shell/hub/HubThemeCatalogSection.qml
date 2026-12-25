@@ -364,6 +364,18 @@ AetherGlassCard {
             }
 
             AetherButton {
+                text: AetherI18n.t("store_open_button")
+                variant: "secondary"
+                implicitHeight: 28
+                horizontalPadding: 10
+                fontSize: 11
+                onClicked: {
+                    AetherBridge.requestCloseSettingsHub()
+                    AetherBridge.requestToggleStore()
+                }
+            }
+
+            AetherButton {
                 text: AetherI18n.t("catalog_preview_plan")
                 variant: "secondary"
                 implicitHeight: 28

@@ -14,6 +14,7 @@ mod fetch;
 mod gaming_cli;
 mod monitor_cli;
 mod screenshot;
+mod store_cli;
 mod streamer_cli;
 mod theme_selector_tui;
 mod themes_cli;
@@ -179,6 +180,15 @@ async fn execute_runtime_command(
         Command::Session { action } => execute_session_command(socket_path, action).await,
         Command::Screenshot { action } => execute_screenshot_command(socket_path, action).await,
         Command::Welcome { action } => execute_welcome_command(socket_path, action).await,
+        other => execute_feature_command(socket_path, other).await,
+    }
+}
+
+async fn execute_feature_command(
+    socket_path: &std::path::Path,
+    command: Command,
+) -> Result<(), CliError> {
+    match command {
         Command::Gaming { action } => gaming_cli::execute_gaming_command(socket_path, action).await,
         Command::Monitor { action } => {
             monitor_cli::execute_monitor_command(socket_path, action).await
@@ -186,6 +196,7 @@ async fn execute_runtime_command(
         Command::Streamer { action } => {
             streamer_cli::execute_streamer_command(socket_path, action).await
         }
+        Command::Store { action } => store_cli::execute_store_command(socket_path, action).await,
         _ => Ok(()),
     }
 }
