@@ -1,0 +1,80 @@
+name: Aether PR Theme Visual Preview
+
+on:
+  pull_request:
+    paths:
+      - "themes/**"
+      - "scripts/theme_preview.py"
+      - ".github/workflows/theme-preview.yml"
+  workflow_dispatch:
+    inputs:
+      themes:
+        description: "Space-separated theme directories to preview"
+        required: false
+        default: "themes/pixel-lofi themes/bauhaus-swiss"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  theme-visual-preview:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: Build aetherctl for APCA & quota cross-check
+        run: cargo build --release -p aetherctl
+
+      - name: Detect changed theme directories
+        id: detect
+        env:
+          INPUT_THEMES: ${{ inputs.themes }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          if [ -n "${INPUT_THEMES}" ]; then
+            echo "dirs=${INPUT_THEMES}" >> "${GITHUB_OUTPUT}"
+            exit 0
+          fi
+          if [ -n "${BASE_SHA}" ] && [ -n "${HEAD_SHA}" ]; then
+            CHANGED="$(git diff --name-only "${BASE_SHA}" "${HEAD_SHA}" -- 'themes/' | awk -F/ 'NF>=2 {print $1 "/" $2}' | sort -u | tr '\n' ' ')"
+          else
+            CHANGED=""
+          fi
+          if [ -z "${CHANGED// }" ]; then
+            CHANGED="themes/pixel-lofi themes/bauhaus-swiss"
+          fi
+          echo "dirs=${CHANGED}" >> "${GITHUB_OUTPUT}"
+
+      - name: Generate OKLCH swatch collage SVG and APCA Markdown report
+        env:
+          THEME_DIRS: ${{ steps.detect.outputs.dirs }}
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/aether-preview
+          # shellcheck disable=SC2086
+          python3 scripts/theme_preview.py \
+            --themes ${THEME_DIRS} \
+            --aetherctl ./target/release/aetherctl \
+            --out-svg /tmp/aether-preview/theme-collage.svg \
+            --out-md /tmp/aether-preview/theme-preview.md
+          python3 -c 'import xml.etree.ElementTree as ET; ET.parse("/tmp/aether-preview/theme-collage.svg")'
+          cat /tmp/aether-preview/theme-preview.md >> "${GITHUB_STEP_SUMMARY}"
+
+      - name: Upload preview collage and Markdown summary artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: aether-theme-visual-preview
+          path: |
+            /tmp/aether-preview/theme-collage.svg
+            /tmp/aether-preview/theme-preview.md
+          retention-days: 14
