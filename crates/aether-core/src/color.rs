@@ -21,6 +21,8 @@ pub const FONT_SCALE_DEFAULT_PERCENT: u16 = 100;
 
 pub const FONT_SCALE_MAX_PERCENT: u16 = 140;
 
+pub const MIN_MULTI_ACCENTS: usize = 2;
+
 const DARK_SURFACE_LIGHTNESS: f64 = 0.17;
 const DARK_CONTAINER_LIGHTNESS: f64 = 0.22;
 const LIGHT_SURFACE_LIGHTNESS: f64 = 0.97;
@@ -920,6 +922,35 @@ fn ensure_accent_apca(rgb: RgbColor, surface_rgb: RgbColor, mode: ThemeMode) -> 
     ensure_apca_contrast(rgb.to_oklch(), surface_rgb, MIN_APCA_SYNTAX_TOKEN, mode)
 }
 
+pub fn validate_multi_accent_palette(accents: &[HexColor]) -> Result<(), CoreError> {
+    if accents.len() < MIN_MULTI_ACCENTS || accents.len() > MAX_PALETTE_ACCENTS {
+        return Err(CoreError::Protocol(
+            aether_protocol::ProtocolError::InvalidAccentPalette {
+                count: accents.len(),
+            },
+        ));
+    }
+    Ok(())
+}
+
+pub fn build_studio_multi_accent_slots(
+    accents: &[HexColor],
+    surface_rgb: RgbColor,
+    mode: ThemeMode,
+) -> Result<HarmonicAccentSlots, CoreError> {
+    validate_multi_accent_palette(accents)?;
+    let mut parsed = Vec::with_capacity(accents.len());
+    for hex in accents {
+        let rgb = parse_hex_rgb(hex).ok_or_else(|| {
+            CoreError::Protocol(aether_protocol::ProtocolError::InvalidHexColor(
+                hex.as_str().to_owned(),
+            ))
+        })?;
+        parsed.push(rgb);
+    }
+    build_harmonic_accent_slots(&parsed, surface_rgb, mode)
+}
+
 pub fn build_harmonic_accent_slots(
     raw_accents: &[RgbColor],
     surface_rgb: RgbColor,
@@ -1580,6 +1611,65 @@ mod mpris_dynamic_palette_tests {
         )?;
         assert_ne!(seeded.primary, seeded.secondary);
         assert_ne!(seeded.secondary, seeded.tertiary);
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod theme_studio_v2_tests {
+    use aether_protocol::{HexColor, MAX_PALETTE_ACCENTS, ThemeMode};
+
+    use super::{
+        ApcaContrast, MIN_APCA_SYNTAX_TOKEN, RgbColor, build_studio_multi_accent_slots,
+        parse_hex_rgb, validate_multi_accent_palette,
+    };
+
+    #[test]
+    fn multi_accent_validator_enforces_2_to_12_cardinality() -> Result<(), crate::CoreError> {
+        let c1 = HexColor::new("#4c9a6e")?;
+        let c2 = HexColor::new("#63b3ed")?;
+        let c3 = HexColor::new("#f6ad55")?;
+
+        assert!(validate_multi_accent_palette(&[]).is_err());
+        assert!(validate_multi_accent_palette(std::slice::from_ref(&c1)).is_err());
+        assert!(validate_multi_accent_palette(&[c1.clone(), c2.clone()]).is_ok());
+
+        let twelve: Vec<HexColor> = (0..MAX_PALETTE_ACCENTS).map(|_| c1.clone()).collect();
+        assert!(validate_multi_accent_palette(&twelve).is_ok());
+
+        let thirteen: Vec<HexColor> = (0..=MAX_PALETTE_ACCENTS).map(|_| c3.clone()).collect();
+        assert!(validate_multi_accent_palette(&thirteen).is_err());
+        Ok(())
+    }
+
+    #[test]
+    fn studio_multi_accent_slots_preserve_apca_contrast_across_dark_and_light()
+    -> Result<(), crate::CoreError> {
+        let palette_inputs = vec![
+            HexColor::new("#4c9a6e")?,
+            HexColor::new("#63b3ed")?,
+            HexColor::new("#f6ad55")?,
+            HexColor::new("#d53f8c")?,
+            HexColor::new("#9f7aea")?,
+        ];
+
+        for (mode, surface) in [
+            (ThemeMode::Dark, RgbColor::new(18, 22, 20)),
+            (ThemeMode::Light, RgbColor::new(247, 248, 250)),
+        ] {
+            let slots = build_studio_multi_accent_slots(&palette_inputs, surface, mode)?;
+            assert_eq!(slots.accent_count, 5);
+            assert_eq!(slots.accent_slots.len(), 12);
+            for hex in &slots.accent_text_slots {
+                let rgb = parse_hex_rgb(hex).ok_or_else(|| {
+                    crate::CoreError::Protocol(aether_protocol::ProtocolError::InvalidHexColor(
+                        hex.as_str().to_owned(),
+                    ))
+                })?;
+                let lc = ApcaContrast::calculate(rgb, surface).abs_lc();
+                assert!(lc >= MIN_APCA_SYNTAX_TOKEN);
+            }
+        }
         Ok(())
     }
 }

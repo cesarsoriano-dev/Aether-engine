@@ -876,6 +876,13 @@
     "lock_auth_fido2": "FIDO2",
     "pomodoro_zen_off": "Тихо",
     "pomodoro_zen_brown": "Коричн.",
-    "pomodoro_zen_rain": "Дождь"
+    "pomodoro_zen_rain": "Дождь",
+    "studio_multi_accent_title": "Мультиакцентная палитра",
+    "studio_cursor_preview_title": "Предпросмотр курсора",
+    "studio_cursor_hover_hint": "Наведите для проверки",
+    "studio_lock_preview_btn": "Тест экрана блокировки",
+    "studio_lock_preview_hide": "Скрыть предпросмотр",
+    "studio_lock_preview_safe_note": "Безопасный макет",
+    "studio_lock_preview_placeholder": "Поле пароля (предпросмотр)"
   }
 }

@@ -876,6 +876,13 @@
     "lock_auth_fido2": "FIDO2",
     "pomodoro_zen_off": "Aus",
     "pomodoro_zen_brown": "Braun",
-    "pomodoro_zen_rain": "Regen"
+    "pomodoro_zen_rain": "Regen",
+    "studio_multi_accent_title": "Multi-Akzent-Palette",
+    "studio_cursor_preview_title": "Cursor-Vorschau",
+    "studio_cursor_hover_hint": "Zum Testen überfahren",
+    "studio_lock_preview_btn": "Sperrbildschirm testen",
+    "studio_lock_preview_hide": "Vorschau ausblenden",
+    "studio_lock_preview_safe_note": "Sichere Vorschau",
+    "studio_lock_preview_placeholder": "Passwortfeld (Vorschau)"
   }
 }

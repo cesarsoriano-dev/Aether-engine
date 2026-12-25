@@ -876,6 +876,13 @@
     "lock_auth_fido2": "FIDO2",
     "pomodoro_zen_off": "Sin",
     "pomodoro_zen_brown": "Marrón",
-    "pomodoro_zen_rain": "Lluvia"
+    "pomodoro_zen_rain": "Lluvia",
+    "studio_multi_accent_title": "Paleta Multi-Acento",
+    "studio_cursor_preview_title": "Vista previa del cursor",
+    "studio_cursor_hover_hint": "Pasa el cursor para probar",
+    "studio_lock_preview_btn": "Probar Lockscreen",
+    "studio_lock_preview_hide": "Ocultar vista previa",
+    "studio_lock_preview_safe_note": "Simulación segura",
+    "studio_lock_preview_placeholder": "Campo de contraseña (vista previa)"
   }
 }

@@ -876,6 +876,13 @@
     "lock_auth_fido2": "FIDO2",
     "pomodoro_zen_off": "Silence",
     "pomodoro_zen_brown": "Brun",
-    "pomodoro_zen_rain": "Pluie"
+    "pomodoro_zen_rain": "Pluie",
+    "studio_multi_accent_title": "Palette Multi-Accent",
+    "studio_cursor_preview_title": "Aperçu du curseur",
+    "studio_cursor_hover_hint": "Survolez pour tester",
+    "studio_lock_preview_btn": "Tester l'écran verrouillé",
+    "studio_lock_preview_hide": "Masquer l'aperçu",
+    "studio_lock_preview_safe_note": "Simulation sûre",
+    "studio_lock_preview_placeholder": "Champ mot de passe (aperçu)"
   }
 }

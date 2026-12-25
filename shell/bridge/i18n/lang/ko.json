@@ -876,6 +876,13 @@
     "lock_auth_fido2": "FIDO2",
     "pomodoro_zen_off": "끄기",
     "pomodoro_zen_brown": "브라운",
-    "pomodoro_zen_rain": "빗소리"
+    "pomodoro_zen_rain": "빗소리",
+    "studio_multi_accent_title": "멀티 액센트 팔레트",
+    "studio_cursor_preview_title": "커서 미리보기",
+    "studio_cursor_hover_hint": "올려서 테스트",
+    "studio_lock_preview_btn": "잠금 화면 미리보기",
+    "studio_lock_preview_hide": "미리보기 숨기기",
+    "studio_lock_preview_safe_note": "안전한 모의 미리보기",
+    "studio_lock_preview_placeholder": "비밀번호 입력 (미리보기)"
   }
 }

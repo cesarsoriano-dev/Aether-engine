@@ -876,6 +876,13 @@
     "lock_auth_fido2": "FIDO2",
     "pomodoro_zen_off": "صامت",
     "pomodoro_zen_brown": "ضجيج بني",
-    "pomodoro_zen_rain": "مطر"
+    "pomodoro_zen_rain": "مطر",
+    "studio_multi_accent_title": "ألوان متعددة",
+    "studio_cursor_preview_title": "معاينة المؤشر",
+    "studio_cursor_hover_hint": "مرر المؤشر للمعاينة",
+    "studio_lock_preview_btn": "معاينة شاشة القفل",
+    "studio_lock_preview_hide": "إخفاء المعاينة",
+    "studio_lock_preview_safe_note": "محاكاة آمنة",
+    "studio_lock_preview_placeholder": "حقل كلمة المرور (معاينة)"
   }
 }

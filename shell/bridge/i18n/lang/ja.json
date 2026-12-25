@@ -876,6 +876,13 @@
     "lock_auth_fido2": "FIDO2",
     "pomodoro_zen_off": "オフ",
     "pomodoro_zen_brown": "ブラウン",
-    "pomodoro_zen_rain": "雨音"
+    "pomodoro_zen_rain": "雨音",
+    "studio_multi_accent_title": "マルチアクセント",
+    "studio_cursor_preview_title": "カーソルプレビュー",
+    "studio_cursor_hover_hint": "ホバーして確認",
+    "studio_lock_preview_btn": "ロック画面プレビュー",
+    "studio_lock_preview_hide": "プレビューを隠す",
+    "studio_lock_preview_safe_note": "安全なプレビュー",
+    "studio_lock_preview_placeholder": "パスワード入力 (プレビュー)"
   }
 }

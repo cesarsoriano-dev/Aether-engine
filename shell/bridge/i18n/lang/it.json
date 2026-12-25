@@ -876,6 +876,13 @@
     "lock_auth_fido2": "FIDO2",
     "pomodoro_zen_off": "Off",
     "pomodoro_zen_brown": "Marrone",
-    "pomodoro_zen_rain": "Pioggia"
+    "pomodoro_zen_rain": "Pioggia",
+    "studio_multi_accent_title": "Tavolozza Multi-Accento",
+    "studio_cursor_preview_title": "Anteprima cursore",
+    "studio_cursor_hover_hint": "Passa sopra per testare",
+    "studio_lock_preview_btn": "Anteprima Lockscreen",
+    "studio_lock_preview_hide": "Nascondi anteprima",
+    "studio_lock_preview_safe_note": "Simulazione sicura",
+    "studio_lock_preview_placeholder": "Campo password (anteprima)"
   }
 }
