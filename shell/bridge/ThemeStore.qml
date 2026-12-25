@@ -120,6 +120,19 @@ QtObject {
     readonly property color accentLabel: themeMode === "light"
         ? Qt.darker(accentColor, 1.38)
         : Qt.lighter(accentColor, 1.18)
+    readonly property color safeAccent: Math.abs(store.relLuminance(accentColor) - store.relLuminance(surfaceColor)) < 0.24
+        ? onSurface
+        : accentColor
+    readonly property color safeAccentText: store.pickContrastColor(safeAccent, surfaceColor, textColor)
+
+    function relLuminance(c) {
+        return 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b
+    }
+
+    function pickContrastColor(bg, c1, c2) {
+        const lb = store.relLuminance(bg)
+        return Math.abs(lb - store.relLuminance(c1)) >= Math.abs(lb - store.relLuminance(c2)) ? c1 : c2
+    }
     readonly property color outline: Qt.rgba(accentColor.r, accentColor.g, accentColor.b, 0.30)
     readonly property color outlineHover: Qt.rgba(accentColor.r, accentColor.g, accentColor.b, 0.72)
     readonly property color primarySubtle: Qt.rgba(accentColor.r, accentColor.g, accentColor.b, 0.16)

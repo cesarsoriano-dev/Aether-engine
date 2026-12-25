@@ -223,14 +223,14 @@ AetherPopoverHost {
                 implicitWidth: 30
                 implicitHeight: 30
                 radius: 15
-                color: tileRoot.active ? AetherBridge.primary : AetherBridge.glassPillBg
+                color: tileRoot.active ? AetherBridge.safeAccent : AetherBridge.glassPillBg
                 border.width: 1
-                border.color: tileRoot.active ? AetherBridge.primary : AetherBridge.outline
+                border.color: tileRoot.active ? AetherBridge.safeAccent : AetherBridge.outline
 
                 Text {
                     anchors.centerIn: parent
                     text: tileRoot.iconGlyph
-                    color: tileRoot.active ? AetherBridge.surfaceColor : AetherBridge.primary
+                    color: tileRoot.active ? AetherBridge.safeAccentText : AetherBridge.safeAccent
                     font.pixelSize: 12
                 }
             }
@@ -252,7 +252,7 @@ AetherPopoverHost {
                     Layout.fillWidth: true
                     visible: tileRoot.statusText.length > 0
                     text: tileRoot.statusText
-                    color: tileRoot.active ? AetherBridge.primary : AetherBridge.onSurfaceMuted
+                    color: tileRoot.active ? AetherBridge.safeAccent : AetherBridge.onSurfaceMuted
                     font.pixelSize: 10
                     elide: Text.ElideRight
                 }
@@ -288,7 +288,7 @@ AetherPopoverHost {
                     Text {
                         anchors.centerIn: parent
                         text: "\uf1de"
-                        color: AetherBridge.primary
+                        color: AetherBridge.safeAccent
                         font.pixelSize: 13
                     }
                 }
@@ -363,12 +363,6 @@ AetherPopoverHost {
                 padding: 9
                 active: AetherBridge.streamerMode
 
-                readonly property real accentLum: 0.2126 * AetherBridge.accentLabel.r + 0.7152 * AetherBridge.accentLabel.g + 0.0722 * AetherBridge.accentLabel.b
-                readonly property real surfaceLum: 0.2126 * AetherBridge.surfaceColor.r + 0.7152 * AetherBridge.surfaceColor.g + 0.0722 * AetherBridge.surfaceColor.b
-                readonly property color safeAccent: Math.abs(streamerCard.accentLum - streamerCard.surfaceLum) < 0.24
-                    ? AetherBridge.onSurface
-                    : AetherBridge.accentLabel
-
                 function togglePrivacyField(fieldName) {
                     const cur = AetherBridge.streamerPrivacy || {}
                     const next = {
@@ -398,12 +392,12 @@ AetherPopoverHost {
                             radius: 14
                             color: AetherBridge.streamerMode ? AetherBridge.primarySubtle : AetherBridge.glassPillBg
                             border.width: 1
-                            border.color: AetherBridge.streamerMode ? streamerCard.safeAccent : AetherBridge.outline
+                            border.color: AetherBridge.streamerMode ? AetherBridge.safeAccent : AetherBridge.outline
 
                             Text {
                                 anchors.centerIn: parent
                                 text: "\uf070"
-                                color: AetherBridge.streamerMode ? streamerCard.safeAccent : AetherBridge.onSurfaceMuted
+                                color: AetherBridge.streamerMode ? AetherBridge.safeAccent : AetherBridge.onSurfaceMuted
                                 font.pixelSize: 12
                             }
                         }
@@ -426,7 +420,7 @@ AetherPopoverHost {
                                 text: AetherBridge.streamerMode
                                     ? AetherI18n.t("streamer_mode_on")
                                     : AetherI18n.t("streamer_mode_off")
-                                color: AetherBridge.streamerMode ? streamerCard.safeAccent : AetherBridge.onSurfaceMuted
+                                color: AetherBridge.streamerMode ? AetherBridge.safeAccent : AetherBridge.onSurfaceMuted
                                 font.pixelSize: 10
                                 elide: Text.ElideRight
                             }
@@ -461,13 +455,13 @@ AetherPopoverHost {
                                 radius: 7
                                 color: ruleChip.enabledRule ? AetherBridge.primarySubtle : AetherBridge.surfaceContainer
                                 border.width: 1
-                                border.color: ruleChip.enabledRule ? streamerCard.safeAccent : AetherBridge.outline
+                                border.color: ruleChip.enabledRule ? AetherBridge.safeAccent : AetherBridge.outline
 
                                 Text {
                                     id: ruleLabel
                                     anchors.centerIn: parent
                                     text: AetherI18n.t(ruleChip.modelData.label)
-                                    color: ruleChip.enabledRule ? streamerCard.safeAccent : AetherBridge.onSurfaceMuted
+                                    color: ruleChip.enabledRule ? AetherBridge.safeAccent : AetherBridge.onSurfaceMuted
                                     font.pixelSize: 9
                                     font.bold: ruleChip.enabledRule
                                 }
@@ -539,7 +533,7 @@ AetherPopoverHost {
 
                     Text {
                         text: "\uf185"
-                        color: AetherBridge.primary
+                        color: AetherBridge.safeAccent
                         font.pixelSize: 13
                         Layout.preferredWidth: 18
                         horizontalAlignment: Text.AlignHCenter
@@ -578,8 +572,8 @@ AetherPopoverHost {
                 AetherIconLabel {
                     icon: "\uf1eb"
                     text: AetherI18n.t("wifi_networks")
-                    iconColor: AetherBridge.primary
-                    textColor: AetherBridge.primary
+                    iconColor: AetherBridge.safeAccent
+                    textColor: AetherBridge.safeAccent
                     iconSize: 12
                     fontSize: 11
                     bold: true
@@ -613,7 +607,7 @@ AetherPopoverHost {
                         anchors.verticalCenter: parent.verticalCenter
                         icon: "\uf110"
                         text: AetherI18n.t("wifi_scanning")
-                        iconColor: AetherBridge.primary
+                        iconColor: AetherBridge.safeAccent
                         textColor: AetherBridge.onSurfaceMuted
                         iconSize: 11
                         fontSize: 11
@@ -664,7 +658,7 @@ AetherPopoverHost {
                             AetherIconLabel {
                                 icon: wifiItem.modelData.active ? "\uf00c" : "\uf1eb"
                                 text: String(wifiItem.modelData.ssid)
-                                iconColor: wifiItem.modelData.active ? AetherBridge.primary : AetherBridge.onSurfaceMuted
+                                iconColor: wifiItem.modelData.active ? AetherBridge.safeAccent : AetherBridge.onSurfaceMuted
                                 textColor: AetherBridge.onSurface
                                 iconSize: 11
                                 fontSize: 11
@@ -675,7 +669,7 @@ AetherPopoverHost {
 
                             Text {
                                 text: String(wifiItem.modelData.signal) + "%"
-                                color: AetherBridge.primary
+                                color: AetherBridge.safeAccent
                                 font.pixelSize: 11
                                 font.weight: Font.DemiBold
                                 font.features: ({ "tnum": 1 })
@@ -691,8 +685,8 @@ AetherPopoverHost {
                 AetherIconLabel {
                     icon: "\uf293"
                     text: AetherI18n.t("bluetooth_paired")
-                    iconColor: AetherBridge.primary
-                    textColor: AetherBridge.primary
+                    iconColor: AetherBridge.safeAccent
+                    textColor: AetherBridge.safeAccent
                     iconSize: 12
                     fontSize: 11
                     bold: true
@@ -765,8 +759,8 @@ AetherPopoverHost {
                         + (AetherBridge.notificationHistory.length > 0
                             ? " (" + AetherBridge.notificationHistory.length + ")"
                             : "")
-                    iconColor: AetherBridge.primary
-                    textColor: AetherBridge.primary
+                    iconColor: AetherBridge.safeAccent
+                    textColor: AetherBridge.safeAccent
                     iconSize: 12
                     fontSize: 11
                     bold: true
@@ -802,7 +796,7 @@ AetherPopoverHost {
                     text: controlPopup.notifSnoozeActive
                         ? AetherI18n.t("notif_snooze_active")
                         : AetherI18n.t("notif_snooze_label")
-                    color: controlPopup.notifSnoozeActive ? AetherBridge.primary : AetherBridge.onSurfaceMuted
+                    color: controlPopup.notifSnoozeActive ? AetherBridge.safeAccent : AetherBridge.onSurfaceMuted
                     font.pixelSize: 10
                     font.bold: controlPopup.notifSnoozeActive
                     Layout.fillWidth: true
@@ -1010,7 +1004,7 @@ AetherPopoverHost {
 
                                     Text {
                                         text: groupCard.gApp + (groupCard.gItems.length > 1 ? " (" + groupCard.gItems.length + ")" : "")
-                                        color: AetherBridge.primary
+                                        color: AetherBridge.safeAccent
                                         font.pixelSize: 10
                                         font.bold: true
                                         elide: Text.ElideRight

@@ -58,8 +58,8 @@ Item {
             radius: 3
             gradient: Gradient {
                 orientation: Gradient.Horizontal
-                GradientStop { position: 0.0; color: AetherBridge.primary }
-                GradientStop { position: 1.0; color: Qt.lighter(AetherBridge.primary, 1.18) }
+                GradientStop { position: 0.0; color: AetherBridge.safeAccent }
+                GradientStop { position: 1.0; color: AetherBridge.safeAccent }
             }
         }
     }
@@ -86,7 +86,7 @@ Item {
         x: Math.round(groove.x + (groove.width * slider.normalizedRatio) - 7)
         color: AetherBridge.onSurface
         border.width: 2
-        border.color: AetherBridge.primary
+        border.color: AetherBridge.safeAccent
     }
 
     MouseArea {

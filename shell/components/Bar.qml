@@ -142,27 +142,21 @@ PanelWindow {
         property bool vertical: false
         property bool compact: false
 
-        readonly property real accentLum: 0.2126 * AetherBridge.accentLabel.r + 0.7152 * AetherBridge.accentLabel.g + 0.0722 * AetherBridge.accentLabel.b
-        readonly property real surfaceLum: 0.2126 * AetherBridge.surfaceColor.r + 0.7152 * AetherBridge.surfaceColor.g + 0.0722 * AetherBridge.surfaceColor.b
-        readonly property color safeAccent: Math.abs(streamerPillRoot.accentLum - streamerPillRoot.surfaceLum) < 0.24
-            ? AetherBridge.onSurface
-            : AetherBridge.accentLabel
-
         visible: AetherBridge.streamerMode
         implicitWidth: vertical ? 28 : (compact ? streamerPillLabel.implicitWidth + 14 : streamerPillLabel.implicitWidth + 18)
         implicitHeight: vertical ? 26 : (compact ? 20 : 24)
         radius: vertical ? 8 : Math.max(6, barWindow.islandRadius - 5)
         color: AetherBridge.primarySubtle
         border.width: 1
-        border.color: streamerPillRoot.safeAccent
+        border.color: AetherBridge.safeAccent
 
         AetherIconLabel {
             id: streamerPillLabel
             anchors.centerIn: parent
             icon: "\uf070"
             text: streamerPillRoot.vertical ? "" : AetherI18n.t("streamer_bar_badge")
-            iconColor: streamerPillRoot.safeAccent
-            textColor: streamerPillRoot.safeAccent
+            iconColor: AetherBridge.safeAccent
+            textColor: AetherBridge.safeAccent
             iconSize: streamerPillRoot.compact ? 9 : 10
             fontSize: streamerPillRoot.compact ? 9 : 10
             bold: true
@@ -205,7 +199,7 @@ PanelWindow {
                 Text {
                     anchors.centerIn: parent
                     text: "\uf108"
-                    color: fullShotMouse.containsMouse ? AetherBridge.primary : AetherBridge.onSurface
+                    color: fullShotMouse.containsMouse ? AetherBridge.safeAccent : AetherBridge.onSurface
                     font.pixelSize: shotPill.compact ? 10 : 11
                 }
 
@@ -242,7 +236,7 @@ PanelWindow {
                 Text {
                     anchors.centerIn: parent
                     text: "\uf125"
-                    color: regionShotMouse.containsMouse ? AetherBridge.primary : AetherBridge.onSurface
+                    color: regionShotMouse.containsMouse ? AetherBridge.safeAccent : AetherBridge.onSurface
                     font.pixelSize: shotPill.compact ? 10 : 11
                 }
 
@@ -296,7 +290,7 @@ PanelWindow {
         radius: vertical ? 8 : Math.max(6, barWindow.islandRadius - 5)
         color: compact ? "transparent" : AetherBridge.glassPillBg
         border.width: compact ? 0 : 1
-        border.color: (netBtPill.netOpen || netBtPill.btOpen) ? AetherBridge.primary : AetherBridge.outline
+        border.color: (netBtPill.netOpen || netBtPill.btOpen) ? AetherBridge.safeAccent : AetherBridge.outline
 
         GridLayout {
             anchors.fill: parent
@@ -311,7 +305,7 @@ PanelWindow {
                 Layout.fillHeight: true
                 radius: 5
                 color: netBtPill.netOpen
-                    ? AetherBridge.primary
+                    ? AetherBridge.safeAccent
                     : (netMouse.containsMouse ? AetherBridge.primarySubtle : "transparent")
 
                 Text {
@@ -322,7 +316,7 @@ PanelWindow {
                     color: netBtPill.netOpen
                         ? AetherBridge.surfaceColor
                         : (netBtPill.netConnected
-                            ? AetherBridge.primary
+                            ? AetherBridge.safeAccent
                             : (AetherBridge.wifiEnabled ? AetherBridge.onSurface : AetherBridge.onSurfaceMuted))
                     opacity: (!AetherBridge.wifiEnabled && !AetherBridge.ethernetConnected && !netBtPill.netOpen) ? 0.52 : 1.0
                     font.pixelSize: netBtPill.compact ? 10 : 11
@@ -354,7 +348,7 @@ PanelWindow {
                 Layout.fillHeight: true
                 radius: 5
                 color: netBtPill.btOpen
-                    ? AetherBridge.primary
+                    ? AetherBridge.safeAccent
                     : (btMouse.containsMouse ? AetherBridge.primarySubtle : "transparent")
 
                 Text {
@@ -363,7 +357,7 @@ PanelWindow {
                     color: netBtPill.btOpen
                         ? AetherBridge.surfaceColor
                         : (AetherBridge.btConnectedCount > 0
-                            ? AetherBridge.primary
+                            ? AetherBridge.safeAccent
                             : (AetherBridge.btPowered ? AetherBridge.onSurface : AetherBridge.onSurfaceMuted))
                     opacity: (!AetherBridge.btPowered && !netBtPill.btOpen) ? 0.52 : 1.0
                     font.pixelSize: netBtPill.compact ? 10 : 11
@@ -377,7 +371,7 @@ PanelWindow {
                     anchors.right: parent.right
                     anchors.top: parent.top
                     anchors.margins: 2
-                    color: AetherBridge.primary
+                    color: AetherBridge.safeAccent
                 }
 
                 MouseArea {
@@ -426,7 +420,7 @@ PanelWindow {
                     + (!telemetryPill.compact && AetherBridge.cpuTempC >= 0 ? " " + AetherBridge.formatTemp(AetherBridge.cpuTempC, false) : "")
                 iconColor: AetherBridge.cpuTempC >= 88
                     ? AetherBridge.dangerColor
-                    : (AetherBridge.cpuTempC >= 75 ? AetherBridge.warningColor : AetherBridge.primary)
+                    : (AetherBridge.cpuTempC >= 75 ? AetherBridge.warningColor : AetherBridge.safeAccent)
                 textColor: AetherBridge.cpuTempC >= 88
                     ? AetherBridge.dangerColor
                     : (AetherBridge.cpuTempC >= 75 ? AetherBridge.warningColor : AetherBridge.onSurface)
@@ -450,10 +444,10 @@ PanelWindow {
                 text: AetherBridge.formatTemp(AetherBridge.gpuTempC, false)
                 iconColor: AetherBridge.gpuTempC >= 85
                     ? AetherBridge.dangerColor
-                    : (AetherBridge.gpuTempC >= 75 ? AetherBridge.warningColor : AetherBridge.primary)
+                    : (AetherBridge.gpuTempC >= 75 ? AetherBridge.warningColor : AetherBridge.safeAccent)
                 textColor: AetherBridge.gpuTempC >= 85
                     ? AetherBridge.dangerColor
-                    : (AetherBridge.gpuTempC >= 75 ? AetherBridge.warningColor : AetherBridge.primary)
+                    : (AetherBridge.gpuTempC >= 75 ? AetherBridge.warningColor : AetherBridge.safeAccent)
                 iconSize: 11
                 fontSize: 11
                 bold: true
@@ -463,7 +457,7 @@ PanelWindow {
                 visible: AetherBridge.diskPercent >= 0
                 icon: "\uf0a0"
                 text: AetherBridge.diskPercent + "%"
-                iconColor: AetherBridge.diskPercent >= 90 ? AetherBridge.dangerColor : AetherBridge.primary
+                iconColor: AetherBridge.diskPercent >= 90 ? AetherBridge.dangerColor : AetherBridge.safeAccent
                 textColor: AetherBridge.diskPercent >= 90 ? AetherBridge.dangerColor : AetherBridge.onSurface
                 iconSize: telemetryPill.compact ? 10 : 11
                 fontSize: telemetryPill.compact ? 10 : 11
@@ -588,7 +582,7 @@ PanelWindow {
                             implicitHeight: 18
                             radius: 9
                             color: minWsPill.isActive
-                                ? AetherBridge.primary
+                                ? AetherBridge.safeAccent
                                 : (minWsPill.isOccupied ? AetherBridge.primarySubtle : "transparent")
                             Behavior on implicitWidth { NumberAnimation { duration: AetherBridge.effectiveMotionMs; easing.type: Easing.OutCubic } }
                             Text {
@@ -629,7 +623,7 @@ PanelWindow {
                 anchors.centerIn: parent
                 icon: "\uf017"
                 text: AetherBridge.formatClockShort(minuteClock.date)
-                iconColor: AetherBridge.primary
+                iconColor: AetherBridge.safeAccent
                 textColor: AetherBridge.onSurface
                 iconSize: 12
                 fontSize: 12
@@ -668,15 +662,15 @@ PanelWindow {
                     radius: 10
                     color: AetherBridge.primarySubtle
                     border.width: 1
-                    border.color: AetherBridge.primary
+                    border.color: AetherBridge.safeAccent
 
                     AetherIconLabel {
                         id: minBellLabel
                         anchors.centerIn: parent
                         icon: "\uf0f3"
                         text: String(AetherBridge.unreadNotifications)
-                        iconColor: AetherBridge.primary
-                        textColor: AetherBridge.primary
+                        iconColor: AetherBridge.safeAccent
+                        textColor: AetherBridge.safeAccent
                         iconSize: 10
                         fontSize: 10
                         bold: true
@@ -701,7 +695,7 @@ PanelWindow {
 
                 Text {
                     text: "\uf013"
-                    color: AetherBridge.settingsHubVisible ? AetherBridge.primary : AetherBridge.onSurface
+                    color: AetherBridge.settingsHubVisible ? AetherBridge.safeAccent : AetherBridge.onSurface
                     font.pixelSize: 12
                     MouseArea {
                         anchors.fill: parent
@@ -712,7 +706,7 @@ PanelWindow {
 
                 Text {
                     text: "\uf1de"
-                    color: barWindow.activePopover === "control" ? AetherBridge.primary : AetherBridge.onSurface
+                    color: barWindow.activePopover === "control" ? AetherBridge.safeAccent : AetherBridge.onSurface
                     font.pixelSize: 12
                     MouseArea {
                         anchors.fill: parent
@@ -795,7 +789,7 @@ PanelWindow {
                                 Layout.maximumWidth: 112
                                 elide: Text.ElideRight
                                 text: AetherBridge.activeTheme
-                                color: barWindow.activePopover === "theme" ? AetherBridge.primary : AetherBridge.onSurface
+                                color: barWindow.activePopover === "theme" ? AetherBridge.safeAccent : AetherBridge.onSurface
                                 font.pixelSize: 11
                                 font.bold: true
                                 MouseArea {
@@ -807,7 +801,7 @@ PanelWindow {
 
                             Text {
                                 text: "\uf074"
-                                color: AetherBridge.primary
+                                color: AetherBridge.safeAccent
                                 font.pixelSize: 11
                                 MouseArea {
                                     anchors.fill: parent
@@ -818,7 +812,7 @@ PanelWindow {
 
                             Text {
                                 text: "\uf03e"
-                                color: barWindow.activePopover === "wallpaper" ? AetherBridge.primary : AetherBridge.onSurfaceMuted
+                                color: barWindow.activePopover === "wallpaper" ? AetherBridge.safeAccent : AetherBridge.onSurfaceMuted
                                 font.pixelSize: 11
                                 MouseArea {
                                     anchors.fill: parent
@@ -866,7 +860,7 @@ PanelWindow {
                                     implicitHeight: 18
                                     radius: 9
                                     color: wsPill.isActive
-                                        ? AetherBridge.primary
+                                        ? AetherBridge.safeAccent
                                         : (wsPill.isOccupied ? AetherBridge.primarySubtle : "transparent")
                                     border.width: wsPill.isOccupied && !wsPill.isActive ? 1 : 0
                                     border.color: AetherBridge.outline
@@ -950,8 +944,8 @@ PanelWindow {
                                 if (!b) return ""
                                 return b.state === "running" ? String(b.command || "build") : ("exit " + String(b.exit_code))
                             }
-                            iconColor: AetherBridge.primary
-                            textColor: AetherBridge.primary
+                            iconColor: AetherBridge.safeAccent
+                            textColor: AetherBridge.safeAccent
                             iconSize: 11
                             fontSize: 11
                             bold: true
@@ -988,7 +982,7 @@ PanelWindow {
                     AetherIconLabel {
                         icon: "\uf017"
                         text: AetherI18n.formatBarDateTime(minuteClock.date)
-                        iconColor: AetherBridge.primary
+                        iconColor: AetherBridge.safeAccent
                         textColor: AetherBridge.onSurface
                         iconSize: 12
                         fontSize: 12
@@ -1010,7 +1004,7 @@ PanelWindow {
                         radius: Math.max(6, barWindow.islandRadius - 5)
                         color: AetherBridge.glassPillBg
                         border.width: 1
-                        border.color: mprisHover.hovered ? AetherBridge.primary : AetherBridge.outline
+                        border.color: mprisHover.hovered ? AetherBridge.safeAccent : AetherBridge.outline
                         clip: true
 
                         Behavior on implicitWidth {
@@ -1054,7 +1048,7 @@ PanelWindow {
                                     anchors.centerIn: parent
                                     visible: artImg.status !== Image.Ready
                                     text: "\uf001"
-                                    color: AetherBridge.primary
+                                    color: AetherBridge.safeAccent
                                     font.pixelSize: 10
                                 }
 
@@ -1072,7 +1066,7 @@ PanelWindow {
 
                             Text {
                                 text: "\uf048"
-                                color: AetherBridge.primary
+                                color: AetherBridge.safeAccent
                                 font.pixelSize: 11
                                 MouseArea {
                                     anchors.fill: parent
@@ -1131,7 +1125,7 @@ PanelWindow {
 
                             Text {
                                 text: "\uf051"
-                                color: AetherBridge.primary
+                                color: AetherBridge.safeAccent
                                 font.pixelSize: 11
                                 MouseArea {
                                     anchors.fill: parent
@@ -1209,12 +1203,12 @@ PanelWindow {
                             icon: barWindow.batteryCharging ? "\uf0e7" : "\uf240"
                             text: barWindow.batteryPercent + "%"
                             iconColor: barWindow.batteryCharging
-                                ? AetherBridge.primary
+                                ? AetherBridge.safeAccent
                                 : (barWindow.batteryPercent <= 10
                                     ? AetherBridge.dangerColor
-                                    : (barWindow.batteryPercent <= 20 ? AetherBridge.warningColor : AetherBridge.primary))
+                                    : (barWindow.batteryPercent <= 20 ? AetherBridge.warningColor : AetherBridge.safeAccent))
                             textColor: barWindow.batteryCharging
-                                ? AetherBridge.primary
+                                ? AetherBridge.safeAccent
                                 : (barWindow.batteryPercent <= 10
                                     ? AetherBridge.dangerColor
                                     : (barWindow.batteryPercent <= 20 ? AetherBridge.warningColor : AetherBridge.onSurface))
@@ -1240,8 +1234,8 @@ PanelWindow {
                             text: AetherBridge.serialPorts.length > 0
                                 ? String(AetherBridge.serialPorts[0]).replace("/dev/", "")
                                 : ""
-                            iconColor: AetherBridge.primary
-                            textColor: AetherBridge.primary
+                            iconColor: AetherBridge.safeAccent
+                            textColor: AetherBridge.safeAccent
                             iconSize: 11
                             fontSize: 11
                             bold: true
@@ -1269,15 +1263,15 @@ PanelWindow {
                         radius: Math.max(6, barWindow.islandRadius - 5)
                         color: AetherBridge.primarySubtle
                         border.width: 1
-                        border.color: AetherBridge.primary
+                        border.color: AetherBridge.safeAccent
 
                         AetherIconLabel {
                             id: notifBellLabel
                             anchors.centerIn: parent
                             icon: "\uf0f3"
                             text: String(AetherBridge.unreadNotifications)
-                            iconColor: AetherBridge.primary
-                            textColor: AetherBridge.primary
+                            iconColor: AetherBridge.safeAccent
+                            textColor: AetherBridge.safeAccent
                             iconSize: 11
                             fontSize: 11
                             bold: true
@@ -1305,14 +1299,14 @@ PanelWindow {
                             implicitWidth: 26
                             implicitHeight: 26
                             radius: Math.max(6, barWindow.islandRadius - 5)
-                            color: AetherBridge.settingsHubVisible ? AetherBridge.primary : AetherBridge.glassPillBg
+                            color: AetherBridge.settingsHubVisible ? AetherBridge.safeAccent : AetherBridge.glassPillBg
                             border.width: 1
                             border.color: AetherBridge.outline
 
                             Text {
                                 anchors.centerIn: parent
                                 text: "\uf013"
-                                color: AetherBridge.settingsHubVisible ? AetherBridge.surfaceColor : AetherBridge.onSurface
+                                color: AetherBridge.settingsHubVisible ? AetherBridge.safeAccentText : AetherBridge.onSurface
                                 font.pixelSize: 11
                             }
 
@@ -1327,17 +1321,17 @@ PanelWindow {
                             implicitWidth: AetherBridge.ecoMode ? (controlLabel.implicitWidth + 16) : 26
                             implicitHeight: 26
                             radius: Math.max(6, barWindow.islandRadius - 5)
-                            color: barWindow.activePopover === "control" ? AetherBridge.primary : AetherBridge.glassPillBg
+                            color: barWindow.activePopover === "control" ? AetherBridge.safeAccent : AetherBridge.glassPillBg
                             border.width: 1
-                            border.color: barWindow.activePopover === "control" ? AetherBridge.primary : AetherBridge.outline
+                            border.color: barWindow.activePopover === "control" ? AetherBridge.safeAccent : AetherBridge.outline
 
                             AetherIconLabel {
                                 id: controlLabel
                                 anchors.centerIn: parent
                                 icon: "\uf1de"
                                 text: AetherBridge.ecoMode ? "Eco" : ""
-                                iconColor: barWindow.activePopover === "control" ? AetherBridge.surfaceColor : AetherBridge.onSurface
-                                textColor: barWindow.activePopover === "control" ? AetherBridge.surfaceColor : AetherBridge.onSurface
+                                iconColor: barWindow.activePopover === "control" ? AetherBridge.safeAccentText : AetherBridge.onSurface
+                                textColor: barWindow.activePopover === "control" ? AetherBridge.safeAccentText : AetherBridge.onSurface
                                 iconSize: 11
                                 fontSize: 11
                                 bold: true
@@ -1455,7 +1449,7 @@ PanelWindow {
                         implicitHeight: vMinWs.isActive ? 26 : 18
                         radius: 9
                         color: vMinWs.isActive
-                            ? AetherBridge.primary
+                            ? AetherBridge.safeAccent
                             : (vMinWs.isOccupied ? AetherBridge.primarySubtle : "transparent")
                         Text {
                             anchors.centerIn: parent
@@ -1529,7 +1523,7 @@ PanelWindow {
                 Text {
                     Layout.alignment: Qt.AlignHCenter
                     text: "\uf013"
-                    color: AetherBridge.settingsHubVisible ? AetherBridge.primary : AetherBridge.onSurface
+                    color: AetherBridge.settingsHubVisible ? AetherBridge.safeAccent : AetherBridge.onSurface
                     font.pixelSize: 13
                     MouseArea {
                         anchors.fill: parent
@@ -1541,7 +1535,7 @@ PanelWindow {
                 Text {
                     Layout.alignment: Qt.AlignHCenter
                     text: "\uf1de"
-                    color: barWindow.activePopover === "control" ? AetherBridge.primary : AetherBridge.onSurface
+                    color: barWindow.activePopover === "control" ? AetherBridge.safeAccent : AetherBridge.onSurface
                     font.pixelSize: 13
                     MouseArea {
                         anchors.fill: parent
@@ -1621,7 +1615,7 @@ PanelWindow {
                         Text {
                             anchors.centerIn: parent
                             text: "\uf53f"
-                            color: barWindow.activePopover === "theme" ? AetherBridge.primary : AetherBridge.onSurface
+                            color: barWindow.activePopover === "theme" ? AetherBridge.safeAccent : AetherBridge.onSurface
                             font.pixelSize: 12
                         }
                         MouseArea {
@@ -1642,7 +1636,7 @@ PanelWindow {
                         Text {
                             anchors.centerIn: parent
                             text: "\uf03e"
-                            color: barWindow.activePopover === "wallpaper" ? AetherBridge.primary : AetherBridge.onSurfaceMuted
+                            color: barWindow.activePopover === "wallpaper" ? AetherBridge.safeAccent : AetherBridge.onSurfaceMuted
                             font.pixelSize: 12
                         }
                         MouseArea {
@@ -1669,7 +1663,7 @@ PanelWindow {
                                 implicitHeight: vWsPill.isActive ? 28 : 20
                                 radius: 9
                                 color: vWsPill.isActive
-                                    ? AetherBridge.primary
+                                    ? AetherBridge.safeAccent
                                     : (vWsPill.isOccupied ? AetherBridge.primarySubtle : "transparent")
                                 border.width: vWsPill.isOccupied && !vWsPill.isActive ? 1 : 0
                                 border.color: AetherBridge.outline
@@ -1705,7 +1699,7 @@ PanelWindow {
                     Text {
                         Layout.alignment: Qt.AlignHCenter
                         text: AetherBridge.cpuPercent + "%"
-                        color: AetherBridge.cpuTempC >= 80 ? AetherBridge.warningColor : AetherBridge.primary
+                        color: AetherBridge.cpuTempC >= 80 ? AetherBridge.warningColor : AetherBridge.safeAccent
                         font.pixelSize: 9
                         font.bold: true
                         font.features: ({ "tnum": 1 })
@@ -1765,7 +1759,7 @@ PanelWindow {
                         visible: barWindow.activePlayer !== null
                         Layout.alignment: Qt.AlignHCenter
                         text: barWindow.activePlayer && barWindow.activePlayer.isPlaying ? "\uf04c" : "\uf04b"
-                        color: AetherBridge.primary
+                        color: AetherBridge.safeAccent
                         font.pixelSize: 11
                         MouseArea {
                             anchors.fill: parent
@@ -1805,7 +1799,7 @@ PanelWindow {
                         visible: barWindow.hasBattery
                         Layout.alignment: Qt.AlignHCenter
                         text: barWindow.batteryPercent + "%"
-                        color: barWindow.batteryCharging ? AetherBridge.primary : AetherBridge.onSurface
+                        color: barWindow.batteryCharging ? AetherBridge.safeAccent : AetherBridge.onSurface
                         font.pixelSize: 9
                         font.bold: true
                         font.features: ({ "tnum": 1 })
@@ -1837,11 +1831,11 @@ PanelWindow {
                         radius: 8
                         color: AetherBridge.primarySubtle
                         border.width: 1
-                        border.color: AetherBridge.primary
+                        border.color: AetherBridge.safeAccent
                         Text {
                             anchors.centerIn: parent
                             text: "\uf0f3"
-                            color: AetherBridge.primary
+                            color: AetherBridge.safeAccent
                             font.pixelSize: 11
                         }
                         MouseArea {
@@ -1866,13 +1860,13 @@ PanelWindow {
                         implicitWidth: 30
                         implicitHeight: 28
                         radius: 8
-                        color: AetherBridge.settingsHubVisible ? AetherBridge.primary : AetherBridge.glassPillBg
+                        color: AetherBridge.settingsHubVisible ? AetherBridge.safeAccent : AetherBridge.glassPillBg
                         border.width: 1
                         border.color: AetherBridge.outline
                         Text {
                             anchors.centerIn: parent
                             text: "\uf013"
-                            color: AetherBridge.settingsHubVisible ? AetherBridge.surfaceColor : AetherBridge.onSurface
+                            color: AetherBridge.settingsHubVisible ? AetherBridge.safeAccentText : AetherBridge.onSurface
                             font.pixelSize: 12
                         }
                         MouseArea {
@@ -1887,13 +1881,13 @@ PanelWindow {
                         implicitWidth: 30
                         implicitHeight: 28
                         radius: 8
-                        color: barWindow.activePopover === "control" ? AetherBridge.primary : AetherBridge.glassPillBg
+                        color: barWindow.activePopover === "control" ? AetherBridge.safeAccent : AetherBridge.glassPillBg
                         border.width: 1
-                        border.color: barWindow.activePopover === "control" ? AetherBridge.primary : AetherBridge.outline
+                        border.color: barWindow.activePopover === "control" ? AetherBridge.safeAccent : AetherBridge.outline
                         Text {
                             anchors.centerIn: parent
                             text: "\uf1de"
-                            color: barWindow.activePopover === "control" ? AetherBridge.surfaceColor : AetherBridge.onSurface
+                            color: barWindow.activePopover === "control" ? AetherBridge.safeAccentText : AetherBridge.onSurface
                             font.pixelSize: 12
                         }
                         MouseArea {
