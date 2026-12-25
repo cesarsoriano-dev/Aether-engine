@@ -281,9 +281,11 @@ pub use signing::{
     verify_signed_registry_bytes,
 };
 pub use solar::{
+    DAY_PHASE_TWILIGHT_HALF_WINDOW_SECS, DayPhaseEvaluation, DayPhaseTransition,
     SOLAR_OFFSET_MAX_MINUTES, SOLAR_OFFSET_MIN_MINUTES, SOLAR_ZENITH_OFFICIAL_DEG,
     SolarCoordinates, SolarDayTimes, SolarEvaluation, SolarScheduleConfig, SolarTransition,
-    compute_solar_day_times, duration_until_next_transition, evaluate_solar_schedule,
+    compute_solar_day_times, duration_until_next_day_phase, duration_until_next_transition,
+    evaluate_day_phase, evaluate_solar_schedule, select_dynamic_wallpaper_for_phase,
 };
 pub use sound::{
     AcousticProfile, AcousticProfileConfig, SAMPLE_RATE_HZ, SoundPlaybackDecision,

@@ -76,6 +76,16 @@
     "default_wallpaper": {
       "$ref": "#/definitions/SafeRelativePath"
     },
+    "dynamic_wallpapers": {
+      "anyOf": [
+        {
+          "$ref": "#/definitions/DynamicWallpapersConfig"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
     "effects": {
       "$ref": "#/definitions/EffectsConfig"
     },
@@ -341,6 +351,52 @@
     "CustomShaderId": {
       "description": "Safe custom shader identifier (`[a-z0-9_-]`, `<= 48` chars, zero path traversal).",
       "type": "string"
+    },
+    "DynamicWallpapersConfig": {
+      "type": "object",
+      "properties": {
+        "dawn": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/SafeRelativePath"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "day": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/SafeRelativePath"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "dusk": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/SafeRelativePath"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "night": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/SafeRelativePath"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false
     },
     "EffectsConfig": {
       "description": "Visual effects and auditable shader references.",

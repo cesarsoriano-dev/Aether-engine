@@ -1,12 +1,13 @@
 use std::f64::consts::PI;
 use std::time::Duration;
 
-use aether_protocol::ThemeMode;
+use aether_protocol::{DayPhase, SafeRelativePath, ThemeManifest, ThemeMode};
 use serde::{Deserialize, Serialize};
 
 pub const SOLAR_ZENITH_OFFICIAL_DEG: f64 = 90.833;
 pub const SOLAR_OFFSET_MIN_MINUTES: i16 = -120;
 pub const SOLAR_OFFSET_MAX_MINUTES: i16 = 120;
+pub const DAY_PHASE_TWILIGHT_HALF_WINDOW_SECS: i64 = 1_800;
 const SECONDS_PER_DAY: i64 = 86_400;
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
@@ -82,6 +83,19 @@ pub struct SolarTransition {
 pub struct SolarEvaluation {
     pub current_mode: ThemeMode,
     pub next_transition: SolarTransition,
+    pub today: SolarDayTimes,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DayPhaseTransition {
+    pub target_phase: DayPhase,
+    pub trigger_unix: i64,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DayPhaseEvaluation {
+    pub current_phase: DayPhase,
+    pub next_transition: DayPhaseTransition,
     pub today: SolarDayTimes,
 }
 
@@ -200,6 +214,103 @@ pub fn duration_until_next_transition(evaluation: SolarEvaluation, now_unix: i64
         .saturating_sub(now_unix)
         .max(1);
     Duration::from_secs(delta_secs as u64)
+}
+
+#[must_use]
+pub fn evaluate_day_phase(config: SolarScheduleConfig, now_unix: i64) -> DayPhaseEvaluation {
+    let base_day = now_unix.div_euclid(SECONDS_PER_DAY);
+    let offset_secs = config.clamped_offset_secs();
+    let today = apply_offset_to_day(
+        compute_solar_day_times(config.coordinates, base_day),
+        offset_secs,
+    );
+
+    let mut events = Vec::with_capacity(16);
+    for delta in -1..=2 {
+        let day_times = apply_offset_to_day(
+            compute_solar_day_times(config.coordinates, base_day.saturating_add(delta)),
+            offset_secs,
+        );
+        if let SolarDayTimes::Regular {
+            sunrise_unix,
+            sunset_unix,
+        } = day_times
+        {
+            let half = DAY_PHASE_TWILIGHT_HALF_WINDOW_SECS;
+            let dawn_start = sunrise_unix.saturating_sub(half);
+            let day_start = sunrise_unix.saturating_add(half);
+            let dusk_start = sunset_unix.saturating_sub(half);
+            let night_start = sunset_unix.saturating_add(half);
+
+            events.push(DayPhaseTransition {
+                target_phase: DayPhase::Dawn,
+                trigger_unix: dawn_start,
+            });
+            if day_start < dusk_start {
+                events.push(DayPhaseTransition {
+                    target_phase: DayPhase::Day,
+                    trigger_unix: day_start,
+                });
+            }
+            events.push(DayPhaseTransition {
+                target_phase: DayPhase::Dusk,
+                trigger_unix: dusk_start,
+            });
+            events.push(DayPhaseTransition {
+                target_phase: DayPhase::Night,
+                trigger_unix: night_start,
+            });
+        }
+    }
+    events.sort_by_key(|ev| ev.trigger_unix);
+
+    let current_phase = events
+        .iter()
+        .rev()
+        .find(|ev| ev.trigger_unix <= now_unix)
+        .map_or_else(
+            || match today {
+                SolarDayTimes::PolarDay => DayPhase::Day,
+                SolarDayTimes::PolarNight | SolarDayTimes::Regular { .. } => DayPhase::Night,
+            },
+            |ev| ev.target_phase,
+        );
+
+    let next_transition = events
+        .iter()
+        .copied()
+        .find(|ev| ev.trigger_unix > now_unix)
+        .unwrap_or_else(|| {
+            let next_midnight = (base_day.saturating_add(1)).saturating_mul(SECONDS_PER_DAY);
+            DayPhaseTransition {
+                target_phase: current_phase,
+                trigger_unix: next_midnight.max(now_unix.saturating_add(60)),
+            }
+        });
+
+    DayPhaseEvaluation {
+        current_phase,
+        next_transition,
+        today,
+    }
+}
+
+#[must_use]
+pub fn duration_until_next_day_phase(evaluation: DayPhaseEvaluation, now_unix: i64) -> Duration {
+    let delta_secs = evaluation
+        .next_transition
+        .trigger_unix
+        .saturating_sub(now_unix)
+        .max(1);
+    Duration::from_secs(delta_secs as u64)
+}
+
+#[must_use]
+pub fn select_dynamic_wallpaper_for_phase(
+    manifest: &ThemeManifest,
+    phase: DayPhase,
+) -> SafeRelativePath {
+    manifest.resolve_wallpaper_for_phase(phase).clone()
 }
 
 const fn apply_offset_to_day(times: SolarDayTimes, offset_secs: i64) -> SolarDayTimes {
@@ -371,5 +482,102 @@ mod tests {
         );
         assert_eq!(winter_eval.today, SolarDayTimes::PolarNight);
         assert_eq!(winter_eval.current_mode, ThemeMode::Dark);
+    }
+
+    #[test]
+    fn day_phase_transitions_cover_dawn_day_dusk_night_and_fallback()
+    -> Result<(), aether_protocol::ProtocolError> {
+        let cfg = SolarScheduleConfig {
+            enabled: true,
+            coordinates: SolarCoordinates {
+                latitude_deg: 0.0,
+                longitude_deg: 0.0,
+            },
+            offset_minutes: 0,
+        };
+        let day_num = unix_from_ymd_hms(2026, 3, 21, 0, 0) / SECONDS_PER_DAY;
+        let times = compute_solar_day_times(cfg.coordinates, day_num);
+        assert!(matches!(times, SolarDayTimes::Regular { .. }));
+        if let SolarDayTimes::Regular {
+            sunrise_unix,
+            sunset_unix,
+        } = times
+        {
+            let dawn = evaluate_day_phase(cfg, sunrise_unix);
+            assert_eq!(dawn.current_phase, DayPhase::Dawn);
+            assert_eq!(dawn.next_transition.target_phase, DayPhase::Day);
+
+            let midday = evaluate_day_phase(cfg, (sunrise_unix + sunset_unix) / 2);
+            assert_eq!(midday.current_phase, DayPhase::Day);
+            assert_eq!(midday.next_transition.target_phase, DayPhase::Dusk);
+
+            let dusk = evaluate_day_phase(cfg, sunset_unix);
+            assert_eq!(dusk.current_phase, DayPhase::Dusk);
+            assert_eq!(dusk.next_transition.target_phase, DayPhase::Night);
+
+            let night =
+                evaluate_day_phase(cfg, sunset_unix + DAY_PHASE_TWILIGHT_HALF_WINDOW_SECS + 120);
+            assert_eq!(night.current_phase, DayPhase::Night);
+            assert_eq!(night.next_transition.target_phase, DayPhase::Dawn);
+            assert!(
+                duration_until_next_day_phase(
+                    night,
+                    sunset_unix + DAY_PHASE_TWILIGHT_HALF_WINDOW_SECS + 120
+                )
+                .as_secs()
+                    >= 1
+            );
+        }
+
+        let legacy_json = r#"{
+            "schema_version": 2,
+            "id": "legacy-test",
+            "name": "Legacy Test",
+            "author": "Aether",
+            "version": "1.0.0",
+            "mode": "dark",
+            "color_strategy": "oklch_apca",
+            "default_wallpaper": "wallpapers/default.png",
+            "geometry": { "rounding": 16, "border_size": 2, "gaps_in": 6, "gaps_out": 12 },
+            "physics": { "bezier": [0.05, 0.9, 0.1, 1.05], "duration_ms": 300 },
+            "effects": { "blur_enabled": true, "blur_size": 8, "blur_passes": 3 }
+        }"#;
+        let legacy = ThemeManifest::from_json_str(legacy_json)?;
+        assert_eq!(
+            select_dynamic_wallpaper_for_phase(&legacy, DayPhase::Dusk).as_str(),
+            "wallpapers/default.png"
+        );
+
+        let dynamic_json = r#"{
+            "schema_version": 2,
+            "id": "dynamic-test",
+            "name": "Dynamic Test",
+            "author": "Aether",
+            "version": "1.0.0",
+            "mode": "dark",
+            "color_strategy": "oklch_apca",
+            "default_wallpaper": "wallpapers/default.png",
+            "dynamic_wallpapers": {
+                "dawn": "wallpapers/dawn.png",
+                "night": "wallpapers/night.png"
+            },
+            "geometry": { "rounding": 16, "border_size": 2, "gaps_in": 6, "gaps_out": 12 },
+            "physics": { "bezier": [0.05, 0.9, 0.1, 1.05], "duration_ms": 300 },
+            "effects": { "blur_enabled": true, "blur_size": 8, "blur_passes": 3 }
+        }"#;
+        let dynamic = ThemeManifest::from_json_str(dynamic_json)?;
+        assert_eq!(
+            select_dynamic_wallpaper_for_phase(&dynamic, DayPhase::Dawn).as_str(),
+            "wallpapers/dawn.png"
+        );
+        assert_eq!(
+            select_dynamic_wallpaper_for_phase(&dynamic, DayPhase::Day).as_str(),
+            "wallpapers/default.png"
+        );
+        assert_eq!(
+            select_dynamic_wallpaper_for_phase(&dynamic, DayPhase::Night).as_str(),
+            "wallpapers/night.png"
+        );
+        Ok(())
     }
 }

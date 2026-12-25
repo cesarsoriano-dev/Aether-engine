@@ -163,6 +163,7 @@ fn build_chameleon_manifest(
         bar_surface: None,
         color_strategy: ColorStrategy::OklchApca,
         default_wallpaper: wallpaper_rel,
+        dynamic_wallpapers: None,
         palette_overrides: Some(final_overrides),
         geometry: GeometryConfig {
             rounding: 16,

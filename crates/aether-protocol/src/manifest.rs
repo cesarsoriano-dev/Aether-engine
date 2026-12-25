@@ -265,6 +265,58 @@ pub const fn resolve_runtime_bar_material(
     }
 }
 
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum DayPhase {
+    Dawn,
+    #[default]
+    Day,
+    Dusk,
+    Night,
+}
+
+impl DayPhase {
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Dawn => "dawn",
+            Self::Day => "day",
+            Self::Dusk => "dusk",
+            Self::Night => "night",
+        }
+    }
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct DynamicWallpapersConfig {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub dawn: Option<SafeRelativePath>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub day: Option<SafeRelativePath>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub dusk: Option<SafeRelativePath>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub night: Option<SafeRelativePath>,
+}
+
+impl DynamicWallpapersConfig {
+    #[must_use]
+    pub const fn for_phase(&self, phase: DayPhase) -> Option<&SafeRelativePath> {
+        match phase {
+            DayPhase::Dawn => self.dawn.as_ref(),
+            DayPhase::Day => self.day.as_ref(),
+            DayPhase::Dusk => self.dusk.as_ref(),
+            DayPhase::Night => self.night.as_ref(),
+        }
+    }
+
+    #[must_use]
+    pub const fn is_empty(&self) -> bool {
+        self.dawn.is_none() && self.day.is_none() && self.dusk.is_none() && self.night.is_none()
+    }
+}
+
 /// Strict declarative contract for `manifest.json` (schema v2).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -286,6 +338,8 @@ pub struct ThemeManifest {
     pub color_strategy: ColorStrategy,
     pub default_wallpaper: SafeRelativePath,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub dynamic_wallpapers: Option<DynamicWallpapersConfig>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub palette_overrides: Option<PaletteOverrides>,
     pub geometry: GeometryConfig,
     pub physics: PhysicsConfig,
@@ -301,6 +355,14 @@ pub struct ThemeManifest {
 }
 
 impl ThemeManifest {
+    #[must_use]
+    pub fn resolve_wallpaper_for_phase(&self, phase: DayPhase) -> &SafeRelativePath {
+        self.dynamic_wallpapers
+            .as_ref()
+            .and_then(|cfg| cfg.for_phase(phase))
+            .unwrap_or(&self.default_wallpaper)
+    }
+
     /// Resolves the effective surface material for `Bar.qml` and `AetherDock.qml`.
     #[must_use]
     pub fn effective_bar_material(&self) -> BarMaterial {

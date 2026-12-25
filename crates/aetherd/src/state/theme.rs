@@ -6,7 +6,7 @@ use aether_core::{
     sync_app_integrations,
 };
 use aether_protocol::{
-    CursorSize, CursorThemeSource, GameModeState, IpcEvent, IpcEventPayload, MonitorName,
+    CursorSize, CursorThemeSource, DayPhase, GameModeState, IpcEvent, IpcEventPayload, MonitorName,
     SafeRelativePath, ThemeId, WallpaperState, WallpaperTransition,
 };
 
@@ -156,6 +156,42 @@ impl DaemonState {
             let _ = self.set_wallpaper(mon, next_variant.path.clone(), None)?;
         }
         self.set_wallpaper(last_monitor, next_variant.path, None)
+    }
+
+    pub fn apply_day_phase_wallpaper(
+        &mut self,
+        phase: DayPhase,
+    ) -> Result<Option<IpcEvent>, DaemonError> {
+        let Some(manifest) =
+            read_active_theme_manifest(&self.themes_root, &self.active.active_theme)
+        else {
+            return Ok(None);
+        };
+        let Some(dynamic_cfg) = manifest.dynamic_wallpapers.as_ref() else {
+            return Ok(None);
+        };
+        if dynamic_cfg.is_empty() {
+            return Ok(None);
+        }
+        let target_path = manifest.resolve_wallpaper_for_phase(phase).clone();
+        let monitors: Vec<MonitorName> = if self.active.wallpapers.is_empty() {
+            vec![MonitorName::new(FALLBACK_MONITOR_NAME)?]
+        } else {
+            self.active.wallpapers.keys().cloned().collect()
+        };
+
+        let mut last_event = None;
+        for monitor in monitors {
+            let already_active = self
+                .active
+                .wallpapers
+                .get(&monitor)
+                .is_some_and(|w| w.path == target_path);
+            if !already_active {
+                last_event = Some(self.set_wallpaper(monitor, target_path.clone(), None)?);
+            }
+        }
+        Ok(last_event)
     }
 
     #[must_use]

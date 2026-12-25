@@ -190,7 +190,7 @@ Orden ejecutable inmediato para desbloquear v1.0 sin perder disciplina Zero-Idle
 - [x] **#40 `[P2]`** Motor de Automatización Solar Claro/Oscuro (astronomía local con `tokio::time::sleep_until`, cero polling).
 - [ ] **#42 `[P2]`** `ThemeStudio` v2 — Multi-Acento (2–12 acentos), previsualización de cursor y prueba de lockscreen.
 - [x] **#43 `[P2]`** Interpolación Perceptual OKLCH en Transiciones de Color (`interpolate_oklch` / `interpolate_rgb_oklch` en `crates/aether-core/src/color.rs` + `shell/bridge/OklchTransition.js` + `ThemeStore.qml` event-driven sin grises sRGB ni `FrameAnimation`).
-- [ ] **#44 `[P2]`** Fondos Dinámicos por Franja Horaria (`dawn`/`day`/`dusk`/`night`) dentro del Mismo Tema.
+- [x] **#44 `[P2]`** Fondos Dinámicos por Franja Horaria (`dawn`/`day`/`dusk`/`night`) dentro del Mismo Tema.
 
 ### Pilar 8 — Portal Web
 - [ ] **#48 `[P2]`** Portal Web Interactivo de los 50 Temas (`aether://` Store en GitHub Pages autogenerado desde `registry.json`).

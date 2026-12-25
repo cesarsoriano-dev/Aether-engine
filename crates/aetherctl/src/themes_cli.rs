@@ -55,6 +55,7 @@ pub fn run_theme_new(theme_id: &str, output_root: &Path) -> Result<(), CliError>
         bar_surface: None,
         color_strategy: ColorStrategy::OklchApca,
         default_wallpaper: SafeRelativePath::new("wallpapers/default.png")?,
+        dynamic_wallpapers: None,
         palette_overrides: None,
         geometry: GeometryConfig {
             rounding: 16,
