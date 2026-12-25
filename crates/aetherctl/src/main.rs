@@ -24,6 +24,7 @@ mod screenshot;
 mod store_cli;
 mod streamer_cli;
 mod sync_cli;
+mod tablet_cli;
 mod theme_selector_tui;
 mod themes_cli;
 mod vault_cli;
@@ -252,6 +253,7 @@ async fn execute_feature_command(
         }
         Command::Icons { action } => icons_cli::execute_icons_command(action),
         Command::Sync { action } => sync_cli::execute_sync_command(action),
+        Command::Tablet { action } => tablet_cli::execute_tablet_command(action),
         _ => Ok(()),
     }
 }

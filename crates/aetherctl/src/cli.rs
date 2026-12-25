@@ -290,6 +290,10 @@ pub enum Command {
         #[command(subcommand)]
         action: crate::sync_cli::SyncCommand,
     },
+    Tablet {
+        #[command(subcommand)]
+        action: crate::tablet_cli::TabletCommand,
+    },
 }
 
 #[derive(Debug, Subcommand)]

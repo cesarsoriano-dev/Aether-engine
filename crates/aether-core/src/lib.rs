@@ -51,6 +51,7 @@ pub mod streamer;
 pub mod studio;
 pub mod supply_chain;
 pub mod sync;
+pub mod tablet_profiles;
 pub mod telemetry;
 pub mod templates;
 pub mod theme_catalog;
@@ -366,6 +367,13 @@ pub use sync::{
     execute_sync_pull, execute_sync_push, init_sync_config, inspect_sync_status,
     is_blocked_secret_path, load_sync_config, validate_age_recipient, validate_sync_branch,
     validate_sync_repo_url,
+};
+pub use tablet_profiles::{
+    ShortcutCollision, TABLET_PROFILES_FILENAME, TabletAppProfile, TabletApplyPlan,
+    TabletBackendKind, TabletButtonBinding, build_tablet_apply_plan, default_tablet_app_profiles,
+    detect_shortcut_collisions, load_or_seed_tablet_profiles, normalize_tablet_shortcut,
+    resolve_tablet_profile_for_window, select_tablet_backend, tablet_profiles_store_path,
+    validate_tablet_profile, write_tablet_profile_atomic,
 };
 pub use telemetry::{
     CpuCounters, MemoryUsage, NetCounters, ProcSnapshotEntry, SignalValidationError,
