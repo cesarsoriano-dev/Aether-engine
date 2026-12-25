@@ -27,6 +27,7 @@ pub mod prune;
 pub mod regional;
 pub mod rollback;
 pub mod rules;
+pub mod scratchpad;
 pub mod screenshot_editor;
 pub mod signing;
 pub mod sound;
@@ -210,6 +211,11 @@ pub use rules::{
     GUARD_AMBER_HEX, GUARD_RED_HEX, GameModeSignal, Osc133Marker, VisualGuardSeverity,
     WindowGameClass, classify_window_game, evaluate_visual_guard, has_steam_app_id,
     parse_osc133_marker, visual_guard_border_color,
+};
+pub use scratchpad::{
+    BarInsets, MAX_PIP_SAVED_WINDOWS, MAX_SCRATCHPAD_SLUG_LEN, PipGeometryParams, PipRestoreStore,
+    SavedPipWindowState, ScratchpadLaunchSpec, WorkareaRect, build_scratchpad_launch_spec,
+    compute_pip_geometry, parse_pip_placement, validate_scratchpad_slug,
 };
 pub use screenshot_editor::{
     decode_png_rgba, encode_png_rgba, read_png_dimensions, render_annotated_crop,

@@ -989,6 +989,14 @@ pub enum IpcCommand {
         #[serde(default = "default_prune_dry_run")]
         dry_run: bool,
     },
+    ToggleScratchpad {
+        name: String,
+    },
+    ToggleSmartPip,
+    SetPipPlacement {
+        placement: String,
+    },
+    GetPipStatus,
     SetStreamerMode {
         active: bool,
     },
@@ -1660,6 +1668,12 @@ pub enum IpcEventPayload {
     },
     ThemePruneCompleted {
         report: crate::prune::ThemePruneReport,
+    },
+    ScratchpadActionCompleted {
+        payload: crate::scratchpad::ScratchpadActionPayload,
+    },
+    PipStatusReady {
+        status: crate::scratchpad::PipStatusPayload,
     },
     WelcomeStateChanged {
         state: OverlayVisibility,

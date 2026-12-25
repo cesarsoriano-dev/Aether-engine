@@ -369,6 +369,286 @@ impl CompositorBackend for HyprlandBackend {
             Ok(())
         })
     }
+
+    fn supports_scratchpads_and_pip(&self) -> bool {
+        true
+    }
+
+    fn query_clients<'a>(&'a self) -> BackendFuture<'a, Vec<crate::backend::CompositorWindowInfo>> {
+        Box::pin(async move {
+            let raw = self.query_command_raw("j/clients").await?;
+            parse_hyprland_clients_json(&raw)
+        })
+    }
+
+    fn query_active_window<'a>(
+        &'a self,
+    ) -> BackendFuture<'a, Option<crate::backend::CompositorWindowInfo>> {
+        Box::pin(async move {
+            let raw = self.query_command_raw("j/activewindow").await?;
+            parse_hyprland_active_window_json(&raw)
+        })
+    }
+
+    fn query_active_monitor_workarea<'a>(
+        &'a self,
+    ) -> BackendFuture<'a, crate::backend::CompositorWorkarea> {
+        Box::pin(async move {
+            let raw = self.query_command_raw("j/monitors").await?;
+            parse_hyprland_workarea_json(&raw)
+        })
+    }
+
+    fn toggle_special_workspace<'a>(&'a self, slug: &'a str) -> BackendFuture<'a, ()> {
+        Box::pin(async move {
+            let clean = sanitize_lua_string(slug);
+            let lua = format!("eval hl.dispatch(hl.dsp.workspace.toggle_special(\"{clean}\"))");
+            if self.send_command_payload(&lua).await.is_ok() {
+                return Ok(());
+            }
+            let legacy = format!("dispatch togglespecialworkspace {clean}");
+            self.send_command_payload(&legacy).await
+        })
+    }
+
+    fn set_window_floating<'a>(
+        &'a self,
+        address: &'a str,
+        floating: bool,
+    ) -> BackendFuture<'a, ()> {
+        Box::pin(async move {
+            let target = format!("address:{}", sanitize_lua_string(address));
+            let action = if floating { "set" } else { "unset" };
+            let lua = format!(
+                "eval hl.dispatch(hl.dsp.window.float({{ window = \"{target}\", action = \"{action}\" }}))"
+            );
+            if self.send_command_payload(&lua).await.is_ok() {
+                return Ok(());
+            }
+            let legacy_verb = if floating { "setfloating" } else { "settiled" };
+            let legacy = format!("dispatch {legacy_verb} {target}");
+            self.send_command_payload(&legacy).await
+        })
+    }
+
+    fn set_window_pinned<'a>(&'a self, address: &'a str, pinned: bool) -> BackendFuture<'a, ()> {
+        Box::pin(async move {
+            let current = self.query_clients().await.unwrap_or_default();
+            if let Some(win) = current.iter().find(|w| w.address == address)
+                && win.pinned == pinned
+            {
+                return Ok(());
+            }
+            let target = format!("address:{}", sanitize_lua_string(address));
+            let action = if pinned { "set" } else { "unset" };
+            let lua = format!(
+                "eval hl.dispatch(hl.dsp.window.pin({{ window = \"{target}\", action = \"{action}\" }}))"
+            );
+            if self.send_command_payload(&lua).await.is_ok() {
+                return Ok(());
+            }
+            let legacy = format!("dispatch pin {target}");
+            self.send_command_payload(&legacy).await
+        })
+    }
+
+    fn apply_window_geometry<'a>(
+        &'a self,
+        address: &'a str,
+        x: i32,
+        y: i32,
+        width: i32,
+        height: i32,
+    ) -> BackendFuture<'a, ()> {
+        Box::pin(async move {
+            let target = format!("address:{}", sanitize_lua_string(address));
+            let resize_lua = format!(
+                "eval hl.dispatch(hl.dsp.window.resize({{ window = \"{target}\", x = {width}, y = {height} }}))"
+            );
+            let move_lua = format!(
+                "eval hl.dispatch(hl.dsp.window.move({{ window = \"{target}\", x = {x}, y = {y}, relative = false }}))"
+            );
+            if self.send_command_payload(&resize_lua).await.is_ok()
+                && self.send_command_payload(&move_lua).await.is_ok()
+            {
+                return Ok(());
+            }
+            let resize_legacy =
+                format!("dispatch resizewindowpixel exact {width} {height},{target}");
+            let move_legacy = format!("dispatch movewindowpixel exact {x} {y},{target}");
+            self.send_command_payload(&resize_legacy).await?;
+            self.send_command_payload(&move_legacy).await
+        })
+    }
+
+    fn set_window_border_color<'a>(
+        &'a self,
+        address: &'a str,
+        rgb_hex: &'a str,
+    ) -> BackendFuture<'a, ()> {
+        Box::pin(async move {
+            let target = format!("address:{}", sanitize_lua_string(address));
+            let clean_hex: String = rgb_hex
+                .trim_start_matches('#')
+                .chars()
+                .filter(char::is_ascii_hexdigit)
+                .take(6)
+                .collect();
+            if clean_hex.len() != 6 {
+                return Ok(());
+            }
+            let lua = format!(
+                "eval hl.dispatch(hl.dsp.window.set_prop({{ window = \"{target}\", prop = \"activebordercolor\", value = \"rgb({clean_hex})\" }}))"
+            );
+            if self.send_command_payload(&lua).await.is_ok() {
+                return Ok(());
+            }
+            let legacy = format!("dispatch setprop {target} activebordercolor rgb({clean_hex})");
+            self.send_command_payload(&legacy).await
+        })
+    }
+}
+
+fn parse_window_value(v: &serde_json::Value) -> Option<crate::backend::CompositorWindowInfo> {
+    let address = v.get("address")?.as_str()?.trim();
+    if address.is_empty() {
+        return None;
+    }
+    let at = v.get("at").and_then(|a| a.as_array());
+    let size = v.get("size").and_then(|a| a.as_array());
+    let ws = v
+        .get("workspace")
+        .and_then(|w| w.get("name"))
+        .and_then(|n| n.as_str())
+        .unwrap_or("")
+        .to_owned();
+    Some(crate::backend::CompositorWindowInfo {
+        address: address.to_owned(),
+        window_class: v
+            .get("class")
+            .and_then(|c| c.as_str())
+            .filter(|s| !s.is_empty())
+            .map(str::to_owned),
+        title: v
+            .get("title")
+            .and_then(|t| t.as_str())
+            .unwrap_or("")
+            .to_owned(),
+        workspace: ws,
+        floating: v
+            .get("floating")
+            .and_then(serde_json::Value::as_bool)
+            .unwrap_or(false),
+        pinned: v
+            .get("pinned")
+            .and_then(serde_json::Value::as_bool)
+            .unwrap_or(false),
+        x: at
+            .and_then(|a| a.first())
+            .and_then(serde_json::Value::as_i64)
+            .unwrap_or(0) as i32,
+        y: at
+            .and_then(|a| a.get(1))
+            .and_then(serde_json::Value::as_i64)
+            .unwrap_or(0) as i32,
+        width: size
+            .and_then(|a| a.first())
+            .and_then(serde_json::Value::as_i64)
+            .unwrap_or(0) as i32,
+        height: size
+            .and_then(|a| a.get(1))
+            .and_then(serde_json::Value::as_i64)
+            .unwrap_or(0) as i32,
+    })
+}
+
+fn parse_hyprland_clients_json(
+    raw: &str,
+) -> Result<Vec<crate::backend::CompositorWindowInfo>, CompositorError> {
+    let val: serde_json::Value =
+        serde_json::from_str(raw).map_err(|err| CompositorError::ProtocolReply {
+            compositor: "hyprland",
+            detail: format!("invalid clients JSON: {err}"),
+        })?;
+    let mut out = Vec::new();
+    if let Some(arr) = val.as_array() {
+        for item in arr {
+            if let Some(info) = parse_window_value(item) {
+                out.push(info);
+            }
+        }
+    }
+    Ok(out)
+}
+
+fn parse_hyprland_active_window_json(
+    raw: &str,
+) -> Result<Option<crate::backend::CompositorWindowInfo>, CompositorError> {
+    let val: serde_json::Value =
+        serde_json::from_str(raw).map_err(|err| CompositorError::ProtocolReply {
+            compositor: "hyprland",
+            detail: format!("invalid activewindow JSON: {err}"),
+        })?;
+    Ok(parse_window_value(&val))
+}
+
+fn parse_hyprland_workarea_json(
+    raw: &str,
+) -> Result<crate::backend::CompositorWorkarea, CompositorError> {
+    let val: serde_json::Value =
+        serde_json::from_str(raw).map_err(|err| CompositorError::ProtocolReply {
+            compositor: "hyprland",
+            detail: format!("invalid monitors JSON: {err}"),
+        })?;
+    let arr = val
+        .as_array()
+        .ok_or_else(|| CompositorError::ProtocolReply {
+            compositor: "hyprland",
+            detail: "monitors JSON was not an array".to_owned(),
+        })?;
+    let chosen = arr
+        .iter()
+        .find(|m| m.get("focused").and_then(serde_json::Value::as_bool) == Some(true))
+        .or_else(|| arr.first())
+        .ok_or_else(|| CompositorError::ProtocolReply {
+            compositor: "hyprland",
+            detail: "no monitors reported".to_owned(),
+        })?;
+    let res = chosen.get("reserved").and_then(|r| r.as_array());
+    Ok(crate::backend::CompositorWorkarea {
+        x: chosen
+            .get("x")
+            .and_then(serde_json::Value::as_i64)
+            .unwrap_or(0) as i32,
+        y: chosen
+            .get("y")
+            .and_then(serde_json::Value::as_i64)
+            .unwrap_or(0) as i32,
+        width: chosen
+            .get("width")
+            .and_then(serde_json::Value::as_i64)
+            .unwrap_or(1920) as i32,
+        height: chosen
+            .get("height")
+            .and_then(serde_json::Value::as_i64)
+            .unwrap_or(1080) as i32,
+        reserved_left: res
+            .and_then(|a| a.first())
+            .and_then(serde_json::Value::as_i64)
+            .unwrap_or(0) as i32,
+        reserved_top: res
+            .and_then(|a| a.get(1))
+            .and_then(serde_json::Value::as_i64)
+            .unwrap_or(0) as i32,
+        reserved_right: res
+            .and_then(|a| a.get(2))
+            .and_then(serde_json::Value::as_i64)
+            .unwrap_or(0) as i32,
+        reserved_bottom: res
+            .and_then(|a| a.get(3))
+            .and_then(serde_json::Value::as_i64)
+            .unwrap_or(0) as i32,
+    })
 }
 
 #[must_use]

@@ -11,6 +11,7 @@ pub mod manifest;
 pub mod monitor_profiles;
 pub mod net_bt;
 pub mod prune;
+pub mod scratchpad;
 pub mod screenshot;
 pub mod settings;
 pub mod store;
@@ -77,6 +78,7 @@ pub use prune::{
     CachePruneSummary, PruneSkipReason, ThemePruneAction, ThemePruneDecision, ThemePrunePolicy,
     ThemePruneReport,
 };
+pub use scratchpad::{PipPlacement, PipStatusPayload, ScratchpadActionPayload, ScratchpadPreset};
 pub use screenshot::{
     AnnotationColor, AnnotationOp, AnnotationStrokeWidth, CropRect, ImagePoint,
     MAX_SCREENSHOT_DELAY_SECS, PinnedScreenshotInfo, ScreenshotCaptureMode, ScreenshotExportAction,

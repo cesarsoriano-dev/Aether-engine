@@ -5,6 +5,7 @@ mod lockscreen_state;
 mod monitor_profiles;
 mod overlays;
 mod productivity;
+mod scratchpad;
 mod store;
 mod streamer;
 mod system_settings;
@@ -67,6 +68,7 @@ pub struct DaemonState {
     gaming_baseline: Option<aether_protocol::GamingBaselineSnapshot>,
     presentation_baseline: Option<Vec<aether_protocol::MonitorProfileOutputRule>>,
     last_applied_topology_key: Option<String>,
+    pip_store: aether_core::PipRestoreStore,
     subscribers: Vec<mpsc::Sender<String>>,
 }
 
@@ -219,6 +221,7 @@ impl DaemonState {
             gaming_baseline: None,
             presentation_baseline: None,
             last_applied_topology_key: None,
+            pip_store: aether_core::PipRestoreStore::default(),
             subscribers: Vec::new(),
         })
     }

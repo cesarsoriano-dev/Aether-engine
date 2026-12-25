@@ -6,7 +6,8 @@ pub mod niri_kdl;
 
 pub use backend::{
     BackendFuture, CompositorAction, CompositorBackend, CompositorBatch, CompositorEvent,
-    FeatureToggle, MonitorTopologyEntry, SurgicalWindowRule, WorkspaceSnapshot,
+    CompositorWindowInfo, CompositorWorkarea, FeatureToggle, MonitorTopologyEntry,
+    SurgicalWindowRule, WorkspaceSnapshot,
 };
 pub use error::CompositorError;
 pub use hyprland::{

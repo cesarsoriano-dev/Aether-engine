@@ -488,6 +488,16 @@ async fn dispatch_store_command(command: IpcCommand, ctx: &ServerContext) -> Opt
         IpcCommand::PruneThemes { policy, dry_run } => {
             super::store_handlers::handle_prune_themes(ctx, policy, dry_run).await
         }
+        IpcCommand::ToggleScratchpad { name } => {
+            super::scratchpad_handlers::handle_toggle_scratchpad(ctx, name).await
+        }
+        IpcCommand::ToggleSmartPip => {
+            super::scratchpad_handlers::handle_toggle_smart_pip(ctx).await
+        }
+        IpcCommand::SetPipPlacement { placement } => {
+            super::scratchpad_handlers::handle_set_pip_placement(ctx, placement).await
+        }
+        IpcCommand::GetPipStatus => super::scratchpad_handlers::handle_get_pip_status(ctx).await,
         other => dispatch_net_bt_command(other, ctx).await,
     }
 }

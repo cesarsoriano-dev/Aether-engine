@@ -13,6 +13,7 @@ mod media_widget_handlers;
 mod monitor_profiles_handlers;
 mod net_bt_handlers;
 mod notification_handlers;
+mod scratchpad_handlers;
 mod shell_handlers;
 mod store_handlers;
 mod streamer_handlers;

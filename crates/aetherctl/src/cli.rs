@@ -147,6 +147,14 @@ pub enum Command {
         #[command(subcommand)]
         action: crate::store_cli::StoreCommand,
     },
+    Scratchpad {
+        #[command(subcommand)]
+        action: crate::scratchpad_cli::ScratchpadCommand,
+    },
+    Pip {
+        #[command(subcommand)]
+        action: crate::scratchpad_cli::PipCommand,
+    },
     /// Control the unified Aether Settings Hub overlay (`Super + Enter`).
     Settings {
         #[command(subcommand)]

@@ -22,6 +22,32 @@ pub struct WorkspaceSnapshot {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CompositorWindowInfo {
+    pub address: String,
+    pub window_class: Option<String>,
+    pub title: String,
+    pub workspace: String,
+    pub floating: bool,
+    pub pinned: bool,
+    pub x: i32,
+    pub y: i32,
+    pub width: i32,
+    pub height: i32,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct CompositorWorkarea {
+    pub x: i32,
+    pub y: i32,
+    pub width: i32,
+    pub height: i32,
+    pub reserved_left: i32,
+    pub reserved_top: i32,
+    pub reserved_right: i32,
+    pub reserved_bottom: i32,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MonitorTopologyEntry {
     pub connector: String,
     pub make: String,
@@ -241,6 +267,93 @@ pub trait CompositorBackend: Send + Sync {
             Err(CompositorError::ProtocolReply {
                 compositor,
                 detail: "monitor output configuration unsupported on this compositor".to_owned(),
+            })
+        })
+    }
+
+    fn supports_scratchpads_and_pip(&self) -> bool {
+        false
+    }
+
+    fn query_clients<'a>(&'a self) -> BackendFuture<'a, Vec<CompositorWindowInfo>> {
+        Box::pin(async move { Ok(Vec::new()) })
+    }
+
+    fn query_active_window<'a>(&'a self) -> BackendFuture<'a, Option<CompositorWindowInfo>> {
+        Box::pin(async move { Ok(None) })
+    }
+
+    fn query_active_monitor_workarea<'a>(&'a self) -> BackendFuture<'a, CompositorWorkarea> {
+        let compositor = self.name();
+        Box::pin(async move {
+            Err(CompositorError::ProtocolReply {
+                compositor,
+                detail: "monitor workarea query unsupported on this compositor".to_owned(),
+            })
+        })
+    }
+
+    fn toggle_special_workspace<'a>(&'a self, _slug: &'a str) -> BackendFuture<'a, ()> {
+        let compositor = self.name();
+        Box::pin(async move {
+            Err(CompositorError::ProtocolReply {
+                compositor,
+                detail: "scratchpad special workspaces unsupported on this compositor".to_owned(),
+            })
+        })
+    }
+
+    fn set_window_floating<'a>(
+        &'a self,
+        _address: &'a str,
+        _floating: bool,
+    ) -> BackendFuture<'a, ()> {
+        let compositor = self.name();
+        Box::pin(async move {
+            Err(CompositorError::ProtocolReply {
+                compositor,
+                detail: "floating window control unsupported on this compositor".to_owned(),
+            })
+        })
+    }
+
+    fn set_window_pinned<'a>(&'a self, _address: &'a str, _pinned: bool) -> BackendFuture<'a, ()> {
+        let compositor = self.name();
+        Box::pin(async move {
+            Err(CompositorError::ProtocolReply {
+                compositor,
+                detail: "window pin unsupported on this compositor".to_owned(),
+            })
+        })
+    }
+
+    fn apply_window_geometry<'a>(
+        &'a self,
+        _address: &'a str,
+        _x: i32,
+        _y: i32,
+        _width: i32,
+        _height: i32,
+    ) -> BackendFuture<'a, ()> {
+        let compositor = self.name();
+        Box::pin(async move {
+            Err(CompositorError::ProtocolReply {
+                compositor,
+                detail: "window geometry control unsupported on this compositor".to_owned(),
+            })
+        })
+    }
+
+    fn set_window_border_color<'a>(
+        &'a self,
+        _address: &'a str,
+        _rgb_hex: &'a str,
+    ) -> BackendFuture<'a, ()> {
+        let compositor = self.name();
+        Box::pin(async move {
+            Err(CompositorError::ProtocolReply {
+                compositor,
+                detail: "window border styling unsupported on this compositor".to_owned(),
             })
         })
     }

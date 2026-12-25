@@ -13,6 +13,7 @@ mod downloader_http;
 mod fetch;
 mod gaming_cli;
 mod monitor_cli;
+mod scratchpad_cli;
 mod screenshot;
 mod store_cli;
 mod streamer_cli;
@@ -197,6 +198,10 @@ async fn execute_feature_command(
             streamer_cli::execute_streamer_command(socket_path, action).await
         }
         Command::Store { action } => store_cli::execute_store_command(socket_path, action).await,
+        Command::Scratchpad { action } => {
+            scratchpad_cli::execute_scratchpad_command(socket_path, action).await
+        }
+        Command::Pip { action } => scratchpad_cli::execute_pip_command(socket_path, action).await,
         _ => Ok(()),
     }
 }
