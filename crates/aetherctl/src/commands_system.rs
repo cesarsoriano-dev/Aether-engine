@@ -3,7 +3,7 @@ use std::process::ExitCode;
 
 use aether_protocol::{
     ColorTemperature, IpcCommand, IpcRequest, KeyboardLayout, NightLightState, NotificationMode,
-    PerformanceProfile, ProtocolError, UiLanguage,
+    ProtocolError, UiLanguage,
 };
 
 use crate::bench_report::{
@@ -11,8 +11,7 @@ use crate::bench_report::{
     run_reproducible_benchmark, write_report_output,
 };
 use crate::cli::{
-    BenchReportArg, DndArg, KeyboardCommand, LanguageArg, LanguageCommand, ProfileArg,
-    SettingsCommand,
+    BenchReportArg, DndArg, KeyboardCommand, LanguageArg, LanguageCommand, SettingsCommand,
 };
 use crate::client::{CliError, run_benchmark, send_ipc_request};
 use crate::print_json;
@@ -151,20 +150,6 @@ pub(crate) async fn execute_dnd_command(
     print_json(&reply)
 }
 
-pub(crate) async fn execute_profile_command(
-    socket_path: &std::path::Path,
-    profile: ProfileArg,
-) -> Result<(), CliError> {
-    let target = match profile {
-        ProfileArg::Eco => PerformanceProfile::PowerSaver,
-        ProfileArg::Balanced => PerformanceProfile::Balanced,
-        ProfileArg::Performance => PerformanceProfile::Performance,
-    };
-    let request = IpcRequest::new(IpcCommand::SetPerformanceProfile { profile: target });
-    let reply = send_ipc_request(socket_path, &request).await?;
-    print_json(&reply)
-}
-
 fn parse_night_light_arg(raw: &str) -> Result<NightLightState, ProtocolError> {
     if raw.eq_ignore_ascii_case("off") {
         return Ok(NightLightState::Disabled);
@@ -239,7 +224,7 @@ mod tests {
             parsed,
             Ok(Cli {
                 command: Command::Profile {
-                    profile: ProfileArg::Eco
+                    action: crate::vault_cli::ProfileCommand::Eco
                 },
                 ..
             })

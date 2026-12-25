@@ -173,7 +173,7 @@ Orden ejecutable inmediato para desbloquear v1.0 sin perder disciplina Zero-Idle
 
 ### Pilar 4 — Aplicaciones Nativas Avanzadas
 - [ ] **#22 `[P2]`** `AetherRecorder` — Grabador GPU (`VAAPI`/`NVENC`) y Creador de Live Wallpapers (MP4/WebP/WebM).
-- [ ] **#23 `[P2]`** `AetherVault` — Perfiles de Workspace y Restauración en 1 clic (*Rust Dev*, *Gaming*, *Diseño*).
+- [x] **#23 `[P2]`** `AetherVault` — Perfiles de Workspace y Restauración en 1 clic (*Rust Dev*, *Gaming*, *Diseño*).
 
 ### Pilar 5 — Widgets Avanzados
 - [ ] **#29 `[P2]`** Mascota Interactiva v2 (reacción contextual IPC: builds `exit 0`, Guardia SSH `root/prod`, modo Eco, música).

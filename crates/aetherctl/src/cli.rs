@@ -180,10 +180,10 @@ pub enum Command {
         #[arg(value_enum)]
         mode: DndArg,
     },
-    /// Switch system performance profile (`eco`, `balanced`, or `performance`).
+    #[command(visible_alias = "vault")]
     Profile {
-        #[arg(value_enum)]
-        profile: ProfileArg,
+        #[command(subcommand)]
+        action: crate::vault_cli::ProfileCommand,
     },
     /// Configure Aether Shell interface language (`es-419`, `es-es`, `qu`, `en`, `de`, `pt`, `fr`, `it`).
     Language {
@@ -663,13 +663,6 @@ pub enum KeyboardCommand {
 pub enum DndArg {
     On,
     Off,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
-pub enum ProfileArg {
-    Eco,
-    Balanced,
-    Performance,
 }
 
 #[derive(Debug, Subcommand)]

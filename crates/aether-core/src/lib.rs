@@ -50,6 +50,7 @@ pub mod sync;
 pub mod telemetry;
 pub mod templates;
 pub mod theme_catalog;
+pub mod vault;
 pub mod welcome;
 
 pub use app_integrations::{
@@ -355,6 +356,12 @@ pub use theme_catalog::{
     DEFAULT_ESTIMATED_THEME_BYTES, DiskEstimate, RegistryThemeEntry, ThemePackSpec, ThemeRegistry,
     build_theme_packs, detect_installed_theme_ids, estimate_selection_disk_usage,
     format_bytes_human, load_theme_registry, parse_theme_registry_str, resolve_pack_theme_ids,
+};
+pub use vault::{
+    MAX_PROFILE_ID_LEN, VAULT_FILENAME, VAULT_SCHEMA_VERSION, WorkspaceProfile,
+    WorkspaceVaultStore, default_workspace_presets, delete_workspace_profile, load_or_seed_vault,
+    persist_vault, save_workspace_profile, switch_workspace_profile, validate_profile_id,
+    vault_store_path,
 };
 pub use welcome::{
     FileManagerLaunchPlan, SAFE_WELCOME_IPC_BYTES, WelcomeProfileTargets,

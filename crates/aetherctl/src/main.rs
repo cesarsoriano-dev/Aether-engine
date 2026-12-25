@@ -25,6 +25,7 @@ mod streamer_cli;
 mod sync_cli;
 mod theme_selector_tui;
 mod themes_cli;
+mod vault_cli;
 
 use std::process::ExitCode;
 
@@ -41,8 +42,7 @@ use crate::commands_session::{
 };
 use crate::commands_system::{
     BenchCommandArgs, execute_bench_command, execute_dnd_command, execute_keyboard_command,
-    execute_language_command, execute_night_light_command, execute_profile_command,
-    execute_settings_command,
+    execute_language_command, execute_night_light_command, execute_settings_command,
 };
 use crate::commands_theme::{
     execute_sound_command, execute_theme_command, execute_wallpaper_command,
@@ -171,7 +171,9 @@ async fn execute_runtime_command(
         Command::Keyboard { action } => execute_keyboard_command(socket_path, action).await,
         Command::NightLight { target } => execute_night_light_command(socket_path, &target).await,
         Command::Dnd { mode } => execute_dnd_command(socket_path, mode).await,
-        Command::Profile { profile } => execute_profile_command(socket_path, profile).await,
+        Command::Profile { action } => {
+            vault_cli::execute_profile_subcommand(socket_path, action).await
+        }
         Command::Language { action } => execute_language_command(socket_path, action).await,
         Command::Bar { action, surface } => execute_bar_command(socket_path, action, surface).await,
         Command::Launcher { action } => execute_launcher_command(socket_path, action).await,
