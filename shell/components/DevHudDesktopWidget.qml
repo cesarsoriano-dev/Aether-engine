@@ -140,8 +140,9 @@ AetherGlassCard {
 
                 Text {
                     Layout.fillWidth: true
+                    LayoutMirroring.enabled: false
                     elide: Text.ElideRight
-                    text: devHudCard.buildInfo ? String(devHudCard.buildInfo.command || "") : ""
+                    text: devHudCard.buildInfo ? ("\u2066" + String(devHudCard.buildInfo.command || "") + "\u2069") : ""
                     color: AetherBridge.onSurface
                     font.pixelSize: 10
                     font.bold: true
@@ -193,9 +194,10 @@ AetherGlassCard {
 
                     Text {
                         Layout.fillWidth: true
+                        LayoutMirroring.enabled: false
                         elide: Text.ElideMiddle
                         text: devHudCard.gitInfo
-                            ? (String(devHudCard.gitInfo.repo_name) + " · " + String(devHudCard.gitInfo.branch))
+                            ? ("\u2066" + String(devHudCard.gitInfo.repo_name) + " · " + String(devHudCard.gitInfo.branch) + "\u2069")
                             : AetherI18n.t("dev_hud_git_none")
                         color: devHudCard.gitInfo ? AetherBridge.onSurface : AetherBridge.onSurfaceMuted
                         font.pixelSize: 10

@@ -255,6 +255,8 @@ PanelWindow {
 
     FocusScope {
         id: keyboardScope
+        LayoutMirroring.enabled: AetherBridge.isRtl
+        LayoutMirroring.childrenInherit: true
         anchors.fill: parent
         focus: true
 
@@ -623,6 +625,7 @@ PanelWindow {
                         implicitHeight: 34
                         horizontalPadding: 12
                         icon: "\uf060"
+                        directionalIcon: true
                         text: AetherI18n.t("welcome.back")
                         onClicked: welcomeWindow.goToStep(welcomeWindow.currentStep - 1)
                     }

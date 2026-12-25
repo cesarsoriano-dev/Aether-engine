@@ -440,6 +440,8 @@ PanelWindow {
 
     FocusScope {
         id: viewport
+        LayoutMirroring.enabled: AetherBridge.isRtl
+        LayoutMirroring.childrenInherit: true
         anchors.fill: parent
         focus: true
 
@@ -696,10 +698,12 @@ PanelWindow {
 
                         ColumnLayout {
                             Layout.fillWidth: true
+                            LayoutMirroring.enabled: false
+                            LayoutMirroring.childrenInherit: true
                             spacing: 2
 
                             Text {
-                                text: paletteWindow.colorResult ? paletteWindow.colorResult.hex.toUpperCase() : ""
+                                text: paletteWindow.colorResult ? ("\u2066" + paletteWindow.colorResult.hex.toUpperCase() + "\u2069") : ""
                                 color: AetherBridge.onSurface
                                 font.pixelSize: 14
                                 font.bold: true
@@ -707,7 +711,7 @@ PanelWindow {
                             }
 
                             Text {
-                                text: paletteWindow.colorResult ? paletteWindow.colorResult.oklchCss : ""
+                                text: paletteWindow.colorResult ? ("\u2066" + paletteWindow.colorResult.oklchCss + "\u2069") : ""
                                 color: AetherBridge.onSurface
                                 opacity: 0.92
                                 font.pixelSize: 11

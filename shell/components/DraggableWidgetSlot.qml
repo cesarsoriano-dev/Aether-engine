@@ -92,6 +92,8 @@ Item {
 
     Item {
         id: contentHost
+        LayoutMirroring.enabled: AetherBridge.isRtl
+        LayoutMirroring.childrenInherit: true
         width: slot.baseWidth
         height: slot.baseHeight
         transformOrigin: Item.TopLeft

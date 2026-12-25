@@ -73,6 +73,8 @@ Window {
     }
 
     ColumnLayout {
+        LayoutMirroring.enabled: AetherBridge.isRtl
+        LayoutMirroring.childrenInherit: true
         anchors.fill: parent
         anchors.margins: 18
         spacing: 14

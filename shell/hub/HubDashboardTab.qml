@@ -120,6 +120,10 @@ ColumnLayout {
                     text: "\uf054"
                     color: AetherBridge.onSurfaceMuted
                     font.pixelSize: 11
+                    transform: Scale {
+                        origin.x: 4
+                        xScale: AetherBridge.isRtl ? -1 : 1
+                    }
                 }
             }
         }
@@ -182,6 +186,10 @@ ColumnLayout {
                     text: "\uf054"
                     color: AetherBridge.onSurfaceMuted
                     font.pixelSize: 11
+                    transform: Scale {
+                        origin.x: 4
+                        xScale: AetherBridge.isRtl ? -1 : 1
+                    }
                 }
             }
         }
@@ -244,6 +252,10 @@ ColumnLayout {
                     text: "\uf054"
                     color: AetherBridge.onSurfaceMuted
                     font.pixelSize: 11
+                    transform: Scale {
+                        origin.x: 4
+                        xScale: AetherBridge.isRtl ? -1 : 1
+                    }
                 }
             }
         }
@@ -306,6 +318,10 @@ ColumnLayout {
                     text: "\uf054"
                     color: AetherBridge.onSurfaceMuted
                     font.pixelSize: 11
+                    transform: Scale {
+                        origin.x: 4
+                        xScale: AetherBridge.isRtl ? -1 : 1
+                    }
                 }
             }
         }

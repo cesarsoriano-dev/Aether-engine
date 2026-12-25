@@ -115,6 +115,8 @@ PanelWindow {
 
     ColumnLayout {
         id: toastColumn
+        LayoutMirroring.enabled: AetherBridge.isRtl
+        LayoutMirroring.childrenInherit: true
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.top: parent.top

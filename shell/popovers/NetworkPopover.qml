@@ -239,17 +239,19 @@ AetherPopoverHost {
 
                     Text {
                         Layout.fillWidth: true
+                        LayoutMirroring.enabled: false
+                        horizontalAlignment: AetherBridge.isRtl ? Text.AlignRight : Text.AlignLeft
                         text: {
                             const parts = []
                             if (AetherBridge.netActiveIface.length > 0) {
-                                parts.push(AetherBridge.netActiveIface)
+                                parts.push("\u2066" + AetherBridge.netActiveIface + "\u2069")
                             }
                             if (AetherBridge.netIpv4.length > 0) {
                                 const hideIp = Boolean(AetherBridge.streamerMode && AetherBridge.streamerPrivacy && AetherBridge.streamerPrivacy.mask_ips)
-                                parts.push(hideIp ? "•••.•••.•••.•••" : AetherBridge.netIpv4)
+                                parts.push("\u2066" + (hideIp ? "•••.•••.•••.•••" : AetherBridge.netIpv4) + "\u2069")
                             }
                             if (AetherBridge.wifiActiveSignal >= 0) {
-                                parts.push(AetherBridge.wifiActiveSignal + "%")
+                                parts.push("\u2066" + AetherBridge.wifiActiveSignal + "%\u2069")
                             }
                             return parts.length > 0 ? parts.join(" · ") : AetherI18n.t("net_no_ip")
                         }

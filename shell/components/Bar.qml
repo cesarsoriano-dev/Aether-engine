@@ -480,6 +480,8 @@ PanelWindow {
     Item {
         id: barRootItem
         anchors.fill: parent
+        LayoutMirroring.enabled: AetherBridge.isRtl
+        LayoutMirroring.childrenInherit: true
 
         readonly property int hOuterMargin: barWindow.isFullGlass ? 12 : barWindow.barGap
         readonly property int hCenterGap: 12
@@ -629,6 +631,7 @@ PanelWindow {
                 fontSize: 12
                 bold: true
                 gap: 6
+                forceLtr: true
             }
 
             RowLayout {
@@ -788,7 +791,7 @@ PanelWindow {
                             Text {
                                 Layout.maximumWidth: 112
                                 elide: Text.ElideRight
-                                text: AetherBridge.activeTheme
+                                text: "\u2066" + AetherBridge.activeTheme + "\u2069"
                                 color: barWindow.activePopover === "theme" ? AetherBridge.safeAccent : AetherBridge.onSurface
                                 font.pixelSize: 11
                                 font.bold: true

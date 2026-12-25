@@ -288,6 +288,7 @@ ColumnLayout {
 
                 AetherButton {
                     icon: "\uf053"
+                    directionalIcon: true
                     variant: "secondary"
                     implicitHeight: 26
                     horizontalPadding: 9
@@ -297,6 +298,7 @@ ColumnLayout {
 
                 AetherButton {
                     icon: "\uf054"
+                    directionalIcon: true
                     variant: "secondary"
                     implicitHeight: 26
                     horizontalPadding: 9

@@ -136,10 +136,15 @@ AetherGlassCard {
                 radius: 6
                 color: prevHover.containsMouse ? AetherBridge.glassPillBg : "transparent"
                 Text {
+                    id: prevMonthIcon
                     anchors.centerIn: parent
                     font.pixelSize: 10
                     color: AetherBridge.onSurfaceMuted
                     text: "\uf053"
+                    transform: Scale {
+                        origin.x: prevMonthIcon.width / 2
+                        xScale: AetherBridge.isRtl ? -1 : 1
+                    }
                 }
                 MouseArea {
                     id: prevHover
@@ -156,10 +161,15 @@ AetherGlassCard {
                 radius: 6
                 color: nextHover.containsMouse ? AetherBridge.glassPillBg : "transparent"
                 Text {
+                    id: nextMonthIcon
                     anchors.centerIn: parent
                     font.pixelSize: 10
                     color: AetherBridge.onSurfaceMuted
                     text: "\uf054"
+                    transform: Scale {
+                        origin.x: nextMonthIcon.width / 2
+                        xScale: AetherBridge.isRtl ? -1 : 1
+                    }
                 }
                 MouseArea {
                     id: nextHover

@@ -59,6 +59,8 @@ PanelWindow {
 
     FocusScope {
         id: keyScope
+        LayoutMirroring.enabled: AetherBridge.isRtl
+        LayoutMirroring.childrenInherit: true
         anchors.fill: parent
         focus: true
 

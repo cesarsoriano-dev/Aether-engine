@@ -162,6 +162,8 @@ PanelWindow {
 
     Item {
         id: pickerRoot
+        LayoutMirroring.enabled: AetherBridge.isRtl
+        LayoutMirroring.childrenInherit: true
         anchors.fill: parent
         focus: true
         opacity: pickerWindow.entered ? 1.0 : 0.0

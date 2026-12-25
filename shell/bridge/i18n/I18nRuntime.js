@@ -116,7 +116,7 @@ function formatDateLong(dateTable, dateObj) {
 
 function formatClockTime(dateObj, use12h) {
     if (!dateObj) {
-        return "--:--"
+        return "\u2066--:--\u2069"
     }
     var h = dateObj.getHours()
     var mm = pad2(dateObj.getMinutes())
@@ -124,9 +124,9 @@ function formatClockTime(dateObj, use12h) {
         var suffix = h >= 12 ? "PM" : "AM"
         var h12 = h % 12
         if (h12 === 0) h12 = 12
-        return pad2(h12) + ":" + mm + " " + suffix
+        return "\u2066" + pad2(h12) + ":" + mm + " " + suffix + "\u2069"
     }
-    return pad2(h) + ":" + mm
+    return "\u2066" + pad2(h) + ":" + mm + "\u2069"
 }
 
 function formatBarDateTime(dateTable, dateObj, use12h) {

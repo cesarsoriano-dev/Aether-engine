@@ -288,6 +288,8 @@ PanelWindow {
     Process { id: wipeClipProc; running: false; command: ["cliphist", "wipe"] }
 
     Rectangle {
+        LayoutMirroring.enabled: AetherBridge.isRtl
+        LayoutMirroring.childrenInherit: true
         anchors.fill: parent
         color: Qt.rgba(0, 0, 0, 0.44)
         focus: true

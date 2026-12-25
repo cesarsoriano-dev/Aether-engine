@@ -436,6 +436,8 @@ PanelWindow {
 
     Rectangle {
         id: dockCapsule
+        LayoutMirroring.enabled: AetherBridge.isRtl
+        LayoutMirroring.childrenInherit: true
         anchors.horizontalCenter: parent.horizontalCenter
         y: dockWindow.dockRevealed ? parent.height - height - 10 : parent.height + 12
         opacity: dockWindow.dockRevealed ? 1.0 : 0.0

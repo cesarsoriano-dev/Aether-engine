@@ -410,6 +410,8 @@ PanelWindow {
         sourceComponent: Component {
             AetherGlassCard {
                 id: editModeToolbar
+                LayoutMirroring.enabled: AetherBridge.isRtl
+                LayoutMirroring.childrenInherit: true
                 implicitWidth: editToolbarRow.implicitWidth + 28
                 implicitHeight: 42
                 padding: 7
@@ -859,6 +861,8 @@ PanelWindow {
                         id: mediaSeekTrack
                         Layout.fillWidth: true
                         implicitHeight: 14
+                        LayoutMirroring.enabled: false
+                        LayoutMirroring.childrenInherit: true
 
                         Rectangle {
                             anchors.left: parent.left

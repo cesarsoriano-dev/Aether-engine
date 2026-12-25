@@ -1028,6 +1028,8 @@ PanelWindow {
 
     FocusScope {
         id: filesShell
+        LayoutMirroring.enabled: AetherBridge.isRtl
+        LayoutMirroring.childrenInherit: true
         width: filesWindow.dualPane
             ? Math.min(1380, Math.max(820, filesWindow.width - 48))
             : Math.min(1040, Math.max(660, filesWindow.width - 72))
@@ -1413,12 +1415,14 @@ PanelWindow {
                         AetherButton {
                             implicitWidth: 28; implicitHeight: 30; horizontalPadding: 4; variant: "ghost"
                             icon: "\uf060"
+                            directionalIcon: true
                             enabledState: filesWindow.navHistoryIndex > 0
                             onClicked: filesWindow.goBack()
                         }
                         AetherButton {
                             implicitWidth: 28; implicitHeight: 30; horizontalPadding: 4; variant: "ghost"
                             icon: "\uf061"
+                            directionalIcon: true
                             enabledState: filesWindow.navHistoryIndex + 1 < filesWindow.navHistory.length
                             onClicked: filesWindow.goForward()
                         }
@@ -1436,6 +1440,8 @@ PanelWindow {
                         FilesBreadcrumbs {
                             id: breadcrumbs
                             Layout.fillWidth: true
+                            LayoutMirroring.enabled: false
+                            LayoutMirroring.childrenInherit: true
                             currentPath: filesWindow.currentPath
                             readOnlyMode: filesWindow.showTrash
                             readOnlyLabel: AetherI18n.t("files_trash")

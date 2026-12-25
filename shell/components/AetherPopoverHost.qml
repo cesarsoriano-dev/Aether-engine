@@ -42,8 +42,13 @@ PanelWindow {
             raw = barW + 8
         } else if (AetherBridge.barPosition === "right") {
             raw = vw - barW - popoverHost.effectiveWidth - 8
-        } else if (popoverHost.horizontalAlign === "end") {
-            raw = vw - popoverHost.effectiveWidth - gap
+        } else {
+            const alignRight = AetherBridge.isRtl
+                ? (popoverHost.horizontalAlign !== "end")
+                : (popoverHost.horizontalAlign === "end")
+            if (alignRight) {
+                raw = vw - popoverHost.effectiveWidth - gap
+            }
         }
         return Math.max(gap, Math.min(vw - popoverHost.effectiveWidth - gap, raw))
     }
@@ -127,6 +132,8 @@ PanelWindow {
 
         Item {
             id: cardFrame
+            LayoutMirroring.enabled: AetherBridge.isRtl
+            LayoutMirroring.childrenInherit: true
             x: popoverHost.resolvedX
             y: popoverHost.entered ? popoverHost.resolvedY : popoverHost.resolvedY - 6
             width: popoverHost.effectiveWidth

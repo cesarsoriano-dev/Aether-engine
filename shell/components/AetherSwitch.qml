@@ -38,7 +38,7 @@ Item {
             height: 18
             radius: 9
             y: 3
-            x: sw.checked ? track.width - width - 3 : 3
+            x: (sw.LayoutMirroring.enabled ? sw.checked : !sw.checked) ? 3 : (track.width - width - 3)
             color: sw.checked ? AetherBridge.safeAccentText : AetherBridge.onSurface
 
             Behavior on x {

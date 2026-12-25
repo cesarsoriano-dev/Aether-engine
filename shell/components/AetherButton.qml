@@ -14,6 +14,7 @@ Rectangle {
     property bool enabledState: true
     property int fontSize: 12
     property int horizontalPadding: 12
+    property bool directionalIcon: false
 
     signal clicked()
 
@@ -81,12 +82,17 @@ Rectangle {
         spacing: 6
 
         Text {
+            id: btnIconGlyph
             visible: btn.icon.length > 0
             text: btn.icon
             font.pixelSize: btn.fontSize + 1
             color: btn.isPrimaryStyle
                 ? btn.effectiveActiveFg
                 : (btn.isDanger ? AetherBridge.dangerColor : btn.effectiveAccentIcon)
+            transform: Scale {
+                origin.x: btnIconGlyph.width / 2
+                xScale: (btn.directionalIcon && btn.LayoutMirroring.enabled) ? -1 : 1
+            }
         }
 
         Text {

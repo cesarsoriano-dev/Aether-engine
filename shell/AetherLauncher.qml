@@ -407,6 +407,8 @@ PanelWindow {
 
     Rectangle {
         id: launcherBackdrop
+        LayoutMirroring.enabled: AetherBridge.isRtl
+        LayoutMirroring.childrenInherit: true
         anchors.fill: parent
         color: Qt.rgba(4 / 255.0, 3 / 255.0, 7 / 255.0, 0.56)
         focus: true

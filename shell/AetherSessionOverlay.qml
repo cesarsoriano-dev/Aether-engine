@@ -115,6 +115,8 @@ PanelWindow {
 
     Item {
         id: sessionRoot
+        LayoutMirroring.enabled: AetherBridge.isRtl
+        LayoutMirroring.childrenInherit: true
         anchors.fill: parent
         focus: true
 

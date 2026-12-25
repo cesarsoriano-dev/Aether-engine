@@ -20,13 +20,17 @@ Item {
         }
         return Math.max(0, Math.min(1, (slider.value - slider.from) / span))
     }
+    readonly property real visualRatio: slider.LayoutMirroring.enabled
+        ? (1.0 - slider.normalizedRatio)
+        : slider.normalizedRatio
 
     implicitWidth: 180
     implicitHeight: 26
 
     function updateFromX(posX) {
         const usable = Math.max(1, slider.width - 16)
-        const ratio = Math.max(0, Math.min(1, (posX - 8) / usable))
+        const rawRatio = Math.max(0, Math.min(1, (posX - 8) / usable))
+        const ratio = slider.LayoutMirroring.enabled ? (1.0 - rawRatio) : rawRatio
         let raw = slider.from + ratio * (slider.to - slider.from)
         if (slider.stepSize > 0) {
             raw = Math.round((raw - slider.from) / slider.stepSize) * slider.stepSize + slider.from
@@ -69,7 +73,7 @@ Item {
         height: 24
         radius: 12
         anchors.verticalCenter: parent.verticalCenter
-        x: Math.round(groove.x + (groove.width * slider.normalizedRatio) - 12)
+        x: Math.round(groove.x + (groove.width * slider.visualRatio) - 12)
         color: AetherBridge.primaryGlow
         opacity: dragArea.pressed || dragArea.containsMouse ? 1.0 : 0.0
 
@@ -83,7 +87,7 @@ Item {
         height: 14
         radius: 7
         anchors.verticalCenter: parent.verticalCenter
-        x: Math.round(groove.x + (groove.width * slider.normalizedRatio) - 7)
+        x: Math.round(groove.x + (groove.width * slider.visualRatio) - 7)
         color: AetherBridge.onSurface
         border.width: 2
         border.color: AetherBridge.safeAccent

@@ -94,6 +94,8 @@ PanelWindow {
 
     Rectangle {
         id: panelFrame
+        LayoutMirroring.enabled: AetherBridge.isRtl
+        LayoutMirroring.childrenInherit: true
         anchors.centerIn: parent
         width: Math.min(1120, Math.max(680, storeWindow.width - 72))
         height: Math.min(760, Math.max(480, storeWindow.height - 72))
@@ -135,7 +137,6 @@ PanelWindow {
                 }
 
                 ColumnLayout {
-                    Layout.fillWidth: true
                     spacing: 2
 
                     Text {
@@ -147,11 +148,15 @@ PanelWindow {
                     }
 
                     Text {
-                        text: AetherBridge.storeInstalledCount + " / " + AetherBridge.storeTotalCatalog + " " + AetherI18n.t("store_installed_suffix")
+                        text: "\u2066" + AetherBridge.storeInstalledCount + " / " + AetherBridge.storeTotalCatalog + "\u2069 " + AetherI18n.t("store_installed_suffix")
                         color: AetherBridge.onSurfaceMuted
                         font.pixelSize: 11
                         font.features: ({ "tnum": 1 })
                     }
+                }
+
+                Item {
+                    Layout.fillWidth: true
                 }
 
                 Rectangle {
@@ -240,7 +245,7 @@ PanelWindow {
                     }
                 }
 
-                Flow {
+                RowLayout {
                     Layout.alignment: Qt.AlignVCenter
                     spacing: 5
 
@@ -466,7 +471,7 @@ PanelWindow {
 
                                         Text {
                                             Layout.fillWidth: true
-                                            text: String(cardCell.modelData.name || cardCell.modelData.id)
+                                            text: "\u2066" + String(cardCell.modelData.name || cardCell.modelData.id) + "\u2069"
                                             color: AetherBridge.onSurface
                                             font.pixelSize: 12
                                             font.weight: Font.DemiBold
@@ -654,10 +659,15 @@ PanelWindow {
                     opacity: storeWindow.currentPage > 0 ? 1.0 : 0.4
 
                     Text {
+                        id: prevPageIcon
                         anchors.centerIn: parent
                         text: "\uf053"
                         color: AetherBridge.onSurface
                         font.pixelSize: 11
+                        transform: Scale {
+                            origin.x: prevPageIcon.width / 2
+                            xScale: AetherBridge.isRtl ? -1 : 1
+                        }
                     }
 
                     MouseArea {
@@ -669,7 +679,7 @@ PanelWindow {
                 }
 
                 Text {
-                    text: (storeWindow.currentPage + 1) + " / " + storeWindow.totalPages
+                    text: "\u2066" + (storeWindow.currentPage + 1) + " / " + storeWindow.totalPages + "\u2069"
                     color: AetherBridge.onSurface
                     font.pixelSize: 11
                     font.features: ({ "tnum": 1 })
@@ -685,10 +695,15 @@ PanelWindow {
                     opacity: (storeWindow.currentPage + 1) < storeWindow.totalPages ? 1.0 : 0.4
 
                     Text {
+                        id: nextPageIcon
                         anchors.centerIn: parent
                         text: "\uf054"
                         color: AetherBridge.onSurface
                         font.pixelSize: 11
+                        transform: Scale {
+                            origin.x: nextPageIcon.width / 2
+                            xScale: AetherBridge.isRtl ? -1 : 1
+                        }
                     }
 
                     MouseArea {

@@ -17,7 +17,10 @@ RowLayout {
     property bool tabularNumbers: true
     property int gap: 6
     property bool fillText: false
+    property bool forceLtr: false
 
+    LayoutMirroring.enabled: iconLabel.forceLtr ? false : AetherBridge.isRtl
+    LayoutMirroring.childrenInherit: iconLabel.forceLtr
     spacing: iconLabel.gap
 
     Text {
@@ -34,7 +37,7 @@ RowLayout {
 
     Text {
         visible: iconLabel.text.length > 0
-        text: iconLabel.text
+        text: iconLabel.forceLtr ? ("\u2066" + iconLabel.text + "\u2069") : iconLabel.text
         color: iconLabel.textColor
         font.pixelSize: iconLabel.fontSize
         font.bold: iconLabel.bold
