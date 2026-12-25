@@ -712,9 +712,16 @@ pub(super) async fn handle_apply_theme(ctx: &ServerContext, theme_id: ThemeId) -
         Ok(_) => {
             spawn_thumbnail_warmup(Arc::clone(&ctx.state), themes_root, xdg.clone(), theme_id);
             if ctx.live_reloads_enabled {
-                let (cursor_theme, cursor_size) = ctx.state.lock().await.effective_cursor_target();
+                let (cursor_theme, cursor_size, accent_hex) = {
+                    let guard = ctx.state.lock().await;
+                    let (ct, cs) = guard.effective_cursor_target();
+                    (ct, cs, guard.accent_color_hex())
+                };
                 apply_cursor_live(&cursor_theme, cursor_size).await;
                 let _ = reload_live_theme_apps(ctx.owner_uid);
+                tokio::spawn(async move {
+                    let _ = crate::rgb_runtime::dispatch_theme_rgb_sync(&accent_hex).await;
+                });
                 ctx.controllers.lock().await.sound.play_if_allowed(
                     &xdg,
                     SystemSoundEvent::ThemeChanged,

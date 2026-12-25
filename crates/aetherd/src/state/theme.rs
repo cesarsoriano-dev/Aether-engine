@@ -20,6 +20,11 @@ use super::theme_assets::{
 use super::{DaemonState, FALLBACK_MONITOR_NAME};
 
 impl DaemonState {
+    #[must_use]
+    pub fn accent_color_hex(&self) -> String {
+        self.active.accent_color.as_str().to_owned()
+    }
+
     pub fn notify_thumbnails_warmed(&mut self, theme_id: &ThemeId) {
         if self.active.active_theme != *theme_id {
             return;

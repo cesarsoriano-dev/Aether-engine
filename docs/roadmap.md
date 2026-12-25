@@ -209,7 +209,7 @@ Orden ejecutable inmediato para desbloquear v1.0 sin perder disciplina Zero-Idle
 - [ ] **#70 `[P2]`** Espejos Multi-CDN con Conmutación Automática (GitHub Releases, Cloudflare R2 y espejos comunitarios).
 
 ### Pilar 11 — Factor BOOM Avanzado
-- [ ] **#72 `[P2]`** Sincronización Hardware RGB (OpenRGB / QMK / Keyboard Backlight por evento IPC, cero polling).
+- [x] **#72 `[P2]`** Sincronización Hardware RGB (OpenRGB / QMK / Keyboard Backlight por evento IPC, cero polling).
 - [ ] **#75 `[P2]`** Share-My-Rice (clonación de escritorio por código QR o enlace compacto).
 - [x] **#78 `[P2]`** Modo Enfoque Zen (Pomodoro + ruido marrón/lluvia PCM puro en `sound.rs`).
 - [ ] **#79 `[P2]`** Perfiles de Tabletas Gráficas por App (Wacom/Huion/OpenTabletDriver para Krita/Blender/Inkscape).

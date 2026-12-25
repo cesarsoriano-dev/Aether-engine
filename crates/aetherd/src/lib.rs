@@ -22,6 +22,7 @@ pub mod net_bt_v2_runtime;
 pub mod notifications;
 pub mod pause_engine;
 pub mod portals;
+pub mod rgb_runtime;
 pub mod screenshot_runtime;
 pub mod server;
 pub mod settings_runtime;

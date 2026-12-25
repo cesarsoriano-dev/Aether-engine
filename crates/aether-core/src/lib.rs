@@ -36,6 +36,7 @@ pub mod notifications_v2;
 pub mod power;
 pub mod prune;
 pub mod regional;
+pub mod rgb_sync;
 pub mod rollback;
 pub mod rules;
 pub mod sandbox_themes;
@@ -284,6 +285,11 @@ pub use prune::{
 pub use regional::{
     EffectiveRegionalFormat, celsius_to_fahrenheit, default_regional_for_language,
     format_temperature, reorder_weekday_labels, resolve_regional_format,
+};
+pub use rgb_sync::{
+    DEFAULT_LEDS_SYSFS_ROOT, OPENRGB_TIMEOUT_SECS, RgbSyncReport, RgbSyncTarget, RgbTargetKind,
+    apply_sysfs_rgb_color_in, build_openrgb_cli_args, discover_sysfs_rgb_backlights_in,
+    parse_accent_hex_rgb,
 };
 pub use rollback::{create_state_snapshot, find_latest_snapshot, restore_state_snapshot};
 pub use rules::{
