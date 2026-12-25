@@ -4,7 +4,8 @@ use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
 use aether_core::{
-    SoundPlaybackDecision, XdgPaths, ensure_cached_sound_file, evaluate_sound_playback,
+    AcousticProfile, AcousticProfileConfig, SoundPlaybackDecision, XdgPaths,
+    ensure_cached_sound_file_for_profile, evaluate_sound_playback, resolve_acoustic_profile,
 };
 use aether_protocol::{GameModeState, NotificationMode, SoundEffectsMode, SystemSoundEvent};
 use tracing::debug;
@@ -20,6 +21,17 @@ pub enum SoundPlayerBackend {
 #[derive(Debug, Default)]
 pub struct SoundRuntime {
     last_volume_tick: Option<Instant>,
+}
+
+#[derive(Debug, Clone, Copy)]
+pub struct SoundPlayRequest<'a> {
+    pub xdg: &'a XdgPaths,
+    pub event: SystemSoundEvent,
+    pub theme_id: &'a str,
+    pub profile_config: AcousticProfileConfig,
+    pub sound_mode: SoundEffectsMode,
+    pub notification_mode: NotificationMode,
+    pub game_mode: GameModeState,
 }
 
 impl SoundRuntime {
@@ -38,19 +50,35 @@ impl SoundRuntime {
         notification_mode: NotificationMode,
         game_mode: GameModeState,
     ) {
+        self.play_for_theme_if_allowed(&SoundPlayRequest {
+            xdg,
+            event,
+            theme_id: "evergreen",
+            profile_config: AcousticProfileConfig {
+                manual_override: Some(AcousticProfile::CrystalBell),
+            },
+            sound_mode,
+            notification_mode,
+            game_mode,
+        });
+    }
+
+    pub fn play_for_theme_if_allowed(&mut self, req: &SoundPlayRequest<'_>) {
         if matches!(
-            evaluate_sound_playback(sound_mode, notification_mode, game_mode),
+            evaluate_sound_playback(req.sound_mode, req.notification_mode, req.game_mode),
             SoundPlaybackDecision::Suppressed
         ) {
             return;
         }
 
-        if matches!(event, SystemSoundEvent::VolumeTick) && !self.allow_volume_tick(Instant::now())
+        if matches!(req.event, SystemSoundEvent::VolumeTick)
+            && !self.allow_volume_tick(Instant::now())
         {
             return;
         }
 
-        let Ok(wav_path) = ensure_cached_sound_file(xdg, event) else {
+        let profile = resolve_acoustic_profile(req.theme_id, req.profile_config);
+        let Ok(wav_path) = ensure_cached_sound_file_for_profile(req.xdg, req.event, profile) else {
             return;
         };
 

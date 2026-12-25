@@ -286,7 +286,11 @@ pub use solar::{
     compute_solar_day_times, duration_until_next_transition, evaluate_solar_schedule,
 };
 pub use sound::{
-    SoundPlaybackDecision, ensure_cached_sound_file, evaluate_sound_playback, synthesize_wav_bytes,
+    AcousticProfile, AcousticProfileConfig, SAMPLE_RATE_HZ, SoundPlaybackDecision,
+    acoustic_profile_for_theme, encode_pcm_f64_to_wav, ensure_cached_sound_file,
+    ensure_cached_sound_file_for_profile, evaluate_sound_playback, normalize_samples_safely,
+    resolve_acoustic_profile, synthesize_pcm_samples_for_profile, synthesize_wav_bytes,
+    synthesize_wav_bytes_for_profile,
 };
 pub use storage::{XdgPaths, write_atomic, write_atomic_with_mode};
 pub use store::{

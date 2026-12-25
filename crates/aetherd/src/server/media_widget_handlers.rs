@@ -53,11 +53,12 @@ pub(super) async fn handle_play_system_sound(
     ctx: &ServerContext,
     event: SystemSoundEvent,
 ) -> Option<IpcEvent> {
-    let (xdg, rev, (sound_mode, notif_mode, game_mode)) = {
+    let (xdg, rev, theme_id, (sound_mode, notif_mode, game_mode)) = {
         let guard = ctx.state.lock().await;
         (
             guard.xdg_paths(),
             guard.state_revision(),
+            guard.active_theme_id(),
             guard.sound_gating_state(),
         )
     };
@@ -66,7 +67,15 @@ pub(super) async fn handle_play_system_sound(
             .lock()
             .await
             .sound
-            .play_if_allowed(&xdg, event, sound_mode, notif_mode, game_mode);
+            .play_for_theme_if_allowed(&crate::sound_runtime::SoundPlayRequest {
+                xdg: &xdg,
+                event,
+                theme_id: theme_id.as_str(),
+                profile_config: aether_core::AcousticProfileConfig::default(),
+                sound_mode,
+                notification_mode: notif_mode,
+                game_mode,
+            });
     }
     Some(IpcEvent::new(rev, IpcEventPayload::Pong))
 }

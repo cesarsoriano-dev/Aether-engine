@@ -183,7 +183,7 @@ Orden ejecutable inmediato para desbloquear v1.0 sin perder disciplina Zero-Idle
 
 ### Pilar 6 — Gaming y Audio Temático
 - [ ] **#35 `[P2]`** Telemetría FPS/Frametime (MangoHud/Gamescope), indicador HDR/VRR e inyección de paleta OKLCH a MangoHud.
-- [ ] **#37 `[P2]`** Perfiles Acústicos Temáticos en `sound.rs` (PCM puro: chiptune 8-bit, campanas, madera zen, tubos analógicos, clicks).
+- [x] **#37 `[P2]`** Perfiles Acústicos Temáticos en `sound.rs` (PCM puro: chiptune 8-bit, campanas, madera zen, tubos analógicos, clicks).
 
 ### Pilar 7 — Motor Visual Avanzado
 - [x] **#39 `[P2]`** Biblioteca de 6 Shaders QSB de Firma Zero-Idle (`crossfade_organic`, `radial_mist`, `prismatic_wipe`, `glacial_fracture`, `pixel_dissolve`, `eclipse_iris` en `shell/shaders/*.{frag,frag.qsb}`, compilados con `qsb --qt6`, doble buffer `ShaderEffect` lazy `~580 ms` con `0 FPS` en reposo, selector IPC + Hub + `aetherctl wallpaper transition`).
