@@ -155,6 +155,10 @@ pub enum Command {
         #[command(subcommand)]
         action: crate::scratchpad_cli::PipCommand,
     },
+    Font {
+        #[command(subcommand)]
+        action: crate::font_cli::FontCommand,
+    },
     /// Control the unified Aether Settings Hub overlay (`Super + Enter`).
     Settings {
         #[command(subcommand)]

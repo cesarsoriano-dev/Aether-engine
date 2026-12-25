@@ -13,6 +13,7 @@ pub mod files_ops;
 pub mod files_phase2;
 pub mod files_phase3;
 pub mod files_phase4;
+pub mod fonts;
 pub mod gallery;
 pub mod gaming;
 pub mod layer3_adapters;
@@ -140,6 +141,11 @@ pub use files_phase4::{
     compute_blake3_hex, find_duplicates_blake3, format_equivalent_command,
     parse_git_status_for_dir, shell_quote_posix, simulate_transfer_plan,
     truncate_git_status_for_ipc,
+};
+pub use fonts::{
+    CURATED_FONTS, CuratedFontSpec, FontCatalogStatusEntry, FontCategory, FontInstallError,
+    InstalledFontEntry, find_curated_font, install_verified_font_file, is_nerd_font_family,
+    match_curated_fonts, parse_fc_list_output, resolve_user_fonts_dir,
 };
 pub use gallery::{
     classify_wallpaper_extension, classify_wallpaper_file, detect_serial_ports_in,

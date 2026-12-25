@@ -11,6 +11,7 @@ mod dev_commands;
 mod doctor_fix;
 mod downloader_http;
 mod fetch;
+mod font_cli;
 mod gaming_cli;
 mod monitor_cli;
 mod scratchpad_cli;
@@ -202,6 +203,7 @@ async fn execute_feature_command(
             scratchpad_cli::execute_scratchpad_command(socket_path, action).await
         }
         Command::Pip { action } => scratchpad_cli::execute_pip_command(socket_path, action).await,
+        Command::Font { action } => font_cli::execute_font_command(action).await,
         _ => Ok(()),
     }
 }

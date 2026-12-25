@@ -166,9 +166,13 @@ pub enum CliMessage {
     QualityStatusOk,
     QualityUpdated,
     QualityInvalidProfile,
+    FontStatusOk,
+    FontUnknown,
+    FontChecksumUnavailable,
+    FontInstalled,
 }
 
-pub const ALL_CLI_MESSAGES: [CliMessage; 68] = [
+pub const ALL_CLI_MESSAGES: [CliMessage; 72] = [
     CliMessage::ErrorPrefix,
     CliMessage::AppsLinked,
     CliMessage::AppsPending,
@@ -237,6 +241,10 @@ pub const ALL_CLI_MESSAGES: [CliMessage; 68] = [
     CliMessage::QualityStatusOk,
     CliMessage::QualityUpdated,
     CliMessage::QualityInvalidProfile,
+    CliMessage::FontStatusOk,
+    CliMessage::FontUnknown,
+    CliMessage::FontChecksumUnavailable,
+    CliMessage::FontInstalled,
 ];
 
 const fn pick(lang: UiLanguage, table: [&'static str; 8]) -> &'static str {
@@ -659,6 +667,46 @@ const fn quality_table_for(msg: CliMessage) -> [&'static str; 8] {
             "Profilo qualità non valido (usa lite o ultra)",
             "Perfil de qualidade inválido (use lite ou ultra)",
             "Mana allin rikchay perfil (lite utaq ultra churay)",
+        ],
+        CliMessage::FontStatusOk => [
+            "Font manager ready",
+            "Gestor de tipografías listo",
+            "Gestor de tipografías listo",
+            "Schriftarten-Manager bereit",
+            "Gestionnaire de polices prêt",
+            "Gestore font pronto",
+            "Gerenciador de fontes pronto",
+            "Qillqa kamachiq wakichisqa",
+        ],
+        CliMessage::FontUnknown => [
+            "Unknown curated font id",
+            "ID de tipografía curada desconocido",
+            "ID de tipografía curada desconocido",
+            "Unbekannte kuratierte Schriftart-ID",
+            "Identifiant de police inconnu",
+            "ID font curato sconosciuto",
+            "ID de fonte curada desconhecido",
+            "Mana riqsisqa qillqa sutin",
+        ],
+        CliMessage::FontChecksumUnavailable => [
+            "Verified font mirror/checksum unavailable offline",
+            "Espejo o suma SHA-256 verificada no disponible sin conexión",
+            "Espejo o suma SHA-256 verificada no disponible sin conexión",
+            "Verifizierter Font-Spiegel/Prüfsumme offline nicht verfügbar",
+            "Miroir/somme SHA-256 vérifiée indisponible hors ligne",
+            "Mirror/checksum SHA-256 verificato non disponibile offline",
+            "Espelho/checksum SHA-256 verificado indisponível offline",
+            "Cheqaqchasqa qillqa uraykachina mana internetpi kanchu",
+        ],
+        CliMessage::FontInstalled => [
+            "Font installed into user directory",
+            "Tipografía instalada en el directorio de usuario",
+            "Tipografía instalada en el directorio de usuario",
+            "Schriftart im Benutzerverzeichnis installiert",
+            "Police installée dans le dossier utilisateur",
+            "Font installato nella directory utente",
+            "Fonte instalada no diretório do usuário",
+            "Qillqaqa churakusqa",
         ],
         other => domain_table_for(other),
     }

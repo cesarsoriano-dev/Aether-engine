@@ -144,7 +144,7 @@ Orden ejecutable inmediato para desbloquear v1.0 sin perder disciplina Zero-Idle
 - [x] **#71 `[P1]`** `AetherChameleon` — Tema Instantáneo desde Cualquier Imagen (`< 100 ms` paleta OKLCH/APCA + Material 3) *(verificado: `crates/aether-core/src/chameleon.rs` + subcomando `aetherctl theme chameleon` con `--id`/`--name`/`--mode auto|dark|light`/`--harmony`/`--output`/`--dry-run`/`--apply`/`--json`, derivación OKLCH/APCA + `palette_m3.json` y `manifest.json` v2 atómicos validados; 57.5 ms en 2K `prog-prism`, 67.0 ms en 2K `glacial`, 212 ms en WebP gigante de 1.9 MB `evergreen` decode-bound; test determinista en `chameleon_and_doctor.rs`)*.
 - [ ] **#73 `[P1]`** `AetherSync` — Respaldo Cifrado de Dotfiles en Git Privado (`Age`/`SSH`, `aetherctl sync push/pull`).
 - [ ] **#74 `[P1]`** Modo Showcase Automático (`aetherctl demo`) para `r/unixporn` y video.
-- [ ] **#76 `[P1]`** Gestor de Tipografías Curadas y Descarga de Nerd Fonts (`aetherctl font`).
+- [x] **#76 `[P1]`** Gestor de Tipografías Curadas y Descarga de Nerd Fonts (`aetherctl font`).
 - [ ] **#77 `[P1]`** Control de Brillo Real por Hardware DDC/CI para Monitores Externos en `ControlCenterPopover` y OSD.
 - [x] **#80 `[P1]`** Scratchpads Temáticos y Ventana Picture-in-Picture Inteligente (Hyprland, Niri, Sway e i3).
 - [x] **#82 `[P1]`** Modo Streamer / Presentador Seguro (privacidad en 1 clic: IPs, notificaciones, portapapeles, Guardia SSH, Docker).
