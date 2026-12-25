@@ -1,0 +1,122 @@
+name: Aether Reproducible Release & SLSA Attestation
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      release_name:
+        description: "Archive name for dry-run reproducible packaging (does not publish)"
+        required: false
+        default: "aether-engine-dry-run-linux-x86_64"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-reproducible:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: Compute deterministic build metadata
+        id: meta
+        env:
+          INPUT_NAME: ${{ inputs.release_name }}
+        run: |
+          set -euo pipefail
+          EPOCH="$(git log -1 --format=%ct)"
+          TAG="${GITHUB_REF_NAME}"
+          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            ARCHIVE_NAME="aether-engine-${TAG}-linux-x86_64"
+          else
+            ARCHIVE_NAME="${INPUT_NAME:-aether-engine-dry-run-linux-x86_64}"
+          fi
+          echo "epoch=${EPOCH}" >> "${GITHUB_OUTPUT}"
+          echo "archive_name=${ARCHIVE_NAME}" >> "${GITHUB_OUTPUT}"
+          rustc --version --verbose
+
+      - name: Build locked release binaries with remapped source paths
+        env:
+          SOURCE_DATE_EPOCH: ${{ steps.meta.outputs.epoch }}
+          RUSTFLAGS: --remap-path-prefix=${{ github.workspace }}=/build
+          CARGO_TERM_COLOR: never
+        run: cargo build --release --locked --workspace
+
+      - name: Package deterministic release tarball and SHA256SUMS
+        env:
+          SOURCE_DATE_EPOCH: ${{ steps.meta.outputs.epoch }}
+          ARCHIVE_NAME: ${{ steps.meta.outputs.archive_name }}
+        run: |
+          set -euo pipefail
+          STAGE_DIR="$(mktemp -d)"
+          mkdir -p "${STAGE_DIR}/bin" "${STAGE_DIR}/packaging"
+          install -m 0755 target/release/aetherd "${STAGE_DIR}/bin/aetherd"
+          install -m 0755 target/release/aetherctl "${STAGE_DIR}/bin/aetherctl"
+          install -m 0755 packaging/aether-setup.sh "${STAGE_DIR}/packaging/aether-setup.sh"
+          if [ -f README.md ]; then
+            install -m 0644 README.md "${STAGE_DIR}/README.md"
+          fi
+          bash scripts/package_release.sh \
+            --src-dir "${STAGE_DIR}" \
+            --out-dir dist \
+            --name "${ARCHIVE_NAME}" \
+            --epoch "${SOURCE_DATE_EPOCH}"
+          bash scripts/package_release.sh --verify dist
+          rm -rf "${STAGE_DIR}"
+
+      - name: Upload reproducible release bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: aether-release-dist
+          path: dist/
+          retention-days: 14
+
+  attest-and-publish:
+    needs: build-reproducible
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download release artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: aether-release-dist
+          path: dist
+
+      - name: Verify release SHA256SUMS
+        run: bash scripts/package_release.sh --verify dist
+
+      - name: Generate SLSA build provenance attestation
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: |
+            dist/*.tar.gz
+            dist/SHA256SUMS
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG_NAME: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          gh release create "${TAG_NAME}" \
+            dist/*.tar.gz \
+            dist/SHA256SUMS \
+            --generate-notes
