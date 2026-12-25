@@ -1,0 +1,22 @@
+examine_globs = [
+    "crates/aether-core/src/prune.rs",
+    "crates/aether-core/src/store.rs",
+    "crates/aether-core/src/migrate.rs",
+    "crates/aether-core/src/streamer.rs",
+    "crates/aether-core/src/scratchpad.rs",
+    "crates/aether-core/src/icon_forge.rs",
+    "crates/aether-core/src/supply_chain.rs",
+    "crates/aether-core/src/signing.rs",
+]
+
+exclude_globs = [
+    "crates/aetherctl/**",
+    "crates/aetherd/**",
+    "crates/aether-core/src/cli_i18n.rs",
+    "fuzz/**",
+    "shell/**",
+]
+
+timeout_multiplier = 3.0
+minimum_test_timeout = 20
+test_tool = "nextest"

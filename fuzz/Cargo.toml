@@ -1,0 +1,36 @@
+[package]
+name = "aether-fuzz"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4"
+aether-protocol = { path = "../crates/aether-protocol" }
+aether-core = { path = "../crates/aether-core" }
+
+[[bin]]
+name = "fuzz_ndjson"
+path = "fuzz_targets/fuzz_ndjson.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "fuzz_manifest"
+path = "fuzz_targets/fuzz_manifest.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "fuzz_archive"
+path = "fuzz_targets/fuzz_archive.rs"
+test = false
+doc = false
+bench = false
+
+[workspace]
