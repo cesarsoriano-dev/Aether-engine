@@ -903,6 +903,14 @@
     "pet_xp_title": "PetXP (optional, lokal)",
     "pet_xp_subtitle": "1 XP pro abgeschlossener Fokusminute (max. 120 pro Sitzung).",
     "pet_xp_level_badge": "Stufe",
-    "pet_xp_max_level": "Max. Stufe 50"
+    "pet_xp_max_level": "Max. Stufe 50",
+    "studio_motion_title": "Bézier- & Feder-Editor",
+    "studio_motion_bezier": "Bézier",
+    "studio_motion_spring": "Feder",
+    "studio_motion_preview": "Vorschau",
+    "studio_motion_apply": "Anwenden",
+    "studio_motion_stiffness": "Steifigkeit",
+    "studio_motion_damping": "Dämpfung",
+    "studio_motion_mass": "Masse"
   }
 }

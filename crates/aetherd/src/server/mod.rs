@@ -19,6 +19,7 @@ mod scratchpad_handlers;
 mod shell_handlers;
 mod store_handlers;
 mod streamer_handlers;
+mod studio_handlers;
 mod transport;
 mod welcome_handlers;
 

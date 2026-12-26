@@ -2,9 +2,11 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import QtQuick.Layouts
+import QtQuick.Shapes
 import QtQuick.Window
 import "../bridge"
 import "../bridge/OklchTransition.js" as Oklch
+import "MotionCurveMath.js" as MotionMath
 import "../components"
 
 Window {
@@ -23,6 +25,30 @@ Window {
     property bool lockPreviewVisible: false
     property bool apcaBaseValid: true
     property bool apcaSyntaxValid: true
+    property string motionMode: "bezier"
+    property real bezierX1: 0.22
+    property real bezierY1: 1.0
+    property real bezierX2: 0.36
+    property real bezierY2: 1.0
+    property real springStiffness: 280.0
+    property real springDamping: 24.0
+    property real springMass: 1.0
+    property int motionDurationMs: 420
+    property real motionPreviewPhase: 0.0
+    property bool motionDirty: false
+
+    readonly property real motionPreviewValue: MotionMath.evaluateMotion(
+        studioWindow.motionMode,
+        studioWindow.bezierX1,
+        studioWindow.bezierY1,
+        studioWindow.bezierX2,
+        studioWindow.bezierY2,
+        studioWindow.springStiffness,
+        studioWindow.springDamping,
+        studioWindow.springMass,
+        studioWindow.motionDurationMs,
+        studioWindow.motionPreviewPhase
+    )
 
     readonly property var studioAccentColors: {
         const count = Math.max(2, Math.min(12, studioWindow.multiAccentCount))
@@ -36,15 +62,87 @@ Window {
         return list
     }
 
-    width: 640
-    height: lockPreviewVisible ? 720 : 620
+    width: 680
+    height: lockPreviewVisible ? 860 : 780
     visible: true
     title: "Aether Theme Studio"
     color: AetherBridge.surfaceColor
 
+    function hydrateStudioMotion(m) {
+        if (!m) return
+        studioWindow.motionMode = String(m.mode || "bezier")
+        studioWindow.bezierX1 = Number(m.x1_milli !== undefined ? m.x1_milli : 220) / 1000.0
+        studioWindow.bezierY1 = Number(m.y1_milli !== undefined ? m.y1_milli : 1000) / 1000.0
+        studioWindow.bezierX2 = Number(m.x2_milli !== undefined ? m.x2_milli : 360) / 1000.0
+        studioWindow.bezierY2 = Number(m.y2_milli !== undefined ? m.y2_milli : 1000) / 1000.0
+        studioWindow.springStiffness = Number(m.stiffness_tenths !== undefined ? m.stiffness_tenths : 2800) / 10.0
+        studioWindow.springDamping = Number(m.damping_tenths !== undefined ? m.damping_tenths : 240) / 10.0
+        studioWindow.springMass = Number(m.mass_tenths !== undefined ? m.mass_tenths : 10) / 10.0
+        studioWindow.motionDurationMs = Number(m.duration_ms !== undefined ? m.duration_ms : 420)
+        studioWindow.motionDirty = false
+    }
+
+    function applyStudioMotionExplicit() {
+        AetherBridge.requestApplyStudioMotion({
+            mode: studioWindow.motionMode,
+            x1_milli: Math.round(studioWindow.bezierX1 * 1000.0),
+            y1_milli: Math.round(studioWindow.bezierY1 * 1000.0),
+            x2_milli: Math.round(studioWindow.bezierX2 * 1000.0),
+            y2_milli: Math.round(studioWindow.bezierY2 * 1000.0),
+            stiffness_tenths: Math.round(studioWindow.springStiffness * 10.0),
+            damping_tenths: Math.round(studioWindow.springDamping * 10.0),
+            mass_tenths: Math.round(studioWindow.springMass * 10.0),
+            duration_ms: Math.round(studioWindow.motionDurationMs)
+        })
+        studioWindow.motionDirty = false
+    }
+
+    function triggerMotionPreview() {
+        if (!studioWindow.visible) return
+        motionPreviewAnim.restart()
+    }
+
+    Component.onCompleted: {
+        studioWindow.hydrateStudioMotion(AetherBridge.studioMotion)
+        AetherBridge.requestGetStudioMotion()
+    }
+
+    Connections {
+        target: AetherBridge
+        function onStudioMotionChanged() {
+            if (!studioWindow.motionDirty) {
+                studioWindow.hydrateStudioMotion(AetherBridge.studioMotion)
+            }
+        }
+    }
+
+    onVisibleChanged: {
+        if (!studioWindow.visible) {
+            motionPreviewAnim.stop()
+            studioWindow.motionPreviewPhase = 0.0
+        }
+    }
+
     onClosing: {
+        motionPreviewAnim.stop()
+        studioWindow.motionPreviewPhase = 0.0
         studioWindow.releaseResources()
         studioWindow.closeRequested()
+    }
+
+    Component.onDestruction: {
+        motionPreviewAnim.stop()
+    }
+
+    NumberAnimation {
+        id: motionPreviewAnim
+        target: studioWindow
+        property: "motionPreviewPhase"
+        from: 0.0
+        to: 1.0
+        duration: Math.max(50, Math.min(3000, studioWindow.motionDurationMs))
+        easing.type: Easing.Linear
+        running: false
     }
 
     function scheduleCompositorGeometrySync() {
@@ -241,6 +339,211 @@ Window {
                     onMoved: function (v) {
                         studioWindow.oklchHueValue = v
                         studioWindow.scheduleCompositorGeometrySync()
+                    }
+                }
+            }
+        }
+
+        AetherGlassCard {
+            Layout.fillWidth: true
+            implicitHeight: 204
+            padding: 10
+
+            ColumnLayout {
+                anchors.fill: parent
+                spacing: 6
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 6
+
+                    Text {
+                        text: AetherI18n.t("studio_motion_title")
+                        color: AetherBridge.onSurface
+                        font.pixelSize: 12
+                        font.bold: true
+                    }
+
+                    Item { Layout.fillWidth: true }
+
+                    AetherButton {
+                        text: AetherI18n.t("studio_motion_bezier")
+                        active: studioWindow.motionMode === "bezier"
+                        implicitHeight: 24
+                        onClicked: {
+                            studioWindow.motionMode = "bezier"
+                            studioWindow.motionDirty = true
+                        }
+                    }
+
+                    AetherButton {
+                        text: AetherI18n.t("studio_motion_spring")
+                        active: studioWindow.motionMode === "spring"
+                        implicitHeight: 24
+                        onClicked: {
+                            studioWindow.motionMode = "spring"
+                            studioWindow.motionDirty = true
+                        }
+                    }
+
+                    AetherButton {
+                        text: AetherI18n.t("studio_motion_preview")
+                        implicitHeight: 24
+                        onClicked: studioWindow.triggerMotionPreview()
+                    }
+
+                    AetherButton {
+                        text: AetherI18n.t("studio_motion_apply")
+                        variant: "primary"
+                        implicitHeight: 24
+                        enabledState: studioWindow.motionDirty
+                        onClicked: studioWindow.applyStudioMotionExplicit()
+                    }
+                }
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 12
+
+                    Rectangle {
+                        id: curveBox
+                        Layout.preferredWidth: 210
+                        implicitHeight: 84
+                        radius: 8
+                        color: AetherBridge.surfaceContainer
+                        border.width: 1
+                        border.color: AetherBridge.outline
+                        clip: true
+
+                        Shape {
+                            anchors.fill: parent
+                            preferredRendererType: Shape.CurveRenderer
+
+                            ShapePath {
+                                strokeWidth: 2
+                                strokeColor: AetherBridge.primary
+                                fillColor: "transparent"
+
+                                PathSvg {
+                                    path: MotionMath.buildCurveSvgPath(
+                                        studioWindow.motionMode,
+                                        studioWindow.bezierX1,
+                                        studioWindow.bezierY1,
+                                        studioWindow.bezierX2,
+                                        studioWindow.bezierY2,
+                                        studioWindow.springStiffness,
+                                        studioWindow.springDamping,
+                                        studioWindow.springMass,
+                                        studioWindow.motionDurationMs,
+                                        curveBox.width,
+                                        curveBox.height
+                                    )
+                                }
+                            }
+                        }
+
+                        MouseArea {
+                            anchors.fill: parent
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: studioWindow.triggerMotionPreview()
+                        }
+                    }
+
+                    GridLayout {
+                        Layout.fillWidth: true
+                        visible: studioWindow.motionMode === "bezier"
+                        columns: 2
+                        rowSpacing: 4
+                        columnSpacing: 8
+
+                        Text { text: "X1 " + studioWindow.bezierX1.toFixed(2); color: AetherBridge.onSurfaceMuted; font.pixelSize: 10 }
+                        AetherSlider {
+                            Layout.fillWidth: true
+                            from: 0.0; to: 1.0; stepSize: 0.01
+                            value: studioWindow.bezierX1
+                            onMoved: function (v) { studioWindow.bezierX1 = v; studioWindow.motionDirty = true }
+                        }
+
+                        Text { text: "Y1 " + studioWindow.bezierY1.toFixed(2); color: AetherBridge.onSurfaceMuted; font.pixelSize: 10 }
+                        AetherSlider {
+                            Layout.fillWidth: true
+                            from: -1.0; to: 2.0; stepSize: 0.05
+                            value: studioWindow.bezierY1
+                            onMoved: function (v) { studioWindow.bezierY1 = v; studioWindow.motionDirty = true }
+                        }
+
+                        Text { text: "X2 " + studioWindow.bezierX2.toFixed(2); color: AetherBridge.onSurfaceMuted; font.pixelSize: 10 }
+                        AetherSlider {
+                            Layout.fillWidth: true
+                            from: 0.0; to: 1.0; stepSize: 0.01
+                            value: studioWindow.bezierX2
+                            onMoved: function (v) { studioWindow.bezierX2 = v; studioWindow.motionDirty = true }
+                        }
+
+                        Text { text: "Y2 " + studioWindow.bezierY2.toFixed(2); color: AetherBridge.onSurfaceMuted; font.pixelSize: 10 }
+                        AetherSlider {
+                            Layout.fillWidth: true
+                            from: -1.0; to: 2.0; stepSize: 0.05
+                            value: studioWindow.bezierY2
+                            onMoved: function (v) { studioWindow.bezierY2 = v; studioWindow.motionDirty = true }
+                        }
+                    }
+
+                    GridLayout {
+                        Layout.fillWidth: true
+                        visible: studioWindow.motionMode === "spring"
+                        columns: 2
+                        rowSpacing: 4
+                        columnSpacing: 8
+
+                        Text { text: AetherI18n.t("studio_motion_stiffness") + " " + Math.round(studioWindow.springStiffness); color: AetherBridge.onSurfaceMuted; font.pixelSize: 10 }
+                        AetherSlider {
+                            Layout.fillWidth: true
+                            from: 1.0; to: 1000.0; stepSize: 5.0
+                            value: studioWindow.springStiffness
+                            onMoved: function (v) { studioWindow.springStiffness = v; studioWindow.motionDirty = true }
+                        }
+
+                        Text { text: AetherI18n.t("studio_motion_damping") + " " + Math.round(studioWindow.springDamping); color: AetherBridge.onSurfaceMuted; font.pixelSize: 10 }
+                        AetherSlider {
+                            Layout.fillWidth: true
+                            from: 1.0; to: 100.0; stepSize: 1.0
+                            value: studioWindow.springDamping
+                            onMoved: function (v) { studioWindow.springDamping = v; studioWindow.motionDirty = true }
+                        }
+
+                        Text { text: AetherI18n.t("studio_motion_mass") + " " + studioWindow.springMass.toFixed(1); color: AetherBridge.onSurfaceMuted; font.pixelSize: 10 }
+                        AetherSlider {
+                            Layout.fillWidth: true
+                            from: 0.1; to: 10.0; stepSize: 0.1
+                            value: studioWindow.springMass
+                            onMoved: function (v) { studioWindow.springMass = v; studioWindow.motionDirty = true }
+                        }
+                    }
+                }
+
+                Rectangle {
+                    id: previewTrack
+                    Layout.fillWidth: true
+                    implicitHeight: 16
+                    radius: 8
+                    color: AetherBridge.surfaceContainer
+                    border.width: 1
+                    border.color: AetherBridge.outline
+
+                    Rectangle {
+                        width: 14
+                        height: 14
+                        radius: 7
+                        anchors.verticalCenter: parent.verticalCenter
+                        color: AetherBridge.primary
+                        x: Math.max(1, Math.min(previewTrack.width - width - 1, Math.round(1 + (previewTrack.width - width - 2) * studioWindow.motionPreviewValue)))
+                    }
+
+                    MouseArea {
+                        anchors.fill: parent
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: studioWindow.triggerMotionPreview()
                     }
                 }
             }

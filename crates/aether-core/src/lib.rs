@@ -29,6 +29,7 @@ pub mod media_cache;
 pub mod migrate;
 pub mod monitor_profiles;
 pub mod monitors;
+pub mod motion_curves;
 pub mod net_bt;
 pub mod net_bt_v2;
 pub mod notes_ics;
@@ -244,6 +245,16 @@ pub use monitors::{
     MONITOR_CONFIRM_TIMEOUT, MonitorLayoutEntry, MonitorProfile, MonitorTransactionSnapshot,
     VrrMode, XWaylandScaling, apply_monitor_profile_atomic, render_hyprland_monitors_conf,
     render_niri_outputs_kdl,
+};
+pub use motion_curves::{
+    BEZIER_BISECTION_ITERATIONS, BEZIER_NEWTON_ITERATIONS, BEZIER_X_MAX, BEZIER_X_MIN,
+    BEZIER_Y_MAX, BEZIER_Y_MIN, CubicBezierCurve, SPRING_DAMPING_MAX, SPRING_DAMPING_MIN,
+    SPRING_MASS_MAX, SPRING_MASS_MIN, SPRING_STIFFNESS_MAX, SPRING_STIFFNESS_MIN,
+    STUDIO_DURATION_MAX_MS, STUDIO_DURATION_MIN_MS, STUDIO_MOTION_FILENAME, SpringDampingRegime,
+    SpringParams, StudioMotionConfig, classify_spring_regime, evaluate_cubic_bezier,
+    evaluate_spring_analytical, load_studio_motion_config, save_studio_motion_config_atomic,
+    studio_motion_from_payload, studio_motion_state_path, studio_motion_to_payload,
+    validate_cubic_bezier, validate_spring_params, validate_studio_motion,
 };
 pub use net_bt::{
     BluetoothAdapterSummary, BluetoothDevice, BluetoothDeviceDetails, BluetoothDeviceEntry,

@@ -903,6 +903,14 @@
     "pet_xp_title": "PetXP (опционально, локально)",
     "pet_xp_subtitle": "1 XP за завершённую минуту фокуса (макс. 120 за сессию).",
     "pet_xp_level_badge": "Уровень",
-    "pet_xp_max_level": "Макс. уровень 50"
+    "pet_xp_max_level": "Макс. уровень 50",
+    "studio_motion_title": "Редактор Безье и пружин",
+    "studio_motion_bezier": "Безье",
+    "studio_motion_spring": "Пружина",
+    "studio_motion_preview": "Предпросмотр",
+    "studio_motion_apply": "Применить",
+    "studio_motion_stiffness": "Жёсткость",
+    "studio_motion_damping": "Демпфирование",
+    "studio_motion_mass": "Масса"
   }
 }

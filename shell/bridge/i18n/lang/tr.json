@@ -903,6 +903,14 @@
     "pet_xp_title": "PetXP (isteğe bağlı, yerel)",
     "pet_xp_subtitle": "Tamamlanan odak dakikası başına 1 XP (oturum başına maks. 120).",
     "pet_xp_level_badge": "Seviye",
-    "pet_xp_max_level": "Maks. Seviye 50"
+    "pet_xp_max_level": "Maks. Seviye 50",
+    "studio_motion_title": "Bézier ve Yay Düzenleyici",
+    "studio_motion_bezier": "Bézier",
+    "studio_motion_spring": "Yay",
+    "studio_motion_preview": "Önizleme",
+    "studio_motion_apply": "Uygula",
+    "studio_motion_stiffness": "Sertlik",
+    "studio_motion_damping": "Sönümleme",
+    "studio_motion_mass": "Kütle"
   }
 }

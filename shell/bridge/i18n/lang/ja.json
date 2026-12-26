@@ -903,6 +903,14 @@
     "pet_xp_title": "PetXP（任意・ローカル）",
     "pet_xp_subtitle": "完了した集中1分ごとに1 XP（1セッション最大120）。",
     "pet_xp_level_badge": "レベル",
-    "pet_xp_max_level": "最大レベル 50"
+    "pet_xp_max_level": "最大レベル 50",
+    "studio_motion_title": "ベジェ・スプリング編集",
+    "studio_motion_bezier": "ベジェ",
+    "studio_motion_spring": "スプリング",
+    "studio_motion_preview": "プレビュー",
+    "studio_motion_apply": "適用",
+    "studio_motion_stiffness": "剛性",
+    "studio_motion_damping": "減衰",
+    "studio_motion_mass": "質量"
   }
 }

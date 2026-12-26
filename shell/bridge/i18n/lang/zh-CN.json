@@ -903,6 +903,14 @@
     "pet_xp_title": "PetXP（可选，本地）",
     "pet_xp_subtitle": "每完成 1 分钟专注获得 1 XP（每次最多 120）。",
     "pet_xp_level_badge": "等级",
-    "pet_xp_max_level": "最高等级 50"
+    "pet_xp_max_level": "最高等级 50",
+    "studio_motion_title": "贝塞尔与弹簧曲线编辑器",
+    "studio_motion_bezier": "贝塞尔",
+    "studio_motion_spring": "弹簧",
+    "studio_motion_preview": "预览",
+    "studio_motion_apply": "应用",
+    "studio_motion_stiffness": "刚度",
+    "studio_motion_damping": "阻尼",
+    "studio_motion_mass": "质量"
   }
 }

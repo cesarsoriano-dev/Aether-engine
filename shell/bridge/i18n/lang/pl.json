@@ -903,6 +903,14 @@
     "pet_xp_title": "PetXP (opcjonalnie, lokalnie)",
     "pet_xp_subtitle": "1 XP za ukończoną minutę skupienia (maks. 120 na sesję).",
     "pet_xp_level_badge": "Poziom",
-    "pet_xp_max_level": "Maks. poziom 50"
+    "pet_xp_max_level": "Maks. poziom 50",
+    "studio_motion_title": "Edytor Béziera i Sprężyn",
+    "studio_motion_bezier": "Bézier",
+    "studio_motion_spring": "Sprężyna",
+    "studio_motion_preview": "Podgląd",
+    "studio_motion_apply": "Zastosuj",
+    "studio_motion_stiffness": "Sztywność",
+    "studio_motion_damping": "Tłumienie",
+    "studio_motion_mass": "Masa"
   }
 }

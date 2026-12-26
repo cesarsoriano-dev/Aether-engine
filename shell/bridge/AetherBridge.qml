@@ -96,6 +96,7 @@ Singleton {
     property alias barSurfaceMode: themeStore.barSurfaceMode
     property alias glassModeOverride: themeStore.glassModeOverride
     property alias effectiveGlassMode: themeStore.effectiveGlassMode
+    property alias studioMotion: themeStore.studioMotion
     property alias customBarSurface: themeStore.customBarSurface
     property alias resolvedBarSurface: themeStore.resolvedBarSurface
     property alias resolvedCustomBarShaderPath: themeStore.resolvedCustomBarShaderPath
@@ -395,6 +396,8 @@ Singleton {
     function requestSetCursorSize(px) { themeStore.requestSetCursorSize(px) }
     function requestSetCursorThemeDefault() { themeStore.requestSetCursorThemeDefault() }
     function requestSetCursorCustomTheme(themeName) { themeStore.requestSetCursorCustomTheme(themeName) }
+    function requestGetStudioMotion() { themeStore.requestGetStudioMotion() }
+    function requestApplyStudioMotion(motionPayload) { themeStore.requestApplyStudioMotion(motionPayload) }
 
     function placementFor(kind) { return widgetsStore.placementFor(kind) }
     function isWidgetVisible(kind) { return widgetsStore.isWidgetVisible(kind) }

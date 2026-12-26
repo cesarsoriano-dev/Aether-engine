@@ -903,6 +903,14 @@
     "pet_xp_title": "PetXP (optional, local)",
     "pet_xp_subtitle": "1 XP per completed focus minute (max 120 per session).",
     "pet_xp_level_badge": "Level",
-    "pet_xp_max_level": "Max Level 50"
+    "pet_xp_max_level": "Max Level 50",
+    "studio_motion_title": "Bézier & Spring Editor",
+    "studio_motion_bezier": "Bézier",
+    "studio_motion_spring": "Spring",
+    "studio_motion_preview": "Preview",
+    "studio_motion_apply": "Apply",
+    "studio_motion_stiffness": "Stiffness",
+    "studio_motion_damping": "Damping",
+    "studio_motion_mass": "Mass"
   }
 }

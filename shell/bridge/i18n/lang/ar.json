@@ -903,6 +903,14 @@
     "pet_xp_title": "نقاط خبرة الحيوان الأليف (محلي)",
     "pet_xp_subtitle": "1 XP لكل دقيقة تركيز مكتملة (بحد أقصى 120 لكل جلسة).",
     "pet_xp_level_badge": "المستوى",
-    "pet_xp_max_level": "المستوى الأقصى 50"
+    "pet_xp_max_level": "المستوى الأقصى 50",
+    "studio_motion_title": "محرر منحنيات بيزييه والنوابض",
+    "studio_motion_bezier": "بيزييه",
+    "studio_motion_spring": "نابض",
+    "studio_motion_preview": "معاينة",
+    "studio_motion_apply": "تطبيق",
+    "studio_motion_stiffness": "الصلابة",
+    "studio_motion_damping": "التخميد",
+    "studio_motion_mass": "الكتلة"
   }
 }

@@ -158,6 +158,17 @@ QtObject {
     property var accentTextSlots: []
     property string accentMode: "mono"
     property int geometryRounding: 16
+    property var studioMotion: ({
+        mode: "bezier",
+        x1_milli: 220,
+        y1_milli: 1000,
+        x2_milli: 360,
+        y2_milli: 1000,
+        stiffness_tenths: 2800,
+        damping_tenths: 240,
+        mass_tenths: 10,
+        duration_ms: 420
+    })
     property int geometryBorderSize: 2
     property int geometryGapsOut: 12
 
@@ -878,6 +889,21 @@ QtObject {
             }
             return { handled: true, mutations: changed }
         }
+        if (payload.type === "studio_motion_changed" && payload.motion) {
+            return { handled: true, mutations: StateDiff.setDeep(store, "studioMotion", payload.motion) }
+        }
         return { handled: false, mutations: 0 }
+    }
+
+    function requestGetStudioMotion() {
+        if (store.sendCommandFn) {
+            store.sendCommandFn({ type: "get_studio_motion" })
+        }
+    }
+
+    function requestApplyStudioMotion(motionPayload) {
+        if (store.sendCommandFn && motionPayload) {
+            store.sendCommandFn({ type: "apply_studio_motion", motion: motionPayload })
+        }
     }
 }

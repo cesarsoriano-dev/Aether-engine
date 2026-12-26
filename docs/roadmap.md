@@ -220,7 +220,7 @@ Orden ejecutable inmediato para desbloquear v1.0 sin perder disciplina Zero-Idle
 ### Pilar 12 — Extensibilidad WASM y Lanzamiento Supernova
 - [ ] **#86 `[P2]`** Sandbox de Plugins WebAssembly (`wasmtime`) para Widgets con aislamiento estricto y permisos declarativos.
 - [ ] **#87 `[P2]`** API Local REST/WebSocket Opcional (solo `localhost` con token para Stream Deck / Home Assistant).
-- [ ] **#89 `[P2]`** Editor Visual de Curvas Bézier y Resortes en `ThemeStudio` v3.
+- [x] **#89 `[P2]`** Editor Visual de Curvas Bézier y Resortes en `ThemeStudio` v3.
 - [ ] **#90 `[P2]`** Soporte Multi-Usuario y Sesión Invitado Efímera (aislamiento por UID `SO_PEERCRED` y limpieza automática).
 - [x] **#92 `[P2]`** Modo Dinámico MPRIS Album-Art (coloración OKLCH por carátula musical).
 - [x] **#93 `[P2]`** Sistema Opcional PetXP para las 50 Mascotas (100 % local, desactivable).

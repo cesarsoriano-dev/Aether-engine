@@ -1011,6 +1011,10 @@ pub enum IpcCommand {
         #[serde(default)]
         kind: FocusSessionKind,
     },
+    GetStudioMotion,
+    ApplyStudioMotion {
+        motion: StudioMotionPayload,
+    },
     TriggerOsd {
         kind: OsdKind,
         value: u8,
@@ -1685,6 +1689,78 @@ pub struct PetXpStatusPayload {
     pub total_pets_tracked: u32,
 }
 
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum MotionCurveMode {
+    #[default]
+    Bezier,
+    Spring,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields, default)]
+pub struct StudioMotionPayload {
+    #[serde(default)]
+    pub mode: MotionCurveMode,
+    #[serde(default = "default_motion_x1_milli")]
+    pub x1_milli: i32,
+    #[serde(default = "default_motion_y1_milli")]
+    pub y1_milli: i32,
+    #[serde(default = "default_motion_x2_milli")]
+    pub x2_milli: i32,
+    #[serde(default = "default_motion_y2_milli")]
+    pub y2_milli: i32,
+    #[serde(default = "default_motion_stiffness_tenths")]
+    pub stiffness_tenths: u32,
+    #[serde(default = "default_motion_damping_tenths")]
+    pub damping_tenths: u32,
+    #[serde(default = "default_motion_mass_tenths")]
+    pub mass_tenths: u32,
+    #[serde(default = "default_motion_duration_ms")]
+    pub duration_ms: u32,
+}
+
+const fn default_motion_x1_milli() -> i32 {
+    220
+}
+const fn default_motion_y1_milli() -> i32 {
+    1000
+}
+const fn default_motion_x2_milli() -> i32 {
+    360
+}
+const fn default_motion_y2_milli() -> i32 {
+    1000
+}
+const fn default_motion_stiffness_tenths() -> u32 {
+    2800
+}
+const fn default_motion_damping_tenths() -> u32 {
+    240
+}
+const fn default_motion_mass_tenths() -> u32 {
+    10
+}
+const fn default_motion_duration_ms() -> u32 {
+    420
+}
+
+impl Default for StudioMotionPayload {
+    fn default() -> Self {
+        Self {
+            mode: MotionCurveMode::Bezier,
+            x1_milli: default_motion_x1_milli(),
+            y1_milli: default_motion_y1_milli(),
+            x2_milli: default_motion_x2_milli(),
+            y2_milli: default_motion_y2_milli(),
+            stiffness_tenths: default_motion_stiffness_tenths(),
+            damping_tenths: default_motion_damping_tenths(),
+            mass_tenths: default_motion_mass_tenths(),
+            duration_ms: default_motion_duration_ms(),
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)]
 pub enum IpcEventPayload {
@@ -2090,6 +2166,9 @@ pub enum IpcEventPayload {
     },
     PetXpStatusChanged {
         status: PetXpStatusPayload,
+    },
+    StudioMotionChanged {
+        motion: StudioMotionPayload,
     },
     AudioMixerStateUpdated {
         state: AudioMixerState,

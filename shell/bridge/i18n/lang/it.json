@@ -903,6 +903,14 @@
     "pet_xp_title": "PetXP (opzionale, locale)",
     "pet_xp_subtitle": "1 XP per minuto di concentrazione completato (max 120 per sessione).",
     "pet_xp_level_badge": "Livello",
-    "pet_xp_max_level": "Livello max 50"
+    "pet_xp_max_level": "Livello max 50",
+    "studio_motion_title": "Editor Bézier e Molle",
+    "studio_motion_bezier": "Bézier",
+    "studio_motion_spring": "Molla",
+    "studio_motion_preview": "Anteprima",
+    "studio_motion_apply": "Applica",
+    "studio_motion_stiffness": "Rigidità",
+    "studio_motion_damping": "Smorzamento",
+    "studio_motion_mass": "Massa"
   }
 }

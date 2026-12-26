@@ -903,6 +903,14 @@
     "pet_xp_title": "PetXP (opcional, local)",
     "pet_xp_subtitle": "1 XP por minuto de foco concluído (máx. 120 por sessão).",
     "pet_xp_level_badge": "Nível",
-    "pet_xp_max_level": "Nível máx. 50"
+    "pet_xp_max_level": "Nível máx. 50",
+    "studio_motion_title": "Editor Bézier e Molas",
+    "studio_motion_bezier": "Bézier",
+    "studio_motion_spring": "Mola",
+    "studio_motion_preview": "Prévia",
+    "studio_motion_apply": "Aplicar",
+    "studio_motion_stiffness": "Rigidez",
+    "studio_motion_damping": "Amortecimento",
+    "studio_motion_mass": "Massa"
   }
 }

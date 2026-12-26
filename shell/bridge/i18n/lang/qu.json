@@ -903,6 +903,14 @@
     "pet_xp_title": "PetXP (munasqa, kaypi)",
     "pet_xp_subtitle": "1 XP sapa tukusqa yuyay minutupi (aswan 120 sapa kutipi).",
     "pet_xp_level_badge": "Pata",
-    "pet_xp_max_level": "Aswan Pata 50"
+    "pet_xp_max_level": "Aswan Pata 50",
+    "studio_motion_title": "Bézier / Resorte Allichay",
+    "studio_motion_bezier": "Bézier",
+    "studio_motion_spring": "Resorte",
+    "studio_motion_preview": "Qhawariy",
+    "studio_motion_apply": "Churay",
+    "studio_motion_stiffness": "Sinchi",
+    "studio_motion_damping": "Thasnu",
+    "studio_motion_mass": "Llasa"
   }
 }

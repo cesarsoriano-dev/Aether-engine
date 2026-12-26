@@ -368,6 +368,10 @@ async fn dispatch_telemetry_power_command(
             )
             .await
         }
+        IpcCommand::GetStudioMotion => super::studio_handlers::handle_get_studio_motion(ctx).await,
+        IpcCommand::ApplyStudioMotion { motion } => {
+            super::studio_handlers::handle_apply_studio_motion(ctx, motion).await
+        }
         other => dispatch_studio_and_widget_layout_command(other, ctx).await,
     }
 }

@@ -903,6 +903,14 @@
     "pet_xp_title": "PetXP (선택 사항, 로컬)",
     "pet_xp_subtitle": "완료된 집중 1분당 1 XP(세션당 최대 120).",
     "pet_xp_level_badge": "레벨",
-    "pet_xp_max_level": "최대 레벨 50"
+    "pet_xp_max_level": "최대 레벨 50",
+    "studio_motion_title": "베지어 및 스프링 편집기",
+    "studio_motion_bezier": "베지어",
+    "studio_motion_spring": "스프링",
+    "studio_motion_preview": "미리보기",
+    "studio_motion_apply": "적용",
+    "studio_motion_stiffness": "강성",
+    "studio_motion_damping": "감쇠",
+    "studio_motion_mass": "질량"
   }
 }

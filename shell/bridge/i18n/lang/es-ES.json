@@ -903,6 +903,14 @@
     "pet_xp_title": "PetXP (opcional, local)",
     "pet_xp_subtitle": "1 XP por minuto de enfoque completado (máx. 120 por sesión).",
     "pet_xp_level_badge": "Nivel",
-    "pet_xp_max_level": "Nivel máx. 50"
+    "pet_xp_max_level": "Nivel máx. 50",
+    "studio_motion_title": "Editor Bézier y Resortes",
+    "studio_motion_bezier": "Bézier",
+    "studio_motion_spring": "Resorte",
+    "studio_motion_preview": "Vista previa",
+    "studio_motion_apply": "Aplicar",
+    "studio_motion_stiffness": "Rigidez",
+    "studio_motion_damping": "Amortiguación",
+    "studio_motion_mass": "Masa"
   }
 }
