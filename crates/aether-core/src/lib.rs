@@ -34,6 +34,7 @@ pub mod net_bt;
 pub mod net_bt_v2;
 pub mod notes_ics;
 pub mod notifications_v2;
+pub mod offline_bundle;
 pub mod pet_reactions;
 pub mod pet_xp;
 pub mod power;
@@ -284,6 +285,13 @@ pub use notifications_v2::{
     SAFE_NOTIFICATION_RULES_IPC_BYTES, clamp_snooze_minutes, evaluate_notification_disposition,
     group_notifications_by_app, rule_matches, sanitize_rule_app_filter, sanitize_rule_keyword,
     truncate_notification_rules_for_ipc,
+};
+pub use offline_bundle::{
+    BUNDLE_MANIFEST_FILENAME, BUNDLE_SETTINGS_ARCHIVE_PATH, BundleExportReport,
+    BundleExportRequest, BundleImportMode, BundleImportReport, BundleImportRequest,
+    MAX_BUNDLE_ENTRIES, MAX_BUNDLE_UNCOMPRESSED_BYTES, MAX_SETTINGS_SNAPSHOT_BYTES,
+    OFFLINE_BUNDLE_SCHEMA_VERSION, OfflineBundleEntry, OfflineBundleManifest,
+    export_offline_bundle, import_offline_bundle_bytes, import_offline_bundle_from_path,
 };
 pub use pet_reactions::{
     BUILD_SUCCESS_COOLDOWN_MS, BUILD_SUCCESS_DURATION_MS, MUSIC_BOUNCE_COOLDOWN_MS,

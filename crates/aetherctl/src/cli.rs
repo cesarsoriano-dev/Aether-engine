@@ -298,6 +298,10 @@ pub enum Command {
         #[command(subcommand)]
         action: crate::recorder_cli::RecorderCommand,
     },
+    Bundle {
+        #[command(subcommand)]
+        action: crate::bundle_cli::BundleCommand,
+    },
 }
 
 #[derive(Debug, Subcommand)]

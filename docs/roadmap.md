@@ -204,7 +204,7 @@ Orden ejecutable inmediato para desbloquear v1.0 sin perder disciplina Zero-Idle
 
 ### Pilar 10 — Distribución Resiliente
 - [x] **#67 `[P2]`** Compresión Adaptativa AVIF/WebP y Deduplicación de Recursos (reducción hasta 35 % respetando anti Zip-Bomb).
-- [ ] **#68 `[P2]`** Paquetes Offline / Air-Gapped (`aetherctl bundle export/import`).
+- [x] **#68 `[P2]`** Paquetes Offline / Air-Gapped (`aetherctl bundle export/import`).
 - [ ] **#69 `[P2]`** Actualizaciones Delta de Temas (`aetherctl theme update` verificado por hash).
 - [ ] **#70 `[P2]`** Espejos Multi-CDN con Conmutación Automática (GitHub Releases, Cloudflare R2 y espejos comunitarios).
 

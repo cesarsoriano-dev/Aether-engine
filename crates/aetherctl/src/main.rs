@@ -1,4 +1,5 @@
 mod bench_report;
+mod bundle_cli;
 mod cli;
 mod client;
 mod commands_osd;
@@ -259,6 +260,7 @@ async fn execute_feature_command(
         Command::Recorder { action } => {
             recorder_cli::execute_recorder_command(socket_path, action).await
         }
+        Command::Bundle { action } => bundle_cli::execute_bundle_command(action),
         _ => Ok(()),
     }
 }
