@@ -13,6 +13,8 @@ AetherGlassCard {
     property bool isBreakPhase: false
     property bool timerRunning: false
     property int remainingSeconds: focusDurationSec
+    property string activeSessionId: ""
+    property int sessionNonce: 0
 
     Connections {
         target: AetherBridge
@@ -55,6 +57,7 @@ AetherGlassCard {
 
     function selectPhase(breakPhase) {
         focusCard.timerRunning = false
+        focusCard.activeSessionId = ""
         focusCard.isBreakPhase = Boolean(breakPhase)
         focusCard.remainingSeconds = focusCard.isBreakPhase
             ? focusCard.breakDurationSec
@@ -63,9 +66,18 @@ AetherGlassCard {
 
     function resetTimer() {
         focusCard.timerRunning = false
+        focusCard.activeSessionId = ""
         focusCard.remainingSeconds = focusCard.isBreakPhase
             ? focusCard.breakDurationSec
             : focusCard.focusDurationSec
+    }
+
+    function toggleTimer() {
+        if (!focusCard.timerRunning && !focusCard.isBreakPhase && focusCard.activeSessionId.length === 0) {
+            focusCard.sessionNonce += 1
+            focusCard.activeSessionId = "pomodoro-" + Date.now() + "-" + focusCard.sessionNonce
+        }
+        focusCard.timerRunning = !focusCard.timerRunning
     }
 
     implicitWidth: 264
@@ -90,7 +102,16 @@ AetherGlassCard {
                     ? focusCard.breakDurationSec
                     : focusCard.focusDurationSec
                 if (finishedFocus) {
+                    const completedId = focusCard.activeSessionId
+                    focusCard.activeSessionId = ""
                     AetherBridge.focusCompletedCount += 1
+                    if (AetherBridge.petXpEnabled && completedId.length > 0) {
+                        AetherBridge.requestRecordFocusSessionCompleted(
+                            completedId,
+                            Math.max(1, AetherBridge.focusDurationMinutes),
+                            "pomodoro"
+                        )
+                    }
                     AetherBridge.requestRecordNotification(
                         "Aether Focus",
                         "Sesión completada",
@@ -266,7 +287,7 @@ AetherGlassCard {
                     ? AetherI18n.t("pomodoro_pause")
                     : AetherI18n.t("pomodoro_start")
                 active: focusCard.timerRunning
-                onClicked: focusCard.timerRunning = !focusCard.timerRunning
+                onClicked: focusCard.toggleTimer()
             }
 
             AetherButton {

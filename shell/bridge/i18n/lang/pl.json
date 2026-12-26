@@ -899,6 +899,10 @@
     "pet_react_ssh": "Alert SSH",
     "pet_react_eco": "Sen Eko",
     "pet_react_music": "Muzyka",
-    "pet_react_poke": "Hej!"
+    "pet_react_poke": "Hej!",
+    "pet_xp_title": "PetXP (opcjonalnie, lokalnie)",
+    "pet_xp_subtitle": "1 XP za ukończoną minutę skupienia (maks. 120 na sesję).",
+    "pet_xp_level_badge": "Poziom",
+    "pet_xp_max_level": "Maks. poziom 50"
   }
 }

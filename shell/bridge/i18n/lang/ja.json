@@ -899,6 +899,10 @@
     "pet_react_ssh": "SSH警告",
     "pet_react_eco": "省電力睡眠",
     "pet_react_music": "音楽",
-    "pet_react_poke": "やあ！"
+    "pet_react_poke": "やあ！",
+    "pet_xp_title": "PetXP（任意・ローカル）",
+    "pet_xp_subtitle": "完了した集中1分ごとに1 XP（1セッション最大120）。",
+    "pet_xp_level_badge": "レベル",
+    "pet_xp_max_level": "最大レベル 50"
   }
 }

@@ -899,6 +899,10 @@
     "pet_react_ssh": "Alerte SSH",
     "pet_react_eco": "Veille Éco",
     "pet_react_music": "Musique",
-    "pet_react_poke": "Coucou !"
+    "pet_react_poke": "Coucou !",
+    "pet_xp_title": "PetXP (optionnel, local)",
+    "pet_xp_subtitle": "1 XP par minute de concentration terminée (max 120 par session).",
+    "pet_xp_level_badge": "Niveau",
+    "pet_xp_max_level": "Niveau max 50"
   }
 }

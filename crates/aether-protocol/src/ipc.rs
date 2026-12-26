@@ -1001,6 +1001,16 @@ pub enum IpcCommand {
     ClearPetReaction {
         reaction: PetReaction,
     },
+    GetPetXpStatus,
+    SetPetXpEnabled {
+        enabled: bool,
+    },
+    RecordFocusSessionCompleted {
+        session_id: String,
+        completed_minutes: u32,
+        #[serde(default)]
+        kind: FocusSessionKind,
+    },
     TriggerOsd {
         kind: OsdKind,
         value: u8,
@@ -1639,6 +1649,42 @@ pub struct PetReactionStatePayload {
     pub expires_in_ms: u64,
 }
 
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum FocusSessionKind {
+    #[default]
+    Pomodoro,
+    DistractionFree,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct PetXpProgress {
+    #[serde(default)]
+    pub pet_id: String,
+    #[serde(default)]
+    pub xp: u64,
+    #[serde(default)]
+    pub level: u32,
+    #[serde(default)]
+    pub xp_into_level: u64,
+    #[serde(default)]
+    pub xp_for_next_level: u64,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct PetXpStatusPayload {
+    #[serde(default)]
+    pub pet_xp_enabled: bool,
+    #[serde(default)]
+    pub active_pet_id: String,
+    #[serde(default)]
+    pub active: PetXpProgress,
+    #[serde(default)]
+    pub total_pets_tracked: u32,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)]
 pub enum IpcEventPayload {
@@ -2041,6 +2087,9 @@ pub enum IpcEventPayload {
     },
     PetReactionChanged {
         state: PetReactionStatePayload,
+    },
+    PetXpStatusChanged {
+        status: PetXpStatusPayload,
     },
     AudioMixerStateUpdated {
         state: AudioMixerState,

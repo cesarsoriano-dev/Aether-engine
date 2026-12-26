@@ -67,6 +67,11 @@ QtObject {
     property string petAnchor: "bottom_center"
     property string petReaction: "idle"
     property bool petReactionPersistent: false
+    property bool petXpEnabled: false
+    property int petXpLevel: 1
+    property int petXpTotal: 0
+    property int petXpIntoLevel: 0
+    property int petXpForNextLevel: 100
 
     property var quickNotes: []
     property var calendarEvents: []
@@ -112,6 +117,31 @@ QtObject {
         emitCommand({
             type: "trigger_pet_reaction",
             reaction: clean
+        })
+    }
+
+    function requestGetPetXpStatus() {
+        emitCommand({ type: "get_pet_xp_status" })
+    }
+
+    function requestSetPetXpEnabled(enabled) {
+        emitCommand({
+            type: "set_pet_xp_enabled",
+            enabled: Boolean(enabled)
+        })
+    }
+
+    function requestRecordFocusSessionCompleted(sessionId, completedMinutes, kind) {
+        const cleanId = String(sessionId || "").trim()
+        const mins = Math.max(0, Math.min(120, Math.round(Number(completedMinutes || 0))))
+        if (cleanId.length === 0 || mins <= 0) {
+            return
+        }
+        emitCommand({
+            type: "record_focus_session_completed",
+            session_id: cleanId,
+            completed_minutes: mins,
+            kind: String(kind || "pomodoro")
         })
     }
 
@@ -662,6 +692,16 @@ QtObject {
         if (payload.type === "pet_reaction_changed" && payload.state) {
             let changed = StateDiff.setString(store, "petReaction", payload.state.reaction, "idle")
             changed += StateDiff.setBool(store, "petReactionPersistent", Boolean(payload.state.persistent))
+            return { handled: true, mutations: changed }
+        }
+        if (payload.type === "pet_xp_status_changed" && payload.status) {
+            const st = payload.status
+            const act = st.active || {}
+            let changed = StateDiff.setBool(store, "petXpEnabled", Boolean(st.pet_xp_enabled))
+            changed += StateDiff.setInt(store, "petXpLevel", act.level, 1)
+            changed += StateDiff.setInt(store, "petXpTotal", act.xp, 0)
+            changed += StateDiff.setInt(store, "petXpIntoLevel", act.xp_into_level, 0)
+            changed += StateDiff.setInt(store, "petXpForNextLevel", act.xp_for_next_level, 0)
             return { handled: true, mutations: changed }
         }
         return { handled: false, mutations: 0 }

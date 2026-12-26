@@ -34,6 +34,7 @@ pub mod net_bt_v2;
 pub mod notes_ics;
 pub mod notifications_v2;
 pub mod pet_reactions;
+pub mod pet_xp;
 pub mod power;
 pub mod prune;
 pub mod recorder;
@@ -278,6 +279,12 @@ pub use pet_reactions::{
     PetReactionTransition, SSH_ALERT_COOLDOWN_MS, SSH_ALERT_DURATION_MS, pet_reaction_cooldown_ms,
     pet_reaction_duration_ms, pet_reaction_index, pet_reaction_priority,
     reaction_for_audio_playback_transition, reaction_for_build_status, reaction_for_window_title,
+};
+pub use pet_xp::{
+    FocusSessionOutcome, PET_XP_FILENAME, PET_XP_MAX_CREDITED_SESSIONS, PET_XP_MAX_LEVEL,
+    PET_XP_MAX_SESSION_MINUTES, PetXpState, build_pet_xp_status_payload, compute_pet_xp_progress,
+    credit_focus_session, derive_level_from_xp, load_pet_xp_state, pet_xp_state_path,
+    save_pet_xp_state_atomic, set_pet_xp_enabled, total_xp_for_level,
 };
 pub use power::{
     BATTERY_THRESHOLD_MAX_PERCENT, BATTERY_THRESHOLD_MIN_PERCENT,

@@ -351,6 +351,23 @@ async fn dispatch_telemetry_power_command(
         IpcCommand::ClearPetReaction { reaction } => {
             super::pet_handlers::handle_clear_pet_reaction(ctx, reaction).await
         }
+        IpcCommand::GetPetXpStatus => super::pet_handlers::handle_get_pet_xp_status(ctx).await,
+        IpcCommand::SetPetXpEnabled { enabled } => {
+            super::pet_handlers::handle_set_pet_xp_enabled(ctx, enabled).await
+        }
+        IpcCommand::RecordFocusSessionCompleted {
+            session_id,
+            completed_minutes,
+            kind,
+        } => {
+            super::pet_handlers::handle_record_focus_session_completed(
+                ctx,
+                session_id,
+                completed_minutes,
+                kind,
+            )
+            .await
+        }
         other => dispatch_studio_and_widget_layout_command(other, ctx).await,
     }
 }

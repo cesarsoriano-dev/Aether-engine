@@ -899,6 +899,10 @@
     "pet_react_ssh": "تنبيه SSH",
     "pet_react_eco": "وضع السكون",
     "pet_react_music": "موسيقى",
-    "pet_react_poke": "مرحباً!"
+    "pet_react_poke": "مرحباً!",
+    "pet_xp_title": "نقاط خبرة الحيوان الأليف (محلي)",
+    "pet_xp_subtitle": "1 XP لكل دقيقة تركيز مكتملة (بحد أقصى 120 لكل جلسة).",
+    "pet_xp_level_badge": "المستوى",
+    "pet_xp_max_level": "المستوى الأقصى 50"
   }
 }

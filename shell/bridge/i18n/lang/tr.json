@@ -899,6 +899,10 @@
     "pet_react_ssh": "SSH Uyarısı",
     "pet_react_eco": "Eko Uyku",
     "pet_react_music": "Müzik",
-    "pet_react_poke": "Selam!"
+    "pet_react_poke": "Selam!",
+    "pet_xp_title": "PetXP (isteğe bağlı, yerel)",
+    "pet_xp_subtitle": "Tamamlanan odak dakikası başına 1 XP (oturum başına maks. 120).",
+    "pet_xp_level_badge": "Seviye",
+    "pet_xp_max_level": "Maks. Seviye 50"
   }
 }

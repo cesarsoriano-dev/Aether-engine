@@ -899,6 +899,10 @@
     "pet_react_ssh": "SSH 경고",
     "pet_react_eco": "절전 수면",
     "pet_react_music": "음악",
-    "pet_react_poke": "안녕!"
+    "pet_react_poke": "안녕!",
+    "pet_xp_title": "PetXP (선택 사항, 로컬)",
+    "pet_xp_subtitle": "완료된 집중 1분당 1 XP(세션당 최대 120).",
+    "pet_xp_level_badge": "레벨",
+    "pet_xp_max_level": "최대 레벨 50"
   }
 }

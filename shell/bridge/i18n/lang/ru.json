@@ -899,6 +899,10 @@
     "pet_react_ssh": "Тревога SSH",
     "pet_react_eco": "Эко-сон",
     "pet_react_music": "Музыка",
-    "pet_react_poke": "Привет!"
+    "pet_react_poke": "Привет!",
+    "pet_xp_title": "PetXP (опционально, локально)",
+    "pet_xp_subtitle": "1 XP за завершённую минуту фокуса (макс. 120 за сессию).",
+    "pet_xp_level_badge": "Уровень",
+    "pet_xp_max_level": "Макс. уровень 50"
   }
 }

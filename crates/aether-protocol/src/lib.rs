@@ -64,14 +64,14 @@ pub use glass::{
 pub use ipc::{
     ActiveState, AdvancedTelemetrySnapshot, AuthFactorKind, AuthFactorsState, BuildStatus,
     ClipboardPinItem, DevHudContainerRuntime, DevHudGitStatus, DevHudPayload, DevHudPortEntry,
-    DiskIoSummary, IPC_PROTOCOL_VERSION, IpcCommand, IpcEvent, IpcEventPayload, IpcRequest,
-    LOCKSCREEN_GRACE_DEFAULT_SECS, LOCKSCREEN_GRACE_MAX_SECS, LOCKSCREEN_GRACE_MIN_SECS,
-    LockscreenGraceProximityConfig, LockscreenGraceState, LockscreenPublicPayload,
-    MAX_IPC_FRAME_BYTES, MonitorVrrMode, NetworkDetailSnapshot, NvmeSmartSummary, OsdKind,
-    PetReaction, PetReactionStatePayload, PowerControlStatePayload, ProcessMetricEntry,
-    ProximityDeviceKind, RecorderStatusPayload, SystemMetrics, ThemeSummary, WallpaperKind,
-    WallpaperState, WallpaperVariant, WidgetUpdate, decode_ndjson, default_pinned_dock_apps,
-    encode_ndjson,
+    DiskIoSummary, FocusSessionKind, IPC_PROTOCOL_VERSION, IpcCommand, IpcEvent, IpcEventPayload,
+    IpcRequest, LOCKSCREEN_GRACE_DEFAULT_SECS, LOCKSCREEN_GRACE_MAX_SECS,
+    LOCKSCREEN_GRACE_MIN_SECS, LockscreenGraceProximityConfig, LockscreenGraceState,
+    LockscreenPublicPayload, MAX_IPC_FRAME_BYTES, MonitorVrrMode, NetworkDetailSnapshot,
+    NvmeSmartSummary, OsdKind, PetReaction, PetReactionStatePayload, PetXpProgress,
+    PetXpStatusPayload, PowerControlStatePayload, ProcessMetricEntry, ProximityDeviceKind,
+    RecorderStatusPayload, SystemMetrics, ThemeSummary, WallpaperKind, WallpaperState,
+    WallpaperVariant, WidgetUpdate, decode_ndjson, default_pinned_dock_apps, encode_ndjson,
 };
 pub use ipc_sdk::{
     AETHER_IPC_SDK_VERSION, DeclarativeWidgetPayload, MAX_ACTION_ID_LEN, MAX_WIDGET_ELEMENTS,

@@ -899,6 +899,10 @@
     "pet_react_ssh": "SSH Qapariy",
     "pet_react_eco": "Eco Puñuy",
     "pet_react_music": "Taki",
-    "pet_react_poke": "Allillanchu!"
+    "pet_react_poke": "Allillanchu!",
+    "pet_xp_title": "PetXP (munasqa, kaypi)",
+    "pet_xp_subtitle": "1 XP sapa tukusqa yuyay minutupi (aswan 120 sapa kutipi).",
+    "pet_xp_level_badge": "Pata",
+    "pet_xp_max_level": "Aswan Pata 50"
   }
 }

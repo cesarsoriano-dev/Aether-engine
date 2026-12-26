@@ -222,5 +222,84 @@ AetherGlassCard {
                 }
             }
         }
+
+        Component.onCompleted: AetherBridge.requestGetPetXpStatus()
+
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: 10
+
+            ColumnLayout {
+                Layout.fillWidth: true
+                spacing: 2
+
+                Text {
+                    text: AetherI18n.t("pet_xp_title")
+                    color: AetherBridge.onSurface
+                    font.pixelSize: 12
+                    font.bold: true
+                }
+
+                Text {
+                    text: AetherI18n.t("pet_xp_subtitle")
+                    color: AetherBridge.onSurfaceMuted
+                    font.pixelSize: 10
+                    wrapMode: Text.Wrap
+                    Layout.fillWidth: true
+                }
+            }
+
+            AetherSwitch {
+                checked: AetherBridge.petXpEnabled
+                onToggled: function (nextState) {
+                    AetherBridge.requestSetPetXpEnabled(nextState)
+                }
+            }
+        }
+
+        ColumnLayout {
+            Layout.fillWidth: true
+            visible: AetherBridge.petXpEnabled
+            spacing: 4
+
+            RowLayout {
+                Layout.fillWidth: true
+
+                Text {
+                    text: AetherI18n.t("pet_xp_level_badge") + " " + AetherBridge.petXpLevel
+                    color: AetherBridge.primary
+                    font.pixelSize: 11
+                    font.bold: true
+                }
+
+                Item { Layout.fillWidth: true }
+
+                Text {
+                    text: AetherBridge.petXpForNextLevel > 0
+                        ? (AetherBridge.petXpIntoLevel + " / " + AetherBridge.petXpForNextLevel + " XP")
+                        : AetherI18n.t("pet_xp_max_level")
+                    color: AetherBridge.onSurfaceMuted
+                    font.pixelSize: 10
+                }
+            }
+
+            Rectangle {
+                Layout.fillWidth: true
+                implicitHeight: 5
+                radius: 3
+                color: AetherBridge.primarySubtle
+
+                Rectangle {
+                    anchors.left: parent.left
+                    anchors.top: parent.top
+                    anchors.bottom: parent.bottom
+                    radius: 3
+                    color: AetherBridge.primary
+                    width: AetherBridge.petXpForNextLevel > 0
+                        ? Math.round(parent.width * Math.max(0.0, Math.min(1.0, AetherBridge.petXpIntoLevel / AetherBridge.petXpForNextLevel)))
+                        : parent.width
+                }
+            }
+        }
     }
 }

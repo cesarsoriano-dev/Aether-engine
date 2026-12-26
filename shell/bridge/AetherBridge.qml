@@ -147,6 +147,11 @@ Singleton {
     property alias petAnchor: widgetsStore.petAnchor
     property alias petReaction: widgetsStore.petReaction
     property alias petReactionPersistent: widgetsStore.petReactionPersistent
+    property alias petXpEnabled: widgetsStore.petXpEnabled
+    property alias petXpLevel: widgetsStore.petXpLevel
+    property alias petXpTotal: widgetsStore.petXpTotal
+    property alias petXpIntoLevel: widgetsStore.petXpIntoLevel
+    property alias petXpForNextLevel: widgetsStore.petXpForNextLevel
     property alias quickNotes: widgetsStore.quickNotes
     property alias calendarEvents: widgetsStore.calendarEvents
     property alias focusDurationMinutes: widgetsStore.focusDurationMinutes
@@ -407,6 +412,9 @@ Singleton {
     function requestUseThemeDefaultPet() { widgetsStore.requestUseThemeDefaultPet() }
     function requestSetDesktopPetAsset(rawPath) { widgetsStore.requestSetDesktopPetAsset(rawPath) }
     function requestTriggerPetReaction(reaction) { widgetsStore.requestTriggerPetReaction(reaction) }
+    function requestGetPetXpStatus() { widgetsStore.requestGetPetXpStatus() }
+    function requestSetPetXpEnabled(enabled) { widgetsStore.requestSetPetXpEnabled(enabled) }
+    function requestRecordFocusSessionCompleted(sessionId, completedMinutes, kind) { widgetsStore.requestRecordFocusSessionCompleted(sessionId, completedMinutes, kind) }
     function requestSetAudioPlaybackState(isPlaying) { widgetsStore.requestSetAudioPlaybackState(isPlaying) }
     function requestSetWidgetPlacement(kind, xPermille, yPermille, scalePercent, visibility) { widgetsStore.requestSetWidgetPlacement(kind, xPermille, yPermille, scalePercent, visibility) }
     function requestAddDesktopWidget(kind) { widgetsStore.requestAddDesktopWidget(kind) }
