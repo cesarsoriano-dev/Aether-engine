@@ -11,7 +11,7 @@
 
 **Prioridades:** `[P0]` Pre-Release v1.0 · `[P1]` Alto Impacto v2.0 · `[P2]` Supernova v3.0
 
-**Resumen de las 100 mejoras (`#1`–`#100`):** `84` `[x]` completadas · `0` `[~]` parcial · `16` `[ ]` pendientes *(actualizado: 2026-12-26)*.
+**Resumen de las 100 mejoras (`#1`–`#100`):** `87` `[x]` completadas · `0` `[~]` parcial · `13` `[ ]` pendientes *(actualizado: 2026-12-26)*.
 
 ---
 
@@ -224,6 +224,6 @@ Orden ejecutable inmediato para desbloquear v1.0 sin perder disciplina Zero-Idle
 - [ ] **#90 `[P2]`** Soporte Multi-Usuario y Sesión Invitado Efímera (aislamiento por UID `SO_PEERCRED` y limpieza automática).
 - [x] **#92 `[P2]`** Modo Dinámico MPRIS Album-Art (coloración OKLCH por carátula musical).
 - [x] **#93 `[P2]`** Sistema Opcional PetXP para las 50 Mascotas (100 % local, desactivable).
-- [ ] **#95 `[P2]`** Registros Comunitarios Múltiples Firmados con Ed25519.
+- [x] **#95 `[P2]`** Registros Comunitarios Múltiples Firmados con Ed25519.
 - [ ] **#98 `[P2]`** Live ISO / Imagen VM Demo de Prueba en 2 Minutos (Arch/NixOS o script QEMU).
 - [ ] **#100 `[P1]`** Estrategia de Lanzamiento Supernova (press kit técnico, tráiler 60s, vitrina de 50 temas, publicación coordinada `r/unixporn`, Hacker News y Discord).

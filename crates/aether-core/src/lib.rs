@@ -65,6 +65,7 @@ pub mod theme_catalog;
 pub mod theme_dedup;
 pub mod theme_delta;
 pub mod translator;
+pub mod trusted_registries;
 pub mod vault;
 pub mod welcome;
 
@@ -463,6 +464,14 @@ pub use theme_delta::{
 pub use translator::{
     TECH_DICTIONARY, TechTermEntry, TranslationMatch, lookup_technical_translations,
     parse_translate_query,
+};
+pub use trusted_registries::{
+    MAX_REGISTRY_INDEX_BYTES, MAX_TRUSTED_REGISTRIES, MAX_TRUSTED_REGISTRIES_CONFIG_BYTES,
+    OFFICIAL_REGISTRY_ID, RegistryTrustState, TRUSTED_REGISTRIES_SCHEMA_VERSION,
+    TrustedRegistriesConfig, TrustedRegistryEntry, VerifiedCommunityRegistry,
+    load_or_single_official_compat, load_trusted_registries_config,
+    save_trusted_registries_config_atomic, validate_trusted_registries_config,
+    verify_registry_index_for_id,
 };
 pub use vault::{
     MAX_PROFILE_ID_LEN, VAULT_FILENAME, VAULT_SCHEMA_VERSION, WorkspaceProfile,
