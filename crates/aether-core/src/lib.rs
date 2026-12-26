@@ -61,6 +61,7 @@ pub mod telemetry;
 pub mod templates;
 pub mod theme_catalog;
 pub mod theme_dedup;
+pub mod theme_delta;
 pub mod translator;
 pub mod vault;
 pub mod welcome;
@@ -440,6 +441,11 @@ pub use theme_dedup::{
     CompressionCodecRecommendation, DEDUP_MANIFEST_FILENAME, DedupApplyReport, DuplicateAssetGroup,
     MAX_ESTIMATED_SAVINGS_BPS, ThemeAssetDigest, ThemeDedupPlan, analyze_theme_dedup,
     apply_dedup_plan_to_output,
+};
+pub use theme_delta::{
+    THEME_INDEX_FILENAME, THEME_INDEX_SCHEMA_VERSION, ThemeDeltaApplyReport, ThemeDeltaMode,
+    ThemeDeltaPlan, ThemeFileDigest, ThemeFileIndex, apply_theme_delta_from_local_source,
+    build_local_theme_index, compute_theme_delta, load_theme_file_index,
 };
 pub use translator::{
     TECH_DICTIONARY, TechTermEntry, TranslationMatch, lookup_technical_translations,

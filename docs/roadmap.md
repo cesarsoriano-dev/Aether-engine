@@ -11,7 +11,7 @@
 
 **Prioridades:** `[P0]` Pre-Release v1.0 · `[P1]` Alto Impacto v2.0 · `[P2]` Supernova v3.0
 
-**Resumen de las 100 mejoras (`#1`–`#100`):** `55` `[x]` completadas · `0` `[~]` parcial · `45` `[ ]` pendientes *(actualizado: 2026-12-24)*.
+**Resumen de las 100 mejoras (`#1`–`#100`):** `84` `[x]` completadas · `0` `[~]` parcial · `16` `[ ]` pendientes *(actualizado: 2026-12-26)*.
 
 ---
 
@@ -205,7 +205,7 @@ Orden ejecutable inmediato para desbloquear v1.0 sin perder disciplina Zero-Idle
 ### Pilar 10 — Distribución Resiliente
 - [x] **#67 `[P2]`** Compresión Adaptativa AVIF/WebP y Deduplicación de Recursos (reducción hasta 35 % respetando anti Zip-Bomb).
 - [x] **#68 `[P2]`** Paquetes Offline / Air-Gapped (`aetherctl bundle export/import`).
-- [ ] **#69 `[P2]`** Actualizaciones Delta de Temas (`aetherctl theme update` verificado por hash).
+- [x] **#69 `[P2]`** Actualizaciones Delta de Temas (`aetherctl theme update` verificado por hash).
 - [ ] **#70 `[P2]`** Espejos Multi-CDN con Conmutación Automática (GitHub Releases, Cloudflare R2 y espejos comunitarios).
 
 ### Pilar 11 — Factor BOOM Avanzado

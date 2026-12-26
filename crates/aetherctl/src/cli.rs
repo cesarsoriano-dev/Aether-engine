@@ -812,6 +812,19 @@ pub enum ThemeCommand {
         #[arg(long)]
         json: bool,
     },
+    Update {
+        theme_dir: PathBuf,
+        #[arg(long)]
+        from: PathBuf,
+        #[arg(long)]
+        index: Option<PathBuf>,
+        #[arg(long)]
+        dry_run: bool,
+        #[arg(long)]
+        apply: bool,
+        #[arg(long)]
+        json: bool,
+    },
     /// Download and verify a remote `.aether.tar.zst` bundle using parallel resumable HTTP Range chunks, BLAKE3, and Ed25519.
     Fetch {
         /// Remote `http://` or `https://` URL to a `.aether.tar.zst` bundle.

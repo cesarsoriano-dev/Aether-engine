@@ -317,6 +317,13 @@ async fn execute_theme_distribution_command(action: ThemeCommand) -> Result<(), 
             };
             execute_theme_fetch(&req, install_dir.as_deref()).await?;
         }
+        other => execute_theme_maintenance_command(other)?,
+    }
+    Ok(())
+}
+
+fn execute_theme_maintenance_command(action: ThemeCommand) -> Result<(), CliError> {
+    match action {
         ThemeCommand::Dedup {
             theme_dir,
             out,
@@ -328,6 +335,29 @@ async fn execute_theme_distribution_command(action: ThemeCommand) -> Result<(), 
                     theme_dir,
                     output_dir: out,
                     dry_run,
+                    json,
+                },
+            )?;
+        }
+        ThemeCommand::Update {
+            theme_dir,
+            from,
+            index,
+            dry_run,
+            apply,
+            json,
+        } => {
+            let mode = if apply && !dry_run {
+                aether_core::ThemeDeltaMode::Apply
+            } else {
+                aether_core::ThemeDeltaMode::DryRun
+            };
+            crate::delta_cli::execute_theme_update_command(
+                crate::delta_cli::ThemeUpdateCliOptions {
+                    theme_dir,
+                    source_dir: from,
+                    index_path: index,
+                    mode,
                     json,
                 },
             )?;
