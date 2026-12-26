@@ -894,6 +894,11 @@
     "power_tdp_perf": "パフォーマンス",
     "palette_chip_tr": "翻訳",
     "palette_mode_tr": "TR",
-    "recorder_bar_badge": "録画"
+    "recorder_bar_badge": "録画",
+    "pet_react_build": "ビルド成功",
+    "pet_react_ssh": "SSH警告",
+    "pet_react_eco": "省電力睡眠",
+    "pet_react_music": "音楽",
+    "pet_react_poke": "やあ！"
   }
 }

@@ -264,6 +264,7 @@ async fn send_hyprland_raw(socket_path: &Path, payload: &str) -> std::io::Result
 pub(super) fn spawn_compositor_event_loop(
     state: Arc<Mutex<DaemonState>>,
     controllers: Arc<Mutex<RuntimeControllers>>,
+    pet_reactions: crate::pet_reactions_runtime::PetReactionCoordinator,
     live_reloads_enabled: bool,
     mut listener: Box<dyn CompositorBackend>,
     mut shutdown: watch::Receiver<bool>,
@@ -291,6 +292,12 @@ pub(super) fn spawn_compositor_event_loop(
                             let active_class_changed = match &event {
                                 CompositorEvent::ActiveWindowChanged { class, .. } => {
                                     Some(class.clone())
+                                }
+                                _ => None,
+                            };
+                            let active_title_changed = match &event {
+                                CompositorEvent::ActiveWindowChanged { title, .. } => {
+                                    Some(title.clone())
                                 }
                                 _ => None,
                             };
@@ -327,6 +334,12 @@ pub(super) fn spawn_compositor_event_loop(
                                         next_class.as_deref(),
                                     )
                                     .await;
+                                }
+                                if let Some(title) = active_title_changed
+                                    && let Some(reaction) =
+                                        aether_core::reaction_for_window_title(&title)
+                                {
+                                    let _ = pet_reactions.trigger(&state, reaction).await;
                                 }
                                 if let Some(window_id) = hub_window_id {
                                     let rule = SurgicalWindowRule::for_window(window_id)

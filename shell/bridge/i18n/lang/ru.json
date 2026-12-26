@@ -894,6 +894,11 @@
     "power_tdp_perf": "Максимум",
     "palette_chip_tr": "Перевод",
     "palette_mode_tr": "TR",
-    "recorder_bar_badge": "ЗАП"
+    "recorder_bar_badge": "ЗАП",
+    "pet_react_build": "Сборка ОК",
+    "pet_react_ssh": "Тревога SSH",
+    "pet_react_eco": "Эко-сон",
+    "pet_react_music": "Музыка",
+    "pet_react_poke": "Привет!"
   }
 }

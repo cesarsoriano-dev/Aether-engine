@@ -175,11 +175,15 @@ pub(super) async fn handle_set_audio_playback_state(
     ctx: &ServerContext,
     playback: AudioPlaybackState,
 ) -> Option<IpcEvent> {
-    let (desired, rev) = {
+    let (prev, desired, rev) = {
         let mut guard = ctx.state.lock().await;
+        let prev = guard.audio_playback_state();
         let desired = guard.set_audio_playback_state(playback);
-        (desired, guard.state_revision())
+        (prev, desired, guard.state_revision())
     };
+    if let Some(reaction) = aether_core::reaction_for_audio_playback_transition(prev, playback) {
+        let _ = ctx.pet_reactions.trigger(&ctx.state, reaction).await;
+    }
     if ctx.live_reloads_enabled {
         ctx.controllers
             .lock()

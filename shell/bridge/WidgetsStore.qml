@@ -65,6 +65,8 @@ QtObject {
     property int petSpeed: 75
     property int petScale: 100
     property string petAnchor: "bottom_center"
+    property string petReaction: "idle"
+    property bool petReactionPersistent: false
 
     property var quickNotes: []
     property var calendarEvents: []
@@ -102,6 +104,14 @@ QtObject {
             type: "set_zen_focus_ambient",
             sound: mode,
             volume_percent: vol
+        })
+    }
+
+    function requestTriggerPetReaction(reaction) {
+        const clean = String(reaction || "poke")
+        emitCommand({
+            type: "trigger_pet_reaction",
+            reaction: clean
         })
     }
 
@@ -648,6 +658,11 @@ QtObject {
         }
         if (payload.type === "dev_hud_snapshot_updated" && payload.snapshot) {
             return { handled: true, mutations: StateDiff.setDeep(store, "devHudSnapshot", payload.snapshot) }
+        }
+        if (payload.type === "pet_reaction_changed" && payload.state) {
+            let changed = StateDiff.setString(store, "petReaction", payload.state.reaction, "idle")
+            changed += StateDiff.setBool(store, "petReactionPersistent", Boolean(payload.state.persistent))
+            return { handled: true, mutations: changed }
         }
         return { handled: false, mutations: 0 }
     }

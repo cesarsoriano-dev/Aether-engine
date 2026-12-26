@@ -894,6 +894,11 @@
     "power_tdp_perf": "Desempenho",
     "palette_chip_tr": "Traduzir",
     "palette_mode_tr": "TR",
-    "recorder_bar_badge": "GRAV"
+    "recorder_bar_badge": "GRAV",
+    "pet_react_build": "Build OK",
+    "pet_react_ssh": "Alerta SSH",
+    "pet_react_eco": "Sono Eco",
+    "pet_react_music": "Música",
+    "pet_react_poke": "Oi!"
   }
 }

@@ -205,6 +205,11 @@ impl DaemonState {
     }
 
     #[must_use]
+    pub const fn audio_playback_state(&self) -> AudioPlaybackState {
+        self.audio_playback
+    }
+
+    #[must_use]
     pub const fn desired_audio_visualizer_state(&self) -> AudioSpectrumState {
         evaluate_audio_visualizer_state(
             &self.active.desktop_widgets,

@@ -894,6 +894,11 @@
     "power_tdp_perf": "Leistung",
     "palette_chip_tr": "Übersetzen",
     "palette_mode_tr": "TR",
-    "recorder_bar_badge": "AUFN"
+    "recorder_bar_badge": "AUFN",
+    "pet_react_build": "Build OK",
+    "pet_react_ssh": "SSH-Warnung",
+    "pet_react_eco": "Eco-Schlaf",
+    "pet_react_music": "Musik",
+    "pet_react_poke": "Hallo!"
   }
 }

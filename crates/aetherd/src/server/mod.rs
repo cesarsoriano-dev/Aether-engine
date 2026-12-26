@@ -13,6 +13,7 @@ mod media_widget_handlers;
 mod monitor_profiles_handlers;
 mod net_bt_handlers;
 mod notification_handlers;
+mod pet_handlers;
 mod recorder_handlers;
 mod scratchpad_handlers;
 mod shell_handlers;
@@ -77,6 +78,7 @@ struct ServerContext {
     files_jobs: crate::files_jobs::FileJobManager,
     files_undo: Arc<std::sync::Mutex<aether_core::FileUndoStack>>,
     recorder: crate::recorder_runtime::RecorderCoordinator,
+    pet_reactions: crate::pet_reactions_runtime::PetReactionCoordinator,
     owner_uid: u32,
     live_reloads_enabled: bool,
 }
@@ -198,6 +200,7 @@ pub async fn run_server(
         spawn_weather_refresher(Arc::clone(&state), shutdown.clone());
     }
     let controllers = Arc::new(Mutex::new(RuntimeControllers::new()));
+    let pet_reactions = crate::pet_reactions_runtime::PetReactionCoordinator::new();
     let compositor = match config.compositor_mode {
         CompositorDiscovery::AutoDetect => detect_compositor_backend(),
         CompositorDiscovery::Headless => None,
@@ -211,6 +214,7 @@ pub async fn run_server(
             spawn_compositor_event_loop(
                 Arc::clone(&state),
                 Arc::clone(&controllers),
+                pet_reactions.clone(),
                 live_reloads_enabled,
                 listener_backend,
                 shutdown.clone(),
@@ -226,6 +230,7 @@ pub async fn run_server(
         socket_path: config.socket_path.clone(),
         clipboard_pins_path,
         notification_rules_path,
+        pet_reactions,
         owner_uid: expected_uid,
         live_reloads_enabled,
     });
@@ -279,6 +284,7 @@ struct ServerContextInit {
     socket_path: PathBuf,
     clipboard_pins_path: PathBuf,
     notification_rules_path: PathBuf,
+    pet_reactions: crate::pet_reactions_runtime::PetReactionCoordinator,
     owner_uid: u32,
     live_reloads_enabled: bool,
 }
@@ -317,6 +323,7 @@ fn build_server_context(init: ServerContextInit) -> ServerContext {
         files_jobs: crate::files_jobs::FileJobManager::new(),
         files_undo: Arc::new(std::sync::Mutex::new(aether_core::FileUndoStack::new())),
         recorder: crate::recorder_runtime::RecorderCoordinator::new(),
+        pet_reactions: init.pet_reactions,
         owner_uid: init.owner_uid,
         live_reloads_enabled: init.live_reloads_enabled,
     }
@@ -338,6 +345,7 @@ async fn shutdown_background_tasks(ctx: &ServerContext) {
     notification_handlers::shutdown_notification_snooze(ctx);
     gaming_handlers::shutdown_gaming(ctx).await;
     recorder_handlers::shutdown_recorder(ctx);
+    pet_handlers::shutdown_pet_reactions(ctx);
     shutdown_net_bt(ctx).await;
     ctx.controllers.lock().await.sound.stop_zen_ambient();
     ctx.controllers.lock().await.night_light.stop();

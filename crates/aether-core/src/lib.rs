@@ -33,6 +33,7 @@ pub mod net_bt;
 pub mod net_bt_v2;
 pub mod notes_ics;
 pub mod notifications_v2;
+pub mod pet_reactions;
 pub mod power;
 pub mod prune;
 pub mod recorder;
@@ -270,6 +271,13 @@ pub use notifications_v2::{
     SAFE_NOTIFICATION_RULES_IPC_BYTES, clamp_snooze_minutes, evaluate_notification_disposition,
     group_notifications_by_app, rule_matches, sanitize_rule_app_filter, sanitize_rule_keyword,
     truncate_notification_rules_for_ipc,
+};
+pub use pet_reactions::{
+    BUILD_SUCCESS_COOLDOWN_MS, BUILD_SUCCESS_DURATION_MS, MUSIC_BOUNCE_COOLDOWN_MS,
+    MUSIC_BOUNCE_DURATION_MS, POKE_COOLDOWN_MS, POKE_DURATION_MS, PetReactionEngine,
+    PetReactionTransition, SSH_ALERT_COOLDOWN_MS, SSH_ALERT_DURATION_MS, pet_reaction_cooldown_ms,
+    pet_reaction_duration_ms, pet_reaction_index, pet_reaction_priority,
+    reaction_for_audio_playback_transition, reaction_for_build_status, reaction_for_window_title,
 };
 pub use power::{
     BATTERY_THRESHOLD_MAX_PERCENT, BATTERY_THRESHOLD_MIN_PERCENT,

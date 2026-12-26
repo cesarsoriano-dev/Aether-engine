@@ -894,6 +894,11 @@
     "power_tdp_perf": "أداء",
     "palette_chip_tr": "ترجمة",
     "palette_mode_tr": "TR",
-    "recorder_bar_badge": "تسجيل"
+    "recorder_bar_badge": "تسجيل",
+    "pet_react_build": "بناء ناجح",
+    "pet_react_ssh": "تنبيه SSH",
+    "pet_react_eco": "وضع السكون",
+    "pet_react_music": "موسيقى",
+    "pet_react_poke": "مرحباً!"
   }
 }

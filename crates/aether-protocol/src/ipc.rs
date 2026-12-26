@@ -994,6 +994,13 @@ pub enum IpcCommand {
         export_live_wallpaper: bool,
     },
     StopRecording,
+    GetPetReactionState,
+    TriggerPetReaction {
+        reaction: PetReaction,
+    },
+    ClearPetReaction {
+        reaction: PetReaction,
+    },
     TriggerOsd {
         kind: OsdKind,
         value: u8,
@@ -1609,6 +1616,29 @@ pub struct RecorderStatusPayload {
     pub note: Option<String>,
 }
 
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum PetReaction {
+    #[default]
+    Idle,
+    BuildSuccess,
+    SshAlert,
+    EcoSleep,
+    MusicBounce,
+    Poke,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct PetReactionStatePayload {
+    #[serde(default)]
+    pub reaction: PetReaction,
+    #[serde(default)]
+    pub persistent: bool,
+    #[serde(default)]
+    pub expires_in_ms: u64,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)]
 pub enum IpcEventPayload {
@@ -2008,6 +2038,9 @@ pub enum IpcEventPayload {
     },
     RecorderStatusChanged {
         status: RecorderStatusPayload,
+    },
+    PetReactionChanged {
+        state: PetReactionStatePayload,
     },
     AudioMixerStateUpdated {
         state: AudioMixerState,

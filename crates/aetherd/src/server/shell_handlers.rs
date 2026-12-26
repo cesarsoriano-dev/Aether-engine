@@ -404,6 +404,13 @@ pub(super) async fn handle_set_performance_profile(
             "set_performance_profile_failed",
         )
     };
+    let _ = ctx
+        .pet_reactions
+        .set_eco_sleep(
+            &ctx.state,
+            matches!(profile, PerformanceProfile::PowerSaver),
+        )
+        .await;
     sync_audio_visualizer(ctx).await;
     reply
 }

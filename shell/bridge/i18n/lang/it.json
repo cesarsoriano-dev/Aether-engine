@@ -894,6 +894,11 @@
     "power_tdp_perf": "Prestazioni",
     "palette_chip_tr": "Traduci",
     "palette_mode_tr": "TR",
-    "recorder_bar_badge": "REC"
+    "recorder_bar_badge": "REC",
+    "pet_react_build": "Build OK",
+    "pet_react_ssh": "Allerta SSH",
+    "pet_react_eco": "Sonno Eco",
+    "pet_react_music": "Musica",
+    "pet_react_poke": "Ehi!"
   }
 }

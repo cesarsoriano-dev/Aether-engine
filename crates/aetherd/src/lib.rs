@@ -21,6 +21,7 @@ pub mod net_bt_runtime;
 pub mod net_bt_v2_runtime;
 pub mod notifications;
 pub mod pause_engine;
+pub mod pet_reactions_runtime;
 pub mod portals;
 pub mod recorder_runtime;
 pub mod rgb_runtime;

@@ -1823,8 +1823,19 @@ PanelWindow {
         id: petContainer
         property real petNormX: 0.5
         property bool petFacingLeft: false
+        property real reactionOffsetY: 0.0
         width: widgetsWindow.petBasePx
         height: widgetsWindow.petBasePx
+
+        function reactionBadgeText() {
+            const r = AetherBridge.petReaction
+            if (r === "ssh_alert") return AetherI18n.t("pet_react_ssh")
+            if (r === "eco_sleep") return AetherI18n.t("pet_react_eco")
+            if (r === "poke") return AetherI18n.t("pet_react_poke")
+            if (r === "build_success") return AetherI18n.t("pet_react_build")
+            if (r === "music_bounce") return AetherI18n.t("pet_react_music")
+            return ""
+        }
 
         function reloadPetSprite() {
             petAnimatedImage.source = ""
@@ -1843,11 +1854,21 @@ PanelWindow {
             function onResolvedPetAssetChanged() {
                 petContainer.reloadPetSprite()
             }
+            function onPetReactionChanged() {
+                const r = AetherBridge.petReaction
+                if (r !== "idle" && r !== "eco_sleep" && widgetsWindow.shouldAnimatePet) {
+                    petReactionBounceAnim.restart()
+                } else {
+                    petReactionBounceAnim.stop()
+                    petContainer.reactionOffsetY = 0.0
+                }
+            }
         }
 
         Component.onCompleted: petContainer.reloadPetSprite()
         Component.onDestruction: {
             petPatrolAnim.stop()
+            petReactionBounceAnim.stop()
             petAnimatedImage.playing = false
             petAnimatedImage.source = ""
         }
@@ -1926,6 +1947,8 @@ PanelWindow {
         Item {
             id: petSpriteHost
             anchors.fill: parent
+            anchors.topMargin: Math.round(petContainer.reactionOffsetY)
+            anchors.bottomMargin: -Math.round(petContainer.reactionOffsetY)
             layer.enabled: petContainer.visible && !widgetsWindow.desktopCovered && AetherBridge.resolvedGlowLevel !== "none"
             layer.effect: MultiEffect {
                 shadowEnabled: true
@@ -2021,6 +2044,63 @@ PanelWindow {
                     }
                 }
             }
+            }
+        }
+
+        Rectangle {
+            visible: AetherBridge.petReaction !== "idle" && !AetherBridge.widgetEditModeActive
+            anchors.horizontalCenter: parent.horizontalCenter
+            anchors.bottom: parent.top
+            anchors.bottomMargin: 4
+            implicitWidth: petReactionLabel.implicitWidth + 14
+            implicitHeight: 22
+            radius: 11
+            z: 32
+            color: AetherBridge.glassPopoverTop
+            border.width: 1
+            border.color: AetherBridge.petReaction === "ssh_alert"
+                ? AetherBridge.dangerColor
+                : AetherBridge.primary
+
+            Text {
+                id: petReactionLabel
+                anchors.centerIn: parent
+                text: petContainer.reactionBadgeText()
+                color: AetherBridge.petReaction === "ssh_alert"
+                    ? AetherBridge.dangerColor
+                    : AetherBridge.onSurface
+                font.pixelSize: 10
+                font.bold: true
+            }
+        }
+
+        MouseArea {
+            anchors.fill: parent
+            enabled: !AetherBridge.widgetEditModeActive
+            cursorShape: Qt.PointingHandCursor
+            onClicked: AetherBridge.requestTriggerPetReaction("poke")
+        }
+
+        SequentialAnimation {
+            id: petReactionBounceAnim
+            running: false
+            loops: 1
+
+            NumberAnimation {
+                target: petContainer
+                property: "reactionOffsetY"
+                from: 0.0
+                to: -14.0
+                duration: 160
+                easing.type: Easing.OutQuad
+            }
+            NumberAnimation {
+                target: petContainer
+                property: "reactionOffsetY"
+                from: -14.0
+                to: 0.0
+                duration: 200
+                easing.type: Easing.InOutQuad
             }
         }
 

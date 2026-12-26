@@ -894,6 +894,11 @@
     "power_tdp_perf": "Wydajność",
     "palette_chip_tr": "Tłumacz",
     "palette_mode_tr": "TR",
-    "recorder_bar_badge": "NAGR"
+    "recorder_bar_badge": "NAGR",
+    "pet_react_build": "Build OK",
+    "pet_react_ssh": "Alert SSH",
+    "pet_react_eco": "Sen Eko",
+    "pet_react_music": "Muzyka",
+    "pet_react_poke": "Hej!"
   }
 }

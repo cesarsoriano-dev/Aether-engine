@@ -141,6 +141,7 @@ pub(super) async fn dispatch_command(command: IpcCommand, ctx: &ServerContext) -
                     "set_eco_mode_failed",
                 )
             };
+            let _ = ctx.pet_reactions.set_eco_sleep(&ctx.state, enabled).await;
             sync_audio_visualizer(ctx).await;
             reply
         }
@@ -154,6 +155,7 @@ pub(super) async fn dispatch_command(command: IpcCommand, ctx: &ServerContext) -
             broadcast_ephemeral_event(&ctx.state, IpcEventPayload::WidgetRemoved { id }).await
         }
         IpcCommand::ReportBuild(status) => {
+            super::pet_handlers::handle_build_status_pet_reaction(ctx, &status).await;
             broadcast_ephemeral_event(&ctx.state, IpcEventPayload::BuildUpdated(status)).await
         }
         other => dispatch_settings_and_shell_command(other, ctx).await,
@@ -340,6 +342,15 @@ async fn dispatch_telemetry_power_command(
             .await
         }
         IpcCommand::StopRecording => super::recorder_handlers::handle_stop_recording(ctx).await,
+        IpcCommand::GetPetReactionState => {
+            super::pet_handlers::handle_get_pet_reaction_state(ctx).await
+        }
+        IpcCommand::TriggerPetReaction { reaction } => {
+            super::pet_handlers::handle_trigger_pet_reaction(ctx, reaction).await
+        }
+        IpcCommand::ClearPetReaction { reaction } => {
+            super::pet_handlers::handle_clear_pet_reaction(ctx, reaction).await
+        }
         other => dispatch_studio_and_widget_layout_command(other, ctx).await,
     }
 }

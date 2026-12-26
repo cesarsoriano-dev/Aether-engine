@@ -894,6 +894,11 @@
     "power_tdp_perf": "Kallpasapa",
     "palette_chip_tr": "Tikray",
     "palette_mode_tr": "TR",
-    "recorder_bar_badge": "QILLQA"
+    "recorder_bar_badge": "QILLQA",
+    "pet_react_build": "Allin Build",
+    "pet_react_ssh": "SSH Qapariy",
+    "pet_react_eco": "Eco Puñuy",
+    "pet_react_music": "Taki",
+    "pet_react_poke": "Allillanchu!"
   }
 }

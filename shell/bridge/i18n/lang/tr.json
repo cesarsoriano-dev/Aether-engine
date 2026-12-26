@@ -894,6 +894,11 @@
     "power_tdp_perf": "Performans",
     "palette_chip_tr": "Çevir",
     "palette_mode_tr": "TR",
-    "recorder_bar_badge": "KAYIT"
+    "recorder_bar_badge": "KAYIT",
+    "pet_react_build": "Derleme OK",
+    "pet_react_ssh": "SSH Uyarısı",
+    "pet_react_eco": "Eko Uyku",
+    "pet_react_music": "Müzik",
+    "pet_react_poke": "Selam!"
   }
 }
