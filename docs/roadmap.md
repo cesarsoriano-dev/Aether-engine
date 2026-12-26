@@ -206,7 +206,7 @@ Orden ejecutable inmediato para desbloquear v1.0 sin perder disciplina Zero-Idle
 - [x] **#67 `[P2]`** Compresión Adaptativa AVIF/WebP y Deduplicación de Recursos (reducción hasta 35 % respetando anti Zip-Bomb).
 - [x] **#68 `[P2]`** Paquetes Offline / Air-Gapped (`aetherctl bundle export/import`).
 - [x] **#69 `[P2]`** Actualizaciones Delta de Temas (`aetherctl theme update` verificado por hash).
-- [ ] **#70 `[P2]`** Espejos Multi-CDN con Conmutación Automática (GitHub Releases, Cloudflare R2 y espejos comunitarios).
+- [x] **#70 `[P2]`** Espejos Multi-CDN con Conmutación Automática (GitHub Releases, Cloudflare R2 y espejos comunitarios).
 
 ### Pilar 11 — Factor BOOM Avanzado
 - [x] **#72 `[P2]`** Sincronización Hardware RGB (OpenRGB / QMK / Keyboard Backlight por evento IPC, cero polling).

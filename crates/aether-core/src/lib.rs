@@ -27,6 +27,7 @@ pub mod mangohud;
 pub mod media;
 pub mod media_cache;
 pub mod migrate;
+pub mod mirror_pool;
 pub mod monitor_profiles;
 pub mod monitors;
 pub mod motion_curves;
@@ -237,6 +238,11 @@ pub use migrate::{
     MigratedEntryKind, UnmappedLine, detect_default_migrate_input, detect_migrate_source_from_path,
     execute_dotfile_migration, is_path_inside_git_checkout, parse_config_text,
     parse_migrate_source, resolve_migrate_dry_run,
+};
+pub use mirror_pool::{
+    DEFAULT_BASE_COOLDOWN_SECS, DEFAULT_MAX_BACKOFF_EXPONENT, DEFAULT_MAX_COOLDOWN_SECS,
+    MAX_MIRROR_ID_LEN, MAX_MIRROR_URL_LEN, MirrorBackoffPolicy, MirrorEndpoint, MirrorHealth,
+    MirrorKind, MirrorPool, MirrorUrlPolicy, validate_mirror_id, validate_mirror_url,
 };
 pub use monitor_profiles::{
     SAFE_MONITOR_PROFILES_IPC_BYTES, build_extend_outputs, build_mirror_outputs,
