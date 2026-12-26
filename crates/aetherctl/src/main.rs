@@ -25,6 +25,7 @@ mod recorder_cli;
 mod sandbox_cli;
 mod scratchpad_cli;
 mod screenshot;
+mod share_cli;
 mod store_cli;
 mod streamer_cli;
 mod sync_cli;
@@ -262,6 +263,7 @@ async fn execute_feature_command(
             recorder_cli::execute_recorder_command(socket_path, action).await
         }
         Command::Bundle { action } => bundle_cli::execute_bundle_command(action),
+        Command::Share { action } => share_cli::execute_share_command(action),
         _ => Ok(()),
     }
 }

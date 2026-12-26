@@ -48,6 +48,7 @@ pub mod rules;
 pub mod sandbox_themes;
 pub mod scratchpad;
 pub mod screenshot_editor;
+pub mod share_rice;
 pub mod signing;
 pub mod solar;
 pub mod sound;
@@ -363,6 +364,12 @@ pub use scratchpad::{
 };
 pub use screenshot_editor::{
     decode_png_rgba, encode_png_rgba, read_png_dimensions, render_annotated_crop,
+};
+pub use share_rice::{
+    DecodedRiceShare, MAX_SHARE_RICE_BLUR_SIZE, MAX_SHARE_RICE_FIELDS, MAX_SHARE_RICE_RADIUS_PX,
+    MAX_SHARE_RICE_URI_BYTES, RiceShareProfile, SHARE_RICE_SCHEME_HOST, SHARE_RICE_V1_PREFIX,
+    SHARE_RICE_VERSION, decode_share_rice_uri, encode_share_rice_uri,
+    render_share_rice_block_preview,
 };
 pub use signing::{
     DEV_PUBLIC_KEY_ENV, Ed25519DetachedSignature, Ed25519SecretSeed,

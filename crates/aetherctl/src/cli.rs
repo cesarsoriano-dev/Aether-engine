@@ -302,6 +302,10 @@ pub enum Command {
         #[command(subcommand)]
         action: crate::bundle_cli::BundleCommand,
     },
+    Share {
+        #[command(subcommand)]
+        action: crate::share_cli::ShareCommand,
+    },
 }
 
 #[derive(Debug, Subcommand)]
