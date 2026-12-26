@@ -59,6 +59,7 @@ pub mod tablet_profiles;
 pub mod telemetry;
 pub mod templates;
 pub mod theme_catalog;
+pub mod theme_dedup;
 pub mod translator;
 pub mod vault;
 pub mod welcome;
@@ -426,6 +427,11 @@ pub use theme_catalog::{
     DEFAULT_ESTIMATED_THEME_BYTES, DiskEstimate, RegistryThemeEntry, ThemePackSpec, ThemeRegistry,
     build_theme_packs, detect_installed_theme_ids, estimate_selection_disk_usage,
     format_bytes_human, load_theme_registry, parse_theme_registry_str, resolve_pack_theme_ids,
+};
+pub use theme_dedup::{
+    CompressionCodecRecommendation, DEDUP_MANIFEST_FILENAME, DedupApplyReport, DuplicateAssetGroup,
+    MAX_ESTIMATED_SAVINGS_BPS, ThemeAssetDigest, ThemeDedupPlan, analyze_theme_dedup,
+    apply_dedup_plan_to_output,
 };
 pub use translator::{
     TECH_DICTIONARY, TechTermEntry, TranslationMatch, lookup_technical_translations,

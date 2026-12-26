@@ -317,6 +317,21 @@ async fn execute_theme_distribution_command(action: ThemeCommand) -> Result<(), 
             };
             execute_theme_fetch(&req, install_dir.as_deref()).await?;
         }
+        ThemeCommand::Dedup {
+            theme_dir,
+            out,
+            dry_run,
+            json,
+        } => {
+            crate::dedup_cli::execute_theme_dedup_command(
+                crate::dedup_cli::ThemeDedupCliOptions {
+                    theme_dir,
+                    output_dir: out,
+                    dry_run,
+                    json,
+                },
+            )?;
+        }
         _ => {}
     }
     Ok(())

@@ -7,6 +7,7 @@ mod commands_system;
 mod commands_theme;
 mod commands_widgets;
 mod cursor_build;
+mod dedup_cli;
 mod demo_cli;
 mod dev_commands;
 mod doctor_fix;
