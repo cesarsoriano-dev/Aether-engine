@@ -200,7 +200,7 @@ Orden ejecutable inmediato para desbloquear v1.0 sin perder disciplina Zero-Idle
 - [x] **#54 `[P2]`** Abstracción `DisplayBackend` (Wayland vs. X11) en `aetherd` (capturas, portapapeles, inhibidor, puntero).
 - [x] **#55 `[P2]`** Host Gráfico `aether-x11-shell` (Qt6/QML sobre `xcb` + átomos EWMH `_NET_WM_WINDOW_TYPE_DOCK` / `_NET_WM_STRUT_PARTIAL`).
 - [x] **#56 `[P2]`** Lockscreen Dual: `ext-session-lock-v1` + `i3lock-color` Aislado (`fail-safe < 500 ms` en X11).
-- [ ] **#57 `[P2]`** Wallpaper Animado X11 Zero-Idle en ventana raíz EGL con `SmartPauseEngine`.
+- [x] **#57 `[P2]`** Wallpaper Animado X11 Zero-Idle en ventana raíz EGL con `SmartPauseEngine`.
 
 ### Pilar 10 — Distribución Resiliente
 - [x] **#67 `[P2]`** Compresión Adaptativa AVIF/WebP y Deduplicación de Recursos (reducción hasta 35 % respetando anti Zip-Bomb).

@@ -37,6 +37,7 @@ pub mod systemd;
 pub mod weather;
 pub mod welcome_runtime;
 pub mod x11_shell;
+pub mod x11_wallpaper;
 
 #[cfg(test)]
 mod tests {
