@@ -28,6 +28,10 @@ const DEFAULT_FRAME_DELAY_MS: u64 = 80;
 const FETCH_IMAGE_ID: u32 = 1;
 const FASTFETCH_LEFT_PADDING: usize = 30;
 const KITTY_PLACE_LEFT_COL: u32 = 2;
+const FALLBACK_TTY_COLS: u32 = 80;
+const FALLBACK_TTY_ROWS: u32 = 24;
+const TTY_SIZE_POLL_ATTEMPTS: usize = 10;
+const TTY_SIZE_POLL_INTERVAL_MS: u64 = 15;
 const KNOWN_SHELLS: [&str; 12] = [
     "zsh", "bash", "fish", "nu", "sh", "dash", "ash", "ksh", "tcsh", "csh", "elvish", "xonsh",
 ];
@@ -265,8 +269,14 @@ pub async fn run_fetch(config: &FetchConfig) -> Result<(), CliError> {
     let user_cfg = fetch_user_config_path()
         .map(|p| load_fetch_user_config(&p))
         .unwrap_or_default();
-    let columns = user_cfg.columns.unwrap_or(config.columns);
-    let rows = user_cfg.rows.unwrap_or(config.rows);
+    let requested_columns = user_cfg.columns.unwrap_or(config.columns);
+    let requested_rows = user_cfg.rows.unwrap_or(config.rows);
+    let (tty_cols, tty_rows) = if io::stdout().is_terminal() {
+        wait_for_tty_dimensions()
+    } else {
+        (FALLBACK_TTY_COLS, FALLBACK_TTY_ROWS)
+    };
+    let (columns, rows) = clamp_fetch_grid(requested_columns, requested_rows, tty_cols, tty_rows);
     let term_env = TerminalEnv::from_env();
     let protocol = effective_fetch_protocol(
         &term_env,
@@ -559,6 +569,55 @@ fn query_shell_version(shell_name: &str) -> Option<String> {
 }
 
 #[must_use]
+pub fn parse_stty_size(raw: &str) -> Option<(u32, u32)> {
+    let mut parts = raw.split_whitespace();
+    let rows = parts.next()?.parse::<u32>().ok()?;
+    let cols = parts.next()?.parse::<u32>().ok()?;
+    Some((cols, rows))
+}
+
+#[must_use]
+pub fn clamp_fetch_grid(
+    requested_cols: u32,
+    requested_rows: u32,
+    term_cols: u32,
+    term_rows: u32,
+) -> (u32, u32) {
+    let safe_cols = if term_cols == 0 {
+        FALLBACK_TTY_COLS
+    } else {
+        term_cols
+    };
+    let safe_rows = if term_rows == 0 {
+        FALLBACK_TTY_ROWS
+    } else {
+        term_rows
+    };
+    let max_art_cols = safe_cols.saturating_sub(4).max(12);
+    let max_art_rows = safe_rows.saturating_sub(2).max(8);
+    (
+        requested_cols.clamp(8, max_art_cols),
+        requested_rows.clamp(6, max_art_rows),
+    )
+}
+
+fn wait_for_tty_dimensions() -> (u32, u32) {
+    for attempt in 0..TTY_SIZE_POLL_ATTEMPTS {
+        if let Some(raw) = run_stty(&["size"])
+            && let Some((cols, rows)) = parse_stty_size(&raw)
+            && cols > 0
+            && rows > 0
+        {
+            return (cols, rows);
+        }
+        if attempt + 1 < TTY_SIZE_POLL_ATTEMPTS {
+            std::thread::sleep(std::time::Duration::from_millis(TTY_SIZE_POLL_INTERVAL_MS));
+        }
+    }
+    (FALLBACK_TTY_COLS, FALLBACK_TTY_ROWS)
+}
+
+#[must_use]
 pub fn compute_kitty_place_row(
     end_row_1based: Option<u32>,
     line_count: u32,
@@ -569,11 +628,20 @@ pub fn compute_kitty_place_row(
     };
     let top = end_row.saturating_sub(line_count);
     let max_top = end_row.saturating_sub(image_rows.saturating_add(1));
-    top.min(max_top)
+    top.min(max_top).max(1)
+}
+
+fn resolve_generated_fastfetch_config() -> Option<PathBuf> {
+    let xdg = XdgPaths::from_env().ok()?;
+    let candidate = xdg.state_generated_dir().join("fastfetch.jsonc");
+    candidate.is_file().then_some(candidate)
 }
 
 fn collect_fastfetch_lines(left_padding: usize) -> Result<Vec<String>, CliError> {
     let mut cmd = Command::new("fastfetch");
+    if let Some(cfg_path) = resolve_generated_fastfetch_config() {
+        cmd.arg("--config").arg(cfg_path);
+    }
     cmd.args(["--logo", "none", "--pipe", "false"]);
     if left_padding > 0 {
         cmd.args(["--logo-padding-left", &left_padding.to_string()]);
@@ -868,5 +936,16 @@ mod tests {
             ),
             FetchProtocol::KittyStatic
         );
+    }
+
+    #[test]
+    fn zero_pty_dimensions_fallback_safely_and_place_row_is_always_at_least_one() {
+        assert_eq!(parse_stty_size("24 80\n"), Some((80, 24)));
+        assert_eq!(parse_stty_size("0 0\n"), Some((0, 0)));
+        assert_eq!(clamp_fetch_grid(26, 14, 0, 0), (26, 14));
+        assert_eq!(clamp_fetch_grid(26, 14, 20, 12), (16, 10));
+        assert_eq!(compute_kitty_place_row(Some(16), 18, 14), 1);
+        assert_eq!(compute_kitty_place_row(None, 18, 14), 1);
+        assert_eq!(compute_kitty_place_row(Some(30), 16, 14), 14);
     }
 }

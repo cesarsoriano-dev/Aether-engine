@@ -45,6 +45,8 @@ pub mod pet_xp;
 pub mod portal_gen;
 pub mod power;
 pub mod profile_avatar;
+pub mod prompt_hook;
+pub mod prompt_theme;
 pub mod prune;
 pub mod recorder;
 pub mod regional;
@@ -372,6 +374,17 @@ pub use profile_avatar::{
     inspect_avatar_bytes, process_static_avatar, resolve_imagemagick_binary,
     resolve_imagemagick_binary_in, resolve_profile_data_dir, sync_dot_face_atomic,
     validate_and_read_avatar_file, webp_has_animation_chunk, write_profile_outputs_atomic,
+};
+pub use prompt_hook::{
+    PROMPT_HOOK_BEGIN_MARKER, PROMPT_HOOK_END_MARKER, has_prompt_hook_block, inspect_prompt_hooks,
+    install_prompt_hook, remove_prompt_hook_block, render_prompt_hook_block, uninstall_prompt_hook,
+    upsert_prompt_hook_block,
+};
+pub use prompt_theme::{
+    CURATED_PROMPT_PROFILES, PromptStyleFamily, ResolvedPromptProfile, ThemePromptProfile,
+    generated_prompt_fallback_path, generated_starship_config_path, prompt_mode_label,
+    render_fallback_prompt_script, render_starship_prompt_toml, resolve_prompt_profile,
+    write_prompt_artifacts,
 };
 pub use prune::{
     PRUNE_IPC_MAX_BYTES, ThemePruneCandidate, compute_theme_prune_plan, execute_theme_prune,

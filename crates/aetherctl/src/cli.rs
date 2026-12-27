@@ -193,6 +193,11 @@ pub enum Command {
         #[command(subcommand)]
         action: crate::font_cli::FontCommand,
     },
+    #[command(about = "Manage themed Starship prompt and native multi-shell fallback hooks.")]
+    Prompt {
+        #[command(subcommand)]
+        action: crate::prompt_cli::PromptCommand,
+    },
     /// Control the unified Aether Settings Hub overlay (`Super + Enter`).
     Settings {
         #[command(subcommand)]

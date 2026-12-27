@@ -24,6 +24,7 @@ mod icons_cli;
 mod migrate_cli;
 mod monitor_cli;
 mod portal_cli;
+mod prompt_cli;
 mod recorder_cli;
 mod sandbox_cli;
 mod scratchpad_cli;
@@ -230,6 +231,7 @@ async fn execute_feature_command(
         }
         Command::Pip { action } => scratchpad_cli::execute_pip_command(socket_path, action).await,
         Command::Font { action } => font_cli::execute_font_command(action).await,
+        Command::Prompt { action } => prompt_cli::execute_prompt_command(socket_path, action).await,
         Command::Demo {
             themes,
             count,

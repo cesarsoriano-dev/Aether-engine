@@ -474,16 +474,229 @@ impl AppAdapter for KonsoleColorSchemeAdapter {
     }
 }
 
+const GHOSTTY_BLOCK_BEGIN: &str = "# >>> aether-ghostty >>>";
+const GHOSTTY_BLOCK_END: &str = "# <<< aether-ghostty <<<";
+
+struct GhosttyAppAdapter;
+
+impl GhosttyAppAdapter {
+    fn is_installed(config_home: &Path, path_env: &str) -> bool {
+        config_home.join("ghostty").exists() || binary_exists_in_path("ghostty", path_env)
+    }
+
+    fn theme_link_path(config_home: &Path) -> PathBuf {
+        config_home.join("ghostty/themes/aether")
+    }
+
+    fn config_file_path(config_home: &Path) -> PathBuf {
+        let dir = config_home.join("ghostty");
+        let modern = dir.join("config.ghostty");
+        let legacy = dir.join("config");
+        if modern.exists() || !legacy.exists() {
+            modern
+        } else {
+            legacy
+        }
+    }
+
+    fn render_managed_block(xdg: &XdgPaths) -> String {
+        let window_conf = xdg.state_generated_dir().join("ghostty-window.conf");
+        format!(
+            "{GHOSTTY_BLOCK_BEGIN}\ntheme = aether\nconfig-file = ?{}\n{GHOSTTY_BLOCK_END}\n",
+            window_conf.to_string_lossy()
+        )
+    }
+
+    fn has_managed_block(config_path: &Path) -> bool {
+        fs::read_to_string(config_path)
+            .ok()
+            .is_some_and(|raw| find_ghostty_block_span(&raw).is_some())
+    }
+}
+
+fn find_ghostty_block_span(content: &str) -> Option<(usize, usize)> {
+    let start = content.find(GHOSTTY_BLOCK_BEGIN)?;
+    let rest = &content[start..];
+    let end_rel = rest.find(GHOSTTY_BLOCK_END)?;
+    let mut end = start + end_rel + GHOSTTY_BLOCK_END.len();
+    if content.as_bytes().get(end) == Some(&b'\r') {
+        end += 1;
+    }
+    if content.as_bytes().get(end) == Some(&b'\n') {
+        end += 1;
+    }
+    Some((start, end))
+}
+
+fn upsert_ghostty_block(existing: &str, block: &str) -> String {
+    if let Some((start, end)) = find_ghostty_block_span(existing) {
+        let mut out = String::with_capacity(existing.len() + block.len());
+        out.push_str(&existing[..start]);
+        out.push_str(block);
+        out.push_str(&existing[end..]);
+        return out;
+    }
+    if existing.is_empty() {
+        return block.to_owned();
+    }
+    if let Some(insert_pos) = find_first_user_window_override(existing) {
+        let mut out = String::with_capacity(existing.len() + block.len() + 2);
+        out.push_str(&existing[..insert_pos]);
+        if !existing[..insert_pos].is_empty() && !existing[..insert_pos].ends_with('\n') {
+            out.push('\n');
+        }
+        out.push_str(block);
+        out.push('\n');
+        out.push_str(&existing[insert_pos..]);
+        return out;
+    }
+    let mut out = String::with_capacity(existing.len() + block.len() + 2);
+    out.push_str(existing);
+    if !existing.ends_with('\n') {
+        out.push('\n');
+    }
+    if !existing.ends_with("\n\n") {
+        out.push('\n');
+    }
+    out.push_str(block);
+    out
+}
+
+fn find_first_user_window_override(content: &str) -> Option<usize> {
+    let mut offset = 0usize;
+    for line in content.split_inclusive('\n') {
+        let trimmed = line.trim_start();
+        if !trimmed.starts_with('#')
+            && (trimmed.starts_with("window-decoration")
+                || trimmed.starts_with("background-opacity"))
+        {
+            return Some(offset);
+        }
+        offset += line.len();
+    }
+    None
+}
+
+fn remove_ghostty_block(existing: &str) -> String {
+    let Some((start, end)) = find_ghostty_block_span(existing) else {
+        return existing.to_owned();
+    };
+    let before = &existing[..start];
+    let after = &existing[end..];
+    if before.is_empty() {
+        return after.trim_start_matches('\n').to_owned();
+    }
+    if after.is_empty() {
+        let trimmed = before.trim_end_matches('\n');
+        if trimmed.is_empty() {
+            return String::new();
+        }
+        return format!("{trimmed}\n");
+    }
+    format!(
+        "{}\n\n{}",
+        before.trim_end_matches('\n'),
+        after.trim_start_matches('\n')
+    )
+}
+
+impl AppAdapter for GhosttyAppAdapter {
+    fn target(&self) -> AppIntegrationTarget {
+        AppIntegrationTarget::Ghostty
+    }
+
+    fn inspect(&self, config_home: &Path, xdg: &XdgPaths, path_env: &str) -> AppIntegrationEntry {
+        let link_path = Self::theme_link_path(config_home);
+        let generated_path = xdg.state_generated_dir().join("ghostty.conf");
+        let config_path = Self::config_file_path(config_home);
+
+        let presence = if !Self::is_installed(config_home, path_env) {
+            IntegrationPresence::NotInstalled
+        } else if is_linked_to(&link_path, &generated_path) && Self::has_managed_block(&config_path)
+        {
+            IntegrationPresence::InstalledAndLinked
+        } else {
+            IntegrationPresence::InstalledPending
+        };
+
+        AppIntegrationEntry {
+            target: self.target(),
+            tier: self.tier(),
+            presence,
+            config_path: config_path.to_string_lossy().into_owned(),
+            generated_path: generated_path.to_string_lossy().into_owned(),
+            opt_in_only: false,
+            hint: None,
+        }
+    }
+
+    fn sync(
+        &self,
+        config_home: &Path,
+        xdg: &XdgPaths,
+        path_env: &str,
+    ) -> Result<AppIntegrationEntry, CoreError> {
+        if !Self::is_installed(config_home, path_env) {
+            return Ok(self.inspect(config_home, xdg, path_env));
+        }
+
+        let link_path = Self::theme_link_path(config_home);
+        let generated_path = xdg.state_generated_dir().join("ghostty.conf");
+        ensure_atomic_symlink(&link_path, &generated_path)?;
+
+        let config_path = Self::config_file_path(config_home);
+        let existing = if config_path.is_file() {
+            let content = fs::read_to_string(&config_path).map_err(|source| CoreError::Io {
+                path: config_path.clone(),
+                source,
+            })?;
+            let backup_path = build_backup_path(&config_path);
+            if !backup_path.exists() {
+                crate::storage::write_atomic(&backup_path, content.as_bytes())?;
+            }
+            content
+        } else {
+            String::new()
+        };
+
+        let block = Self::render_managed_block(xdg);
+        let updated = upsert_ghostty_block(&existing, &block);
+        if updated != existing || !config_path.exists() {
+            crate::storage::write_atomic(&config_path, updated.as_bytes())?;
+        }
+
+        Ok(self.inspect(config_home, xdg, path_env))
+    }
+
+    fn rollback(
+        &self,
+        config_home: &Path,
+        xdg: &XdgPaths,
+        path_env: &str,
+    ) -> Result<AppIntegrationEntry, CoreError> {
+        let link_path = Self::theme_link_path(config_home);
+        let generated_path = xdg.state_generated_dir().join("ghostty.conf");
+        let _ = rollback_atomic_symlink(&link_path, &generated_path)?;
+
+        let config_path = Self::config_file_path(config_home);
+        if config_path.is_file() {
+            let existing = fs::read_to_string(&config_path).map_err(|source| CoreError::Io {
+                path: config_path.clone(),
+                source,
+            })?;
+            if find_ghostty_block_span(&existing).is_some() {
+                let updated = remove_ghostty_block(&existing);
+                crate::storage::write_atomic(&config_path, updated.as_bytes())?;
+            }
+        }
+
+        Ok(self.inspect(config_home, xdg, path_env))
+    }
+}
+
 fn detected_app_adapters() -> Vec<Box<dyn AppAdapter>> {
     vec![
-        probe_symlink(
-            AppIntegrationTarget::Ghostty,
-            "ghostty/themes/aether",
-            "ghostty.conf",
-            &["ghostty"],
-            "ghostty",
-            None,
-        ),
+        Box::new(GhosttyAppAdapter),
         probe_symlink(
             AppIntegrationTarget::Kitty,
             "kitty/themes/aether.conf",
@@ -903,6 +1116,23 @@ mod terminal_integration_tests {
                 assert!(!item.config_path.to_ascii_lowercase().contains("hyde"));
             }
         }
+
+        let ghostty_cfg = config_home.join("ghostty/config.ghostty");
+        let ghostty_raw = fs::read_to_string(&ghostty_cfg)?;
+        assert!(ghostty_raw.contains("theme = aether"));
+        assert!(ghostty_raw.contains("ghostty-window.conf"));
+
+        let rolled_ghostty = rollback_app_integration_target_in(
+            &config_home,
+            &xdg,
+            "",
+            AppIntegrationTarget::Ghostty,
+        )?;
+        assert!(matches!(
+            rolled_ghostty.iter().find(|e| e.target == AppIntegrationTarget::Ghostty),
+            Some(entry) if entry.presence == IntegrationPresence::InstalledPending
+        ));
+        assert!(!fs::read_to_string(&ghostty_cfg)?.contains(GHOSTTY_BLOCK_BEGIN));
 
         let rolled = rollback_app_integration_target_in(
             &config_home,
