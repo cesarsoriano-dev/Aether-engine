@@ -116,6 +116,11 @@ const SEARCH_CATALOG = [
             titleKey: "terminal_fetch.title",
             section: "input_dev",
             keywords: "terminal fetch fastfetch aetherfetch zsh bash fish kitty ghostty wezterm foot alacritty konsole hook startup"
+        },
+        {
+            titleKey: "launcher_gallery_title",
+            section: "appearance",
+            keywords: "launcher lanzador clasico classic spotlight categorias categories dock smart-list lista inteligente carrusel carousel compact compacta modular diseno layout"
         }
 ]
 

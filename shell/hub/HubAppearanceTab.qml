@@ -6,6 +6,7 @@ import Quickshell
 import Quickshell.Widgets
 import "../bridge"
 import "../components"
+import "appearance"
 
 ColumnLayout {
     id: appearanceTab
@@ -674,6 +675,10 @@ ColumnLayout {
                 Layout.fillWidth: true
             }
         }
+    }
+
+    LauncherStyleGallery {
+        Layout.fillWidth: true
     }
 
     AetherGlassCard {

@@ -8,6 +8,7 @@
 - [Temas, Packs y Descarga Resumible](./themes-and-packs.md)
 - [Kits de Diseño para Creadores](./creator-kit.md)
 - [Motor Universal de Efectos de Superficie GPU](./surface-effects.md)
+- [Personalidades del Launcher](../../launcher-personalities.md)
 
 # Referencia Técnica
 
