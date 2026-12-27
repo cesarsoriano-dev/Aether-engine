@@ -165,16 +165,17 @@ pub use fetch_config::{
     FetchRendererMode, FetchUserConfig, parse_fetch_user_toml, unquote_toml_str,
 };
 pub use files::{
-    FILES_THUMB_CACHE_QUOTA_BYTES, FILES_THUMB_MAX_SIDE, FilesError, ListDirOptions,
-    MAX_FILES_DIR_ENTRIES, MAX_FILES_THUMB_SOURCE_BYTES, MAX_QUICKLOOK_TEXT_BYTES,
-    MAX_TRASH_ENTRIES, SAFE_FILES_IPC_BYTES, build_quicklook_payload, count_trash_entries,
-    create_directory, create_empty_file, current_unix_secs, default_new_file_name,
-    delete_trash_entry, empty_trash, format_trashinfo, format_unix_iso8601_utc, is_image_extension,
-    is_relevant_gio_monitor_line, list_directory, list_trash_entries, mime_for_path_extension,
-    move_to_trash, parse_trashinfo, percent_decode_trash_path, percent_encode_trash_path,
-    rename_entry, resolve_default_dir, resolve_trash_root, restore_trash_entry,
-    truncate_files_snapshot_for_ipc, truncate_trash_entries_for_ipc, validate_fs_path,
-    validate_single_entry_name,
+    BatchOperationOutcome, BatchOperationRequest, FILES_THUMB_CACHE_QUOTA_BYTES,
+    FILES_THUMB_MAX_SIDE, FilesError, ListDirOptions, MAX_FILES_DIR_ENTRIES,
+    MAX_FILES_THUMB_SOURCE_BYTES, MAX_QUICKLOOK_TEXT_BYTES, MAX_TRASH_ENTRIES,
+    SAFE_FILES_IPC_BYTES, build_quicklook_payload, count_trash_entries, create_directory,
+    create_empty_file, current_unix_secs, default_new_file_name, delete_trash_entry, empty_trash,
+    execute_batch_operation, format_paths_for_clipboard, format_trashinfo, format_unix_iso8601_utc,
+    is_image_extension, is_relevant_gio_monitor_line, list_directory, list_trash_entries,
+    mime_for_path_extension, move_to_trash, parse_trashinfo, percent_decode_trash_path,
+    percent_encode_trash_path, rename_entry, resolve_default_dir, resolve_trash_root,
+    restore_trash_entry, truncate_files_snapshot_for_ipc, truncate_trash_entries_for_ipc,
+    validate_fs_path, validate_single_entry_name,
 };
 pub use files_ops::{
     DEFAULT_FILES_PAGE_LIMIT, MAX_FILES_PAGE_LIMIT, apply_filter_and_paginate, copy_entry_to,

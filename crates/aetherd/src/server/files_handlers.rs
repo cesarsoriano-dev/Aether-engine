@@ -153,6 +153,13 @@ pub(super) async fn handle_list_files_dir(
             .unwrap_or_else(std::sync::PoisonError::into_inner);
         *guard = options.clone();
     }
+    {
+        let mut path_guard = ctx
+            .files_last_view_path
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        *path_guard = Some(resolved.clone());
+    }
     let task_ctx = ctx.clone();
     tokio::spawn(async move {
         broadcast_directory_snapshot(&task_ctx, resolved, options).await;

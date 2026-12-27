@@ -317,6 +317,7 @@ Singleton {
     property alias filesOpenWithMime: overlayStore.filesOpenWithMime
     property alias filesOpenWithApps: overlayStore.filesOpenWithApps
     property alias filesActionReport: overlayStore.filesActionReport
+    property alias filesBatchReport: overlayStore.filesBatchReport
     property alias filesUserDirs: overlayStore.filesUserDirs
     property alias filesJobs: overlayStore.filesJobs
     property alias filesCanUndo: overlayStore.filesCanUndo
@@ -583,6 +584,8 @@ Singleton {
     function requestFilesDuplicate(pathsList) { overlayStore.requestFilesDuplicate(pathsList) }
     function requestFilesDeletePermanent(pathsList) { overlayStore.requestFilesDeletePermanent(pathsList) }
     function requestFilesCopyPath(pathStr, asUri) { overlayStore.requestFilesCopyPath(pathStr, asUri) }
+    function requestFilesCopyPaths(pathsList, mode, baseDir) { overlayStore.requestFilesCopyPaths(pathsList, mode, baseDir) }
+    function requestFilesBatchOperate(operation, sourcesList, destDir, policy, applyToAll) { overlayStore.requestFilesBatchOperate(operation, sourcesList, destDir, policy, applyToAll) }
     function requestFilesOpenWithList(pathStr) { overlayStore.requestFilesOpenWithList(pathStr) }
     function requestFilesOpenWithApp(pathStr, desktopId) { overlayStore.requestFilesOpenWithApp(pathStr, desktopId) }
     function clearFilesOpenWith() { overlayStore.clearFilesOpenWith() }

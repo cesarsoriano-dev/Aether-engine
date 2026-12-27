@@ -28,15 +28,38 @@ pub enum ClipboardPasteContent {
     Empty,
 }
 
-async fn run_wl_copy(mime_type: &str, bytes: &[u8]) -> Result<(), FilesError> {
-    let mut child = Command::new("wl-copy")
-        .args(["--type", mime_type])
+fn wayland_session_active() -> bool {
+    env::var("WAYLAND_DISPLAY").is_ok_and(|v| !v.is_empty())
+        || env::var("XDG_SESSION_TYPE").is_ok_and(|v| v.eq_ignore_ascii_case("wayland"))
+}
+
+fn x11_session_active() -> bool {
+    env::var("DISPLAY").is_ok_and(|v| !v.is_empty())
+        || env::var("XDG_SESSION_TYPE").is_ok_and(|v| v.eq_ignore_ascii_case("x11"))
+}
+
+fn xclip_mime(mime: &str) -> &str {
+    if mime.starts_with("text/plain") {
+        "text/plain"
+    } else {
+        mime
+    }
+}
+
+async fn run_clipboard_writer(
+    program: &str,
+    args: &[&str],
+    bytes: &[u8],
+) -> Result<(), FilesError> {
+    let mut child = Command::new(program)
+        .args(args)
         .stdin(Stdio::piped())
         .stdout(Stdio::null())
         .stderr(Stdio::null())
+        .kill_on_drop(true)
         .spawn()
         .map_err(|source| FilesError::Io {
-            path: "wl-copy".to_owned(),
+            path: program.to_owned(),
             source,
         })?;
     if let Some(mut stdin) = child.stdin.take() {
@@ -44,34 +67,93 @@ async fn run_wl_copy(mime_type: &str, bytes: &[u8]) -> Result<(), FilesError> {
             .write_all(bytes)
             .await
             .map_err(|source| FilesError::Io {
-                path: "wl-copy".to_owned(),
+                path: program.to_owned(),
                 source,
             })?;
         drop(stdin);
     }
     let status = tokio::time::timeout(CLIP_TIMEOUT, child.wait())
         .await
-        .map_err(|_| FilesError::InvalidPath("wl-copy timed out".to_owned()))?
+        .map_err(|_| FilesError::InvalidPath(format!("{program} timed out")))?
         .map_err(|source| FilesError::Io {
-            path: "wl-copy".to_owned(),
+            path: program.to_owned(),
             source,
         })?;
     if !status.success() {
-        return Err(FilesError::InvalidPath("wl-copy failed".to_owned()));
+        return Err(FilesError::InvalidPath(format!("{program} failed")));
     }
     Ok(())
 }
 
+async fn write_with_wayland(mime: &str, bytes: &[u8]) -> Result<(), FilesError> {
+    run_clipboard_writer("wl-copy", &["--type", mime], bytes).await
+}
+
+async fn write_with_xclip(mime: &str, bytes: &[u8]) -> Result<(), FilesError> {
+    let target = xclip_mime(mime);
+    run_clipboard_writer(
+        "xclip",
+        &["-selection", "clipboard", "-t", target, "-i"],
+        bytes,
+    )
+    .await
+}
+
+async fn write_with_xsel(bytes: &[u8]) -> Result<(), FilesError> {
+    run_clipboard_writer("xsel", &["--clipboard", "--input"], bytes).await
+}
+
+fn clipboard_writer_order(is_text: bool) -> Vec<&'static str> {
+    let mut order = Vec::new();
+    if wayland_session_active() {
+        order.push("wl-copy");
+    }
+    if x11_session_active() {
+        order.push("xclip");
+        if is_text {
+            order.push("xsel");
+        }
+    }
+    if order.is_empty() {
+        order.push("wl-copy");
+        order.push("xclip");
+        if is_text {
+            order.push("xsel");
+        }
+    }
+    order
+}
+
+async fn write_clipboard_mime(mime: &str, bytes: &[u8], is_text: bool) -> Result<(), FilesError> {
+    let mut last_error = FilesError::InvalidPath("clipboard unavailable".to_owned());
+    for backend in clipboard_writer_order(is_text) {
+        let res = match backend {
+            "wl-copy" => write_with_wayland(mime, bytes).await,
+            "xclip" => write_with_xclip(mime, bytes).await,
+            _ => write_with_xsel(bytes).await,
+        };
+        match res {
+            Ok(()) => return Ok(()),
+            Err(err) => last_error = err,
+        }
+    }
+    Err(last_error)
+}
+
 pub async fn write_clipboard_uri_list(uri_list: &str) -> Result<(), FilesError> {
-    run_wl_copy("text/uri-list", uri_list.as_bytes()).await
+    write_clipboard_mime("text/uri-list", uri_list.as_bytes(), false).await
+}
+
+pub async fn write_clipboard_cut_list(cut_list: &str) -> Result<(), FilesError> {
+    write_clipboard_mime("x-special/gnome-copied-files", cut_list.as_bytes(), false).await
 }
 
 pub async fn write_clipboard_text(text: &str) -> Result<(), FilesError> {
-    run_wl_copy("text/plain;charset=utf-8", text.as_bytes()).await
+    write_clipboard_mime("text/plain;charset=utf-8", text.as_bytes(), true).await
 }
 
-async fn run_wl_paste(args: &[&str], max_bytes: usize) -> Option<Vec<u8>> {
-    let fut = Command::new("wl-paste")
+async fn run_clipboard_reader(program: &str, args: &[&str], max_bytes: usize) -> Option<Vec<u8>> {
+    let fut = Command::new(program)
         .args(args)
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
@@ -85,31 +167,96 @@ async fn run_wl_paste(args: &[&str], max_bytes: usize) -> Option<Vec<u8>> {
     Some(out.stdout)
 }
 
+async fn read_wayland_mime(mime: &str, max_bytes: usize) -> Option<Vec<u8>> {
+    if !wayland_session_active() {
+        return None;
+    }
+    run_clipboard_reader("wl-paste", &["--no-newline", "--type", mime], max_bytes).await
+}
+
+async fn read_x11_mime(mime: &str, max_bytes: usize) -> Option<Vec<u8>> {
+    if !x11_session_active() && wayland_session_active() {
+        return None;
+    }
+    let target = xclip_mime(mime);
+    if let Some(bytes) = run_clipboard_reader(
+        "xclip",
+        &["-selection", "clipboard", "-o", "-t", target],
+        max_bytes,
+    )
+    .await
+    {
+        return Some(bytes);
+    }
+    if mime.starts_with("text/plain") {
+        return run_clipboard_reader("xsel", &["--clipboard", "--output"], max_bytes).await;
+    }
+    None
+}
+
+async fn read_clipboard_mime(mime: &str, max_bytes: usize) -> Option<Vec<u8>> {
+    if let Some(bytes) = read_wayland_mime(mime, max_bytes).await {
+        return Some(bytes);
+    }
+    read_x11_mime(mime, max_bytes).await
+}
+
+async fn list_clipboard_types() -> Vec<String> {
+    let mut types = Vec::new();
+    if wayland_session_active()
+        && let Some(raw) = run_clipboard_reader("wl-paste", &["--list-types"], 64 * 1024).await
+        && let Ok(text) = String::from_utf8(raw)
+    {
+        types.extend(
+            text.lines()
+                .map(str::trim)
+                .filter(|line| !line.is_empty())
+                .map(ToOwned::to_owned),
+        );
+    }
+    if types.is_empty()
+        && let Some(raw) = run_clipboard_reader(
+            "xclip",
+            &["-selection", "clipboard", "-o", "-t", "TARGETS"],
+            64 * 1024,
+        )
+        .await
+        && let Ok(text) = String::from_utf8(raw)
+    {
+        types.extend(
+            text.lines()
+                .map(str::trim)
+                .filter(|line| !line.is_empty())
+                .map(ToOwned::to_owned),
+        );
+    }
+    if types.is_empty() {
+        types.push("text/plain;charset=utf-8".to_owned());
+        types.push("text/plain".to_owned());
+    }
+    types
+}
+
+fn offers_type(offered: &[String], mime: &str) -> bool {
+    offered.iter().any(|entry| entry == mime)
+}
+
 pub async fn read_clipboard_for_paste(
     internal_mode: FileClipboardMode,
     internal_paths: &[PathBuf],
 ) -> ClipboardPasteContent {
-    let types_raw = run_wl_paste(&["--list-types"], 64 * 1024)
-        .await
-        .and_then(|b| String::from_utf8(b).ok())
-        .unwrap_or_default();
-    let offered: Vec<&str> = types_raw.lines().map(str::trim).collect();
+    let offered = list_clipboard_types().await;
 
-    if offered.contains(&"x-special/gnome-copied-files")
-        && let Some(raw) = run_wl_paste(
-            &["--no-newline", "--type", "x-special/gnome-copied-files"],
-            128 * 1024,
-        )
-        .await
+    if offers_type(&offered, "x-special/gnome-copied-files")
+        && let Some(raw) = read_clipboard_mime("x-special/gnome-copied-files", 128 * 1024).await
         && let Ok(text) = String::from_utf8(raw)
         && let Some((mode, paths)) = parse_gnome_copied_files(&text)
     {
         return ClipboardPasteContent::Paths { mode, paths };
     }
 
-    if offered.contains(&"text/uri-list")
-        && let Some(raw) =
-            run_wl_paste(&["--no-newline", "--type", "text/uri-list"], 128 * 1024).await
+    if offers_type(&offered, "text/uri-list")
+        && let Some(raw) = read_clipboard_mime("text/uri-list", 128 * 1024).await
         && let Ok(text) = String::from_utf8(raw)
     {
         let paths = parse_uri_list(&text);
@@ -123,16 +270,15 @@ pub async fn read_clipboard_for_paste(
         }
     }
 
-    if offered.contains(&"image/png")
-        && let Some(bytes) = run_wl_paste(&["--type", "image/png"], MAX_PASTE_IMAGE_BYTES).await
+    if offers_type(&offered, "image/png")
+        && let Some(bytes) = read_clipboard_mime("image/png", MAX_PASTE_IMAGE_BYTES).await
     {
         return ClipboardPasteContent::ImagePng(bytes);
     }
 
     for mime in ["text/plain;charset=utf-8", "text/plain"] {
-        if offered.contains(&mime)
-            && let Some(bytes) =
-                run_wl_paste(&["--no-newline", "--type", mime], MAX_PASTE_TEXT_BYTES).await
+        if offers_type(&offered, mime)
+            && let Some(bytes) = read_clipboard_mime(mime, MAX_PASTE_TEXT_BYTES).await
         {
             return ClipboardPasteContent::TextPlain(bytes);
         }

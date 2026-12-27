@@ -81,6 +81,7 @@ struct ServerContext {
     files_dup_cancel: FilesSearchCancelSlot,
     files_terminal_history: Arc<std::sync::Mutex<aether_core::FileTerminalHistory>>,
     files_last_view: Arc<std::sync::Mutex<aether_core::ListDirOptions>>,
+    files_last_view_path: Arc<std::sync::Mutex<Option<PathBuf>>>,
     files_clipboard: Arc<std::sync::Mutex<aether_protocol::FileClipboardState>>,
     files_jobs: crate::files_jobs::FileJobManager,
     files_undo: Arc<std::sync::Mutex<aether_core::FileUndoStack>>,
@@ -330,6 +331,7 @@ fn build_server_context(init: ServerContextInit) -> ServerContext {
             aether_core::FileTerminalHistory::new(),
         )),
         files_last_view: Arc::new(std::sync::Mutex::new(aether_core::ListDirOptions::default())),
+        files_last_view_path: Arc::new(std::sync::Mutex::new(None)),
         files_clipboard: Arc::new(std::sync::Mutex::new(
             aether_protocol::FileClipboardState::default(),
         )),

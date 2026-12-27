@@ -52,6 +52,59 @@ pub struct FileClipboardState {
     pub paths: Vec<String>,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum FileCopyMode {
+    #[default]
+    Absolute,
+    Name,
+    Relative,
+    Uri,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum FileBatchOperation {
+    #[default]
+    Move,
+    Copy,
+    Trash,
+    DeletePermanent,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum FileBatchConflictPolicy {
+    Overwrite,
+    #[default]
+    Rename,
+    Skip,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct FileBatchFailure {
+    pub path: String,
+    pub error: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct FileBatchReport {
+    pub operation: FileBatchOperation,
+    pub ok: bool,
+    #[serde(default)]
+    pub completed_paths: Vec<String>,
+    #[serde(default)]
+    pub skipped_paths: Vec<String>,
+    #[serde(default)]
+    pub failures: Vec<FileBatchFailure>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub refreshed_dir: Option<String>,
+    #[serde(default)]
+    pub can_undo: bool,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum FileActionKind {
@@ -59,6 +112,7 @@ pub enum FileActionKind {
     Duplicate,
     DeletePermanent,
     CopyPath,
+    ClipboardSet,
     CreateDir,
     CreateFile,
     Rename,

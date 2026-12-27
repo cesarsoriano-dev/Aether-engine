@@ -58,6 +58,22 @@ PanelWindow {
     property bool dupOpen: false
     property int lastDupReqId: 0
     property var pendingSimSources: []
+    property string infoBanner: ""
+    property var favoritePaths: []
+    property bool lassoActive: false
+    property bool lassoMoved: false
+    property real lassoStartX: 0
+    property real lassoStartY: 0
+    property real lassoX: 0
+    property real lassoY: 0
+    property real lassoW: 0
+    property real lassoH: 0
+    property var lassoBaseSelection: []
+    property int secondaryCursorIndex: 0
+    property int secondaryAnchorIndex: -1
+    readonly property int activeSelectionCount: (filesWindow.dualPane && filesWindow.activePane === 1)
+        ? filesWindow.secondarySelectedPaths.length
+        : filesWindow.selectedPaths.length
 
     readonly property var gitStatusMap: {
         const st = AetherBridge.filesGitStatus
@@ -212,6 +228,27 @@ PanelWindow {
         return cur && cur.path ? [String(cur.path)] : []
     }
 
+    function setInfoNotice(text) {
+        filesWindow.infoBanner = String(text || "")
+        filesWindow.statusBanner = ""
+        filesWindow.statusIsError = false
+        if (filesWindow.infoBanner.length > 0) {
+            infoBannerTimer.restart()
+        }
+    }
+
+    function selectRangeIndices(list, anchorIdx, idx) {
+        const start = Math.min(anchorIdx, idx)
+        const end = Math.max(anchorIdx, idx)
+        const range = []
+        for (let i = start; i <= end; i++) {
+            if (list[i] && list[i].path) {
+                range.push(String(list[i].path))
+            }
+        }
+        return range
+    }
+
     function handleItemClick(idx, entry, modifiers) {
         if (!entry || !entry.path) {
             return
@@ -221,15 +258,7 @@ PanelWindow {
         const shift = Boolean(modifiers & Qt.ShiftModifier)
         filesWindow.cursorIndex = idx
         if (shift && filesWindow.anchorIndex >= 0 && filesWindow.entries.length > 0) {
-            const start = Math.min(filesWindow.anchorIndex, idx)
-            const end = Math.max(filesWindow.anchorIndex, idx)
-            const range = []
-            for (let i = start; i <= end; i++) {
-                if (filesWindow.entries[i] && filesWindow.entries[i].path) {
-                    range.push(String(filesWindow.entries[i].path))
-                }
-            }
-            filesWindow.selectedPaths = range
+            filesWindow.selectedPaths = filesWindow.selectRangeIndices(filesWindow.entries, filesWindow.anchorIndex, idx)
         } else if (ctrl) {
             const copy = filesWindow.selectedPaths.slice()
             const pos = copy.indexOf(pathStr)
@@ -251,6 +280,184 @@ PanelWindow {
         keySink.forceActiveFocus()
     }
 
+    function copySelectedText(mode) {
+        const paths = filesWindow.activePaneSelection()
+        if (paths.length === 0) {
+            return
+        }
+        AetherBridge.requestFilesCopyPaths(paths, String(mode || "absolute"), filesWindow.activePanePath())
+    }
+
+    function isFavoritePath(pathStr) {
+        return filesWindow.favoritePaths.indexOf(String(pathStr || "")) !== -1
+    }
+
+    function toggleFavoriteCurrent() {
+        const target = filesWindow.activePanePath()
+        if (target.length === 0) {
+            return
+        }
+        if (filesWindow.isFavoritePath(target)) {
+            const next = []
+            for (let i = 0; i < filesWindow.favoritePaths.length; i++) {
+                if (filesWindow.favoritePaths[i] !== target) {
+                    next.push(filesWindow.favoritePaths[i])
+                }
+            }
+            filesWindow.favoritePaths = next
+            filesWindow.setInfoNotice(AetherI18n.t("files_favorite_remove"))
+            return
+        }
+        const copy = filesWindow.favoritePaths.slice()
+        copy.push(target)
+        filesWindow.favoritePaths = copy
+        filesWindow.setInfoNotice(AetherI18n.t("files_favorite_saved"))
+    }
+
+    function removeFavoritePath(pathStr) {
+        const next = []
+        for (let i = 0; i < filesWindow.favoritePaths.length; i++) {
+            if (filesWindow.favoritePaths[i] !== pathStr) {
+                next.push(filesWindow.favoritePaths[i])
+            }
+        }
+        filesWindow.favoritePaths = next
+    }
+
+    function gridColumns() {
+        return Math.max(1, Math.floor((filesGrid.width - 16) / Math.max(1, filesGrid.cellWidth)))
+    }
+
+    function activeCursorIndex() {
+        return (filesWindow.dualPane && filesWindow.activePane === 1)
+            ? filesWindow.secondaryCursorIndex
+            : filesWindow.cursorIndex
+    }
+
+    function activeAnchorIndex() {
+        return (filesWindow.dualPane && filesWindow.activePane === 1)
+            ? filesWindow.secondaryAnchorIndex
+            : filesWindow.anchorIndex
+    }
+
+    function setActiveCursorState(idx, anchorIdx, paths) {
+        if (filesWindow.dualPane && filesWindow.activePane === 1) {
+            filesWindow.secondaryCursorIndex = idx
+            filesWindow.secondaryAnchorIndex = anchorIdx
+            filesWindow.secondarySelectedPaths = paths
+        } else {
+            filesWindow.cursorIndex = idx
+            filesWindow.anchorIndex = anchorIdx
+            filesWindow.selectedPaths = paths
+        }
+    }
+
+    function moveActiveCursor(step, extendSelection) {
+        const list = filesWindow.activePaneEntries()
+        if (!Array.isArray(list) || list.length === 0) {
+            return
+        }
+        let idx = filesWindow.activeCursorIndex()
+        idx = Math.max(0, Math.min(list.length - 1, idx + step))
+        const item = list[idx]
+        if (!item || !item.path) {
+            return
+        }
+        if (extendSelection) {
+            const anchor = filesWindow.activeAnchorIndex() >= 0 ? filesWindow.activeAnchorIndex() : idx
+            const range = filesWindow.selectRangeIndices(list, anchor, idx)
+            filesWindow.setActiveCursorState(idx, anchor, range)
+        } else {
+            filesWindow.setActiveCursorState(idx, idx, [String(item.path)])
+        }
+        filesWindow.focusKeyboardRoot()
+    }
+
+    function lassoItemRect(idx) {
+        if (idx < 0 || idx >= filesWindow.entries.length) {
+            return null
+        }
+        if (filesWindow.gridView) {
+            const cols = filesWindow.gridColumns()
+            const col = idx % cols
+            const row = Math.floor(idx / cols)
+            return {
+                x: 8 + col * filesGrid.cellWidth - filesGrid.contentX,
+                y: 8 + row * filesGrid.cellHeight - filesGrid.contentY,
+                w: filesGrid.cellWidth,
+                h: filesGrid.cellHeight
+            }
+        }
+        return {
+            x: 6,
+            y: 6 + idx * 46 - filesList.contentY,
+            w: Math.max(0, filesList.width),
+            h: 42
+        }
+    }
+
+    function beginLasso(px, py, additive) {
+        filesWindow.lassoActive = true
+        filesWindow.lassoMoved = false
+        filesWindow.lassoStartX = px
+        filesWindow.lassoStartY = py
+        filesWindow.lassoX = px
+        filesWindow.lassoY = py
+        filesWindow.lassoW = 0
+        filesWindow.lassoH = 0
+        filesWindow.lassoBaseSelection = additive ? filesWindow.selectedPaths.slice() : []
+    }
+
+    function applyLassoSelection() {
+        const selected = filesWindow.lassoBaseSelection.slice()
+        const lx1 = filesWindow.lassoX
+        const ly1 = filesWindow.lassoY
+        const lx2 = lx1 + filesWindow.lassoW
+        const ly2 = ly1 + filesWindow.lassoH
+        let lastIdx = -1
+        for (let i = 0; i < filesWindow.entries.length; i++) {
+            const rect = filesWindow.lassoItemRect(i)
+            if (!rect || !filesWindow.entries[i] || !filesWindow.entries[i].path) {
+                continue
+            }
+            const intersects = rect.x < lx2 && (rect.x + rect.w) > lx1
+                && rect.y < ly2 && (rect.y + rect.h) > ly1
+            if (intersects) {
+                const p = String(filesWindow.entries[i].path)
+                if (selected.indexOf(p) === -1) {
+                    selected.push(p)
+                }
+                lastIdx = i
+            }
+        }
+        filesWindow.selectedPaths = selected
+        if (lastIdx >= 0) {
+            filesWindow.cursorIndex = lastIdx
+        }
+    }
+
+    function updateLasso(px, py) {
+        if (!filesWindow.lassoActive) {
+            return
+        }
+        const dx = px - filesWindow.lassoStartX
+        const dy = py - filesWindow.lassoStartY
+        if (Math.abs(dx) < 4 && Math.abs(dy) < 4) {
+            return
+        }
+        filesWindow.lassoMoved = true
+        filesWindow.lassoX = Math.min(filesWindow.lassoStartX, px)
+        filesWindow.lassoY = Math.min(filesWindow.lassoStartY, py)
+        filesWindow.lassoW = Math.abs(dx)
+        filesWindow.lassoH = Math.abs(dy)
+        filesWindow.applyLassoSelection()
+    }
+
+    function finishLasso() {
+        filesWindow.lassoActive = false
+        filesWindow.lassoMoved = false
+    }
+
     function selectAllEntries() {
         const list = filesWindow.activePaneEntries()
         const all = []
@@ -261,14 +468,18 @@ PanelWindow {
         }
         if (filesWindow.dualPane && filesWindow.activePane === 1) {
             filesWindow.secondarySelectedPaths = all
+            filesWindow.secondaryAnchorIndex = all.length > 0 ? 0 : -1
         } else {
             filesWindow.selectedPaths = all
+            filesWindow.anchorIndex = all.length > 0 ? 0 : -1
         }
     }
 
     function clearSelection() {
         filesWindow.selectedPaths = []
         filesWindow.anchorIndex = -1
+        filesWindow.lassoActive = false
+        filesWindow.lassoMoved = false
     }
 
     function clearActiveSelection() {
@@ -434,6 +645,8 @@ PanelWindow {
         if (clean.length === 0) return
         filesWindow.secondaryPath = clean
         filesWindow.secondarySelectedPaths = []
+        filesWindow.secondaryCursorIndex = 0
+        filesWindow.secondaryAnchorIndex = -1
         if (filesWindow.snapshot && String(filesWindow.snapshot.current_path || "") === clean) {
             filesWindow.secondaryParentPath = filesWindow.parentPath
             filesWindow.secondaryEntries = filesWindow.entries.slice()
@@ -729,7 +942,7 @@ PanelWindow {
     function requestTrashSelected() {
         const paths = filesWindow.activePaneSelection()
         if (paths.length > 0) {
-            AetherBridge.requestFilesTrashBatch(paths)
+            AetherBridge.requestFilesBatchOperate("trash", paths, "", "skip", true)
         }
         filesWindow.clearActiveSelection()
     }
@@ -738,6 +951,12 @@ PanelWindow {
         const paths = filesWindow.activePaneSelection()
         if (paths.length > 0) {
             filesWindow.pendingDeletePaths = paths
+        }
+    }
+
+    function requestTrashBatch(pathsList) {
+        if (Array.isArray(pathsList) && pathsList.length > 0) {
+            AetherBridge.requestFilesBatchOperate("trash", pathsList, "", "skip", true)
         }
     }
 
@@ -752,13 +971,31 @@ PanelWindow {
     }
 
     function handleContextMenu(px, py, idx, entry) {
+        filesWindow.activePane = 0
         if (entry && entry.path) {
-            if (!filesWindow.isPathSelected(String(entry.path))) {
-                filesWindow.selectedPaths = [String(entry.path)]
+            const pathStr = String(entry.path)
+            if (!filesWindow.isPathSelected(pathStr)) {
+                filesWindow.selectedPaths = [pathStr]
                 filesWindow.cursorIndex = idx
                 filesWindow.anchorIndex = idx
             }
             const count = filesWindow.selectedPaths.length
+            contextMenu.showAt(px, py, true, count === 1, filesWindow.isArchiveEntry(entry), count)
+        } else {
+            contextMenu.showAt(px, py, false, false, false, 0)
+        }
+    }
+
+    function handleSecondaryContextMenu(px, py, idx, entry) {
+        filesWindow.activePane = 1
+        if (entry && entry.path) {
+            const pathStr = String(entry.path)
+            if (filesWindow.secondarySelectedPaths.indexOf(pathStr) === -1) {
+                filesWindow.secondarySelectedPaths = [pathStr]
+                filesWindow.secondaryCursorIndex = idx
+                filesWindow.secondaryAnchorIndex = idx
+            }
+            const count = filesWindow.secondarySelectedPaths.length
             contextMenu.showAt(px, py, true, count === 1, filesWindow.isArchiveEntry(entry), count)
         } else {
             contextMenu.showAt(px, py, false, false, false, 0)
@@ -894,10 +1131,21 @@ PanelWindow {
         function onFilesActionRevisionChanged() {
             filesWindow.statusBanner = AetherBridge.filesActionError
             filesWindow.statusIsError = AetherBridge.filesActionError.length > 0
+            const rep = AetherBridge.filesActionReport
+            if (!filesWindow.statusIsError && rep && rep.ok && rep.action === "copy_path") {
+                filesWindow.setInfoNotice(AetherI18n.t("files_copy_notice"))
+            }
         }
         function onFilesActionReportChanged() {
             const rep = AetherBridge.filesActionReport
-            if (!rep || !rep.ok) {
+            if (!rep) {
+                return
+            }
+            if (rep.action === "copy_path" && rep.ok) {
+                filesWindow.setInfoNotice(AetherI18n.t("files_copy_notice"))
+                return
+            }
+            if (!rep.ok) {
                 return
             }
             if ((rep.action === "create_file" || rep.action === "create_dir")
@@ -909,6 +1157,25 @@ PanelWindow {
                 if (filesWindow.quickLook) {
                     AetherBridge.requestQuickLook(dst)
                 }
+            }
+        }
+        function onFilesBatchReportChanged() {
+            const report = AetherBridge.filesBatchReport
+            if (!report) {
+                return
+            }
+            filesWindow.requestReload(0)
+            if (Array.isArray(report.failures) && report.failures.length > 0) {
+                const first = report.failures[0]
+                filesWindow.statusBanner = String(first && first.error ? first.error : AetherI18n.t("files_job_failed"))
+                filesWindow.statusIsError = true
+                filesWindow.clearActiveSelection()
+                return
+            }
+            const done = Array.isArray(report.completed_paths) ? report.completed_paths.length : 0
+            if (done > 0) {
+                filesWindow.setInfoNotice(AetherI18n.t("files_job_completed") + " · " + String(done))
+                filesWindow.clearActiveSelection()
             }
         }
         function onFilesSnapshotChanged() {
@@ -1040,6 +1307,14 @@ PanelWindow {
         Item {
             id: keySink
             focus: true
+        }
+
+        Timer {
+            id: infoBannerTimer
+            interval: 2200
+            repeat: false
+            running: false
+            onTriggered: filesWindow.infoBanner = ""
         }
 
         Keys.onEscapePressed: filesWindow.handleEscape()
@@ -1187,7 +1462,7 @@ PanelWindow {
                 AetherBridge.requestFilesClipboardPaste(filesWindow.activePanePath())
                 event.accepted = true
             } else if (event.key === Qt.Key_D && ctrl && !shift) {
-                AetherBridge.requestFilesDuplicate(filesWindow.activePaneSelection())
+                filesWindow.toggleFavoriteCurrent()
                 event.accepted = true
             } else if (event.key === Qt.Key_F2 && shift) {
                 filesWindow.openBatchRename()
@@ -1207,21 +1482,25 @@ PanelWindow {
             } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
                 filesWindow.activateEntry(filesWindow.activePanePrimaryEntry())
                 event.accepted = true
-            } else if (event.key === Qt.Key_Up && filesWindow.activePane === 0 && filesWindow.cursorIndex > 0) {
-                filesWindow.cursorIndex -= 1
-                const item = filesWindow.entries[filesWindow.cursorIndex]
-                if (item && item.path) {
-                    filesWindow.selectedPaths = [String(item.path)]
-                    filesWindow.anchorIndex = filesWindow.cursorIndex
-                }
+            } else if (event.key === Qt.Key_Up) {
+                const grid = filesWindow.gridView && filesWindow.activePane === 0
+                filesWindow.moveActiveCursor(grid ? -filesWindow.gridColumns() : -1, shift)
                 event.accepted = true
-            } else if (event.key === Qt.Key_Down && filesWindow.activePane === 0 && filesWindow.cursorIndex + 1 < filesWindow.entries.length) {
-                filesWindow.cursorIndex += 1
-                const item = filesWindow.entries[filesWindow.cursorIndex]
-                if (item && item.path) {
-                    filesWindow.selectedPaths = [String(item.path)]
-                    filesWindow.anchorIndex = filesWindow.cursorIndex
-                }
+            } else if (event.key === Qt.Key_Down) {
+                const grid = filesWindow.gridView && filesWindow.activePane === 0
+                filesWindow.moveActiveCursor(grid ? filesWindow.gridColumns() : 1, shift)
+                event.accepted = true
+            } else if (event.key === Qt.Key_Left && filesWindow.gridView && filesWindow.activePane === 0) {
+                filesWindow.moveActiveCursor(AetherBridge.isRtl ? 1 : -1, shift)
+                event.accepted = true
+            } else if (event.key === Qt.Key_Right && filesWindow.gridView && filesWindow.activePane === 0) {
+                filesWindow.moveActiveCursor(AetherBridge.isRtl ? -1 : 1, shift)
+                event.accepted = true
+            } else if (event.key === Qt.Key_Home) {
+                filesWindow.moveActiveCursor(-99999, shift)
+                event.accepted = true
+            } else if (event.key === Qt.Key_End) {
+                filesWindow.moveActiveCursor(99999, shift)
                 event.accepted = true
             }
         }
@@ -1294,6 +1573,54 @@ PanelWindow {
                                         filesWindow.navigate(placeBtn.targetDir, true)
                                     }
                                     filesWindow.focusKeyboardRoot()
+                                }
+                            }
+                        }
+
+                        Text {
+                            visible: filesWindow.favoritePaths.length > 0
+                            text: AetherI18n.t("files_favorites")
+                            color: AetherBridge.onSurfaceMuted
+                            font.pixelSize: 10
+                            font.bold: true
+                            Layout.topMargin: 6
+                        }
+
+                        Repeater {
+                            model: filesWindow.favoritePaths
+
+                            RowLayout {
+                                id: favoriteRow
+                                required property var modelData
+                                readonly property string targetDir: String(favoriteRow.modelData || "")
+                                Layout.fillWidth: true
+                                spacing: 2
+
+                                AetherButton {
+                                    Layout.fillWidth: true
+                                    implicitHeight: 26
+                                    horizontalPadding: 6
+                                    fontSize: 10
+                                    variant: "ghost"
+                                    icon: "\uf005"
+                                    text: filesWindow.baseFolderTitle(favoriteRow.targetDir)
+                                    active: !filesWindow.showTrash && filesWindow.currentPath === favoriteRow.targetDir
+                                    onClicked: {
+                                        if (favoriteRow.targetDir.length > 0) {
+                                            filesWindow.navigate(favoriteRow.targetDir, true)
+                                        }
+                                        filesWindow.focusKeyboardRoot()
+                                    }
+                                }
+
+                                AetherButton {
+                                    implicitWidth: 22
+                                    implicitHeight: 22
+                                    horizontalPadding: 2
+                                    fontSize: 9
+                                    variant: "ghost"
+                                    icon: "\uf00d"
+                                    onClicked: filesWindow.removeFavoritePath(favoriteRow.targetDir)
                                 }
                             }
                         }
@@ -1850,6 +2177,136 @@ PanelWindow {
                         }
                     }
 
+                    Rectangle {
+                        visible: filesWindow.infoBanner.length > 0
+                        Layout.fillWidth: true
+                        implicitHeight: 28
+                        radius: filesWindow.rowRadius
+                        color: filesWindow.safeAccentSubtle
+                        border.width: 1
+                        border.color: filesWindow.safeAccent
+
+                        Text {
+                            anchors.fill: parent
+                            anchors.leftMargin: 10
+                            anchors.rightMargin: 10
+                            verticalAlignment: Text.AlignVCenter
+                            elide: Text.ElideRight
+                            text: filesWindow.infoBanner
+                            color: filesWindow.safeAccent
+                            font.pixelSize: 11
+                            font.bold: true
+                        }
+                    }
+
+                    Rectangle {
+                        id: batchBar
+                        visible: !filesWindow.showTrash && filesWindow.activeSelectionCount > 0
+                        Layout.fillWidth: true
+                        implicitHeight: batchCol.implicitHeight + 12
+                        radius: filesWindow.rowRadius
+                        color: filesWindow.safeAccentSubtle
+                        border.width: 1
+                        border.color: filesWindow.safeAccent
+
+                        ColumnLayout {
+                            id: batchCol
+                            anchors.left: parent.left
+                            anchors.right: parent.right
+                            anchors.top: parent.top
+                            anchors.margins: 6
+                            spacing: 4
+
+                            RowLayout {
+                                Layout.fillWidth: true
+                                spacing: 6
+
+                                Text {
+                                    Layout.fillWidth: true
+                                    elide: Text.ElideRight
+                                    text: String(filesWindow.activeSelectionCount) + " " + AetherI18n.t("files_batch_bar_label")
+                                    color: filesWindow.safeAccent
+                                    font.pixelSize: 11
+                                    font.bold: true
+                                }
+
+                                AetherButton {
+                                    implicitHeight: 24
+                                    horizontalPadding: 6
+                                    fontSize: 10
+                                    variant: "ghost"
+                                    icon: "\uf00d"
+                                    text: AetherI18n.t("files_batch_deselect")
+                                    onClicked: {
+                                        filesWindow.clearActiveSelection()
+                                        filesWindow.focusKeyboardRoot()
+                                    }
+                                }
+                                AetherButton {
+                                    implicitWidth: 26; implicitHeight: 24; horizontalPadding: 3; fontSize: 10; variant: "ghost"
+                                    icon: "\uf0c4"
+                                    onClicked: AetherBridge.requestFilesClipboardSet(filesWindow.activePaneSelection(), true)
+                                }
+                                AetherButton {
+                                    implicitWidth: 26; implicitHeight: 24; horizontalPadding: 3; fontSize: 10; variant: "ghost"
+                                    icon: "\uf0c5"
+                                    onClicked: AetherBridge.requestFilesClipboardSet(filesWindow.activePaneSelection(), false)
+                                }
+                                AetherButton {
+                                    implicitWidth: 26; implicitHeight: 24; horizontalPadding: 3; fontSize: 10; variant: "ghost"
+                                    icon: "\uf1f8"
+                                    onClicked: filesWindow.requestTrashSelected()
+                                }
+                            }
+
+                            RowLayout {
+                                Layout.fillWidth: true
+                                spacing: 4
+
+                                AetherButton {
+                                    Layout.fillWidth: true
+                                    implicitHeight: 24
+                                    horizontalPadding: 4
+                                    fontSize: 9
+                                    variant: "ghost"
+                                    icon: "\uf0c1"
+                                    text: AetherI18n.t("files_batch_copy_path")
+                                    onClicked: filesWindow.copySelectedText("absolute")
+                                }
+                                AetherButton {
+                                    Layout.fillWidth: true
+                                    implicitHeight: 24
+                                    horizontalPadding: 4
+                                    fontSize: 9
+                                    variant: "ghost"
+                                    icon: "\uf15b"
+                                    text: AetherI18n.t("files_batch_copy_name")
+                                    onClicked: filesWindow.copySelectedText("name")
+                                }
+                                AetherButton {
+                                    Layout.fillWidth: true
+                                    implicitHeight: 24
+                                    horizontalPadding: 4
+                                    fontSize: 9
+                                    variant: "ghost"
+                                    icon: "\uf2d2"
+                                    text: AetherI18n.t("files_batch_copy_relative")
+                                    onClicked: filesWindow.copySelectedText("relative")
+                                }
+                                AetherButton {
+                                    Layout.fillWidth: true
+                                    implicitHeight: 24
+                                    horizontalPadding: 4
+                                    fontSize: 9
+                                    variant: "ghost"
+                                    icon: "\uf0ac"
+                                    text: AetherI18n.t("files_batch_copy_uri")
+                                    onClicked: filesWindow.copySelectedText("uri")
+                                }
+                            }
+                        }
+                    }
+
                     RowLayout {
                         Layout.fillWidth: true
                         Layout.fillHeight: true
@@ -1870,13 +2327,33 @@ PanelWindow {
                         MouseArea {
                             anchors.fill: parent
                             acceptedButtons: Qt.LeftButton | Qt.RightButton
+                            onPressed: function(mouse) {
+                                if (mouse.button === Qt.LeftButton && !filesWindow.showTrash) {
+                                    filesWindow.activePane = 0
+                                    filesWindow.beginLasso(mouse.x, mouse.y, Boolean(mouse.modifiers & Qt.ControlModifier))
+                                }
+                            }
+                            onPositionChanged: function(mouse) {
+                                if (mouse.buttons & Qt.LeftButton) {
+                                    filesWindow.updateLasso(mouse.x, mouse.y)
+                                }
+                            }
+                            onReleased: function(mouse) {
+                                if (mouse.button === Qt.LeftButton) {
+                                    const moved = filesWindow.lassoMoved
+                                    filesWindow.finishLasso()
+                                    if (!moved) {
+                                        filesWindow.clearSelection()
+                                        filesWindow.focusKeyboardRoot()
+                                    }
+                                }
+                            }
                             onClicked: function(mouse) {
-                                filesWindow.activePane = 0
                                 if (mouse.button === Qt.RightButton && !filesWindow.showTrash) {
+                                    filesWindow.activePane = 0
                                     const pt = contentPane.mapToItem(rootCard, mouse.x, mouse.y)
                                     filesWindow.handleContextMenu(pt.x, pt.y, -1, null)
-                                } else {
-                                    filesWindow.clearSelection()
+                                } else if (mouse.button === Qt.RightButton) {
                                     filesWindow.focusKeyboardRoot()
                                 }
                             }
@@ -1914,12 +2391,31 @@ PanelWindow {
                                     anchors.fill: parent
                                     hoverEnabled: true
                                     acceptedButtons: Qt.LeftButton | Qt.RightButton
+                                    onPressed: function(mouse) {
+                                        if (mouse.button === Qt.LeftButton) {
+                                            const start = fileRow.mapToItem(contentPane, mouse.x, mouse.y)
+                                            filesWindow.beginLasso(start.x, start.y, Boolean(mouse.modifiers & Qt.ControlModifier))
+                                        }
+                                    }
+                                    onPositionChanged: function(mouse) {
+                                        if (mouse.buttons & Qt.LeftButton) {
+                                            const pt = fileRow.mapToItem(contentPane, mouse.x, mouse.y)
+                                            filesWindow.updateLasso(pt.x, pt.y)
+                                        }
+                                    }
+                                    onReleased: function(mouse) {
+                                        if (mouse.button === Qt.LeftButton) {
+                                            const moved = filesWindow.lassoMoved
+                                            filesWindow.finishLasso()
+                                            if (!moved) {
+                                                filesWindow.handleItemClick(fileRow.index, fileRow.modelData, mouse.modifiers)
+                                            }
+                                        }
+                                    }
                                     onClicked: function(mouse) {
                                         if (mouse.button === Qt.RightButton) {
                                             const pt = fileRow.mapToItem(rootCard, mouse.x, mouse.y)
                                             filesWindow.handleContextMenu(pt.x, pt.y, fileRow.index, fileRow.modelData)
-                                        } else {
-                                            filesWindow.handleItemClick(fileRow.index, fileRow.modelData, mouse.modifiers)
                                         }
                                     }
                                     onDoubleClicked: function(mouse) {
@@ -2068,12 +2564,31 @@ PanelWindow {
                                         anchors.fill: parent
                                         hoverEnabled: true
                                         acceptedButtons: Qt.LeftButton | Qt.RightButton
+                                        onPressed: function(mouse) {
+                                            if (mouse.button === Qt.LeftButton) {
+                                                const start = gridSlot.mapToItem(contentPane, mouse.x, mouse.y)
+                                                filesWindow.beginLasso(start.x, start.y, Boolean(mouse.modifiers & Qt.ControlModifier))
+                                            }
+                                        }
+                                        onPositionChanged: function(mouse) {
+                                            if (mouse.buttons & Qt.LeftButton) {
+                                                const pt = gridSlot.mapToItem(contentPane, mouse.x, mouse.y)
+                                                filesWindow.updateLasso(pt.x, pt.y)
+                                            }
+                                        }
+                                        onReleased: function(mouse) {
+                                            if (mouse.button === Qt.LeftButton) {
+                                                const moved = filesWindow.lassoMoved
+                                                filesWindow.finishLasso()
+                                                if (!moved) {
+                                                    filesWindow.handleItemClick(gridSlot.index, gridSlot.modelData, mouse.modifiers)
+                                                }
+                                            }
+                                        }
                                         onClicked: function(mouse) {
                                             if (mouse.button === Qt.RightButton) {
                                                 const pt = gridSlot.mapToItem(rootCard, mouse.x, mouse.y)
                                                 filesWindow.handleContextMenu(pt.x, pt.y, gridSlot.index, gridSlot.modelData)
-                                            } else {
-                                                filesWindow.handleItemClick(gridSlot.index, gridSlot.modelData, mouse.modifiers)
                                             }
                                         }
                                         onDoubleClicked: function(mouse) {
@@ -2131,6 +2646,20 @@ PanelWindow {
                                     }
                                 }
                             }
+                        }
+
+                        Rectangle {
+                            visible: filesWindow.lassoActive && filesWindow.lassoMoved && !filesWindow.showTrash
+                            x: filesWindow.lassoX
+                            y: filesWindow.lassoY
+                            width: filesWindow.lassoW
+                            height: filesWindow.lassoH
+                            z: 20
+                            radius: 3
+                            color: filesWindow.safeAccentSubtle
+                            border.width: 1
+                            border.color: filesWindow.safeAccent
+                            enabled: false
                         }
 
                         ListView {
@@ -2234,6 +2763,10 @@ PanelWindow {
                             filesWindow.focusKeyboardRoot()
                         }
                         onSelectionChanged: function(paths) { filesWindow.secondarySelectedPaths = paths }
+                        onCursorChanged: function(idx, anchorIdx) {
+                            filesWindow.secondaryCursorIndex = idx
+                            filesWindow.secondaryAnchorIndex = anchorIdx
+                        }
                         onEntryActivated: function(entry) {
                             if (!entry || !entry.path) return
                             if (entry.kind === "directory") {
@@ -2247,12 +2780,7 @@ PanelWindow {
                         onQuickLookRequested: function(p) { AetherBridge.requestQuickLook(p) }
                         onContextMenuRequested: function(px, py, idx, entry) {
                             const pt = secondaryPaneView.mapToItem(rootCard, px, py)
-                            if (entry && entry.path) {
-                                const cnt = filesWindow.secondarySelectedPaths.length
-                                contextMenu.showAt(pt.x, pt.y, true, cnt === 1, filesWindow.isArchiveEntry(entry), cnt)
-                            } else {
-                                contextMenu.showAt(pt.x, pt.y, false, false, false, 0)
-                            }
+                            filesWindow.handleSecondaryContextMenu(pt.x, pt.y, idx, entry)
                         }
                     }
                     }
@@ -2276,7 +2804,7 @@ PanelWindow {
                         }
                         onTrashRequested: {
                             if (filesWindow.shelfPaths.length > 0) {
-                                AetherBridge.requestFilesTrashBatch(filesWindow.shelfPaths)
+                                filesWindow.requestTrashBatch(filesWindow.shelfPaths)
                             }
                             filesWindow.shelfPaths = []
                         }
@@ -2337,6 +2865,15 @@ PanelWindow {
                             font.features: ({ "tnum": 1 })
                         }
 
+                        Text {
+                            Layout.maximumWidth: 340
+                            elide: Text.ElideRight
+                            text: AetherI18n.t("files_shortcuts_hint")
+                            color: AetherBridge.onSurfaceMuted
+                            font.pixelSize: 9
+                            opacity: 0.85
+                        }
+
                         AetherButton {
                             visible: !filesWindow.showTrash && filesWindow.hasMore
                             implicitHeight: 24
@@ -2384,11 +2921,8 @@ PanelWindow {
                 }
                 onFindDuplicatesSelected: filesWindow.openDuplicatesDialog()
                 onOpenTerminalSelected: AetherBridge.requestFilesOpenTerminal(filesWindow.activePanePath())
-                onCopyPathSelected: function(asUri) {
-                    const entry = filesWindow.activePanePrimaryEntry()
-                    if (entry && entry.path) {
-                        AetherBridge.requestFilesCopyPath(String(entry.path), asUri)
-                    }
+                onCopyTextRequested: function(mode) {
+                    filesWindow.copySelectedText(mode)
                 }
                 onCompressSelected: {
                     const paths = filesWindow.activePaneSelection()
@@ -2428,8 +2962,8 @@ PanelWindow {
                 }
                 onConfirmed: function(paths) {
                     filesWindow.pendingDeletePaths = []
-                    AetherBridge.requestFilesDeletePermanent(paths)
-                    filesWindow.clearSelection()
+                    AetherBridge.requestFilesBatchOperate("delete_permanent", paths, "", "skip", true)
+                    filesWindow.clearActiveSelection()
                     filesWindow.focusKeyboardRoot()
                 }
             }
@@ -2532,9 +3066,7 @@ PanelWindow {
                 onCancelRequested: AetherBridge.requestFilesFindDuplicatesCancel(filesWindow.lastDupReqId)
                 onQuickLookRequested: function(p) { AetherBridge.requestQuickLook(p) }
                 onTrashRequested: function(paths) {
-                    if (Array.isArray(paths) && paths.length > 0) {
-                        AetherBridge.requestFilesTrashBatch(paths)
-                    }
+                    filesWindow.requestTrashBatch(paths)
                 }
                 onClosed: {
                     filesWindow.dupOpen = false

@@ -36,7 +36,7 @@ Item {
     signal simulateTransferSelected()
     signal findDuplicatesSelected()
     signal openTerminalSelected()
-    signal copyPathSelected(bool asUri)
+    signal copyTextRequested(string mode)
     signal compressSelected()
     signal extractSelected()
     signal propertiesSelected()
@@ -185,16 +185,32 @@ Item {
                 onClicked: { menuLayer.hideMenu(); menuLayer.openTerminalSelected() }
             }
             AetherButton {
-                visible: menuLayer.onEntry && menuLayer.singleEntry && !menuLayer.openWithVisible
+                visible: menuLayer.onEntry && !menuLayer.openWithVisible
                 Layout.fillWidth: true; implicitHeight: 28; fontSize: 11; variant: "ghost"
-                icon: "\uf0c1"; text: AetherI18n.t("files_copy_path")
-                onClicked: { menuLayer.hideMenu(); menuLayer.copyPathSelected(false) }
+                icon: "\uf0c1"
+                text: menuLayer.singleEntry ? AetherI18n.t("files_copy_path") : AetherI18n.t("files_batch_copy_path")
+                onClicked: { menuLayer.hideMenu(); menuLayer.copyTextRequested("absolute") }
             }
             AetherButton {
-                visible: menuLayer.onEntry && menuLayer.singleEntry && !menuLayer.openWithVisible
+                visible: menuLayer.onEntry && !menuLayer.openWithVisible
                 Layout.fillWidth: true; implicitHeight: 28; fontSize: 11; variant: "ghost"
-                icon: "\uf0ac"; text: AetherI18n.t("files_copy_uri")
-                onClicked: { menuLayer.hideMenu(); menuLayer.copyPathSelected(true) }
+                icon: "\uf15b"
+                text: menuLayer.singleEntry ? AetherI18n.t("files_copy_name") : AetherI18n.t("files_batch_copy_name")
+                onClicked: { menuLayer.hideMenu(); menuLayer.copyTextRequested("name") }
+            }
+            AetherButton {
+                visible: menuLayer.onEntry && !menuLayer.openWithVisible
+                Layout.fillWidth: true; implicitHeight: 28; fontSize: 11; variant: "ghost"
+                icon: "\uf2d2"
+                text: menuLayer.singleEntry ? AetherI18n.t("files_copy_relative") : AetherI18n.t("files_batch_copy_relative")
+                onClicked: { menuLayer.hideMenu(); menuLayer.copyTextRequested("relative") }
+            }
+            AetherButton {
+                visible: menuLayer.onEntry && !menuLayer.openWithVisible
+                Layout.fillWidth: true; implicitHeight: 28; fontSize: 11; variant: "ghost"
+                icon: "\uf0ac"
+                text: menuLayer.singleEntry ? AetherI18n.t("files_copy_uri") : AetherI18n.t("files_batch_copy_uri")
+                onClicked: { menuLayer.hideMenu(); menuLayer.copyTextRequested("uri") }
             }
             AetherButton {
                 visible: menuLayer.onEntry && !menuLayer.openWithVisible

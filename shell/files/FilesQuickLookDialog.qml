@@ -148,8 +148,19 @@ AetherGlassCard {
             font.features: ({ "tnum": 1 })
         }
 
+        Text {
+            visible: Boolean(qlCard.payload && qlCard.payload.truncated)
+            Layout.fillWidth: true
+            elide: Text.ElideRight
+            text: AetherI18n.t("files_quicklook_limit_notice")
+            color: AetherBridge.warningColor
+            font.pixelSize: 10
+            font.bold: true
+        }
+
         Image {
-            visible: qlCard.kindStr === "image" || (qlCard.kindStr === "video" && Boolean(qlCard.payload && qlCard.payload.thumbnail_path))
+            visible: (qlCard.kindStr === "image" && !(qlCard.payload && qlCard.payload.truncated))
+                || (qlCard.kindStr === "video" && Boolean(qlCard.payload && qlCard.payload.thumbnail_path))
             Layout.fillWidth: true
             Layout.fillHeight: true
             source: qlCard.payload
@@ -279,6 +290,7 @@ AetherGlassCard {
         Text {
             visible: qlCard.kindStr === "binary" || qlCard.kindStr === "directory"
                 || (qlCard.kindStr === "audio" && qlCard.metaSummary().length === 0)
+                || (qlCard.kindStr === "image" && Boolean(qlCard.payload && qlCard.payload.truncated))
             Layout.fillWidth: true
             Layout.fillHeight: true
             horizontalAlignment: Text.AlignHCenter

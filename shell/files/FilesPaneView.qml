@@ -26,6 +26,22 @@ Rectangle {
     signal moveToOppositeRequested()
     signal quickLookRequested(string pathStr)
     signal contextMenuRequested(real px, real py, int idx, var entry)
+    signal cursorChanged(int idx, int anchorIdx)
+
+    property int anchorIndex: -1
+    property int cursorIndex: 0
+
+    function selectRange(anchorIdx, idx) {
+        const start = Math.min(anchorIdx, idx)
+        const end = Math.max(anchorIdx, idx)
+        const out = []
+        for (let i = start; i <= end; i++) {
+            if (pane.entries[i] && pane.entries[i].path) {
+                out.push(String(pane.entries[i].path))
+            }
+        }
+        return out
+    }
 
     function isSelected(pathStr) {
         return pane.selectedPaths.indexOf(String(pathStr || "")) !== -1
@@ -207,19 +223,32 @@ Rectangle {
                         if (mouse.button === Qt.RightButton) {
                             if (!pane.isSelected(p)) {
                                 pane.selectionChanged([p])
+                                pane.cursorIndex = rowItem.index
+                                pane.anchorIndex = rowItem.index
+                                pane.cursorChanged(pane.cursorIndex, pane.anchorIndex)
                             }
                             const pt = rowItem.mapToItem(pane, mouse.x, mouse.y)
                             pane.contextMenuRequested(pt.x, pt.y, rowItem.index, rowItem.modelData)
                             return
                         }
-                        if (mouse.modifiers & Qt.ControlModifier) {
+                        if ((mouse.modifiers & Qt.ShiftModifier) && pane.anchorIndex >= 0) {
+                            pane.cursorIndex = rowItem.index
+                            pane.selectionChanged(pane.selectRange(pane.anchorIndex, rowItem.index))
+                            pane.cursorChanged(pane.cursorIndex, pane.anchorIndex)
+                        } else if (mouse.modifiers & Qt.ControlModifier) {
                             const copy = pane.selectedPaths.slice()
                             const pos = copy.indexOf(p)
                             if (pos === -1) copy.push(p)
                             else copy.splice(pos, 1)
                             pane.selectionChanged(copy)
+                            pane.cursorIndex = rowItem.index
+                            pane.anchorIndex = rowItem.index
+                            pane.cursorChanged(pane.cursorIndex, pane.anchorIndex)
                         } else {
                             pane.selectionChanged([p])
+                            pane.cursorIndex = rowItem.index
+                            pane.anchorIndex = rowItem.index
+                            pane.cursorChanged(pane.cursorIndex, pane.anchorIndex)
                         }
                     }
                     onDoubleClicked: {

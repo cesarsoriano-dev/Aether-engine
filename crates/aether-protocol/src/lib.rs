@@ -37,9 +37,10 @@ pub use bar_surface::{
 pub use ddcci::{DdcBrightnessState, DdcDisplayInfo};
 pub use error::ProtocolError;
 pub use files::{
-    FileActionKind, FileActionReport, FileClipboardMode, FileClipboardState, FileDirectorySnapshot,
-    FileEntry, FileEntryKind, FileSortField, OpenWithAppEntry, QuickLookKind, QuickLookMediaMeta,
-    QuickLookPayload, TrashEntry,
+    FileActionKind, FileActionReport, FileBatchConflictPolicy, FileBatchFailure,
+    FileBatchOperation, FileBatchReport, FileClipboardMode, FileClipboardState, FileCopyMode,
+    FileDirectorySnapshot, FileEntry, FileEntryKind, FileSortField, OpenWithAppEntry,
+    QuickLookKind, QuickLookMediaMeta, QuickLookPayload, TrashEntry,
 };
 pub use files_phase2::{
     FileArchiveCapabilities, FileArchiveFormat, FileConflictPrompt, FileConflictResolution,

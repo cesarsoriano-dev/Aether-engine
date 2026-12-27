@@ -49,6 +49,7 @@ QtObject {
     property string filesOpenWithMime: ""
     property var filesOpenWithApps: []
     property var filesActionReport: null
+    property var filesBatchReport: null
     property bool filesAppendNextPage: false
     property var filesUserDirs: null
     property var filesJobs: []
@@ -710,6 +711,40 @@ QtObject {
                 as_uri: Boolean(asUri)
             })
         }
+    }
+
+    function requestFilesCopyPaths(pathsList, mode, baseDir) {
+        if (!store.isConnected() || !Array.isArray(pathsList) || pathsList.length === 0) {
+            return
+        }
+        const cmd = {
+            type: "files_copy_paths",
+            paths: pathsList.map(function(p) { return String(p) }),
+            mode: String(mode || "absolute")
+        }
+        const cleanBase = String(baseDir || "").trim()
+        if (cleanBase.length > 0) {
+            cmd.base_dir = cleanBase
+        }
+        store.emitCommand(cmd)
+    }
+
+    function requestFilesBatchOperate(operation, sourcesList, destDir, policy, applyToAll) {
+        if (!store.isConnected() || !Array.isArray(sourcesList) || sourcesList.length === 0) {
+            return
+        }
+        const cmd = {
+            type: "files_batch_operate",
+            operation: String(operation || "move"),
+            sources: sourcesList.map(function(p) { return String(p) }),
+            policy: String(policy || "rename"),
+            apply_to_all: Boolean(applyToAll)
+        }
+        const cleanDest = String(destDir || "").trim()
+        if (cleanDest.length > 0) {
+            cmd.dest_dir = cleanDest
+        }
+        store.emitCommand(cmd)
     }
 
     function requestFilesOpenWithList(pathStr) {
@@ -1588,6 +1623,9 @@ QtObject {
         }
         if (payload.type === "files_action_report_ready" && payload.report) {
             return { handled: true, mutations: StateDiff.setDeep(store, "filesActionReport", payload.report) }
+        }
+        if (payload.type === "files_batch_report_ready" && payload.report) {
+            return { handled: true, mutations: StateDiff.setDeep(store, "filesBatchReport", payload.report) }
         }
         if (payload.type === "files_user_dirs_updated" && payload.dirs) {
             return { handled: true, mutations: StateDiff.setDeep(store, "filesUserDirs", payload.dirs) }

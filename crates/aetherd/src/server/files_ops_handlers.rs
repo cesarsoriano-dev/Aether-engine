@@ -3,22 +3,24 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use aether_core::{
-    FilesError, copy_entry_to, current_unix_secs, delete_permanent_path, format_file_uri,
-    format_text_uri_list, move_entry_to, next_collision_safe_path, paste_timestamped_filename,
-    read_system_mounts, validate_fs_path, write_atomic,
+    BatchOperationRequest, FileUndoAction, FilesError, copy_entry_to, current_unix_secs,
+    delete_permanent_path, execute_batch_operation, format_gnome_copied_files,
+    format_paths_for_clipboard, format_text_uri_list, move_entry_to, next_collision_safe_path,
+    paste_timestamped_filename, read_system_mounts, validate_fs_path, write_atomic,
 };
 use aether_protocol::{
-    FileActionKind, FileActionReport, FileClipboardMode, FileClipboardState, IpcEvent,
-    IpcEventPayload,
+    FileActionKind, FileActionReport, FileBatchConflictPolicy, FileBatchOperation, FileBatchReport,
+    FileClipboardMode, FileClipboardState, FileCopyMode, IpcEvent, IpcEventPayload,
 };
 
 use crate::files_clipboard::{
     ClipboardPasteContent, launch_with_desktop_id, query_open_with_apps, read_clipboard_for_paste,
-    write_clipboard_text, write_clipboard_uri_list,
+    write_clipboard_cut_list, write_clipboard_text, write_clipboard_uri_list,
 };
+use crate::files_runtime::current_trash_root;
 
 use super::ServerContext;
-use super::files_handlers::refresh_current_dir;
+use super::files_handlers::{broadcast_trash_list, refresh_current_dir};
 use super::files_p4_handlers::record_terminal_command;
 
 async fn emit_report(ctx: &ServerContext, report: FileActionReport) {
@@ -71,8 +73,11 @@ pub(super) async fn handle_files_clipboard_set(
             .await;
             return;
         }
-        let uri_list = format_text_uri_list(&valid);
-        let res = write_clipboard_uri_list(&uri_list).await;
+        let res = if cut {
+            write_clipboard_cut_list(&format_gnome_copied_files(&valid, true)).await
+        } else {
+            write_clipboard_uri_list(&format_text_uri_list(&valid)).await
+        };
         let mode = if cut {
             FileClipboardMode::Cut
         } else {
@@ -100,7 +105,7 @@ pub(super) async fn handle_files_clipboard_set(
         emit_report(
             &task_ctx,
             FileActionReport {
-                action: FileActionKind::CopyPath,
+                action: FileActionKind::ClipboardSet,
                 ok: error.is_none(),
                 created_paths: Vec::new(),
                 moved_paths: Vec::new(),
@@ -468,19 +473,43 @@ pub(super) async fn handle_files_copy_path_to_clipboard(
     path: String,
     as_uri: bool,
 ) -> Option<IpcEvent> {
+    let mode = if as_uri {
+        FileCopyMode::Uri
+    } else {
+        FileCopyMode::Absolute
+    };
+    handle_files_copy_paths(ctx, vec![path], mode, None).await
+}
+
+pub(super) async fn handle_files_copy_paths(
+    ctx: &ServerContext,
+    paths: Vec<String>,
+    mode: FileCopyMode,
+    base_dir: Option<String>,
+) -> Option<IpcEvent> {
     let task_ctx = ctx.clone();
     tokio::spawn(async move {
-        let res = match validate_fs_path(&path) {
-            Ok(p) => {
-                let text = if as_uri {
-                    format_file_uri(&p)
-                } else {
-                    p.display().to_string()
-                };
-                write_clipboard_text(&text).await
-            }
-            Err(err) => Err(err),
-        };
+        let (valid, mut skipped) = validate_paths(&paths);
+        let base = base_dir
+            .as_deref()
+            .and_then(|raw| validate_fs_path(raw).ok());
+        if valid.is_empty() {
+            emit_report(
+                &task_ctx,
+                FileActionReport {
+                    action: FileActionKind::CopyPath,
+                    ok: false,
+                    created_paths: Vec::new(),
+                    moved_paths: Vec::new(),
+                    skipped_paths: skipped,
+                    error: Some("no valid paths to copy".to_owned()),
+                },
+            )
+            .await;
+            return;
+        }
+        let text = format_paths_for_clipboard(&valid, mode, base.as_deref());
+        let res = write_clipboard_text(&text).await;
         let error = res.err().map(|e| e.to_string());
         emit_report(
             &task_ctx,
@@ -488,12 +517,152 @@ pub(super) async fn handle_files_copy_path_to_clipboard(
                 action: FileActionKind::CopyPath,
                 ok: error.is_none(),
                 created_paths: Vec::new(),
-                moved_paths: Vec::new(),
-                skipped_paths: Vec::new(),
+                moved_paths: valid.iter().map(|p| p.display().to_string()).collect(),
+                skipped_paths: std::mem::take(&mut skipped),
                 error,
             },
         )
         .await;
+    });
+    None
+}
+
+async fn emit_batch_outcome(
+    ctx: &ServerContext,
+    report: FileBatchReport,
+    refresh_dirs: Vec<PathBuf>,
+) {
+    let action = match report.operation {
+        FileBatchOperation::Trash => FileActionKind::Trash,
+        FileBatchOperation::DeletePermanent => FileActionKind::DeletePermanent,
+        _ => FileActionKind::Paste,
+    };
+    let first_error = report.failures.first().map(|failure| failure.error.clone());
+    let report_ok = report.ok;
+    let result_error = first_error.clone();
+    let action_report = FileActionReport {
+        action,
+        ok: report.ok,
+        created_paths: if report.operation == FileBatchOperation::Copy {
+            report.completed_paths.clone()
+        } else {
+            Vec::new()
+        },
+        moved_paths: if report.operation == FileBatchOperation::Move {
+            report.completed_paths.clone()
+        } else {
+            Vec::new()
+        },
+        skipped_paths: report.skipped_paths.clone(),
+        error: first_error,
+    };
+    {
+        let mut guard = ctx.state.lock().await;
+        guard.broadcast_ephemeral(IpcEventPayload::FilesBatchReportReady { report });
+        guard.broadcast_ephemeral(IpcEventPayload::FilesActionReportReady {
+            report: action_report,
+        });
+        guard.broadcast_ephemeral(IpcEventPayload::FilesActionResult {
+            ok: report_ok,
+            error: result_error,
+        });
+    }
+    let active_dir = ctx
+        .files_last_view_path
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .clone();
+    if let Some(dir) = active_dir {
+        refresh_current_dir(ctx, dir).await;
+        return;
+    }
+    for dir in refresh_dirs {
+        refresh_current_dir(ctx, dir).await;
+    }
+}
+
+pub(super) async fn handle_files_batch_operate(
+    ctx: &ServerContext,
+    operation: FileBatchOperation,
+    sources: Vec<String>,
+    dest_dir: Option<String>,
+    policy: FileBatchConflictPolicy,
+    apply_to_all: bool,
+) -> Option<IpcEvent> {
+    let task_ctx = ctx.clone();
+    tokio::spawn(async move {
+        let valid_sources: Vec<PathBuf> = sources
+            .iter()
+            .filter_map(|raw| validate_fs_path(raw).ok())
+            .collect();
+        let invalid: Vec<String> = sources
+            .iter()
+            .filter(|raw| validate_fs_path(raw).is_err())
+            .cloned()
+            .collect();
+        let dest = dest_dir
+            .as_deref()
+            .filter(|raw| !raw.is_empty())
+            .and_then(|raw| validate_fs_path(raw).ok());
+        let trash_root = current_trash_root();
+        let home = home_dir_from_env();
+        let outcome = tokio::task::spawn_blocking(move || {
+            let request = BatchOperationRequest {
+                operation,
+                sources: &valid_sources,
+                dest_dir: dest.as_deref(),
+                policy,
+                apply_to_all,
+                trash_root: trash_root.as_deref(),
+                now_unix: current_unix_secs(),
+                home_dir: home.as_deref(),
+            };
+            execute_batch_operation(&request)
+        })
+        .await;
+        let Ok(mut outcome) = outcome else {
+            emit_report(
+                &task_ctx,
+                FileActionReport {
+                    action: FileActionKind::Paste,
+                    ok: false,
+                    created_paths: Vec::new(),
+                    moved_paths: Vec::new(),
+                    skipped_paths: invalid,
+                    error: Some("batch worker failed".to_owned()),
+                },
+            )
+            .await;
+            return;
+        };
+        outcome.report.skipped_paths.extend(invalid);
+        if let Some(undo) = outcome.undo_action.take() {
+            let record = match &undo {
+                FileUndoAction::Move { moves } => {
+                    let eq = aether_core::format_equivalent_command(
+                        &aether_core::FileEquivalentOp::Move {
+                            sources: moves.iter().map(|(src, _)| src.clone()).collect(),
+                            dest_dir: moves
+                                .first()
+                                .and_then(|(_, dst)| dst.parent().map(PathBuf::from))
+                                .unwrap_or_default(),
+                        },
+                    );
+                    record_terminal_command(&task_ctx, "move", eq).await;
+                    true
+                }
+                FileUndoAction::DuplicateCopy { .. } => true,
+                FileUndoAction::TrashBatch { .. } => true,
+                _ => false,
+            };
+            if record {
+                super::files_p2_handlers::record_undo_action(&task_ctx, undo).await;
+            }
+        }
+        if outcome.report.operation == FileBatchOperation::Trash {
+            broadcast_trash_list(&task_ctx).await;
+        }
+        emit_batch_outcome(&task_ctx, outcome.report, outcome.refresh_dirs).await;
     });
     None
 }

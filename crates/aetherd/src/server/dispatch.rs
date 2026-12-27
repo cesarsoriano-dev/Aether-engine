@@ -30,9 +30,9 @@ use super::files_handlers::{
     handle_trash_file_entry,
 };
 use super::files_ops_handlers::{
-    handle_files_clipboard_paste, handle_files_clipboard_set, handle_files_copy_path_to_clipboard,
-    handle_files_delete_permanent, handle_files_duplicate, handle_files_open_with_app,
-    handle_files_open_with_list,
+    handle_files_batch_operate, handle_files_clipboard_paste, handle_files_clipboard_set,
+    handle_files_copy_path_to_clipboard, handle_files_copy_paths, handle_files_delete_permanent,
+    handle_files_duplicate, handle_files_open_with_app, handle_files_open_with_list,
 };
 use super::files_p2_handlers::{
     handle_files_archive_capabilities, handle_files_create_archive, handle_files_enqueue_transfer,
@@ -775,9 +775,6 @@ async fn dispatch_files_command(command: IpcCommand, ctx: &ServerContext) -> Opt
         IpcCommand::FilesDeletePermanent { paths } => {
             handle_files_delete_permanent(ctx, paths).await
         }
-        IpcCommand::FilesCopyPathToClipboard { path, as_uri } => {
-            handle_files_copy_path_to_clipboard(ctx, path, as_uri).await
-        }
         IpcCommand::FilesOpenWithList { path } => handle_files_open_with_list(ctx, path).await,
         IpcCommand::FilesOpenWithApp { path, desktop_id } => {
             handle_files_open_with_app(ctx, path, desktop_id).await
@@ -800,6 +797,33 @@ async fn dispatch_files_command(command: IpcCommand, ctx: &ServerContext) -> Opt
         IpcCommand::EmptyTrash => handle_empty_trash(ctx).await,
         IpcCommand::OpenFileEntry { path } => handle_open_file_entry(ctx, path).await,
         IpcCommand::RequestQuickLook { path } => handle_request_quicklook(ctx, path).await,
+        other => dispatch_files_batch_command(other, ctx).await,
+    }
+}
+
+async fn dispatch_files_batch_command(
+    command: IpcCommand,
+    ctx: &ServerContext,
+) -> Option<IpcEvent> {
+    match command {
+        IpcCommand::FilesCopyPathToClipboard { path, as_uri } => {
+            handle_files_copy_path_to_clipboard(ctx, path, as_uri).await
+        }
+        IpcCommand::FilesCopyPaths {
+            paths,
+            mode,
+            base_dir,
+        } => handle_files_copy_paths(ctx, paths, mode, base_dir).await,
+        IpcCommand::FilesBatchOperate {
+            operation,
+            sources,
+            dest_dir,
+            policy,
+            apply_to_all,
+        } => {
+            handle_files_batch_operate(ctx, operation, sources, dest_dir, policy, apply_to_all)
+                .await
+        }
         other => dispatch_files_p2_command(other, ctx).await,
     }
 }

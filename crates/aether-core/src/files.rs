@@ -3,13 +3,17 @@ use std::fs::{self, File, OpenOptions};
 use std::io::Read;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Component, Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering as AtomicOrdering};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use aether_protocol::{
+    FileBatchConflictPolicy, FileBatchFailure, FileBatchOperation, FileBatchReport, FileCopyMode,
     FileDirectorySnapshot, FileEntry, FileEntryKind, FileSortField, IpcEvent, IpcEventPayload,
     MAX_IPC_FRAME_BYTES, QuickLookKind, QuickLookPayload, TrashEntry, encode_ndjson,
 };
 
+use crate::files_ops::{delete_permanent_path, format_file_uri, next_collision_safe_path};
+use crate::files_phase2::FileUndoAction;
 use crate::storage::write_atomic_with_mode;
 
 pub const MAX_FILES_DIR_ENTRIES: usize = 250;
@@ -809,14 +813,17 @@ pub fn build_quicklook_payload(
         ));
     }
     if is_image_extension(&ext) {
-        return Ok(quicklook_stub(
+        let oversized = meta.len() > MAX_FILES_THUMB_SOURCE_BYTES;
+        let mut payload = quicklook_stub(
             path,
             name,
             &meta,
             QuickLookKind::Image,
             format!("image/{ext}"),
-            thumbnail_path,
-        ));
+            if oversized { None } else { thumbnail_path },
+        );
+        payload.truncated = oversized;
+        return Ok(payload);
     }
     if crate::files_phase3::is_video_extension(&ext) {
         return Ok(quicklook_stub(
@@ -878,6 +885,322 @@ pub fn build_quicklook_payload(
     payload.truncated = truncated;
     payload.language = crate::files_phase3::detect_quicklook_language(path).map(str::to_owned);
     Ok(payload)
+}
+
+#[must_use]
+pub fn format_paths_for_clipboard(
+    paths: &[PathBuf],
+    mode: FileCopyMode,
+    base_dir: Option<&Path>,
+) -> String {
+    let mut lines = Vec::with_capacity(paths.len());
+    for path in paths {
+        let text = match mode {
+            FileCopyMode::Absolute => path.display().to_string(),
+            FileCopyMode::Name => path
+                .file_name()
+                .and_then(|name| name.to_str())
+                .map_or_else(|| path.display().to_string(), str::to_owned),
+            FileCopyMode::Relative => base_dir
+                .and_then(|base| path.strip_prefix(base).ok())
+                .filter(|rel| !rel.as_os_str().is_empty())
+                .map_or_else(
+                    || path.display().to_string(),
+                    |rel| rel.display().to_string(),
+                ),
+            FileCopyMode::Uri => format_file_uri(path),
+        };
+        lines.push(text);
+    }
+    lines.join("\n")
+}
+
+pub struct BatchOperationRequest<'a> {
+    pub operation: FileBatchOperation,
+    pub sources: &'a [PathBuf],
+    pub dest_dir: Option<&'a Path>,
+    pub policy: FileBatchConflictPolicy,
+    pub apply_to_all: bool,
+    pub trash_root: Option<&'a Path>,
+    pub now_unix: u64,
+    pub home_dir: Option<&'a Path>,
+}
+
+pub struct BatchOperationOutcome {
+    pub report: FileBatchReport,
+    pub undo_action: Option<FileUndoAction>,
+    pub refresh_dirs: Vec<PathBuf>,
+}
+
+static BATCH_TEMP_SEQ: AtomicU64 = AtomicU64::new(0);
+
+fn temp_sibling_path(parent: &Path, name: &str) -> PathBuf {
+    let seq = BATCH_TEMP_SEQ.fetch_add(1, AtomicOrdering::Relaxed);
+    parent.join(format!(
+        ".aether-tmp-batch-{}-{seq}-{name}",
+        std::process::id()
+    ))
+}
+
+fn atomic_copy_entry(src: &Path, dst: &Path) -> Result<(), FilesError> {
+    let meta = fs::symlink_metadata(src).map_err(|source| io_err(src, source))?;
+    let parent = dst
+        .parent()
+        .ok_or_else(|| FilesError::InvalidPath(dst.display().to_string()))?;
+    let name = dst
+        .file_name()
+        .and_then(|n| n.to_str())
+        .ok_or_else(|| FilesError::InvalidPath(dst.display().to_string()))?;
+    let temp = temp_sibling_path(parent, name);
+    let result = if meta.is_dir() && !meta.file_type().is_symlink() {
+        copy_dir_recursive(src, &temp).map_err(|source| io_err(&temp, source))
+    } else {
+        let mut reader = File::open(src).map_err(|source| io_err(src, source))?;
+        let mut writer = OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&temp)
+            .map_err(|source| io_err(&temp, source))?;
+        std::io::copy(&mut reader, &mut writer)
+            .and_then(|_| writer.sync_all())
+            .map(|_| ())
+            .map_err(|source| io_err(&temp, source))
+    };
+    if let Err(err) = result {
+        let _ = remove_path_any(&temp);
+        return Err(err);
+    }
+    if let Err(source) = fs::rename(&temp, dst) {
+        let _ = remove_path_any(&temp);
+        return Err(io_err(dst, source));
+    }
+    Ok(())
+}
+
+fn atomic_move_entry(src: &Path, dst: &Path) -> Result<(), FilesError> {
+    let meta = fs::symlink_metadata(src).map_err(|source| io_err(src, source))?;
+    if meta.is_dir() && !meta.file_type().is_symlink() && (dst == src || dst.starts_with(src)) {
+        return Err(FilesError::InvalidPath(dst.display().to_string()));
+    }
+    if fs::rename(src, dst).is_ok() {
+        return Ok(());
+    }
+    atomic_copy_entry(src, dst)?;
+    remove_path_any(src)
+}
+
+struct BatchConflictTracker {
+    policy: FileBatchConflictPolicy,
+    apply_to_all: bool,
+    used_once: bool,
+}
+
+impl BatchConflictTracker {
+    fn new(policy: FileBatchConflictPolicy, apply_to_all: bool) -> Self {
+        Self {
+            policy,
+            apply_to_all,
+            used_once: false,
+        }
+    }
+
+    fn next_policy(&mut self) -> Option<FileBatchConflictPolicy> {
+        if self.apply_to_all || !self.used_once {
+            self.used_once = true;
+            Some(self.policy)
+        } else {
+            None
+        }
+    }
+}
+
+enum TargetPlan {
+    Use(PathBuf),
+    Skip,
+}
+
+fn plan_batch_target(
+    src: &Path,
+    dest_dir: &Path,
+    name: &str,
+    is_dir: bool,
+    moving: bool,
+    tracker: &mut BatchConflictTracker,
+) -> Result<TargetPlan, FilesError> {
+    let direct = dest_dir.join(name);
+    if fs::symlink_metadata(&direct).is_err() {
+        return Ok(TargetPlan::Use(direct));
+    }
+    let Some(policy) = tracker.next_policy() else {
+        return Err(FilesError::AlreadyExists(direct.display().to_string()));
+    };
+    match policy {
+        FileBatchConflictPolicy::Skip => Ok(TargetPlan::Skip),
+        FileBatchConflictPolicy::Rename => {
+            if moving && direct == src {
+                return Ok(TargetPlan::Skip);
+            }
+            Ok(TargetPlan::Use(next_collision_safe_path(
+                dest_dir, name, is_dir, true,
+            )))
+        }
+        FileBatchConflictPolicy::Overwrite => {
+            if direct == src || (is_dir && src.starts_with(&direct)) {
+                return Ok(TargetPlan::Skip);
+            }
+            remove_path_any(&direct)?;
+            Ok(TargetPlan::Use(direct))
+        }
+    }
+}
+
+#[derive(Default)]
+struct BatchAccumulator {
+    completed: Vec<String>,
+    skipped: Vec<String>,
+    failures: Vec<FileBatchFailure>,
+    moved: Vec<(PathBuf, PathBuf)>,
+    created: Vec<PathBuf>,
+    trashed: Vec<(PathBuf, String)>,
+    refresh_dirs: Vec<PathBuf>,
+}
+
+impl BatchAccumulator {
+    fn push_refresh(&mut self, dir: Option<&Path>) {
+        if let Some(path) = dir
+            && path.is_dir()
+            && !self.refresh_dirs.iter().any(|existing| existing == path)
+        {
+            self.refresh_dirs.push(path.to_path_buf());
+        }
+    }
+
+    fn fail(&mut self, path: &Path, err: impl ToString) {
+        self.failures.push(FileBatchFailure {
+            path: path.display().to_string(),
+            error: err.to_string(),
+        });
+    }
+}
+
+fn run_batch_transfer(
+    src: &Path,
+    meta: &fs::Metadata,
+    dest_dir: &Path,
+    operation: FileBatchOperation,
+    tracker: &mut BatchConflictTracker,
+    acc: &mut BatchAccumulator,
+) -> Result<(), FilesError> {
+    let Some(name) = src.file_name().and_then(|n| n.to_str()) else {
+        return Err(FilesError::InvalidPath(src.display().to_string()));
+    };
+    let is_dir = meta.is_dir() && !meta.file_type().is_symlink();
+    let moving = operation == FileBatchOperation::Move;
+    if moving && is_dir && (dest_dir == src || dest_dir.starts_with(src)) {
+        return Err(FilesError::InvalidPath(dest_dir.display().to_string()));
+    }
+    let target = match plan_batch_target(src, dest_dir, name, is_dir, moving, tracker)? {
+        TargetPlan::Use(path) => path,
+        TargetPlan::Skip => {
+            acc.skipped.push(src.display().to_string());
+            return Ok(());
+        }
+    };
+    if moving {
+        atomic_move_entry(src, &target)?;
+        acc.moved.push((src.to_path_buf(), target.clone()));
+        acc.push_refresh(src.parent());
+    } else {
+        atomic_copy_entry(src, &target)?;
+        acc.created.push(target.clone());
+    }
+    acc.completed.push(target.display().to_string());
+    acc.push_refresh(Some(dest_dir));
+    Ok(())
+}
+
+fn process_batch_source(
+    req: &BatchOperationRequest<'_>,
+    src: &Path,
+    tracker: &mut BatchConflictTracker,
+    acc: &mut BatchAccumulator,
+) {
+    let Ok(meta) = fs::symlink_metadata(src) else {
+        acc.fail(src, FilesError::NotFound(src.display().to_string()));
+        return;
+    };
+    let result = match req.operation {
+        FileBatchOperation::Move | FileBatchOperation::Copy => req
+            .dest_dir
+            .filter(|dest| dest.is_dir())
+            .ok_or_else(|| FilesError::NotFound("destination directory".to_owned()))
+            .and_then(|dest| run_batch_transfer(src, &meta, dest, req.operation, tracker, acc)),
+        FileBatchOperation::Trash => req
+            .trash_root
+            .ok_or(FilesError::TrashUnavailable)
+            .and_then(|root| move_to_trash(src, root, req.now_unix))
+            .map(|trash_id| {
+                acc.trashed.push((src.to_path_buf(), trash_id));
+                acc.completed.push(src.display().to_string());
+                acc.push_refresh(src.parent());
+            }),
+        FileBatchOperation::DeletePermanent => {
+            let mounts = crate::files_ops::read_system_mounts();
+            delete_permanent_path(src, req.home_dir, &mounts).map(|()| {
+                acc.completed.push(src.display().to_string());
+                acc.push_refresh(src.parent());
+            })
+        }
+    };
+    if let Err(err) = result {
+        acc.fail(src, err);
+    }
+}
+
+fn undo_for_batch(operation: FileBatchOperation, acc: &BatchAccumulator) -> Option<FileUndoAction> {
+    match operation {
+        FileBatchOperation::Move if !acc.moved.is_empty() => Some(FileUndoAction::Move {
+            moves: acc.moved.clone(),
+        }),
+        FileBatchOperation::Copy if !acc.created.is_empty() => {
+            Some(FileUndoAction::DuplicateCopy {
+                created_paths: acc.created.clone(),
+            })
+        }
+        FileBatchOperation::Trash if !acc.trashed.is_empty() => Some(FileUndoAction::TrashBatch {
+            entries: acc.trashed.clone(),
+        }),
+        _ => None,
+    }
+}
+
+#[must_use]
+pub fn execute_batch_operation(req: &BatchOperationRequest<'_>) -> BatchOperationOutcome {
+    let mut tracker = BatchConflictTracker::new(req.policy, req.apply_to_all);
+    let mut acc = BatchAccumulator::default();
+    for src in req.sources {
+        process_batch_source(req, src, &mut tracker, &mut acc);
+    }
+    let undo_action = undo_for_batch(req.operation, &acc);
+    let ok = acc.failures.is_empty() && !acc.completed.is_empty();
+    let refreshed_dir = acc
+        .refresh_dirs
+        .first()
+        .map(|path| path.display().to_string());
+    let report = FileBatchReport {
+        operation: req.operation,
+        ok,
+        completed_paths: acc.completed.clone(),
+        skipped_paths: acc.skipped.clone(),
+        failures: acc.failures,
+        refreshed_dir,
+        can_undo: undo_action.is_some(),
+    };
+    BatchOperationOutcome {
+        report,
+        undo_action,
+        refresh_dirs: acc.refresh_dirs,
+    }
 }
 
 #[must_use]
@@ -1102,5 +1425,147 @@ mod tests {
         let cmd =
             crate::format_equivalent_command(&crate::FileEquivalentOp::CreateFile { path: target });
         assert_eq!(cmd, "touch -- '/tmp/my docs/paper.tex'");
+    }
+
+    #[test]
+    fn formats_clipboard_path_modes_for_single_and_multiple_paths() {
+        let base = Path::new("/home/user/docs");
+        let paths = vec![base.join("a.txt"), base.join("sub/b c.md")];
+        assert_eq!(
+            format_paths_for_clipboard(&paths, FileCopyMode::Absolute, Some(base)),
+            "/home/user/docs/a.txt\n/home/user/docs/sub/b c.md"
+        );
+        assert_eq!(
+            format_paths_for_clipboard(&paths, FileCopyMode::Name, Some(base)),
+            "a.txt\nb c.md"
+        );
+        assert_eq!(
+            format_paths_for_clipboard(&paths, FileCopyMode::Relative, Some(base)),
+            "a.txt\nsub/b c.md"
+        );
+        assert_eq!(
+            format_paths_for_clipboard(&paths, FileCopyMode::Uri, Some(base)),
+            "file:///home/user/docs/a.txt\nfile:///home/user/docs/sub/b%20c.md"
+        );
+    }
+
+    #[test]
+    fn batch_copy_applies_conflict_policies_and_reports_partial_failures()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let tmp = tempdir()?;
+        let src_dir = tmp.path().join("src");
+        let dest_dir = tmp.path().join("dest");
+        fs::create_dir_all(&src_dir)?;
+        fs::create_dir_all(&dest_dir)?;
+        let a = src_dir.join("a.txt");
+        fs::write(&a, b"new")?;
+        fs::write(dest_dir.join("a.txt"), b"old")?;
+
+        let rename = execute_batch_operation(&BatchOperationRequest {
+            operation: FileBatchOperation::Copy,
+            sources: std::slice::from_ref(&a),
+            dest_dir: Some(&dest_dir),
+            policy: FileBatchConflictPolicy::Rename,
+            apply_to_all: true,
+            trash_root: None,
+            now_unix: 0,
+            home_dir: None,
+        });
+        assert!(rename.report.ok);
+        assert!(dest_dir.join("a (copia).txt").is_file());
+
+        let overwrite = execute_batch_operation(&BatchOperationRequest {
+            operation: FileBatchOperation::Copy,
+            sources: std::slice::from_ref(&a),
+            dest_dir: Some(&dest_dir),
+            policy: FileBatchConflictPolicy::Overwrite,
+            apply_to_all: true,
+            trash_root: None,
+            now_unix: 0,
+            home_dir: None,
+        });
+        assert!(overwrite.report.ok);
+        assert_eq!(fs::read(dest_dir.join("a.txt"))?, b"new");
+
+        let skip = execute_batch_operation(&BatchOperationRequest {
+            operation: FileBatchOperation::Move,
+            sources: &[a.clone(), src_dir.join("missing.txt")],
+            dest_dir: Some(&dest_dir),
+            policy: FileBatchConflictPolicy::Skip,
+            apply_to_all: true,
+            trash_root: None,
+            now_unix: 0,
+            home_dir: None,
+        });
+        assert!(!skip.report.ok);
+        assert_eq!(skip.report.skipped_paths, vec![a.display().to_string()]);
+        assert_eq!(skip.report.failures.len(), 1);
+        assert!(a.is_file());
+        assert!(skip.undo_action.is_none());
+        Ok(())
+    }
+
+    #[test]
+    fn batch_move_and_trash_produce_bounded_undo_actions() -> Result<(), Box<dyn std::error::Error>>
+    {
+        let tmp = tempdir()?;
+        let src_dir = tmp.path().join("src");
+        let dest_dir = tmp.path().join("dest");
+        let trash_root = tmp.path().join("Trash");
+        fs::create_dir_all(&src_dir)?;
+        fs::create_dir_all(&dest_dir)?;
+        let file = src_dir.join("move.txt");
+        fs::write(&file, b"payload")?;
+
+        let moved = execute_batch_operation(&BatchOperationRequest {
+            operation: FileBatchOperation::Move,
+            sources: std::slice::from_ref(&file),
+            dest_dir: Some(&dest_dir),
+            policy: FileBatchConflictPolicy::Rename,
+            apply_to_all: true,
+            trash_root: None,
+            now_unix: 0,
+            home_dir: None,
+        });
+        assert!(moved.report.can_undo);
+        assert!(matches!(
+            moved.undo_action,
+            Some(FileUndoAction::Move { .. })
+        ));
+        assert!(!file.exists());
+
+        let moved_file = dest_dir.join("move.txt");
+        let trashed = execute_batch_operation(&BatchOperationRequest {
+            operation: FileBatchOperation::Trash,
+            sources: &[moved_file],
+            dest_dir: None,
+            policy: FileBatchConflictPolicy::Skip,
+            apply_to_all: true,
+            trash_root: Some(&trash_root),
+            now_unix: 1_700_000_000,
+            home_dir: None,
+        });
+        assert!(trashed.report.ok);
+        assert!(matches!(
+            trashed.undo_action,
+            Some(FileUndoAction::TrashBatch { .. })
+        ));
+        assert_eq!(count_trash_entries(&trash_root), 1);
+        Ok(())
+    }
+
+    #[test]
+    fn oversized_image_quicklook_is_truncated_without_thumbnail()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let dir = tempdir()?;
+        let image = dir.path().join("huge.png");
+        let file = File::create(&image)?;
+        file.set_len(MAX_FILES_THUMB_SOURCE_BYTES + 1)?;
+        drop(file);
+        let ql = build_quicklook_payload(&image, Some("/tmp/thumb.webp".to_owned()))?;
+        assert_eq!(ql.kind, QuickLookKind::Image);
+        assert!(ql.truncated);
+        assert!(ql.thumbnail_path.is_none());
+        Ok(())
     }
 }

@@ -8,7 +8,8 @@ use crate::bar_surface::{BarSurfaceMode, BarSurfaceSpec, CustomShaderId};
 use crate::ddcci::DdcBrightnessState;
 use crate::error::ProtocolError;
 use crate::files::{
-    FileActionReport, FileClipboardState, FileDirectorySnapshot, FileSortField, OpenWithAppEntry,
+    FileActionReport, FileBatchConflictPolicy, FileBatchOperation, FileBatchReport,
+    FileClipboardState, FileCopyMode, FileDirectorySnapshot, FileSortField, OpenWithAppEntry,
     QuickLookPayload, TrashEntry,
 };
 use crate::files_phase2::{
@@ -1429,6 +1430,23 @@ pub enum IpcCommand {
         #[serde(default)]
         as_uri: bool,
     },
+    FilesCopyPaths {
+        paths: Vec<String>,
+        #[serde(default)]
+        mode: FileCopyMode,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        base_dir: Option<String>,
+    },
+    FilesBatchOperate {
+        operation: FileBatchOperation,
+        sources: Vec<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        dest_dir: Option<String>,
+        #[serde(default)]
+        policy: FileBatchConflictPolicy,
+        #[serde(default)]
+        apply_to_all: bool,
+    },
     FilesOpenWithList {
         path: String,
     },
@@ -2335,6 +2353,9 @@ pub enum IpcEventPayload {
     },
     FilesActionReportReady {
         report: FileActionReport,
+    },
+    FilesBatchReportReady {
+        report: FileBatchReport,
     },
     FilesUserDirsUpdated {
         dirs: FileUserDirs,
