@@ -44,13 +44,14 @@ pub(super) async fn refresh_current_dir(ctx: &ServerContext, target: PathBuf) {
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner)
         .clone();
-    broadcast_directory_snapshot(ctx, target, options).await;
+    broadcast_directory_snapshot(ctx, target, options, None).await;
 }
 
 async fn broadcast_directory_snapshot(
     ctx: &ServerContext,
     target: PathBuf,
     options: ListDirOptions,
+    window_id: Option<u64>,
 ) {
     let xdg = ctx.state.lock().await.xdg_paths();
     let trash_root = current_trash_root();
@@ -80,7 +81,10 @@ async fn broadcast_directory_snapshot(
         ctx.state
             .lock()
             .await
-            .broadcast_ephemeral(IpcEventPayload::FilesDirectoryUpdated { snapshot });
+            .broadcast_ephemeral(IpcEventPayload::FilesDirectoryUpdated {
+                snapshot,
+                window_id,
+            });
     }
 }
 
@@ -114,6 +118,20 @@ pub(super) async fn handle_toggle_files(ctx: &ServerContext) -> Option<IpcEvent>
     None
 }
 
+pub(super) async fn handle_open_files_window(
+    ctx: &ServerContext,
+    path: Option<String>,
+) -> Option<IpcEvent> {
+    let validated = match path.as_deref() {
+        Some(raw) if !raw.trim().is_empty() => {
+            validate_fs_path(raw).ok().map(|p| p.display().to_string())
+        }
+        _ => None,
+    };
+    let _ = ctx.state.lock().await.open_files_window(validated);
+    None
+}
+
 pub(super) struct ListFilesDirParams {
     pub path: Option<String>,
     pub show_hidden: bool,
@@ -122,6 +140,7 @@ pub(super) struct ListFilesDirParams {
     pub filter_query: Option<String>,
     pub offset: usize,
     pub limit: usize,
+    pub window_id: Option<u64>,
 }
 
 pub(super) async fn handle_list_files_dir(
@@ -160,9 +179,10 @@ pub(super) async fn handle_list_files_dir(
             .unwrap_or_else(std::sync::PoisonError::into_inner);
         *path_guard = Some(resolved.clone());
     }
+    let window_id = params.window_id;
     let task_ctx = ctx.clone();
     tokio::spawn(async move {
-        broadcast_directory_snapshot(&task_ctx, resolved, options).await;
+        broadcast_directory_snapshot(&task_ctx, resolved, options, window_id).await;
     });
     None
 }

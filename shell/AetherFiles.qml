@@ -3,15 +3,19 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls as Controls
 import QtQuick.Layouts
+import QtQuick.Window
 import Quickshell
-import Quickshell.Wayland
 import "bridge"
 import "components"
 import "files"
 import "files/FilesFormatHelper.js" as FormatHelper
 
-PanelWindow {
+FloatingWindow {
     id: filesWindow
+
+    property int windowId: 0
+    property string initialPath: ""
+    property bool closeDispatched: false
 
     signal closeRequested()
 
@@ -69,8 +73,30 @@ PanelWindow {
     property real lassoW: 0
     property real lassoH: 0
     property var lassoBaseSelection: []
+    property bool itemDragActive: false
+    property bool itemDragMoved: false
+    property var itemDragPaths: []
+    property real itemDragStartX: 0
+    property real itemDragStartY: 0
+    property real itemDragX: 0
+    property real itemDragY: 0
+    property bool itemDragCopyMode: false
+    property string dropTargetPath: ""
     property int secondaryCursorIndex: 0
     property int secondaryAnchorIndex: -1
+    readonly property bool hasOpenModal: dryRunDialog.visible
+        || filesWindow.dupOpen
+        || filesWindow.batchRenameOpen
+        || filesWindow.activeConflictJob !== null
+        || AetherBridge.filesProperties !== null
+        || filesWindow.pendingArchivePaths.length > 0
+        || confirmDelete.visible
+        || contextMenu.open
+        || Boolean(filesWindow.quickLook)
+        || breadcrumbs.editMode
+        || filesWindow.newFileOpen
+        || filesWindow.newFolderOpen
+        || filesWindow.renamingPath.length > 0
     readonly property int activeSelectionCount: (filesWindow.dualPane && filesWindow.activePane === 1)
         ? filesWindow.secondarySelectedPaths.length
         : filesWindow.selectedPaths.length
@@ -414,6 +440,7 @@ PanelWindow {
         const ly1 = filesWindow.lassoY
         const lx2 = lx1 + filesWindow.lassoW
         const ly2 = ly1 + filesWindow.lassoH
+        let firstIdx = -1
         let lastIdx = -1
         for (let i = 0; i < filesWindow.entries.length; i++) {
             const rect = filesWindow.lassoItemRect(i)
@@ -427,10 +454,16 @@ PanelWindow {
                 if (selected.indexOf(p) === -1) {
                     selected.push(p)
                 }
+                if (firstIdx < 0) {
+                    firstIdx = i
+                }
                 lastIdx = i
             }
         }
         filesWindow.selectedPaths = selected
+        if (firstIdx >= 0 && filesWindow.anchorIndex < 0) {
+            filesWindow.anchorIndex = firstIdx
+        }
         if (lastIdx >= 0) {
             filesWindow.cursorIndex = lastIdx
         }
@@ -442,7 +475,7 @@ PanelWindow {
         }
         const dx = px - filesWindow.lassoStartX
         const dy = py - filesWindow.lassoStartY
-        if (Math.abs(dx) < 4 && Math.abs(dy) < 4) {
+        if (!filesWindow.lassoMoved && Math.abs(dx) < 5 && Math.abs(dy) < 5) {
             return
         }
         filesWindow.lassoMoved = true
@@ -456,6 +489,111 @@ PanelWindow {
     function finishLasso() {
         filesWindow.lassoActive = false
         filesWindow.lassoMoved = false
+        filesWindow.lassoW = 0
+        filesWindow.lassoH = 0
+    }
+
+    function isValidDropDir(dirPath, draggedPaths) {
+        const clean = String(dirPath || "").trim()
+        if (clean.length === 0 || clean === filesWindow.currentPath) {
+            return false
+        }
+        if (!Array.isArray(draggedPaths) || draggedPaths.length === 0) {
+            return false
+        }
+        for (let i = 0; i < draggedPaths.length; i++) {
+            const src = String(draggedPaths[i] || "")
+            if (src === clean || clean.indexOf(src + "/") === 0) {
+                return false
+            }
+        }
+        return true
+    }
+
+    function resolveDropTargetAt(rootX, rootY) {
+        const crumbPt = rootCard.mapToItem(breadcrumbs, rootX, rootY)
+        const crumbDir = breadcrumbs.segmentPathAt(crumbPt.x, crumbPt.y)
+        if (crumbDir.length > 0 && filesWindow.isValidDropDir(crumbDir, filesWindow.itemDragPaths)) {
+            return crumbDir
+        }
+        const panePt = rootCard.mapToItem(contentPane, rootX, rootY)
+        if (panePt.x >= 0 && panePt.x <= contentPane.width && panePt.y >= 0 && panePt.y <= contentPane.height) {
+            for (let i = 0; i < filesWindow.entries.length; i++) {
+                const entry = filesWindow.entries[i]
+                if (!entry || entry.kind !== "directory" || !entry.path) {
+                    continue
+                }
+                const rect = filesWindow.lassoItemRect(i)
+                if (rect
+                    && panePt.x >= rect.x && panePt.x <= (rect.x + rect.w)
+                    && panePt.y >= rect.y && panePt.y <= (rect.y + rect.h)) {
+                    const dirPath = String(entry.path)
+                    if (filesWindow.isValidDropDir(dirPath, filesWindow.itemDragPaths)) {
+                        return dirPath
+                    }
+                    return ""
+                }
+            }
+        }
+        return ""
+    }
+
+    function beginItemDrag(rootX, rootY, paths, copyMode) {
+        filesWindow.itemDragActive = true
+        filesWindow.itemDragMoved = false
+        filesWindow.itemDragPaths = Array.isArray(paths) ? paths.slice() : []
+        filesWindow.itemDragStartX = rootX
+        filesWindow.itemDragStartY = rootY
+        filesWindow.itemDragX = rootX
+        filesWindow.itemDragY = rootY
+        filesWindow.itemDragCopyMode = Boolean(copyMode)
+        filesWindow.dropTargetPath = ""
+    }
+
+    function updateItemDrag(rootX, rootY, copyMode) {
+        if (!filesWindow.itemDragActive) {
+            return
+        }
+        const dx = rootX - filesWindow.itemDragStartX
+        const dy = rootY - filesWindow.itemDragStartY
+        if (!filesWindow.itemDragMoved && Math.abs(dx) < 8 && Math.abs(dy) < 8) {
+            return
+        }
+        filesWindow.itemDragMoved = true
+        filesWindow.itemDragX = rootX
+        filesWindow.itemDragY = rootY
+        filesWindow.itemDragCopyMode = Boolean(copyMode)
+        filesWindow.dropTargetPath = filesWindow.resolveDropTargetAt(rootX, rootY)
+    }
+
+    function finishItemDrag() {
+        const result = {
+            moved: filesWindow.itemDragMoved,
+            target: filesWindow.dropTargetPath,
+            paths: filesWindow.itemDragPaths.slice(),
+            copyMode: filesWindow.itemDragCopyMode
+        }
+        filesWindow.itemDragActive = false
+        filesWindow.itemDragMoved = false
+        filesWindow.itemDragPaths = []
+        filesWindow.dropTargetPath = ""
+        filesWindow.itemDragCopyMode = false
+        return result
+    }
+
+    function cancelPointerInteractions() {
+        filesWindow.finishLasso()
+        filesWindow.finishItemDrag()
+    }
+
+    function dispatchWindowClose() {
+        if (filesWindow.closeDispatched) {
+            return
+        }
+        filesWindow.closeDispatched = true
+        filesWindow.cancelPointerInteractions()
+        AetherBridge.setWindowFilesWatches(filesWindow.windowId, [])
+        filesWindow.closeRequested()
     }
 
     function selectAllEntries() {
@@ -502,7 +640,8 @@ PanelWindow {
             filesWindow.descending,
             filesWindow.filterQuery,
             offsetVal || 0,
-            filesWindow.pageLimit
+            filesWindow.pageLimit,
+            filesWindow.windowId
         )
     }
 
@@ -529,7 +668,7 @@ PanelWindow {
 
     function syncWatches() {
         if (filesWindow.showTrash) {
-            AetherBridge.requestSetFilesWatches([])
+            AetherBridge.setWindowFilesWatches(filesWindow.windowId, [])
             return
         }
         const list = []
@@ -537,7 +676,7 @@ PanelWindow {
         if (filesWindow.dualPane && filesWindow.secondaryPath.length > 0 && filesWindow.secondaryPath !== filesWindow.currentPath) {
             list.push(filesWindow.secondaryPath)
         }
-        AetherBridge.requestSetFilesWatches(list)
+        AetherBridge.setWindowFilesWatches(filesWindow.windowId, list)
     }
 
     function initFirstTab(initialPath) {
@@ -613,7 +752,7 @@ PanelWindow {
         filesWindow.navHistoryIndex = Math.max(0, Math.min(filesWindow.navHistory.length - 1, Number(t.historyIndex || 0)))
         filesWindow.clearSelection()
         filesWindow.pendingSnapshotTarget = "primary"
-        AetherBridge.requestListFilesDir(String(t.path), filesWindow.showHidden, filesWindow.sortBy, filesWindow.descending, filesWindow.filterQuery, 0, filesWindow.pageLimit)
+        AetherBridge.requestListFilesDir(String(t.path), filesWindow.showHidden, filesWindow.sortBy, filesWindow.descending, filesWindow.filterQuery, 0, filesWindow.pageLimit, filesWindow.windowId)
         filesWindow.syncWatches()
         if (filesWindow.showGit && String(t.path).length > 0) {
             AetherBridge.requestFilesGetGitStatus(String(t.path))
@@ -655,7 +794,7 @@ PanelWindow {
             return
         }
         filesWindow.pendingSnapshotTarget = "secondary"
-        AetherBridge.requestListFilesDir(clean, filesWindow.showHidden, filesWindow.sortBy, filesWindow.descending, "", 0, filesWindow.pageLimit)
+        AetherBridge.requestListFilesDir(clean, filesWindow.showHidden, filesWindow.sortBy, filesWindow.descending, "", 0, filesWindow.pageLimit, filesWindow.windowId)
         filesWindow.syncWatches()
         if (filesWindow.showGit && clean.length > 0) {
             AetherBridge.requestFilesGetGitStatus(clean)
@@ -835,7 +974,7 @@ PanelWindow {
         filesWindow.activePane = 0
         filesWindow.pendingSnapshotTarget = "primary"
         AetherBridge.clearFilesQuickLook()
-        AetherBridge.requestListFilesDir(clean, filesWindow.showHidden, filesWindow.sortBy, filesWindow.descending, "", 0, filesWindow.pageLimit)
+        AetherBridge.requestListFilesDir(clean, filesWindow.showHidden, filesWindow.sortBy, filesWindow.descending, "", 0, filesWindow.pageLimit, filesWindow.windowId)
         if (filesWindow.tabs.length > 0 && filesWindow.activeTabIndex >= 0 && filesWindow.activeTabIndex < filesWindow.tabs.length) {
             const copy = filesWindow.tabs.slice()
             copy[filesWindow.activeTabIndex] = {
@@ -881,7 +1020,7 @@ PanelWindow {
         filesWindow.cursorIndex = 0
         filesWindow.statusBanner = ""
         AetherBridge.clearFilesQuickLook()
-        AetherBridge.requestSetFilesWatches([])
+        AetherBridge.setWindowFilesWatches(filesWindow.windowId, [])
         AetherBridge.requestListTrash()
     }
 
@@ -1003,6 +1142,11 @@ PanelWindow {
     }
 
     function handleEscape() {
+        if (filesWindow.itemDragActive || filesWindow.lassoActive) {
+            filesWindow.cancelPointerInteractions()
+            filesWindow.focusKeyboardRoot()
+            return
+        }
         if (dryRunDialog.visible) {
             AetherBridge.clearFilesTransferSimulation()
             filesWindow.pendingSimSources = []
@@ -1103,7 +1247,7 @@ PanelWindow {
             filesWindow.focusKeyboardRoot()
             return
         }
-        filesWindow.closeRequested()
+        filesWindow.dispatchWindowClose()
     }
 
     function applyPendingSelection(entriesList, isSecondary) {
@@ -1178,10 +1322,19 @@ PanelWindow {
                 filesWindow.clearActiveSelection()
             }
         }
-        function onFilesSnapshotChanged() {
-            const snap = AetherBridge.filesSnapshot
+        function onFilesWindowSnapshotReady(targetWindowId, snap, appendPage) {
             if (!snap || !snap.current_path) return
             const snapPath = String(snap.current_path)
+            if (targetWindowId > 0 && targetWindowId !== filesWindow.windowId) {
+                return
+            }
+            if (targetWindowId === 0) {
+                const matchesPrimary = snapPath === filesWindow.currentPath
+                const matchesSecondary = filesWindow.dualPane && snapPath === filesWindow.secondaryPath
+                if (!matchesPrimary && !matchesSecondary) {
+                    return
+                }
+            }
             if (filesWindow.homePath.length === 0) {
                 filesWindow.homePath = snapPath
             }
@@ -1199,7 +1352,18 @@ PanelWindow {
                 filesWindow.applyPendingSelection(filesWindow.secondaryEntries, true)
                 return
             }
-            filesWindow.primarySnapshot = snap
+            if (appendPage
+                && filesWindow.primarySnapshot
+                && filesWindow.primarySnapshot.current_path === snapPath
+                && Number(snap.offset || 0) > 0
+                && Array.isArray(filesWindow.primarySnapshot.entries)
+                && Array.isArray(snap.entries)) {
+                filesWindow.primarySnapshot = Object.assign({}, snap, {
+                    entries: filesWindow.primarySnapshot.entries.concat(snap.entries)
+                })
+            } else {
+                filesWindow.primarySnapshot = snap
+            }
             if (filesWindow.dualPane && snapPath === filesWindow.secondaryPath) {
                 filesWindow.secondaryParentPath = snap.parent_path ? String(snap.parent_path) : ""
                 filesWindow.secondaryEntries = Array.isArray(snap.entries) ? snap.entries : []
@@ -1220,18 +1384,16 @@ PanelWindow {
         }
     }
 
-    exclusionMode: ExclusionMode.Ignore
-    WlrLayershell.layer: WlrLayer.Overlay
-    WlrLayershell.keyboardFocus: AetherBridge.filesVisible ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
-    WlrLayershell.namespace: "aether:files"
-    color: Qt.rgba(0, 0, 0, 0)
+    title: "AetherFiles — " + filesWindow.baseFolderTitle(filesWindow.currentPath)
+    implicitWidth: filesWindow.dualPane
+        ? Math.min(1380, Math.max(840, (Screen.width > 0 ? Screen.width : 1280) - 96))
+        : Math.min(1080, Math.max(740, (Screen.width > 0 ? Screen.width : 1280) - 140))
+    implicitHeight: Math.min(700, Math.max(480, (Screen.height > 0 ? Screen.height : 800) - 110))
+    minimumSize: Qt.size(660, 440)
+    visible: true
+    color: "transparent"
 
-    anchors {
-        top: true
-        bottom: true
-        left: true
-        right: true
-    }
+    onClosed: filesWindow.dispatchWindowClose()
 
     Component.onCompleted: {
         AetherBridge.clearFilesQuickLook()
@@ -1246,50 +1408,28 @@ PanelWindow {
         AetherBridge.requestFilesArchiveCapabilities()
         AetherBridge.requestFilesListMounts()
         AetherBridge.requestFilesGetTerminalHistory()
-        if (filesWindow.homePath.length > 0) {
-            filesWindow.initFirstTab(filesWindow.homePath)
-            filesWindow.pushHistory(filesWindow.homePath)
-            filesWindow.syncWatches()
+        const startDir = filesWindow.initialPath.length > 0 ? filesWindow.initialPath : filesWindow.homePath
+        if (startDir.length > 0) {
+            filesWindow.initFirstTab(startDir)
+            filesWindow.pushHistory(startDir)
+            AetherBridge.setWindowFilesWatches(filesWindow.windowId, [startDir])
             if (filesWindow.showGit) {
-                AetherBridge.requestFilesGetGitStatus(filesWindow.homePath)
+                AetherBridge.requestFilesGetGitStatus(startDir)
             }
         }
         filesWindow.pendingSnapshotTarget = "primary"
-        AetherBridge.requestListFilesDir(filesWindow.homePath, filesWindow.showHidden, filesWindow.sortBy, filesWindow.descending, "", 0, filesWindow.pageLimit)
+        AetherBridge.requestListFilesDir(startDir, filesWindow.showHidden, filesWindow.sortBy, filesWindow.descending, "", 0, filesWindow.pageLimit, filesWindow.windowId)
         AetherBridge.requestListTrash()
         filesWindow.focusKeyboardRoot()
     }
 
     Component.onDestruction: {
-        AetherBridge.clearFilesQuickLook()
-        AetherBridge.clearFilesOpenWith()
-        AetherBridge.clearFilesProperties()
-        AetherBridge.clearFilesHashResult()
-        AetherBridge.clearFilesTransferSimulation()
-        AetherBridge.clearFilesDuplicates()
-        AetherBridge.clearFilesSearchResults()
-        AetherBridge.clearFilesBatchRenamePreview()
-        if (AetherBridge.filesSearchBusy) {
+        AetherBridge.setWindowFilesWatches(filesWindow.windowId, [])
+        if (filesWindow.lastSearchReqId > 0 && AetherBridge.filesSearchBusy) {
             AetherBridge.requestFilesSearchCancel(filesWindow.lastSearchReqId)
         }
-        if (AetherBridge.filesDuplicatesBusy) {
+        if (filesWindow.lastDupReqId > 0 && AetherBridge.filesDuplicatesBusy) {
             AetherBridge.requestFilesFindDuplicatesCancel(filesWindow.lastDupReqId)
-        }
-        AetherBridge.requestSetFilesWatches([])
-    }
-
-    Rectangle {
-        anchors.fill: parent
-        color: Qt.rgba(
-            AetherBridge.surfaceContainerColor.r,
-            AetherBridge.surfaceContainerColor.g,
-            AetherBridge.surfaceContainerColor.b,
-            0.46
-        )
-
-        MouseArea {
-            anchors.fill: parent
-            onClicked: filesWindow.handleEscape()
         }
     }
 
@@ -1297,11 +1437,7 @@ PanelWindow {
         id: filesShell
         LayoutMirroring.enabled: AetherBridge.isRtl
         LayoutMirroring.childrenInherit: true
-        width: filesWindow.dualPane
-            ? Math.min(1380, Math.max(820, filesWindow.width - 48))
-            : Math.min(1040, Math.max(660, filesWindow.width - 72))
-        height: Math.min(680, Math.max(440, filesWindow.height - 80))
-        anchors.centerIn: parent
+        anchors.fill: parent
         focus: true
 
         Item {
@@ -1322,6 +1458,21 @@ PanelWindow {
             const ctrl = Boolean(event.modifiers & Qt.ControlModifier)
             const shift = Boolean(event.modifiers & Qt.ShiftModifier)
             const alt = Boolean(event.modifiers & Qt.AltModifier)
+            if (event.key === Qt.Key_Q && ctrl && !shift && !alt && !filesWindow.hasOpenModal) {
+                filesWindow.dispatchWindowClose()
+                event.accepted = true
+                return
+            }
+            if (event.key === Qt.Key_F4 && alt) {
+                filesWindow.dispatchWindowClose()
+                event.accepted = true
+                return
+            }
+            if (event.key === Qt.Key_N && ctrl && !shift && !alt && !filesWindow.anyInputFocused) {
+                AetherBridge.requestNewFilesWindow(filesWindow.activePanePath())
+                event.accepted = true
+                return
+            }
             if (event.key === Qt.Key_T && ctrl && !shift && !filesWindow.anyInputFocused) {
                 filesWindow.addNewTab(filesWindow.currentPath)
                 event.accepted = true
@@ -1368,7 +1519,7 @@ PanelWindow {
                 event.accepted = true
                 return
             }
-            if (event.key === Qt.Key_F4 && !filesWindow.anyInputFocused) {
+            if (event.key === Qt.Key_F4 && !alt && !filesWindow.anyInputFocused) {
                 AetherBridge.requestFilesOpenTerminal(filesWindow.activePanePath())
                 event.accepted = true
                 return
@@ -1451,6 +1602,9 @@ PanelWindow {
             }
             if ((event.key === Qt.Key_A || event.key === Qt.Key_E) && ctrl && !shift && !alt) {
                 filesWindow.selectAllEntries()
+                event.accepted = true
+            } else if (event.key === Qt.Key_C && ctrl && shift && !alt) {
+                filesWindow.copySelectedText("absolute")
                 event.accepted = true
             } else if (event.key === Qt.Key_C && ctrl && !shift) {
                 AetherBridge.requestFilesClipboardSet(filesWindow.activePaneSelection(), false)
@@ -1772,6 +1926,8 @@ PanelWindow {
                             currentPath: filesWindow.currentPath
                             readOnlyMode: filesWindow.showTrash
                             readOnlyLabel: AetherI18n.t("files_trash")
+                            dragActive: filesWindow.itemDragActive && filesWindow.itemDragMoved
+                            dropHighlightPath: filesWindow.dropTargetPath
                             rowRadius: filesWindow.rowRadius
                             onNavigateRequested: function(targetPath) {
                                 filesWindow.navigate(targetPath, true)
@@ -1876,13 +2032,19 @@ PanelWindow {
                         }
                         AetherButton {
                             implicitWidth: 28; implicitHeight: 30; horizontalPadding: 4; variant: "ghost"
+                            icon: "\uf2d0"
+                            Accessible.name: AetherI18n.t("files_new_window")
+                            onClicked: AetherBridge.requestNewFilesWindow(filesWindow.activePanePath())
+                        }
+                        AetherButton {
+                            implicitWidth: 28; implicitHeight: 30; horizontalPadding: 4; variant: "ghost"
                             icon: "\uf021"
                             onClicked: filesWindow.requestReload(0)
                         }
                         AetherButton {
                             implicitWidth: 28; implicitHeight: 30; horizontalPadding: 4; variant: "ghost"
                             icon: "\uf00d"
-                            onClicked: filesWindow.closeRequested()
+                            onClicked: filesWindow.dispatchWindowClose()
                         }
                     }
 
@@ -2326,6 +2488,7 @@ PanelWindow {
 
                         MouseArea {
                             anchors.fill: parent
+                            preventStealing: true
                             acceptedButtons: Qt.LeftButton | Qt.RightButton
                             onPressed: function(mouse) {
                                 if (mouse.button === Qt.LeftButton && !filesWindow.showTrash) {
@@ -2342,12 +2505,13 @@ PanelWindow {
                                 if (mouse.button === Qt.LeftButton) {
                                     const moved = filesWindow.lassoMoved
                                     filesWindow.finishLasso()
-                                    if (!moved) {
+                                    if (!moved && !(mouse.modifiers & Qt.ControlModifier)) {
                                         filesWindow.clearSelection()
-                                        filesWindow.focusKeyboardRoot()
                                     }
+                                    filesWindow.focusKeyboardRoot()
                                 }
                             }
+                            onCanceled: filesWindow.cancelPointerInteractions()
                             onClicked: function(mouse) {
                                 if (mouse.button === Qt.RightButton && !filesWindow.showTrash) {
                                     filesWindow.activePane = 0
@@ -2362,6 +2526,7 @@ PanelWindow {
                         ListView {
                             id: filesList
                             visible: !filesWindow.showTrash && !filesWindow.gridView && filesWindow.entries.length > 0
+                            interactive: !filesWindow.lassoActive && !filesWindow.itemDragActive
                             anchors.fill: parent
                             anchors.margins: 6
                             spacing: 4
@@ -2372,46 +2537,85 @@ PanelWindow {
                                 id: fileRow
                                 required property var modelData
                                 required property int index
-                                readonly property bool selected: filesWindow.isPathSelected(String(fileRow.modelData.path || ""))
-                                readonly property bool isCut: filesWindow.isPathCut(String(fileRow.modelData.path || ""))
+                                readonly property string rowPath: String(fileRow.modelData.path || "")
+                                readonly property bool selected: filesWindow.isPathSelected(fileRow.rowPath)
+                                readonly property bool isCut: filesWindow.isPathCut(fileRow.rowPath)
+                                readonly property bool isDropTarget: filesWindow.itemDragActive
+                                    && filesWindow.itemDragMoved
+                                    && fileRow.modelData.kind === "directory"
+                                    && filesWindow.dropTargetPath === fileRow.rowPath
                                 width: filesList.width
                                 height: 42
                                 radius: filesWindow.rowRadius
                                 opacity: fileRow.isCut ? 0.48 : 1.0
-                                color: fileRow.selected
-                                    ? filesWindow.safeAccentSubtle
-                                    : (rowMouse.containsMouse
-                                        ? Qt.rgba(AetherBridge.onSurface.r, AetherBridge.onSurface.g, AetherBridge.onSurface.b, 0.06)
-                                        : Qt.rgba(0, 0, 0, 0))
-                                border.width: fileRow.selected ? 1 : 0
-                                border.color: filesWindow.safeAccent
+                                color: fileRow.isDropTarget
+                                    ? AetherBridge.primarySubtle
+                                    : (fileRow.selected
+                                        ? filesWindow.safeAccentSubtle
+                                        : (rowMouse.containsMouse
+                                            ? Qt.rgba(AetherBridge.onSurface.r, AetherBridge.onSurface.g, AetherBridge.onSurface.b, 0.06)
+                                            : Qt.rgba(0, 0, 0, 0)))
+                                border.width: fileRow.isDropTarget ? 2 : (fileRow.selected ? 1 : 0)
+                                border.color: fileRow.isDropTarget ? AetherBridge.primary : filesWindow.safeAccent
 
                                 MouseArea {
                                     id: rowMouse
                                     anchors.fill: parent
                                     hoverEnabled: true
+                                    preventStealing: true
                                     acceptedButtons: Qt.LeftButton | Qt.RightButton
                                     onPressed: function(mouse) {
-                                        if (mouse.button === Qt.LeftButton) {
+                                        if (mouse.button !== Qt.LeftButton) {
+                                            return
+                                        }
+                                        filesWindow.activePane = 0
+                                        const ctrl = Boolean(mouse.modifiers & Qt.ControlModifier)
+                                        const shift = Boolean(mouse.modifiers & Qt.ShiftModifier)
+                                        if (fileRow.selected && !ctrl && !shift) {
+                                            const rpt = fileRow.mapToItem(rootCard, mouse.x, mouse.y)
+                                            filesWindow.beginItemDrag(rpt.x, rpt.y, filesWindow.activeSelectionPaths(), false)
+                                        } else if (!shift) {
                                             const start = fileRow.mapToItem(contentPane, mouse.x, mouse.y)
-                                            filesWindow.beginLasso(start.x, start.y, Boolean(mouse.modifiers & Qt.ControlModifier))
+                                            filesWindow.beginLasso(start.x, start.y, ctrl)
                                         }
                                     }
                                     onPositionChanged: function(mouse) {
-                                        if (mouse.buttons & Qt.LeftButton) {
+                                        if (!(mouse.buttons & Qt.LeftButton)) {
+                                            return
+                                        }
+                                        const ctrl = Boolean(mouse.modifiers & Qt.ControlModifier)
+                                        if (filesWindow.itemDragActive) {
+                                            const rpt = fileRow.mapToItem(rootCard, mouse.x, mouse.y)
+                                            filesWindow.updateItemDrag(rpt.x, rpt.y, ctrl)
+                                        } else if (filesWindow.lassoActive) {
                                             const pt = fileRow.mapToItem(contentPane, mouse.x, mouse.y)
                                             filesWindow.updateLasso(pt.x, pt.y)
                                         }
                                     }
                                     onReleased: function(mouse) {
-                                        if (mouse.button === Qt.LeftButton) {
-                                            const moved = filesWindow.lassoMoved
-                                            filesWindow.finishLasso()
-                                            if (!moved) {
+                                        if (mouse.button !== Qt.LeftButton) {
+                                            return
+                                        }
+                                        if (filesWindow.itemDragActive) {
+                                            const res = filesWindow.finishItemDrag()
+                                            if (res.moved && res.target.length > 0 && res.paths.length > 0) {
+                                                const copyMode = Boolean(mouse.modifiers & Qt.ControlModifier) || res.copyMode
+                                                AetherBridge.requestFilesBatchOperate(copyMode ? "copy" : "move", res.paths, res.target, "skip", true)
+                                            } else if (!res.moved) {
                                                 filesWindow.handleItemClick(fileRow.index, fileRow.modelData, mouse.modifiers)
                                             }
+                                            filesWindow.focusKeyboardRoot()
+                                            return
+                                        }
+                                        const moved = filesWindow.lassoMoved
+                                        filesWindow.finishLasso()
+                                        if (!moved) {
+                                            filesWindow.handleItemClick(fileRow.index, fileRow.modelData, mouse.modifiers)
+                                        } else {
+                                            filesWindow.focusKeyboardRoot()
                                         }
                                     }
+                                    onCanceled: filesWindow.cancelPointerInteractions()
                                     onClicked: function(mouse) {
                                         if (mouse.button === Qt.RightButton) {
                                             const pt = fileRow.mapToItem(rootCard, mouse.x, mouse.y)
@@ -2420,6 +2624,7 @@ PanelWindow {
                                     }
                                     onDoubleClicked: function(mouse) {
                                         if (mouse.button === Qt.LeftButton) {
+                                            filesWindow.cancelPointerInteractions()
                                             filesWindow.activateEntry(fileRow.modelData)
                                         }
                                     }
@@ -2530,6 +2735,7 @@ PanelWindow {
                         GridView {
                             id: filesGrid
                             visible: !filesWindow.showTrash && filesWindow.gridView && filesWindow.entries.length > 0
+                            interactive: !filesWindow.lassoActive && !filesWindow.itemDragActive
                             anchors.fill: parent
                             anchors.margins: 8
                             cellWidth: 132
@@ -2541,8 +2747,13 @@ PanelWindow {
                                 id: gridSlot
                                 required property var modelData
                                 required property int index
-                                readonly property bool selected: filesWindow.isPathSelected(String(gridSlot.modelData.path || ""))
-                                readonly property bool isCut: filesWindow.isPathCut(String(gridSlot.modelData.path || ""))
+                                readonly property string slotPath: String(gridSlot.modelData.path || "")
+                                readonly property bool selected: filesWindow.isPathSelected(gridSlot.slotPath)
+                                readonly property bool isCut: filesWindow.isPathCut(gridSlot.slotPath)
+                                readonly property bool isDropTarget: filesWindow.itemDragActive
+                                    && filesWindow.itemDragMoved
+                                    && gridSlot.modelData.kind === "directory"
+                                    && filesWindow.dropTargetPath === gridSlot.slotPath
                                 width: filesGrid.cellWidth
                                 height: filesGrid.cellHeight
 
@@ -2551,40 +2762,76 @@ PanelWindow {
                                     anchors.margins: 4
                                     radius: filesWindow.rowRadius
                                     opacity: gridSlot.isCut ? 0.48 : 1.0
-                                    color: gridSlot.selected
-                                        ? filesWindow.safeAccentSubtle
-                                        : (gridMouse.containsMouse
-                                            ? Qt.rgba(AetherBridge.onSurface.r, AetherBridge.onSurface.g, AetherBridge.onSurface.b, 0.06)
-                                            : Qt.rgba(AetherBridge.surfaceContainerColor.r, AetherBridge.surfaceContainerColor.g, AetherBridge.surfaceContainerColor.b, 0.35))
-                                    border.width: 1
-                                    border.color: gridSlot.selected ? filesWindow.safeAccent : filesWindow.safeOutline
+                                    color: gridSlot.isDropTarget
+                                        ? AetherBridge.primarySubtle
+                                        : (gridSlot.selected
+                                            ? filesWindow.safeAccentSubtle
+                                            : (gridMouse.containsMouse
+                                                ? Qt.rgba(AetherBridge.onSurface.r, AetherBridge.onSurface.g, AetherBridge.onSurface.b, 0.06)
+                                                : Qt.rgba(AetherBridge.surfaceContainerColor.r, AetherBridge.surfaceContainerColor.g, AetherBridge.surfaceContainerColor.b, 0.35)))
+                                    border.width: gridSlot.isDropTarget ? 2 : 1
+                                    border.color: gridSlot.isDropTarget
+                                        ? AetherBridge.primary
+                                        : (gridSlot.selected ? filesWindow.safeAccent : filesWindow.safeOutline)
 
                                     MouseArea {
                                         id: gridMouse
                                         anchors.fill: parent
                                         hoverEnabled: true
+                                        preventStealing: true
                                         acceptedButtons: Qt.LeftButton | Qt.RightButton
                                         onPressed: function(mouse) {
-                                            if (mouse.button === Qt.LeftButton) {
+                                            if (mouse.button !== Qt.LeftButton) {
+                                                return
+                                            }
+                                            filesWindow.activePane = 0
+                                            const ctrl = Boolean(mouse.modifiers & Qt.ControlModifier)
+                                            const shift = Boolean(mouse.modifiers & Qt.ShiftModifier)
+                                            if (gridSlot.selected && !ctrl && !shift) {
+                                                const rpt = gridSlot.mapToItem(rootCard, mouse.x, mouse.y)
+                                                filesWindow.beginItemDrag(rpt.x, rpt.y, filesWindow.activeSelectionPaths(), false)
+                                            } else if (!shift) {
                                                 const start = gridSlot.mapToItem(contentPane, mouse.x, mouse.y)
-                                                filesWindow.beginLasso(start.x, start.y, Boolean(mouse.modifiers & Qt.ControlModifier))
+                                                filesWindow.beginLasso(start.x, start.y, ctrl)
                                             }
                                         }
                                         onPositionChanged: function(mouse) {
-                                            if (mouse.buttons & Qt.LeftButton) {
+                                            if (!(mouse.buttons & Qt.LeftButton)) {
+                                                return
+                                            }
+                                            const ctrl = Boolean(mouse.modifiers & Qt.ControlModifier)
+                                            if (filesWindow.itemDragActive) {
+                                                const rpt = gridSlot.mapToItem(rootCard, mouse.x, mouse.y)
+                                                filesWindow.updateItemDrag(rpt.x, rpt.y, ctrl)
+                                            } else if (filesWindow.lassoActive) {
                                                 const pt = gridSlot.mapToItem(contentPane, mouse.x, mouse.y)
                                                 filesWindow.updateLasso(pt.x, pt.y)
                                             }
                                         }
                                         onReleased: function(mouse) {
-                                            if (mouse.button === Qt.LeftButton) {
-                                                const moved = filesWindow.lassoMoved
-                                                filesWindow.finishLasso()
-                                                if (!moved) {
+                                            if (mouse.button !== Qt.LeftButton) {
+                                                return
+                                            }
+                                            if (filesWindow.itemDragActive) {
+                                                const res = filesWindow.finishItemDrag()
+                                                if (res.moved && res.target.length > 0 && res.paths.length > 0) {
+                                                    const copyMode = Boolean(mouse.modifiers & Qt.ControlModifier) || res.copyMode
+                                                    AetherBridge.requestFilesBatchOperate(copyMode ? "copy" : "move", res.paths, res.target, "skip", true)
+                                                } else if (!res.moved) {
                                                     filesWindow.handleItemClick(gridSlot.index, gridSlot.modelData, mouse.modifiers)
                                                 }
+                                                filesWindow.focusKeyboardRoot()
+                                                return
+                                            }
+                                            const moved = filesWindow.lassoMoved
+                                            filesWindow.finishLasso()
+                                            if (!moved) {
+                                                filesWindow.handleItemClick(gridSlot.index, gridSlot.modelData, mouse.modifiers)
+                                            } else {
+                                                filesWindow.focusKeyboardRoot()
                                             }
                                         }
+                                        onCanceled: filesWindow.cancelPointerInteractions()
                                         onClicked: function(mouse) {
                                             if (mouse.button === Qt.RightButton) {
                                                 const pt = gridSlot.mapToItem(rootCard, mouse.x, mouse.y)
@@ -2593,6 +2840,7 @@ PanelWindow {
                                         }
                                         onDoubleClicked: function(mouse) {
                                             if (mouse.button === Qt.LeftButton) {
+                                                filesWindow.cancelPointerInteractions()
                                                 filesWindow.activateEntry(gridSlot.modelData)
                                             }
                                         }
@@ -3072,6 +3320,41 @@ PanelWindow {
                     filesWindow.dupOpen = false
                     AetherBridge.clearFilesDuplicates()
                     filesWindow.focusKeyboardRoot()
+                }
+            }
+
+            Rectangle {
+                visible: filesWindow.itemDragActive && filesWindow.itemDragMoved
+                x: Math.max(8, Math.min(rootCard.width - width - 8, filesWindow.itemDragX + 14))
+                y: Math.max(8, Math.min(rootCard.height - height - 8, filesWindow.itemDragY + 14))
+                z: 35
+                enabled: false
+                implicitWidth: dragBadgeRow.implicitWidth + 18
+                implicitHeight: 28
+                radius: 14
+                color: AetherBridge.glassPopoverTop
+                border.width: 1.5
+                border.color: filesWindow.dropTargetPath.length > 0 ? AetherBridge.primary : AetherBridge.outline
+
+                RowLayout {
+                    id: dragBadgeRow
+                    anchors.centerIn: parent
+                    spacing: 6
+
+                    Text {
+                        text: filesWindow.itemDragCopyMode ? "\uf0c5" : "\uf07c"
+                        color: filesWindow.safeAccent
+                        font.pixelSize: 11
+                    }
+
+                    Text {
+                        text: String(filesWindow.itemDragPaths.length) + " · "
+                            + AetherI18n.t(filesWindow.itemDragCopyMode ? "files_drag_copy" : "files_drag_move")
+                            + (filesWindow.dropTargetPath.length > 0 ? (" → " + filesWindow.baseFolderTitle(filesWindow.dropTargetPath)) : "")
+                        color: AetherBridge.onSurface
+                        font.pixelSize: 11
+                        font.bold: true
+                    }
                 }
             }
         }

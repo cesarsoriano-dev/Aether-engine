@@ -381,6 +381,7 @@ pub(crate) async fn execute_files_command(
     let request = match action {
         FilesCommand::Toggle => IpcRequest::new(IpcCommand::ToggleFiles),
         FilesCommand::Open => IpcRequest::new(IpcCommand::OpenPreferredFileManager),
+        FilesCommand::New { path } => IpcRequest::new(IpcCommand::OpenFilesWindow { path }),
     };
     let reply = send_ipc_request(socket_path, &request).await?;
     print_json(&reply)

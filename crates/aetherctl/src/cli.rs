@@ -564,6 +564,7 @@ pub enum PaletteCommand {
 pub enum FilesCommand {
     Toggle,
     Open,
+    New { path: Option<String> },
 }
 
 #[derive(Debug, Subcommand)]

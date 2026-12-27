@@ -13,11 +13,30 @@ Rectangle {
     property bool editMode: false
     property bool readOnlyMode: false
     property string readOnlyLabel: ""
+    property bool dragActive: false
+    property string dropHighlightPath: ""
     property int rowRadius: AetherBridge.isPixelArtTheme ? 3 : 8
     readonly property bool inputActiveFocus: crumbsRoot.editMode || pathField.activeFocus
 
     signal navigateRequested(string targetPath)
     signal editCancelled()
+
+    function segmentPathAt(px, py) {
+        if (crumbsRoot.editMode || crumbsRoot.readOnlyMode) {
+            return ""
+        }
+        if (py < 0 || py > crumbsRoot.height || px < 0 || px > crumbsRoot.width) {
+            return ""
+        }
+        const pt = crumbsRoot.mapToItem(segRow, px, py)
+        for (let i = 0; i < segRepeater.count; i++) {
+            const it = segRepeater.itemAt(i)
+            if (it && pt.x >= it.x && pt.x <= (it.x + it.width)) {
+                return String(crumbsRoot.segments[i].path || "")
+            }
+        }
+        return ""
+    }
 
     readonly property var segments: {
         const raw = String(crumbsRoot.currentPath || "")
@@ -84,12 +103,16 @@ Rectangle {
                 spacing: 2
 
                 Repeater {
+                    id: segRepeater
                     model: crumbsRoot.segments
 
                     Row {
                         id: segItem
                         required property var modelData
                         required property int index
+                        readonly property bool isDropTarget: crumbsRoot.dragActive
+                            && crumbsRoot.dropHighlightPath.length > 0
+                            && crumbsRoot.dropHighlightPath === String(segItem.modelData.path)
                         height: segRow.height
                         spacing: 2
 
@@ -106,11 +129,15 @@ Rectangle {
                             implicitWidth: segLabel.implicitWidth + 12
                             implicitHeight: 22
                             radius: AetherBridge.isPixelArtTheme ? 2 : 6
-                            color: segMouse.containsMouse
-                                ? Qt.rgba(AetherBridge.onSurface.r, AetherBridge.onSurface.g, AetherBridge.onSurface.b, 0.12)
-                                : (segItem.index === crumbsRoot.segments.length - 1
-                                    ? Qt.rgba(AetherBridge.onSurface.r, AetherBridge.onSurface.g, AetherBridge.onSurface.b, 0.08)
-                                    : Qt.rgba(0, 0, 0, 0))
+                            border.width: segItem.isDropTarget ? 1.5 : 0
+                            border.color: AetherBridge.primary
+                            color: segItem.isDropTarget
+                                ? AetherBridge.primarySubtle
+                                : (segMouse.containsMouse
+                                    ? Qt.rgba(AetherBridge.onSurface.r, AetherBridge.onSurface.g, AetherBridge.onSurface.b, 0.12)
+                                    : (segItem.index === crumbsRoot.segments.length - 1
+                                        ? Qt.rgba(AetherBridge.onSurface.r, AetherBridge.onSurface.g, AetherBridge.onSurface.b, 0.08)
+                                        : Qt.rgba(0, 0, 0, 0)))
 
                             Text {
                                 id: segLabel

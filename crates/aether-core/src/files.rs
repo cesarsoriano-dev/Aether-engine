@@ -391,6 +391,7 @@ pub fn truncate_files_snapshot_for_ipc(snapshot: &mut FileDirectorySnapshot) -> 
             0,
             IpcEventPayload::FilesDirectoryUpdated {
                 snapshot: snapshot.clone(),
+                window_id: Some(u64::MAX),
             },
         );
         if encode_ndjson(&probe).is_ok_and(|frame| frame.len() <= SAFE_FILES_IPC_BYTES) {

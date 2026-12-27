@@ -215,6 +215,7 @@ Rectangle {
                     id: rowMouse
                     anchors.fill: parent
                     hoverEnabled: true
+                    preventStealing: true
                     acceptedButtons: Qt.LeftButton | Qt.RightButton
                     cursorShape: Qt.PointingHandCursor
                     onClicked: function(mouse) {

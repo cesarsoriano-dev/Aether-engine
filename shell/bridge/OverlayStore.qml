@@ -38,7 +38,12 @@ QtObject {
     property int clipboardSecretExpirySecs: 0
     property int clipboardSecretExpiryRevision: 0
     property bool filesVisible: false
+    property var filesWindows: []
+    property int nextFilesWindowId: 1
+    property var filesWindowWatches: ({})
+    property var filesAppendByWindow: ({})
     property var filesSnapshot: null
+    signal filesWindowSnapshotReady(int windowId, var snapshot, bool appendPage)
     property var filesTrashEntries: []
     property var filesQuickLook: null
     property string filesActionError: ""
@@ -605,46 +610,134 @@ QtObject {
         store.emitCommand({ type: "toggle_clipboard" })
     }
 
-    function toggleFiles() {
+    function openFilesWindow(initialPath) {
+        const wid = store.nextFilesWindowId
+        store.nextFilesWindowId = wid + 1
+        const next = store.filesWindows.slice()
+        next.push({ id: wid, initialPath: String(initialPath || "") })
+        store.filesWindows = next
+        store.filesVisible = true
+        return wid
+    }
+
+    function requestNewFilesWindow(initialPath) {
+        const clean = String(initialPath || "").trim()
         if (!store.isConnected()) {
-            store.filesVisible = !store.filesVisible
-            if (store.filesVisible) {
-                store.launcherVisible = false
-                store.settingsHubVisible = false
-                store.commandPaletteVisible = false
-                store.clipboardVisible = false
-            }
+            store.openFilesWindow(clean)
             return
         }
-        store.emitCommand({ type: "toggle_files" })
+        const cmd = { type: "open_files_window" }
+        if (clean.length > 0) {
+            cmd.path = clean
+        }
+        store.emitCommand(cmd)
+    }
+
+    function syncAggregatedFilesWatches() {
+        if (!store.isConnected()) {
+            return
+        }
+        const seen = {}
+        const merged = []
+        const keys = Object.keys(store.filesWindowWatches || {})
+        for (let i = 0; i < keys.length; i++) {
+            const list = store.filesWindowWatches[keys[i]]
+            if (!Array.isArray(list)) continue
+            for (let j = 0; j < list.length; j++) {
+                const p = String(list[j] || "").trim()
+                if (p.length > 0 && !seen[p]) {
+                    seen[p] = true
+                    merged.push(p)
+                }
+            }
+        }
+        store.emitCommand({ type: "set_files_watches", paths: merged })
+    }
+
+    function setWindowFilesWatches(windowId, pathsList) {
+        const key = String(windowId || 0)
+        const nextMap = Object.assign({}, store.filesWindowWatches || {})
+        if (Array.isArray(pathsList) && pathsList.length > 0) {
+            nextMap[key] = pathsList.map(function(p) { return String(p || "") })
+        } else {
+            delete nextMap[key]
+        }
+        store.filesWindowWatches = nextMap
+        store.syncAggregatedFilesWatches()
+    }
+
+    function closeFilesWindow(windowId) {
+        const targetId = Number(windowId || 0)
+        const next = []
+        for (let i = 0; i < store.filesWindows.length; i++) {
+            if (Number(store.filesWindows[i].id) !== targetId) {
+                next.push(store.filesWindows[i])
+            }
+        }
+        store.filesWindows = next
+        const nextWatches = Object.assign({}, store.filesWindowWatches || {})
+        delete nextWatches[String(targetId)]
+        store.filesWindowWatches = nextWatches
+        const nextAppend = Object.assign({}, store.filesAppendByWindow || {})
+        delete nextAppend[String(targetId)]
+        store.filesAppendByWindow = nextAppend
+        if (next.length === 0) {
+            store.filesVisible = false
+            store.filesQuickLook = null
+            store.filesSearchResults = null
+            store.filesSearchBusy = false
+            store.filesBatchRenamePreview = null
+            if (store.isConnected()) {
+                if (store.filesSearchActiveId > 0) {
+                    store.emitCommand({ type: "files_search_cancel", request_id: store.filesSearchActiveId })
+                }
+                store.emitCommand({ type: "set_files_watches", paths: [] })
+            }
+        } else {
+            store.syncAggregatedFilesWatches()
+        }
+    }
+
+    function toggleFiles() {
+        if (!store.isConnected()) {
+            store.openFilesWindow("")
+            return
+        }
+        store.emitCommand({ type: "open_files_window" })
     }
 
     function requestCloseFiles() {
-        if (!store.filesVisible) {
-            return
-        }
+        store.filesWindows = []
+        store.filesWindowWatches = ({})
+        store.filesAppendByWindow = ({})
+        store.filesVisible = false
         store.filesQuickLook = null
         store.filesSearchResults = null
         store.filesSearchBusy = false
         store.filesBatchRenamePreview = null
         if (!store.isConnected()) {
-            store.filesVisible = false
             return
         }
         if (store.filesSearchActiveId > 0) {
             store.emitCommand({ type: "files_search_cancel", request_id: store.filesSearchActiveId })
         }
         store.emitCommand({ type: "set_files_watches", paths: [] })
-        store.emitCommand({ type: "toggle_files" })
     }
 
-    function requestListFilesDir(pathStr, showHidden, sortBy, descending, filterQuery, offset, limit) {
+    function requestListFilesDir(pathStr, showHidden, sortBy, descending, filterQuery, offset, limit, windowId) {
         if (!store.isConnected()) {
             return
         }
         const safeOffset = Math.max(0, Math.round(Number(offset || 0)))
         const safeLimit = Math.max(0, Math.round(Number(limit || 120)))
-        store.filesAppendNextPage = safeOffset > 0
+        const wid = Number(windowId || 0)
+        if (wid > 0) {
+            const nextMap = Object.assign({}, store.filesAppendByWindow || {})
+            nextMap[String(wid)] = safeOffset > 0
+            store.filesAppendByWindow = nextMap
+        } else {
+            store.filesAppendNextPage = safeOffset > 0
+        }
         const cmd = {
             type: "list_files_dir",
             show_hidden: Boolean(showHidden),
@@ -652,6 +745,9 @@ QtObject {
             descending: Boolean(descending),
             offset: safeOffset,
             limit: safeLimit
+        }
+        if (wid > 0) {
+            cmd.window_id = wid
         }
         const clean = String(pathStr || "").trim()
         if (clean.length > 0) {
@@ -1486,7 +1582,15 @@ QtObject {
             changed += StateDiff.setBool(store, "commandPaletteVisible", state.command_palette === "visible")
         }
         if (state.files_overlay) {
-            changed += StateDiff.setBool(store, "filesVisible", state.files_overlay === "visible")
+            const wantOpen = state.files_overlay === "visible"
+            if (wantOpen && store.filesWindows.length === 0) {
+                store.openFilesWindow("")
+                changed += 1
+            } else if (!wantOpen && store.filesWindows.length > 0) {
+                store.filesWindows = []
+                store.filesWindowWatches = ({})
+                changed += StateDiff.setBool(store, "filesVisible", false)
+            }
         }
         if (state.clipboard) {
             changed += StateDiff.setBool(store, "clipboardVisible", state.clipboard === "visible")
@@ -1584,29 +1688,54 @@ QtObject {
         if (payload.type === "clipboard_toggled") {
             return { handled: true, mutations: StateDiff.setBool(store, "clipboardVisible", payload.state === "visible") }
         }
+        if (payload.type === "files_window_requested") {
+            store.openFilesWindow(payload.path ? String(payload.path) : "")
+            return { handled: true, mutations: 1 }
+        }
         if (payload.type === "files_overlay_toggled") {
             const visible = payload.state === "visible"
-            if (!visible) {
-                store.filesQuickLook = null
+            if (visible) {
+                if (store.filesWindows.length === 0) {
+                    store.openFilesWindow("")
+                }
+                return { handled: true, mutations: StateDiff.setBool(store, "filesVisible", true) }
             }
-            return { handled: true, mutations: StateDiff.setBool(store, "filesVisible", visible) }
+            store.filesWindows = []
+            store.filesWindowWatches = ({})
+            store.filesAppendByWindow = ({})
+            store.filesQuickLook = null
+            return { handled: true, mutations: StateDiff.setBool(store, "filesVisible", false) }
         }
         if (payload.type === "files_directory_updated" && payload.snapshot) {
             const incoming = payload.snapshot
-            if (store.filesAppendNextPage
+            const wid = Number(payload.window_id || 0)
+            let appendPage = false
+            if (wid > 0) {
+                appendPage = Boolean(store.filesAppendByWindow && store.filesAppendByWindow[String(wid)])
+                const nextMap = Object.assign({}, store.filesAppendByWindow || {})
+                nextMap[String(wid)] = false
+                store.filesAppendByWindow = nextMap
+            } else {
+                appendPage = Boolean(store.filesAppendNextPage)
+                store.filesAppendNextPage = false
+            }
+            let mutations = 0
+            if (appendPage
+                && wid === 0
                 && store.filesSnapshot
                 && store.filesSnapshot.current_path === incoming.current_path
                 && Number(incoming.offset || 0) > 0
                 && Array.isArray(store.filesSnapshot.entries)
                 && Array.isArray(incoming.entries)) {
-                store.filesAppendNextPage = false
                 const merged = Object.assign({}, incoming, {
                     entries: store.filesSnapshot.entries.concat(incoming.entries)
                 })
-                return { handled: true, mutations: StateDiff.setDeep(store, "filesSnapshot", merged) }
+                mutations = StateDiff.setDeep(store, "filesSnapshot", merged)
+            } else {
+                mutations = StateDiff.setDeep(store, "filesSnapshot", incoming)
             }
-            store.filesAppendNextPage = false
-            return { handled: true, mutations: StateDiff.setDeep(store, "filesSnapshot", incoming) }
+            store.filesWindowSnapshotReady(wid, incoming, appendPage)
+            return { handled: true, mutations: Math.max(1, mutations) }
         }
         if (payload.type === "files_clipboard_changed" && payload.state) {
             let changed = StateDiff.setString(store, "filesClipboardMode", payload.state.mode, "copy")

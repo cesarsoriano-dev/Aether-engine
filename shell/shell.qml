@@ -83,17 +83,15 @@ ShellRoot {
         }
     }
 
-    Loader {
-        id: filesLoader
-        active: AetherBridge.filesVisible
-        asynchronous: true
-        onActiveChanged: {
-            if (!active) {
-                gc()
-            }
-        }
-        sourceComponent: AetherFiles {
-            onCloseRequested: AetherBridge.requestCloseFiles()
+    Variants {
+        model: AetherBridge.filesWindows
+
+        AetherFiles {
+            id: filesInstance
+            required property var modelData
+            windowId: Number(filesInstance.modelData.id)
+            initialPath: String(filesInstance.modelData.initialPath || "")
+            onCloseRequested: AetherBridge.closeFilesWindow(filesInstance.windowId)
         }
     }
 

@@ -95,7 +95,6 @@ impl DaemonState {
             self.hide_launcher_if_visible();
             self.hide_command_palette_if_visible();
             self.hide_clipboard_if_visible();
-            self.hide_files_if_visible();
             self.hide_wallpaper_picker_if_visible();
             self.hide_widget_gallery_if_visible();
             self.hide_session_overlay_if_visible();
@@ -117,7 +116,6 @@ impl DaemonState {
             self.hide_settings_hub_if_visible();
             self.hide_command_palette_if_visible();
             self.hide_clipboard_if_visible();
-            self.hide_files_if_visible();
             self.hide_wallpaper_picker_if_visible();
             self.hide_widget_gallery_if_visible();
             self.hide_session_overlay_if_visible();
@@ -139,7 +137,6 @@ impl DaemonState {
             self.hide_settings_hub_if_visible();
             self.hide_launcher_if_visible();
             self.hide_clipboard_if_visible();
-            self.hide_files_if_visible();
             self.hide_wallpaper_picker_if_visible();
             self.hide_widget_gallery_if_visible();
             self.hide_session_overlay_if_visible();
@@ -614,26 +611,26 @@ impl DaemonState {
         Ok(event)
     }
 
-    pub fn ensure_files_visible(&mut self) -> IpcEvent {
+    pub fn open_files_window(&mut self, path: Option<String>) -> IpcEvent {
         self.active.files_overlay = OverlayVisibility::Visible;
-        self.hide_settings_hub_if_visible();
         self.hide_launcher_if_visible();
         self.hide_command_palette_if_visible();
         self.hide_clipboard_if_visible();
         self.hide_wallpaper_picker_if_visible();
         self.hide_widget_gallery_if_visible();
         self.hide_session_overlay_if_visible();
-        self.hide_welcome_overlay_if_visible();
         self.exit_widget_edit_mode_if_active();
         self.active.state_revision = self.active.state_revision.saturating_add(1);
         let event = IpcEvent::new(
             self.active.state_revision,
-            IpcEventPayload::FilesOverlayToggled {
-                state: OverlayVisibility::Visible,
-            },
+            IpcEventPayload::FilesWindowRequested { path },
         );
         self.broadcast(&event);
         event
+    }
+
+    pub fn ensure_files_visible(&mut self) -> IpcEvent {
+        self.open_files_window(None)
     }
 
     pub fn complete_onboarding(&mut self) -> Result<IpcEvent, DaemonError> {

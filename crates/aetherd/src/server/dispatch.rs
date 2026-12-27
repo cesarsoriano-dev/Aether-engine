@@ -25,9 +25,9 @@ use super::dev_hud_handlers::{handle_get_dev_hud_snapshot, handle_set_dev_hud_wa
 use super::files_handlers::{
     ListFilesDirParams, handle_create_files_dir, handle_delete_trash_entry, handle_empty_trash,
     handle_files_create_file, handle_files_trash_batch, handle_list_files_dir, handle_list_trash,
-    handle_open_file_entry, handle_rename_file_entry, handle_request_quicklook,
-    handle_restore_trash_entry, handle_set_files_watch, handle_toggle_files,
-    handle_trash_file_entry,
+    handle_open_file_entry, handle_open_files_window, handle_rename_file_entry,
+    handle_request_quicklook, handle_restore_trash_entry, handle_set_files_watch,
+    handle_toggle_files, handle_trash_file_entry,
 };
 use super::files_ops_handlers::{
     handle_files_batch_operate, handle_files_clipboard_paste, handle_files_clipboard_set,
@@ -742,6 +742,7 @@ async fn dispatch_audio_mixer_command(
 async fn dispatch_files_command(command: IpcCommand, ctx: &ServerContext) -> Option<IpcEvent> {
     match command {
         IpcCommand::ToggleFiles => handle_toggle_files(ctx).await,
+        IpcCommand::OpenFilesWindow { path } => handle_open_files_window(ctx, path).await,
         IpcCommand::ListFilesDir {
             path,
             show_hidden,
@@ -750,6 +751,7 @@ async fn dispatch_files_command(command: IpcCommand, ctx: &ServerContext) -> Opt
             filter_query,
             offset,
             limit,
+            window_id,
         } => {
             handle_list_files_dir(
                 ctx,
@@ -761,6 +763,7 @@ async fn dispatch_files_command(command: IpcCommand, ctx: &ServerContext) -> Opt
                     filter_query,
                     offset,
                     limit,
+                    window_id,
                 },
             )
             .await

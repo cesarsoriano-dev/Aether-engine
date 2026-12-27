@@ -1395,6 +1395,10 @@ pub enum IpcCommand {
         active: bool,
     },
     ToggleFiles,
+    OpenFilesWindow {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        path: Option<String>,
+    },
     ListFilesDir {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         path: Option<String>,
@@ -1410,6 +1414,8 @@ pub enum IpcCommand {
         offset: usize,
         #[serde(default)]
         limit: usize,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        window_id: Option<u64>,
     },
     FilesClipboardSet {
         paths: Vec<String>,
@@ -2329,8 +2335,14 @@ pub enum IpcEventPayload {
     FilesOverlayToggled {
         state: OverlayVisibility,
     },
+    FilesWindowRequested {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        path: Option<String>,
+    },
     FilesDirectoryUpdated {
         snapshot: FileDirectorySnapshot,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        window_id: Option<u64>,
     },
     FilesTrashUpdated {
         entries: Vec<TrashEntry>,

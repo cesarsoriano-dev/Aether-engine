@@ -306,7 +306,9 @@ Singleton {
     property alias launcherUsageRanking: overlayStore.launcherUsageRanking
     property alias launcherShortcutLabel: overlayStore.launcherShortcutLabel
     property alias filesVisible: overlayStore.filesVisible
+    property alias filesWindows: overlayStore.filesWindows
     property alias filesSnapshot: overlayStore.filesSnapshot
+    signal filesWindowSnapshotReady(int windowId, var snapshot, bool appendPage)
     property alias filesTrashEntries: overlayStore.filesTrashEntries
     property alias filesQuickLook: overlayStore.filesQuickLook
     property alias filesActionError: overlayStore.filesActionError
@@ -577,8 +579,12 @@ Singleton {
     function requestRunClipboardImageOcr(cliphistId) { overlayStore.requestRunClipboardImageOcr(cliphistId) }
     function requestScheduleClipboardSecretExpiry(seconds) { overlayStore.requestScheduleClipboardSecretExpiry(seconds) }
     function toggleFiles() { overlayStore.toggleFiles() }
+    function openFilesWindow(initialPath) { return overlayStore.openFilesWindow(initialPath) }
+    function requestNewFilesWindow(initialPath) { overlayStore.requestNewFilesWindow(initialPath) }
+    function closeFilesWindow(windowId) { overlayStore.closeFilesWindow(windowId) }
+    function setWindowFilesWatches(windowId, pathsList) { overlayStore.setWindowFilesWatches(windowId, pathsList) }
     function requestCloseFiles() { overlayStore.requestCloseFiles() }
-    function requestListFilesDir(pathStr, showHidden, sortBy, descending, filterQuery, offset, limit) { overlayStore.requestListFilesDir(pathStr, showHidden, sortBy, descending, filterQuery, offset, limit) }
+    function requestListFilesDir(pathStr, showHidden, sortBy, descending, filterQuery, offset, limit, windowId) { overlayStore.requestListFilesDir(pathStr, showHidden, sortBy, descending, filterQuery, offset, limit, windowId) }
     function requestFilesClipboardSet(pathsList, cut) { overlayStore.requestFilesClipboardSet(pathsList, cut) }
     function requestFilesClipboardPaste(destDir) { overlayStore.requestFilesClipboardPaste(destDir) }
     function requestFilesDuplicate(pathsList) { overlayStore.requestFilesDuplicate(pathsList) }
@@ -758,5 +764,8 @@ Singleton {
         isConnectedFn: function () { return ipcTransport.connected }
         requestSnapshotFn: function () { ipcTransport.requestFullSnapshot() }
         requestSystemDetailsFn: function () { systemStore.requestSystemDetails() }
+        onFilesWindowSnapshotReady: function (windowId, snapshot, appendPage) {
+            root.filesWindowSnapshotReady(windowId, snapshot, appendPage)
+        }
     }
 }
