@@ -84,6 +84,20 @@
       "fetch_asset": "fetch/biolum-mycelium_fetch.webp"
     },
     {
+      "id": "bismuth-paradox",
+      "name": "Bismuth Paradox",
+      "author": "cesarsoriano-dev",
+      "version": "1.0.0",
+      "mode": "dark",
+      "seed_hex": "#facc15",
+      "color_strategy": "oklch_apca",
+      "manifest_path": "themes/bismuth-paradox/manifest.json",
+      "default_wallpaper": "wallpapers/01_bismuth_paradox_01.webp",
+      "shaders_auditable_only": true,
+      "default_pet": "pets/bismuth-paradox_pet.webp",
+      "fetch_asset": "fetch/bismuth-paradox_fetch.webp"
+    },
+    {
       "id": "blueprint-cad",
       "name": "Blueprint CAD",
       "author": "cesarsoriano-dev",
@@ -306,6 +320,20 @@
       "shaders_auditable_only": true,
       "default_pet": "pets/glacial_pet.webp",
       "fetch_asset": "fetch/glacial_fetch.webp"
+    },
+    {
+      "id": "hellas-polychroma",
+      "name": "Hellas Polychroma",
+      "author": "cesarsoriano-dev",
+      "version": "1.0.0",
+      "mode": "dark",
+      "seed_hex": "#f59e0b",
+      "color_strategy": "oklch_apca",
+      "manifest_path": "themes/hellas-polychroma/manifest.json",
+      "default_wallpaper": "wallpapers/01_ancient_greek_acropolis_at_twilight_21d084a4.webp",
+      "shaders_auditable_only": true,
+      "default_pet": "pets/hellas-polychroma_pet.webp",
+      "fetch_asset": "fetch/hellas-polychroma_fetch.webp"
     },
     {
       "id": "inti-andes",
@@ -555,6 +583,20 @@
       "shaders_auditable_only": true,
       "default_pet": "pets/prog-prism_pet.webp",
       "fetch_asset": "fetch/prog-prism_fetch.webp"
+    },
+    {
+      "id": "psychedelic-gears",
+      "name": "Psychedelic Gears",
+      "author": "cesarsoriano-dev",
+      "version": "1.0.0",
+      "mode": "dark",
+      "seed_hex": "#f43f5e",
+      "color_strategy": "oklch_apca",
+      "manifest_path": "themes/psychedelic-gears/manifest.json",
+      "default_wallpaper": "wallpapers/01_psychedelic_gears_01.webp",
+      "shaders_auditable_only": true,
+      "default_pet": "pets/psychedelic-gears_pet.webp",
+      "fetch_asset": "fetch/psychedelic-gears_fetch.webp"
     },
     {
       "id": "sakura-cherry",

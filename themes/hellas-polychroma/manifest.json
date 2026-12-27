@@ -1,0 +1,65 @@
+{
+  "schema_version": 2,
+  "id": "hellas-polychroma",
+  "name": "Hellas Polychroma",
+  "author": "cesarsoriano-dev",
+  "version": "1.0.0",
+  "mode": "dark",
+  "color_strategy": "oklch_apca",
+  "default_wallpaper": "wallpapers/01_ancient_greek_acropolis_at_twilight_21d084a4.webp",
+  "palette_overrides": {
+    "seed": "#f59e0b",
+    "primary": "#f59e0b",
+    "secondary": "#e11d48",
+    "tertiary": "#ea580c",
+    "accents": [
+      "#f59e0b",
+      "#e11d48",
+      "#ea580c",
+      "#facc15",
+      "#10b981",
+      "#06b6d4",
+      "#0284c7",
+      "#2563eb",
+      "#6366f1",
+      "#9333ea",
+      "#c026d3",
+      "#fb7185"
+    ],
+    "surface": "#070611",
+    "harmony": "spectrum"
+  },
+  "bar_material": "prism_spectrum",
+  "geometry": {
+    "rounding": 14,
+    "border_size": 2,
+    "gaps_in": 6,
+    "gaps_out": 12
+  },
+  "physics": {
+    "bezier": [
+      0.05,
+      0.9,
+      0.1,
+      1.05
+    ],
+    "duration_ms": 350
+  },
+  "effects": {
+    "blur_enabled": true,
+    "blur_size": 8,
+    "blur_passes": 3
+  },
+  "widgets": {
+    "surface_style": "luminous_glass",
+    "gauge_style": "radial_arc",
+    "default_quote": "Mármol vivo y pigmento eterno — Hellas Polychroma.",
+    "accent_glow": "vivid"
+  },
+  "default_cursor": "hellas-polychroma",
+  "fetch": {
+    "asset": "fetch/hellas-polychroma_fetch.webp",
+    "loop_mode": "once_or_loop"
+  },
+  "default_pet": "pets/hellas-polychroma_pet.webp"
+}

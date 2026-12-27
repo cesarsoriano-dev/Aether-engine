@@ -1,0 +1,59 @@
+{
+  "schema_version": 2,
+  "id": "psychedelic-gears",
+  "name": "Psychedelic Gears",
+  "author": "cesarsoriano-dev",
+  "version": "1.0.0",
+  "mode": "dark",
+  "color_strategy": "oklch_apca",
+  "default_wallpaper": "wallpapers/01_psychedelic_gears_01.webp",
+  "palette_overrides": {
+    "seed": "#f43f5e",
+    "primary": "#f43f5e",
+    "secondary": "#ec4899",
+    "tertiary": "#f59e0b",
+    "accents": [
+      "#f43f5e",
+      "#ec4899",
+      "#f59e0b",
+      "#10b981",
+      "#06b6d4",
+      "#8b5cf6"
+    ],
+    "surface": "#0d0414",
+    "harmony": "spectrum"
+  },
+  "bar_material": "prism_spectrum",
+  "geometry": {
+    "rounding": 16,
+    "border_size": 2,
+    "gaps_in": 6,
+    "gaps_out": 12
+  },
+  "physics": {
+    "bezier": [
+      0.05,
+      0.9,
+      0.1,
+      1.05
+    ],
+    "duration_ms": 350
+  },
+  "effects": {
+    "blur_enabled": true,
+    "blur_size": 8,
+    "blur_passes": 3
+  },
+  "widgets": {
+    "surface_style": "luminous_glass",
+    "gauge_style": "radial_arc",
+    "default_quote": "Engranajes cromáticos en armonía — Psychedelic Gears.",
+    "accent_glow": "vivid"
+  },
+  "default_cursor": "psychedelic-gears",
+  "fetch": {
+    "asset": "fetch/psychedelic-gears_fetch.webp",
+    "loop_mode": "once_or_loop"
+  },
+  "default_pet": "pets/psychedelic-gears_pet.webp"
+}
