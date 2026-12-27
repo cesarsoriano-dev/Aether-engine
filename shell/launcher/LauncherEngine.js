@@ -69,7 +69,23 @@ function resolveStyleViewUrl(style) {
     if (normalized === "spotlight") {
         return "views/LauncherSpotlightView.qml"
     }
+    if (normalized === "compact") {
+        return "views/LauncherCompactView.qml"
+    }
     return "views/LauncherClassicView.qml"
+}
+
+function buildCompactApps(apps, favoriteIds, usageRanking, searchQuery, maxCount) {
+    var limit = Math.max(1, Math.floor(Number(maxCount || 8)))
+    var q = String(searchQuery || "").trim()
+    var ranked = filterAndRankApps(apps || [], q, "all", favoriteIds, usageRanking, "smart")
+    var total = ranked.length
+    var items = total > limit ? ranked.slice(0, limit) : ranked
+    return {
+        items: items,
+        totalMatches: total,
+        hasMore: total > limit
+    }
 }
 
 function buildSpotlightCategories() {

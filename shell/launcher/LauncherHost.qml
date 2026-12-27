@@ -13,7 +13,10 @@ Item {
     property string searchQuery: ""
     property string selectedCategory: "all"
     property string sortOrder: "smart"
-    readonly property string effectiveStyle: Engine.normalizeStyle(AetherBridge.effectiveLauncherStyle)
+    property string transientExpandedStyle: ""
+    readonly property string effectiveStyle: host.transientExpandedStyle.length > 0
+        ? Engine.normalizeStyle(host.transientExpandedStyle)
+        : Engine.normalizeStyle(AetherBridge.effectiveLauncherStyle)
     readonly property string resolvedViewUrl: Engine.resolveStyleViewUrl(host.effectiveStyle)
 
     readonly property var desktopEntries: Engine.deduplicateDesktopEntries(
@@ -41,6 +44,7 @@ Item {
 
     onLauncherVisibleChanged: {
         if (!host.launcherVisible) {
+            host.transientExpandedStyle = ""
             host.releaseAndUnload()
         } else {
             host.loadActiveView()
@@ -109,7 +113,12 @@ Item {
         host.closeLauncher()
     }
 
+    function requestExpandFullView() {
+        host.transientExpandedStyle = "classic"
+    }
+
     function closeLauncher() {
+        host.transientExpandedStyle = ""
         host.releaseAndUnload()
         host.closeRequested()
     }
@@ -143,6 +152,10 @@ Item {
 
         function onLaunchRequested(entry) {
             host.launchApp(entry)
+        }
+
+        function onExpandFullViewRequested() {
+            host.requestExpandFullView()
         }
 
         function onCloseRequested() {

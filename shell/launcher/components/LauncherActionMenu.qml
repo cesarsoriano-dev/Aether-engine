@@ -10,10 +10,12 @@ Rectangle {
 
     property var targetEntry: null
     property bool isFavorite: false
+    property bool showExpandAction: false
     property bool menuOpen: false
 
     signal launchRequested(var entry)
     signal toggleFavoriteRequested(string desktopId)
+    signal expandRequested()
     signal dismissed()
 
     visible: menu.menuOpen && menu.targetEntry !== null
@@ -60,6 +62,19 @@ Rectangle {
                 if (entry && entry.id) {
                     menu.toggleFavoriteRequested(String(entry.id))
                 }
+            }
+        }
+
+        AetherButton {
+            visible: menu.showExpandAction
+            Layout.fillWidth: true
+            implicitHeight: 30
+            variant: "ghost"
+            icon: "\uf00a"
+            text: AetherI18n.t("launcher_show_all")
+            onClicked: {
+                menu.menuOpen = false
+                menu.expandRequested()
             }
         }
 
