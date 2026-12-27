@@ -6,6 +6,7 @@
 
 - [Instalación Universal y NixOS](./installation.md)
 - [Temas, Packs y Descarga Resumible](./themes-and-packs.md)
+- [Kits de Diseño para Creadores](./creator-kit.md)
 - [Motor Universal de Efectos de Superficie GPU](./surface-effects.md)
 
 # Referencia Técnica

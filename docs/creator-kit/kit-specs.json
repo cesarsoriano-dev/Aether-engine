@@ -1,0 +1,380 @@
+{
+  "kit_version": "1.0.0",
+  "schema_version": 2,
+  "package_structure": {
+    "signature": "7+3+1+1+1+1",
+    "required_files": [
+      "manifest.json",
+      "preview.webp",
+      "icons/folder.svg.tpl"
+    ],
+    "directories": {
+      "wallpapers": {
+        "description": "Static wallpapers (standard collection: 7 WebP files)",
+        "recommended_count": 7,
+        "format": "webp"
+      },
+      "animated": {
+        "description": "Animated live wallpapers (standard collection: 3 VP9 WebM loops)",
+        "recommended_count": 3,
+        "format": "webm"
+      },
+      "cursor": {
+        "description": "Compiled Hyprcursor (.hlc + manifest.hl) and optional XCursor fallback (cursors/ + index.theme)",
+        "manifest_file": "cursor/manifest.hl",
+        "hyprcursors_dir": "cursor/hyprcursors",
+        "xcursors_dir": "cursor/cursors"
+      },
+      "fetch": {
+        "description": "Animated or static terminal fetch sprite for Kitty/Ghostty",
+        "pattern": "fetch/<theme_id>_fetch.webp"
+      },
+      "pets": {
+        "description": "Animated desktop companion sprite for DesktopWidgetsLayer",
+        "pattern": "pets/<theme_id>_pet.webp"
+      },
+      "icons": {
+        "description": "Folder SVG template used by aether-icon-forge to generate 64 themed SVG icons + index.theme",
+        "template_file": "icons/folder.svg.tpl"
+      },
+      "shaders": {
+        "description": "Optional custom GLSL 440 fragment shaders compiled with qsb --qt6",
+        "optional": true
+      }
+    }
+  },
+  "quotas": {
+    "standard": {
+      "max_uncompressed_mib": 50,
+      "max_uncompressed_bytes": 52428800,
+      "max_files": 50
+    },
+    "exceptions": {
+      "prog-prism": {
+        "max_uncompressed_mib": 64,
+        "max_uncompressed_bytes": 67108864,
+        "max_files": 64,
+        "reason": "Verified official exception in crates/aether-core/src/supply_chain.rs (30 static + 3 animated wallpapers)"
+      }
+    },
+    "zero_symlinks": true,
+    "max_folder_template_bytes": 65536,
+    "audit_excluded_paths": [
+      "*.aether.tar.zst",
+      "*.sha256",
+      "*.sig",
+      "cursor/src/*",
+      "cursor/xcursor-src/*"
+    ]
+  },
+  "resolutions": {
+    "wallpaper_4k_master": {
+      "width": 3840,
+      "height": 2160,
+      "aspect_ratio": "16:9",
+      "template": "docs/creator-kit/wallpaper-4k-safezone.svg"
+    },
+    "wallpaper_1080p_master": {
+      "width": 1920,
+      "height": 1080,
+      "aspect_ratio": "16:9",
+      "template": "docs/creator-kit/wallpaper-1080p-safezone.svg"
+    },
+    "wallpaper_static_packaged": {
+      "width": 2560,
+      "height": 1440,
+      "aspect_ratio": "16:9",
+      "format": "webp",
+      "quality": 88,
+      "strip_metadata": true
+    },
+    "wallpaper_animated_packaged": {
+      "width": 1920,
+      "height": 1080,
+      "fps": 30,
+      "aspect_ratio": "16:9",
+      "format": "webm",
+      "codec": "libvpx-vp9",
+      "pixel_format": "yuv420p",
+      "audio": false,
+      "standard_crf": 30,
+      "pixel_art_crf": 24,
+      "quota_crf_fallback": [30, 34, 38]
+    },
+    "preview_cover": {
+      "width": 1600,
+      "height": 900,
+      "aspect_ratio": "16:9",
+      "format": "webp",
+      "quality": 82
+    },
+    "fetch_sprite": {
+      "width": 400,
+      "height": 400,
+      "aspect_ratio": "1:1",
+      "alpha_margin_px": 24,
+      "format": "webp",
+      "quality": 82,
+      "transparent": true,
+      "template": "docs/creator-kit/sprite-pet-fetch-grid.svg"
+    },
+    "desktop_pet": {
+      "max_width": 384,
+      "max_height": 512,
+      "alpha_margin_px": 24,
+      "patrol_baseline_y": 480,
+      "direct_copy_max_bytes": 512000,
+      "format": "webp",
+      "quality": 78,
+      "transparent": true,
+      "template": "docs/creator-kit/sprite-pet-fetch-grid.svg"
+    },
+    "folder_icon_template": {
+      "width": 64,
+      "height": 64,
+      "view_box": "0 0 64 64",
+      "format": "svg.tpl",
+      "template": "docs/creator-kit/folder-icon-template.svg.tpl"
+    }
+  },
+  "safe_zones": {
+    "bar_supported_edges": ["top", "left", "right"],
+    "bar_bottom_supported": false,
+    "logical_1x_px": {
+      "bar_top_clearance": 86,
+      "bar_top_height": 40,
+      "bar_side_clearance": 88,
+      "bar_side_width": 50,
+      "dock_bottom_clearance": 96,
+      "widget_outer_margin": 32
+    },
+    "hidpi_4k_2x_px": {
+      "bar_top_clearance": 172,
+      "bar_side_clearance": 176,
+      "dock_bottom_clearance": 192,
+      "widget_outer_margin": 64
+    }
+  },
+  "pixel_art": {
+    "manifest_rendering_style": "pixel_art",
+    "recommended_bar_material": "pixel_dither",
+    "imagemagick_filter": "-filter Point",
+    "ffmpeg_scale_flags": ":flags=neighbor",
+    "ffmpeg_crf": 24,
+    "qml_texture_filtering": {
+      "smooth": false,
+      "mipmap": false
+    },
+    "recommended_integer_scales": [2, 3, 4, 6, 8],
+    "official_pixel_art_themes": [
+      "cyber-bit",
+      "gameboy-sage",
+      "pixel-arcade",
+      "pixel-dungeon",
+      "pixel-lofi",
+      "pixel-valley"
+    ]
+  },
+  "cursors": {
+    "hyprcursor_canvas_px": 32,
+    "hyprcursor_view_box": "0 0 32 32",
+    "hyprcursor_safe_margin_px": 2,
+    "hyprcursor_resize_algorithm": "none",
+    "xcursor_fallback_px": 24,
+    "xcursor_default_hotspot_px": [2, 2],
+    "template": "docs/creator-kit/cursor-template.svg",
+    "canonical_roles": [
+      {
+        "name": "left_ptr",
+        "hotspot_x": 0.125,
+        "hotspot_y": 0.0938,
+        "hotspot_32px": [4, 3],
+        "purpose": "Default pointer arrow"
+      },
+      {
+        "name": "hand2",
+        "hotspot_x": 0.375,
+        "hotspot_y": 0.125,
+        "hotspot_32px": [12, 4],
+        "purpose": "Interactive link / button pointer"
+      },
+      {
+        "name": "question_arrow",
+        "hotspot_x": 0.125,
+        "hotspot_y": 0.0938,
+        "hotspot_32px": [4, 3],
+        "purpose": "Contextual help pointer"
+      },
+      {
+        "name": "xterm",
+        "hotspot_x": 0.5,
+        "hotspot_y": 0.5,
+        "hotspot_32px": [16, 16],
+        "purpose": "Text selection I-beam"
+      },
+      {
+        "name": "crosshair",
+        "hotspot_x": 0.5,
+        "hotspot_y": 0.5,
+        "hotspot_32px": [16, 16],
+        "purpose": "Precision selection / screenshot region"
+      },
+      {
+        "name": "watch",
+        "hotspot_x": 0.5,
+        "hotspot_y": 0.5,
+        "hotspot_32px": [16, 16],
+        "purpose": "Busy / waiting state"
+      },
+      {
+        "name": "fleur",
+        "hotspot_x": 0.5,
+        "hotspot_y": 0.5,
+        "hotspot_32px": [16, 16],
+        "purpose": "Four-way window or widget move"
+      },
+      {
+        "name": "not-allowed",
+        "hotspot_x": 0.5,
+        "hotspot_y": 0.5,
+        "hotspot_32px": [16, 16],
+        "purpose": "Forbidden / unavailable action"
+      },
+      {
+        "name": "sb_h_double_arrow",
+        "hotspot_x": 0.5,
+        "hotspot_y": 0.5,
+        "hotspot_32px": [16, 16],
+        "purpose": "Horizontal resize"
+      },
+      {
+        "name": "sb_v_double_arrow",
+        "hotspot_x": 0.5,
+        "hotspot_y": 0.5,
+        "hotspot_32px": [16, 16],
+        "purpose": "Vertical resize"
+      },
+      {
+        "name": "bd_double_arrow",
+        "hotspot_x": 0.5,
+        "hotspot_y": 0.5,
+        "hotspot_32px": [16, 16],
+        "purpose": "Diagonal resize (NW-SE)"
+      },
+      {
+        "name": "fd_double_arrow",
+        "hotspot_x": 0.5,
+        "hotspot_y": 0.5,
+        "hotspot_32px": [16, 16],
+        "purpose": "Diagonal resize (NE-SW)"
+      }
+    ],
+    "optional_alias_roles": [
+      "left_ptr_watch",
+      "move"
+    ]
+  },
+  "icon_forge": {
+    "catalog_count": 64,
+    "min_icon_count": 60,
+    "required_template_tokens": [
+      "{{ primary }}",
+      "{{ surface_container }}"
+    ],
+    "supported_template_tokens": [
+      "{{ primary }}",
+      "{{ surface_container }}",
+      "{{ surface }}",
+      "{{ on_primary }}",
+      "{{ on_surface }}",
+      "{{ secondary }}",
+      "{{ tertiary }}",
+      "{{ outline }}"
+    ],
+    "forbidden_svg_constructs": [
+      "<script",
+      "onload=",
+      "onclick=",
+      "onerror=",
+      "onmouseover=",
+      "onfocus="
+    ]
+  },
+  "apca_contrast": {
+    "min_base_text_lc": 75.0,
+    "min_syntax_token_lc": 60.0,
+    "min_high_contrast_lc": 90.0
+  },
+  "bar_materials": [
+    "glass_clean",
+    "frost_crystal",
+    "prism_spectrum",
+    "aero_gloss",
+    "pixel_dither",
+    "halftone_ink",
+    "paper_grain",
+    "scanline_crt",
+    "cad_grid",
+    "kintsugi_veins",
+    "brass_rivets",
+    "stained_lead"
+  ],
+  "bar_surface_effects": [
+    "glass_clean",
+    "frost_ice",
+    "ember_fire",
+    "lava_magma",
+    "forest_canopy",
+    "mycelium_spores",
+    "ocean_caustics",
+    "rain_glass",
+    "mist_fog",
+    "sand_dune",
+    "prism_spectrum",
+    "aurora_veil",
+    "plasma_arc",
+    "nebula_cosmos",
+    "solar_eclipse",
+    "aero_gloss",
+    "laser_horizon",
+    "stained_lead",
+    "kintsugi_veins",
+    "brass_rivets",
+    "paper_grain",
+    "halftone_ink",
+    "scanline_crt",
+    "cad_grid",
+    "pixel_dither",
+    "lcd_matrix",
+    "swiss_flat",
+    "custom_shader"
+  ],
+  "manifest_enums": {
+    "mode": ["dark", "light"],
+    "color_strategy": ["oklch_apca", "material3", "static"],
+    "rendering_style": ["standard", "pixel_art"],
+    "palette_harmony": [
+      "monochrome",
+      "analogous",
+      "complementary",
+      "triadic",
+      "spectrum",
+      "multihybrid"
+    ],
+    "fetch_loop_mode": ["once", "loop", "once_or_loop"],
+    "widget_surface_style": ["luminous_glass", "frosted_minimal", "technical_frame"],
+    "widget_gauge_style": ["radial_arc", "linear_bar", "compact_numeric"],
+    "widget_glow_level": ["subtle", "vivid", "none"],
+    "visualizer_style": ["theme_default", "liquid_wave", "harmonic_bars", "minimal_line"]
+  },
+  "formats": {
+    "static_wallpaper": "WebP (2560x1440, quality 88, metadata stripped)",
+    "preview_cover": "WebP (1600x900, quality 82)",
+    "animated_wallpaper": "WebM VP9 (1920x1080 @ 30fps, yuv420p, no audio)",
+    "sprites": "Transparent WebP (400x400 fetch, <=384x512 desktop pet)",
+    "icons": "SVG template (64x64 viewBox, Jinja color tokens)",
+    "cursors": "Hyprcursor (.hlc from 32x32 SVG + meta.hl) + optional XCursor (24x24)",
+    "manifest": "JSON Schema v2 (themes/manifest.schema.json)",
+    "distribution_bundle": ".aether.tar.zst + .sha256 + Ed25519 .sig"
+  }
+}

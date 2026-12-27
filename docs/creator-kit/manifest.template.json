@@ -1,0 +1,53 @@
+{
+  "schema_version": 2,
+  "id": "my-theme-id",
+  "name": "My Theme Name",
+  "author": "your-github-handle",
+  "version": "1.0.0",
+  "mode": "dark",
+  "color_strategy": "oklch_apca",
+  "rendering_style": "standard",
+  "default_wallpaper": "wallpapers/01_hero.webp",
+  "palette_overrides": {
+    "seed": "#34d399",
+    "primary": "#34d399",
+    "secondary": "#38bdf8",
+    "tertiary": "#a78bfa",
+    "harmony": "analogous"
+  },
+  "bar_material": "glass_clean",
+  "bar_material_intensity": 65,
+  "geometry": {
+    "rounding": 16,
+    "border_size": 2,
+    "gaps_in": 6,
+    "gaps_out": 12
+  },
+  "physics": {
+    "bezier": [
+      0.05,
+      0.9,
+      0.1,
+      1.05
+    ],
+    "duration_ms": 350
+  },
+  "effects": {
+    "blur_enabled": true,
+    "blur_size": 8,
+    "blur_passes": 3
+  },
+  "widgets": {
+    "surface_style": "luminous_glass",
+    "gauge_style": "radial_arc",
+    "accent_glow": "subtle",
+    "visualizer_style": "theme_default",
+    "default_quote": "Crafted with clarity and Zero-Idle precision."
+  },
+  "fetch": {
+    "asset": "fetch/my-theme-id_fetch.webp",
+    "loop_mode": "once_or_loop"
+  },
+  "default_pet": "pets/my-theme-id_pet.webp",
+  "default_cursor": "my-theme-id"
+}

@@ -1,0 +1,94 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080" width="1920" height="1080">
+  <title>Aether Engine — 1080p Wallpaper Safe-Zone Guide (1920x1080)</title>
+  <defs>
+    <pattern id="minorGrid1080" width="60" height="60" patternUnits="userSpaceOnUse">
+      <path d="M 60 0 L 0 0 0 60" fill="none" stroke="#334155" stroke-width="0.75" stroke-opacity="0.32"/>
+    </pattern>
+    <pattern id="barHatch1080" width="16" height="16" patternTransform="rotate(45)" patternUnits="userSpaceOnUse">
+      <line x1="0" y1="0" x2="0" y2="16" stroke="#f59e0b" stroke-width="1.5" stroke-opacity="0.28"/>
+    </pattern>
+    <pattern id="dockHatch1080" width="16" height="16" patternTransform="rotate(-45)" patternUnits="userSpaceOnUse">
+      <line x1="0" y1="0" x2="0" y2="16" stroke="#38bdf8" stroke-width="1.5" stroke-opacity="0.28"/>
+    </pattern>
+  </defs>
+
+  <g id="bg-canvas">
+    <rect x="0" y="0" width="1920" height="1080" fill="#0b1117"/>
+    <rect x="0" y="0" width="1920" height="1080" fill="url(#minorGrid1080)"/>
+    <rect x="1" y="1" width="1918" height="1078" fill="none" stroke="#64748b" stroke-width="2"/>
+  </g>
+
+  <g id="composition-thirds">
+    <line x1="640" y1="0" x2="640" y2="1080" stroke="#475569" stroke-width="1.2" stroke-dasharray="10 8"/>
+    <line x1="1280" y1="0" x2="1280" y2="1080" stroke="#475569" stroke-width="1.2" stroke-dasharray="10 8"/>
+    <line x1="0" y1="360" x2="1920" y2="360" stroke="#475569" stroke-width="1.2" stroke-dasharray="10 8"/>
+    <line x1="0" y1="720" x2="1920" y2="720" stroke="#475569" stroke-width="1.2" stroke-dasharray="10 8"/>
+    <line x1="960" y1="86" x2="960" y2="984" stroke="#94a3b8" stroke-width="1" stroke-dasharray="6 8" stroke-opacity="0.45"/>
+    <line x1="88" y1="540" x2="1832" y2="540" stroke="#94a3b8" stroke-width="1" stroke-dasharray="6 8" stroke-opacity="0.45"/>
+  </g>
+
+  <g id="bar-safe-zones">
+    <rect x="0" y="0" width="1920" height="86" fill="#f59e0b" fill-opacity="0.14"/>
+    <rect x="0" y="0" width="1920" height="86" fill="url(#barHatch1080)"/>
+    <line x1="0" y1="40" x2="1920" y2="40" stroke="#fbbf24" stroke-width="1.2" stroke-dasharray="8 6" stroke-opacity="0.7"/>
+    <line x1="0" y1="86" x2="1920" y2="86" stroke="#f59e0b" stroke-width="2"/>
+    <rect x="700" y="16" width="520" height="32" rx="16" fill="#0f172a" fill-opacity="0.90" stroke="#f59e0b" stroke-width="1.5"/>
+    <text x="960" y="37" fill="#fde68a" font-family="Inter, DejaVu Sans, sans-serif" font-size="14" font-weight="700" text-anchor="middle">BAR TOP SAFE ZONE — 86px @1x (Bar 40px + gap)</text>
+
+    <rect x="0" y="86" width="88" height="898" fill="#f59e0b" fill-opacity="0.11"/>
+    <rect x="0" y="86" width="88" height="898" fill="url(#barHatch1080)"/>
+    <line x1="88" y1="86" x2="88" y2="984" stroke="#f59e0b" stroke-width="2"/>
+    <text x="45" y="540" fill="#fde68a" font-family="Inter, DejaVu Sans, sans-serif" font-size="14" font-weight="700" text-anchor="middle" transform="rotate(-90 45 540)">BAR LEFT — 88px (50px + gap)</text>
+
+    <rect x="1832" y="86" width="88" height="898" fill="#f59e0b" fill-opacity="0.11"/>
+    <rect x="1832" y="86" width="88" height="898" fill="url(#barHatch1080)"/>
+    <line x1="1832" y1="86" x2="1832" y2="984" stroke="#f59e0b" stroke-width="2"/>
+    <text x="1875" y="540" fill="#fde68a" font-family="Inter, DejaVu Sans, sans-serif" font-size="14" font-weight="700" text-anchor="middle" transform="rotate(90 1875 540)">BAR RIGHT — 88px (50px + gap)</text>
+  </g>
+
+  <g id="dock-bottom-zone">
+    <rect x="0" y="984" width="1920" height="96" fill="#38bdf8" fill-opacity="0.14"/>
+    <rect x="0" y="984" width="1920" height="96" fill="url(#dockHatch1080)"/>
+    <line x1="0" y1="984" x2="1920" y2="984" stroke="#38bdf8" stroke-width="2"/>
+    <rect x="590" y="1002" width="740" height="60" rx="28" fill="#0f172a" fill-opacity="0.90" stroke="#38bdf8" stroke-width="1.8"/>
+    <text x="960" y="1028" fill="#bae6fd" font-family="Inter, DejaVu Sans, sans-serif" font-size="14" font-weight="700" text-anchor="middle">FLOATING DOCK CLEARANCE (BOTTOM) — 96px @1x</text>
+    <text x="960" y="1048" fill="#7dd3fc" font-family="Inter, DejaVu Sans, sans-serif" font-size="12" text-anchor="middle">Aether Bar attaches ONLY to Top, Left, or Right — NEVER Bottom</text>
+  </g>
+
+  <g id="widget-slots">
+    <rect x="112" y="110" width="320" height="220" rx="16" fill="#a855f7" fill-opacity="0.10" stroke="#c084fc" stroke-width="2" stroke-dasharray="10 6"/>
+    <text x="272" y="212" fill="#e9d5ff" font-family="Inter, DejaVu Sans, sans-serif" font-size="14" font-weight="700" text-anchor="middle">WIDGET: CLOCK / CALENDAR</text>
+    <text x="272" y="234" fill="#d8b4fe" font-family="Inter, DejaVu Sans, sans-serif" font-size="11" text-anchor="middle">Safe inset 32px / 88px</text>
+
+    <rect x="1488" y="110" width="320" height="220" rx="16" fill="#a855f7" fill-opacity="0.10" stroke="#c084fc" stroke-width="2" stroke-dasharray="10 6"/>
+    <text x="1648" y="212" fill="#e9d5ff" font-family="Inter, DejaVu Sans, sans-serif" font-size="14" font-weight="700" text-anchor="middle">WIDGET: TELEMETRY / HUD</text>
+    <text x="1648" y="234" fill="#d8b4fe" font-family="Inter, DejaVu Sans, sans-serif" font-size="11" text-anchor="middle">CPU / GPU / Weather / Notes</text>
+
+    <rect x="1488" y="710" width="320" height="250" rx="16" fill="#ec4899" fill-opacity="0.10" stroke="#f472b6" stroke-width="2" stroke-dasharray="10 6"/>
+    <text x="1648" y="828" fill="#fbcfe8" font-family="Inter, DejaVu Sans, sans-serif" font-size="14" font-weight="700" text-anchor="middle">DESKTOP PET PATROL SLOT</text>
+    <text x="1648" y="850" fill="#f9a8d4" font-family="Inter, DejaVu Sans, sans-serif" font-size="11" text-anchor="middle">Sprite ≤ 384×512 WebP</text>
+  </g>
+
+  <g id="apca-negative-space">
+    <rect x="460" y="170" width="1000" height="710" rx="22" fill="#10b981" fill-opacity="0.08" stroke="#34d399" stroke-width="2.5"/>
+    <rect x="640" y="190" width="640" height="34" rx="12" fill="#064e3b" fill-opacity="0.90" stroke="#34d399" stroke-width="1.5"/>
+    <text x="960" y="212" fill="#a7f3d0" font-family="Inter, DejaVu Sans, sans-serif" font-size="14" font-weight="700" text-anchor="middle">PRIMARY FOCAL &amp; APCA NEGATIVE-SPACE CANVAS (16:9 SAFE)</text>
+    <text x="960" y="530" fill="#6ee7b7" font-family="Inter, DejaVu Sans, sans-serif" font-size="26" font-weight="700" text-anchor="middle">1920 × 1080 (FHD / ANIMATED VP9 TARGET)</text>
+    <text x="960" y="562" fill="#a7f3d0" font-family="Inter, DejaVu Sans, sans-serif" font-size="14" text-anchor="middle">Animated: 1920×1080 @ 30fps WebM VP9 (-an, yuv420p) · Pixel Art: flags=neighbor, crf 24</text>
+    <text x="960" y="586" fill="#d1fae5" font-family="Inter, DejaVu Sans, sans-serif" font-size="13" text-anchor="middle">APCA Contrast: Base Text |Lc| ≥ 75 · Syntax Tokens |Lc| ≥ 60</text>
+  </g>
+
+  <g id="legend-metadata">
+    <rect x="112" y="848" width="330" height="112" rx="12" fill="#0f172a" fill-opacity="0.92" stroke="#475569" stroke-width="1.5"/>
+    <text x="128" y="872" fill="#f8fafc" font-family="Inter, DejaVu Sans, sans-serif" font-size="13" font-weight="700">Aether Creator Kit v1.0 — 1080p Guide</text>
+    <rect x="128" y="884" width="12" height="12" rx="2" fill="#f59e0b" fill-opacity="0.7"/>
+    <text x="148" y="894" fill="#e2e8f0" font-family="Inter, DejaVu Sans, sans-serif" font-size="11">Bar Zones (Top / Left / Right)</text>
+    <rect x="128" y="902" width="12" height="12" rx="2" fill="#38bdf8" fill-opacity="0.7"/>
+    <text x="148" y="912" fill="#e2e8f0" font-family="Inter, DejaVu Sans, sans-serif" font-size="11">Bottom Dock Clearance (96px)</text>
+    <rect x="128" y="920" width="12" height="12" rx="2" fill="#a855f7" fill-opacity="0.7"/>
+    <text x="148" y="930" fill="#e2e8f0" font-family="Inter, DejaVu Sans, sans-serif" font-size="11">Widgets &amp; Pet Safe Slots</text>
+    <rect x="128" y="938" width="12" height="12" rx="2" fill="#10b981" fill-opacity="0.7"/>
+    <text x="148" y="948" fill="#e2e8f0" font-family="Inter, DejaVu Sans, sans-serif" font-size="11">Hero &amp; APCA Clean Area</text>
+  </g>
+</svg>

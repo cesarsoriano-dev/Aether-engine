@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 680" width="1040" height="680">
+  <title>Aether Engine — Terminal Fetch (400x400) &amp; Desktop Pet (384x512) Sprite Guide</title>
+  <defs>
+    <pattern id="checkerAlpha" width="16" height="16" patternUnits="userSpaceOnUse">
+      <rect width="8" height="8" fill="#1e293b"/>
+      <rect x="8" width="8" height="8" fill="#0f172a"/>
+      <rect y="8" width="8" height="8" fill="#0f172a"/>
+      <rect x="8" y="8" width="8" height="8" fill="#1e293b"/>
+    </pattern>
+    <pattern id="pixelGrid32" width="32" height="32" patternUnits="userSpaceOnUse">
+      <path d="M 32 0 L 0 0 0 32" fill="none" stroke="#64748b" stroke-width="0.75" stroke-opacity="0.35"/>
+    </pattern>
+  </defs>
+
+  <g id="bg-sheet">
+    <rect x="0" y="0" width="1040" height="680" fill="#0b1117"/>
+    <text x="48" y="42" fill="#f8fafc" font-family="Inter, DejaVu Sans, sans-serif" font-size="20" font-weight="700">Aether Engine — Sprite Artboard &amp; Alpha Clearance Guide</text>
+    <text x="48" y="66" fill="#94a3b8" font-family="Inter, DejaVu Sans, sans-serif" font-size="13">Scale 1:1 · Transparent WebP · Pixel Art must use integer scales (2x/4x/8x) + -filter Point (no bilinear blur)</text>
+  </g>
+
+  <g id="artboard-fetch-400x400" transform="translate(48, 96)">
+    <text x="0" y="-12" fill="#34d399" font-family="Inter, DejaVu Sans, sans-serif" font-size="14" font-weight="700">1. TERMINAL FETCH — 400 × 400 px (fetch/&lt;id&gt;_fetch.webp)</text>
+    <rect x="0" y="0" width="400" height="400" fill="url(#checkerAlpha)"/>
+    <rect x="0" y="0" width="400" height="400" fill="url(#pixelGrid32)"/>
+    <rect x="0" y="0" width="400" height="400" fill="none" stroke="#34d399" stroke-width="2.5"/>
+
+    <rect x="24" y="24" width="352" height="352" fill="none" stroke="#f59e0b" stroke-width="1.8" stroke-dasharray="8 6"/>
+    <line x1="200" y1="0" x2="200" y2="400" stroke="#38bdf8" stroke-width="1" stroke-dasharray="6 6" stroke-opacity="0.7"/>
+    <line x1="0" y1="200" x2="400" y2="200" stroke="#38bdf8" stroke-width="1" stroke-dasharray="6 6" stroke-opacity="0.7"/>
+    <line x1="24" y1="352" x2="376" y2="352" stroke="#ec4899" stroke-width="1.5" stroke-dasharray="6 4"/>
+
+    <circle cx="200" cy="200" r="96" fill="#34d399" fill-opacity="0.10" stroke="#34d399" stroke-width="1.5" stroke-dasharray="6 6"/>
+    <text x="200" y="192" fill="#e2e8f0" font-family="Inter, DejaVu Sans, sans-serif" font-size="15" font-weight="700" text-anchor="middle">LIVE ART SAFE BOX</text>
+    <text x="200" y="214" fill="#94a3b8" font-family="Inter, DejaVu Sans, sans-serif" font-size="12" text-anchor="middle">352 × 352 px (24 px alpha margin)</text>
+    <text x="200" y="344" fill="#f9a8d4" font-family="Inter, DejaVu Sans, sans-serif" font-size="11" text-anchor="middle">Baseline (y = 352)</text>
+
+    <rect x="0" y="420" width="400" height="128" rx="10" fill="#0f172a" stroke="#334155" stroke-width="1.5"/>
+    <text x="16" y="446" fill="#a7f3d0" font-family="Inter, DejaVu Sans, sans-serif" font-size="13" font-weight="700">Export Contract (assemble-theme.sh)</text>
+    <text x="16" y="468" fill="#cbd5e1" font-family="Inter, DejaVu Sans, sans-serif" font-size="12">• Canvas: 400×400 transparent WebP (-quality 82, -loop 0)</text>
+    <text x="16" y="488" fill="#cbd5e1" font-family="Inter, DejaVu Sans, sans-serif" font-size="12">• Manifest: fetch.asset + fetch.loop_mode (once|loop|once_or_loop)</text>
+    <text x="16" y="508" fill="#cbd5e1" font-family="Inter, DejaVu Sans, sans-serif" font-size="12">• Kitty / Ghostty test: aetherctl fetch --columns 26 --rows 14</text>
+    <text x="16" y="528" fill="#cbd5e1" font-family="Inter, DejaVu Sans, sans-serif" font-size="12">• Pixel Art master: 50×50 → 8x or 100×100 → 4x (-filter Point)</text>
+  </g>
+
+  <g id="artboard-pet-384x512" transform="translate(560, 96)">
+    <text x="0" y="-12" fill="#38bdf8" font-family="Inter, DejaVu Sans, sans-serif" font-size="14" font-weight="700">2. DESKTOP PET — MAX 384 × 512 px (pets/&lt;id&gt;_pet.webp)</text>
+    <rect x="0" y="0" width="384" height="512" fill="url(#checkerAlpha)"/>
+    <rect x="0" y="0" width="384" height="512" fill="url(#pixelGrid32)"/>
+    <rect x="0" y="0" width="384" height="512" fill="none" stroke="#38bdf8" stroke-width="2.5"/>
+
+    <rect x="24" y="24" width="336" height="456" fill="none" stroke="#f59e0b" stroke-width="1.8" stroke-dasharray="8 6"/>
+    <line x1="192" y1="0" x2="192" y2="512" stroke="#38bdf8" stroke-width="1" stroke-dasharray="6 6" stroke-opacity="0.7"/>
+    <line x1="0" y1="480" x2="384" y2="480" stroke="#ec4899" stroke-width="2"/>
+    <rect x="24" y="480" width="336" height="32" fill="#ec4899" fill-opacity="0.16"/>
+
+    <rect x="84" y="136" width="216" height="344" rx="18" fill="#38bdf8" fill-opacity="0.10" stroke="#38bdf8" stroke-width="1.5" stroke-dasharray="6 6"/>
+    <text x="192" y="294" fill="#e2e8f0" font-family="Inter, DejaVu Sans, sans-serif" font-size="15" font-weight="700" text-anchor="middle">PET CHARACTER VOLUME</text>
+    <text x="192" y="316" fill="#94a3b8" font-family="Inter, DejaVu Sans, sans-serif" font-size="12" text-anchor="middle">≤ 336 × 456 px active frame</text>
+    <text x="192" y="338" fill="#94a3b8" font-family="Inter, DejaVu Sans, sans-serif" font-size="11" text-anchor="middle">Keep facing right for Patrol mirror</text>
+    <text x="192" y="500" fill="#fbcfe8" font-family="Inter, DejaVu Sans, sans-serif" font-size="11" font-weight="700" text-anchor="middle">GROUND / PATROL BASELINE (y = 480 · 32 px shadow pad)</text>
+
+    <text x="0" y="536" fill="#cbd5e1" font-family="Inter, DejaVu Sans, sans-serif" font-size="12">• Export: transparent WebP (-resize 384x512&gt;, -quality 78, -loop 0)</text>
+    <text x="0" y="556" fill="#cbd5e1" font-family="Inter, DejaVu Sans, sans-serif" font-size="12">• Direct-copy threshold: ≤ 512,000 B (500 KiB) skips re-encode</text>
+  </g>
+</svg>

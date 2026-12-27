@@ -11,7 +11,7 @@
 
 **Prioridades:** `[P0]` Pre-Release v1.0 · `[P1]` Alto Impacto v2.0 · `[P2]` Supernova v3.0
 
-**Resumen de las 100 mejoras (`#1`–`#100`):** `98` `[x]` completadas · `0` `[~]` parcial · `2` `[ ]` pendientes *(actualizado: 2026-12-26)*.
+**Resumen de las 100 mejoras (`#1`–`#100`):** `99` `[x]` completadas · `0` `[~]` parcial · `1` `[ ]` pendiente *(actualizado: 2026-12-26)*.
 
 ---
 
@@ -156,7 +156,7 @@ Orden ejecutable inmediato para desbloquear v1.0 sin perder disciplina Zero-Idle
 - [x] **#94 `[P1]`** Bot de Preview Visual Automático en Pull Requests de GitHub (collage OKLCH, APCA y peso verificado).
 - [x] **#96 `[P1]`** Fuzzing (`cargo-fuzz`) y Pruebas de Mutación (`cargo-mutants`) sobre NDJSON, `manifest.json` y extractor `.tar.zst`.
 - [x] **#97 `[P1]`** Compilación Reproducible y Atestación SLSA en Releases (GitHub Actions).
-- [ ] **#99 `[P1]`** Kits de Diseño para Creadores (Figma/Krita/Aseprite: 4K, 1080p, sprites y cursores).
+- [x] **#99 `[P1]`** Kits de Diseño para Creadores (Figma/Krita/Aseprite: 4K, 1080p, sprites y cursores).
 
 ---
 
