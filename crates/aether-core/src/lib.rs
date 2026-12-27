@@ -31,6 +31,7 @@ pub mod mirror_pool;
 pub mod monitor_profiles;
 pub mod monitors;
 pub mod motion_curves;
+pub mod multi_user;
 pub mod net_bt;
 pub mod net_bt_v2;
 pub mod notes_ics;
@@ -266,6 +267,11 @@ pub use motion_curves::{
     evaluate_spring_analytical, load_studio_motion_config, save_studio_motion_config_atomic,
     studio_motion_from_payload, studio_motion_state_path, studio_motion_to_payload,
     validate_cubic_bezier, validate_spring_params, validate_studio_motion,
+};
+pub use multi_user::{
+    EphemeralGuestSession, GUEST_SESSION_DIR_PREFIX, MAX_GUEST_SESSION_ID_LEN, PeerAccessDecision,
+    PeerCredential, ScopedUserPaths, cleanup_guest_session, create_guest_session,
+    evaluate_peer_access, validate_guest_session_id,
 };
 pub use net_bt::{
     BluetoothAdapterSummary, BluetoothDevice, BluetoothDeviceDetails, BluetoothDeviceEntry,

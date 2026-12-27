@@ -11,7 +11,7 @@
 
 **Prioridades:** `[P0]` Pre-Release v1.0 · `[P1]` Alto Impacto v2.0 · `[P2]` Supernova v3.0
 
-**Resumen de las 100 mejoras (`#1`–`#100`):** `90` `[x]` completadas · `0` `[~]` parcial · `10` `[ ]` pendientes *(actualizado: 2026-12-26)*.
+**Resumen de las 100 mejoras (`#1`–`#100`):** `93` `[x]` completadas · `0` `[~]` parcial · `7` `[ ]` pendientes *(actualizado: 2026-12-26)*.
 
 ---
 
@@ -221,7 +221,7 @@ Orden ejecutable inmediato para desbloquear v1.0 sin perder disciplina Zero-Idle
 - [ ] **#86 `[P2]`** Sandbox de Plugins WebAssembly (`wasmtime`) para Widgets con aislamiento estricto y permisos declarativos.
 - [ ] **#87 `[P2]`** API Local REST/WebSocket Opcional (solo `localhost` con token para Stream Deck / Home Assistant).
 - [x] **#89 `[P2]`** Editor Visual de Curvas Bézier y Resortes en `ThemeStudio` v3.
-- [ ] **#90 `[P2]`** Soporte Multi-Usuario y Sesión Invitado Efímera (aislamiento por UID `SO_PEERCRED` y limpieza automática).
+- [x] **#90 `[P2]`** Soporte Multi-Usuario y Sesión Invitado Efímera (aislamiento por UID `SO_PEERCRED` y limpieza automática).
 - [x] **#92 `[P2]`** Modo Dinámico MPRIS Album-Art (coloración OKLCH por carátula musical).
 - [x] **#93 `[P2]`** Sistema Opcional PetXP para las 50 Mascotas (100 % local, desactivable).
 - [x] **#95 `[P2]`** Registros Comunitarios Múltiples Firmados con Ed25519.
