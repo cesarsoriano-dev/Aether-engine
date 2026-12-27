@@ -416,6 +416,8 @@ pub struct ActiveState {
     pub glass: crate::glass::GlassRuntimeState,
     #[serde(default)]
     pub mpris_dynamic_palette: bool,
+    #[serde(default)]
+    pub user_profile: crate::settings::UserProfileSettings,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -564,6 +566,18 @@ pub struct LockscreenPublicPayload {
     pub auth_factors: AuthFactorsState,
     #[serde(default)]
     pub grace_state: LockscreenGraceState,
+    #[serde(default)]
+    pub display_name: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub avatar_path: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub avatar_static_path: Option<String>,
+    #[serde(default)]
+    pub avatar_is_animated: bool,
+    #[serde(default)]
+    pub avatar_ring_style: crate::settings::AvatarRingStyle,
+    #[serde(default = "default_true_flag")]
+    pub show_avatar_on_lockscreen: bool,
 }
 
 const fn default_effective_motion_ms() -> u32 {
@@ -1588,6 +1602,38 @@ pub enum IpcCommand {
     OpenExternalManager {
         manager: ExternalManagerKind,
     },
+    GetAccountProfileSecurity,
+    UpdateUserProfile {
+        #[serde(default)]
+        display_name: String,
+        #[serde(default)]
+        avatar_ring_style: crate::settings::AvatarRingStyle,
+        #[serde(default = "default_true_flag")]
+        show_avatar_on_lockscreen: bool,
+        #[serde(default = "default_true_flag")]
+        sync_dot_face: bool,
+    },
+    SetUserAvatar {
+        source_path: String,
+        #[serde(default)]
+        crop_x: crate::settings::AvatarCropOffset,
+        #[serde(default)]
+        crop_y: crate::settings::AvatarCropOffset,
+        #[serde(default)]
+        crop_zoom: crate::settings::AvatarCropZoom,
+        #[serde(default)]
+        pixel_art_mode: bool,
+    },
+    ClearUserAvatar,
+    VerifyCurrentPassword {
+        current_password: crate::settings::RedactedSecret,
+    },
+    ChangeUserPassword {
+        reauth_token: crate::settings::RedactedSecret,
+        current_password: crate::settings::RedactedSecret,
+        new_password: crate::settings::RedactedSecret,
+        confirm_password: crate::settings::RedactedSecret,
+    },
     Ping,
 }
 
@@ -2278,6 +2324,24 @@ pub enum IpcEventPayload {
     FilesTerminalHistoryUpdated {
         entries: Vec<FileTerminalCommandEntry>,
     },
+    AccountProfileSecurity {
+        snapshot: Box<crate::settings::AccountSecuritySnapshot>,
+    },
+    UserProfileUpdated {
+        profile: Box<crate::settings::UserProfileSettings>,
+    },
+    PasswordReauthVerified {
+        ok: bool,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        reauth_token: Option<crate::settings::RedactedSecret>,
+        #[serde(default)]
+        retry_after_secs: u64,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        error_code: Option<String>,
+    },
+    PasswordChangeResult {
+        status: crate::settings::PasswordChangeStatus,
+    },
     Pong,
     Error {
         code: String,
@@ -2384,6 +2448,65 @@ mod monitor_manager_tests {
                     ..
                 })
             ));
+        }
+    }
+
+    #[test]
+    fn active_state_and_lockscreen_payload_default_missing_profile_fields() {
+        let legacy_state = serde_json::json!({
+            "protocol_version": super::IPC_PROTOCOL_VERSION,
+            "state_revision": 1,
+            "active_theme": "evergreen",
+            "mode": "dark",
+            "accent_color": "#4c9a6e",
+            "wallpapers": {}
+        });
+        let parsed_state: Result<super::ActiveState, _> = serde_json::from_value(legacy_state);
+        assert!(parsed_state.is_ok());
+        if let Ok(state) = parsed_state {
+            assert!(state.user_profile.show_avatar_on_lockscreen);
+            assert!(state.user_profile.sync_dot_face);
+            assert!(state.user_profile.avatar_path.is_none());
+        }
+
+        let legacy_lock = serde_json::json!({
+            "theme_id": "evergreen",
+            "mode": "dark",
+            "primary": "#4c9a6e",
+            "secondary": "#3b7a57",
+            "tertiary": "#2a5a3f",
+            "geometry_rounding": 16,
+            "username": "alice"
+        });
+        let parsed_lock: Result<super::LockscreenPublicPayload, _> =
+            serde_json::from_value(legacy_lock);
+        assert!(parsed_lock.is_ok());
+        if let Ok(payload) = parsed_lock {
+            assert!(payload.show_avatar_on_lockscreen);
+            assert!(payload.avatar_path.is_none());
+            assert!(!payload.avatar_is_animated);
+        }
+    }
+
+    #[test]
+    fn password_commands_round_trip_and_redact_debug_output() {
+        let req = super::IpcRequest::new(super::IpcCommand::ChangeUserPassword {
+            reauth_token: crate::settings::RedactedSecret::new("tok-secret-999"),
+            current_password: crate::settings::RedactedSecret::new("OldPass!123"),
+            new_password: crate::settings::RedactedSecret::new("NewPass!456"),
+            confirm_password: crate::settings::RedactedSecret::new("NewPass!456"),
+        });
+        let debug_str = format!("{req:?}");
+        assert!(!debug_str.contains("tok-secret-999"));
+        assert!(!debug_str.contains("OldPass!123"));
+        assert!(!debug_str.contains("NewPass!456"));
+        assert!(debug_str.contains("[REDACTED]"));
+
+        let encoded = super::encode_ndjson(&req);
+        assert!(encoded.is_ok());
+        if let Ok(line) = encoded {
+            let decoded: Result<super::IpcRequest, _> = super::decode_ndjson(&line);
+            assert_eq!(decoded.ok(), Some(req));
         }
     }
 }

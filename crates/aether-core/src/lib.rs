@@ -39,10 +39,12 @@ pub mod net_bt_v2;
 pub mod notes_ics;
 pub mod notifications_v2;
 pub mod offline_bundle;
+pub mod password_policy;
 pub mod pet_reactions;
 pub mod pet_xp;
 pub mod portal_gen;
 pub mod power;
+pub mod profile_avatar;
 pub mod prune;
 pub mod recorder;
 pub mod regional;
@@ -330,6 +332,11 @@ pub use offline_bundle::{
     OFFLINE_BUNDLE_SCHEMA_VERSION, OfflineBundleEntry, OfflineBundleManifest,
     export_offline_bundle, import_offline_bundle_bytes, import_offline_bundle_from_path,
 };
+pub use password_policy::{
+    MAX_PASSWORD_LEN, MIN_PASSWORD_LEN, PasswordPolicyRejection, PasswordPolicyReport,
+    PasswordStrength, RECOMMENDED_PASSWORD_LEN, constant_time_eq, constant_time_eq_str,
+    evaluate_password_strength, validate_password_change,
+};
 pub use pet_reactions::{
     BUILD_SUCCESS_COOLDOWN_MS, BUILD_SUCCESS_DURATION_MS, MUSIC_BOUNCE_COOLDOWN_MS,
     MUSIC_BOUNCE_DURATION_MS, POKE_COOLDOWN_MS, POKE_DURATION_MS, PetReactionEngine,
@@ -353,6 +360,16 @@ pub use power::{
     DEFAULT_PLATFORM_PROFILE_PATH, DEFAULT_POWER_SUPPLY_ROOT, PowerControlError, TdpProfile,
     apply_tdp_profile_in, discover_battery_threshold_node, probe_power_control_state_in,
     validate_battery_threshold, validate_sysfs_power_node, write_battery_threshold_in,
+};
+pub use profile_avatar::{
+    AVATAR_ANIMATED_MAX_SIDE, AVATAR_DIR_MODE, AVATAR_FILE_MODE, AVATAR_OUTPUT_SIZE,
+    AVATAR_THUMB_SIZE, AvatarCropSpec, AvatarFormat, AvatarProcessError, DOT_FACE_MODE,
+    MAX_AVATAR_ANIMATION_FRAMES, MAX_AVATAR_DIMENSION, MAX_AVATAR_FILE_BYTES, ManagedAvatarPaths,
+    ProcessedStaticAvatar, ValidatedAvatarSource, clear_managed_avatar_files,
+    compute_square_crop_rect, decode_avatar_first_frame_rgba, detect_avatar_magic,
+    inspect_avatar_bytes, process_static_avatar, resolve_imagemagick_binary,
+    resolve_imagemagick_binary_in, resolve_profile_data_dir, sync_dot_face_atomic,
+    validate_and_read_avatar_file, webp_has_animation_chunk, write_profile_outputs_atomic,
 };
 pub use prune::{
     PRUNE_IPC_MAX_BYTES, ThemePruneCandidate, compute_theme_prune_plan, execute_theme_prune,

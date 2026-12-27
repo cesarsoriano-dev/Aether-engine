@@ -52,6 +52,7 @@ PanelWindow {
 
     readonly property var stepTitleKeys: [
         "welcome.step_language",
+        "welcome.step_profile",
         "welcome.step_theme",
         "welcome.step_apps",
         "welcome.step_modules",
@@ -63,7 +64,10 @@ PanelWindow {
     }
 
     function goToStep(idx) {
-        const clamped = Math.max(0, Math.min(4, Number(idx || 0)))
+        const clamped = Math.max(0, Math.min(5, Number(idx || 0)))
+        if (welcomeWindow.currentStep === 1 && clamped !== 1) {
+            stepProfile.clearStepSecrets()
+        }
         welcomeWindow.currentStep = clamped
         if (clamped > welcomeWindow.highestVisitedStep) {
             welcomeWindow.highestVisitedStep = clamped
@@ -178,6 +182,7 @@ PanelWindow {
     }
 
     function teardownResources() {
+        stepProfile.clearStepSecrets()
         AetherBridge.clearWelcomeCapabilities()
         const win = welcomeModal.Window.window
         if (win) {
@@ -279,7 +284,7 @@ PanelWindow {
                 return
             }
             if ((event.key === Qt.Key_Return || event.key === Qt.Key_Enter) && !welcomeWindow.textInputFocused) {
-                if (welcomeWindow.currentStep < 4) {
+                if (welcomeWindow.currentStep < 5) {
                     welcomeWindow.goToStep(welcomeWindow.currentStep + 1)
                 } else {
                     welcomeWindow.requestFinish(false)
@@ -454,7 +459,7 @@ PanelWindow {
                             }
 
                             Rectangle {
-                                visible: stepNode.index < 4
+                                visible: stepNode.index < 5
                                 Layout.fillWidth: true
                                 Layout.preferredHeight: 1
                                 Layout.leftMargin: 6
@@ -489,9 +494,10 @@ PanelWindow {
                         implicitHeight: Math.max(
                             stepFlick.height,
                             step0.visible ? step0.implicitHeight
+                                : (stepProfile.visible ? stepProfile.implicitHeight
                                 : (step1.visible ? step1.implicitHeight
                                 : (step2.visible ? step2.implicitHeight
-                                : (step3.visible ? step3.implicitHeight : step4.implicitHeight)))
+                                : (step3.visible ? step3.implicitHeight : step4.implicitHeight))))
                         )
 
                         WelcomeLanguageStep {
@@ -507,9 +513,23 @@ PanelWindow {
                             rowRadius: welcomeWindow.rowRadius
                         }
 
+                        WelcomeProfileStep {
+                            id: stepProfile
+                            visible: welcomeWindow.currentStep === 1
+                            anchors.left: parent.left
+                            anchors.right: parent.right
+                            anchors.top: parent.top
+                            safeAccent: welcomeWindow.safeAccent
+                            safeAccentSubtle: welcomeWindow.safeAccentSubtle
+                            rowRadius: welcomeWindow.rowRadius
+                            onInputFocusChanged: function (focused) {
+                                welcomeWindow.textInputFocused = Boolean(focused)
+                            }
+                        }
+
                         WelcomeThemeStep {
                             id: step1
-                            visible: welcomeWindow.currentStep === 1
+                            visible: welcomeWindow.currentStep === 2
                             anchors.left: parent.left
                             anchors.right: parent.right
                             anchors.top: parent.top
@@ -541,7 +561,7 @@ PanelWindow {
 
                         WelcomeAppsStep {
                             id: step2
-                            visible: welcomeWindow.currentStep === 2
+                            visible: welcomeWindow.currentStep === 3
                             anchors.left: parent.left
                             anchors.right: parent.right
                             anchors.top: parent.top
@@ -569,7 +589,7 @@ PanelWindow {
 
                         WelcomeModulesStep {
                             id: step3
-                            visible: welcomeWindow.currentStep === 3
+                            visible: welcomeWindow.currentStep === 4
                             anchors.left: parent.left
                             anchors.right: parent.right
                             anchors.top: parent.top
@@ -591,7 +611,7 @@ PanelWindow {
 
                         WelcomeSummaryStep {
                             id: step4
-                            visible: welcomeWindow.currentStep === 4
+                            visible: welcomeWindow.currentStep === 5
                             anchors.left: parent.left
                             anchors.right: parent.right
                             anchors.top: parent.top
@@ -640,7 +660,7 @@ PanelWindow {
                     }
 
                     AetherButton {
-                        visible: welcomeWindow.currentStep === 4
+                        visible: welcomeWindow.currentStep === 5
                         variant: "ghost"
                         implicitHeight: 34
                         horizontalPadding: 14
@@ -650,7 +670,7 @@ PanelWindow {
                     }
 
                     AetherButton {
-                        visible: welcomeWindow.currentStep < 4
+                        visible: welcomeWindow.currentStep < 5
                         variant: "primary"
                         implicitHeight: 34
                         horizontalPadding: 18
@@ -659,7 +679,7 @@ PanelWindow {
                     }
 
                     AetherButton {
-                        visible: welcomeWindow.currentStep === 4
+                        visible: welcomeWindow.currentStep === 5
                         variant: "primary"
                         implicitHeight: 34
                         horizontalPadding: 18
@@ -689,8 +709,8 @@ PanelWindow {
         welcomeWindow.devRepoPath = initialRepo.length > 0 ? initialRepo : detectedRepo
         welcomeWindow.initThemeSelectionIfNeeded()
         if (welcomeWindow.isDeltaMode) {
-            welcomeWindow.currentStep = 2
-            welcomeWindow.highestVisitedStep = 2
+            welcomeWindow.currentStep = 3
+            welcomeWindow.highestVisitedStep = 3
         }
         AetherBridge.requestGetWelcomeCapabilities()
         welcomeWindow.focusKeyboardRoot()

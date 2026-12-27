@@ -7,6 +7,7 @@ const SECTIONS = [
     { id: "display", tag: "DISP", icon: "\uf185", titleKey: "nav_display", source: "hub/HubDisplayTab.qml" },
     { id: "gaming", tag: "PERF", icon: "\uf11b", titleKey: "nav_gaming", source: "hub/HubGamingTab.qml" },
     { id: "input_dev", tag: "DEV", icon: "\uf11c", titleKey: "nav_input_dev", source: "hub/HubInputDevTab.qml" },
+    { id: "account", tag: "ACC", icon: "\uf007", titleKey: "nav_account", source: "hub/HubAccountTab.qml" },
     { id: "power", tag: "PWR", icon: "\uf011", titleKey: "nav_power", source: "hub/HubPowerTab.qml" }
 ]
 
@@ -105,6 +106,11 @@ const SEARCH_CATALOG = [
             titleKey: "session_actions",
             section: "power",
             keywords: "energia power bloquear lock suspender reiniciar apagar reboot poweroff atajos shortcuts"
+        },
+        {
+            titleKey: "nav_account",
+            section: "account",
+            keywords: "cuenta account perfil profile avatar foto gif webp contrasena password pam seguridad security huella fido2 face"
         }
 ]
 

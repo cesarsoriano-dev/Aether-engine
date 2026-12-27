@@ -374,4 +374,92 @@ impl DaemonState {
         self.broadcast(&event);
         Ok(event)
     }
+
+    #[must_use]
+    pub fn user_profile_snapshot(&self) -> aether_protocol::UserProfileSettings {
+        self.active.user_profile.clone()
+    }
+
+    #[must_use]
+    pub fn keyboard_layout_str(&self) -> String {
+        self.active.keyboard_layout.as_str().to_owned()
+    }
+
+    #[must_use]
+    pub const fn auth_failure_telemetry(&self) -> aether_protocol::AuthFailureTelemetry {
+        self.active.auth_failures
+    }
+
+    pub fn update_user_profile(
+        &mut self,
+        display_name: String,
+        avatar_ring_style: aether_protocol::AvatarRingStyle,
+        show_avatar_on_lockscreen: bool,
+        sync_dot_face: bool,
+    ) -> Result<IpcEvent, DaemonError> {
+        self.active.user_profile.display_name = display_name;
+        self.active.user_profile.avatar_ring_style = avatar_ring_style;
+        self.active.user_profile.show_avatar_on_lockscreen = show_avatar_on_lockscreen;
+        self.active.user_profile.sync_dot_face = sync_dot_face;
+        self.bump_and_persist()?;
+        let event = IpcEvent::new(
+            self.active.state_revision,
+            IpcEventPayload::UserProfileUpdated {
+                profile: Box::new(self.active.user_profile.clone()),
+            },
+        );
+        self.broadcast(&event);
+        Ok(event)
+    }
+
+    pub fn set_user_avatar_paths(
+        &mut self,
+        avatar_path: String,
+        avatar_static_path: String,
+        avatar_thumb_path: String,
+        avatar_is_animated: bool,
+    ) -> Result<IpcEvent, DaemonError> {
+        self.active.user_profile.avatar_path = Some(avatar_path);
+        self.active.user_profile.avatar_static_path = Some(avatar_static_path);
+        self.active.user_profile.avatar_thumb_path = Some(avatar_thumb_path);
+        self.active.user_profile.avatar_is_animated = avatar_is_animated;
+        self.bump_and_persist()?;
+        let event = IpcEvent::new(
+            self.active.state_revision,
+            IpcEventPayload::UserProfileUpdated {
+                profile: Box::new(self.active.user_profile.clone()),
+            },
+        );
+        self.broadcast(&event);
+        Ok(event)
+    }
+
+    pub fn clear_user_avatar(&mut self) -> Result<IpcEvent, DaemonError> {
+        self.active.user_profile.avatar_path = None;
+        self.active.user_profile.avatar_static_path = None;
+        self.active.user_profile.avatar_thumb_path = None;
+        self.active.user_profile.avatar_is_animated = false;
+        self.bump_and_persist()?;
+        let event = IpcEvent::new(
+            self.active.state_revision,
+            IpcEventPayload::UserProfileUpdated {
+                profile: Box::new(self.active.user_profile.clone()),
+            },
+        );
+        self.broadcast(&event);
+        Ok(event)
+    }
+
+    pub fn record_password_changed_unix(&mut self, unix_secs: i64) -> Result<(), DaemonError> {
+        self.active.user_profile.last_password_changed_unix = Some(unix_secs);
+        self.bump_and_persist()?;
+        let event = IpcEvent::new(
+            self.active.state_revision,
+            IpcEventPayload::UserProfileUpdated {
+                profile: Box::new(self.active.user_profile.clone()),
+            },
+        );
+        self.broadcast(&event);
+        Ok(())
+    }
 }

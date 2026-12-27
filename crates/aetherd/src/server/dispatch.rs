@@ -5,6 +5,10 @@ use zeroize::Zeroizing;
 
 use crate::settings_runtime::dispatch_monitor_command;
 
+use super::account_handlers::{
+    handle_change_user_password, handle_clear_user_avatar, handle_get_account_profile_security,
+    handle_set_user_avatar, handle_update_user_profile, handle_verify_current_password,
+};
 use super::audio_handlers::{
     handle_get_audio_mixer_state, handle_move_stream_to_sink, handle_set_audio_device_mute,
     handle_set_audio_device_volume, handle_set_audio_mixer_watch, handle_set_default_audio_device,
@@ -972,6 +976,57 @@ async fn dispatch_files_p4_command(command: IpcCommand, ctx: &ServerContext) -> 
                     },
                 )),
             }
+        }
+        other => dispatch_account_command(other, ctx).await,
+    }
+}
+
+async fn dispatch_account_command(command: IpcCommand, ctx: &ServerContext) -> Option<IpcEvent> {
+    match command {
+        IpcCommand::GetAccountProfileSecurity => handle_get_account_profile_security(ctx).await,
+        IpcCommand::UpdateUserProfile {
+            display_name,
+            avatar_ring_style,
+            show_avatar_on_lockscreen,
+            sync_dot_face,
+        } => {
+            handle_update_user_profile(
+                ctx,
+                display_name,
+                avatar_ring_style,
+                show_avatar_on_lockscreen,
+                sync_dot_face,
+            )
+            .await
+        }
+        IpcCommand::SetUserAvatar {
+            source_path,
+            crop_x,
+            crop_y,
+            crop_zoom,
+            pixel_art_mode,
+        } => {
+            handle_set_user_avatar(ctx, source_path, crop_x, crop_y, crop_zoom, pixel_art_mode)
+                .await
+        }
+        IpcCommand::ClearUserAvatar => handle_clear_user_avatar(ctx).await,
+        IpcCommand::VerifyCurrentPassword { current_password } => {
+            handle_verify_current_password(ctx, current_password).await
+        }
+        IpcCommand::ChangeUserPassword {
+            reauth_token,
+            current_password,
+            new_password,
+            confirm_password,
+        } => {
+            handle_change_user_password(
+                ctx,
+                reauth_token,
+                current_password,
+                new_password,
+                confirm_password,
+            )
+            .await
         }
         _ => None,
     }

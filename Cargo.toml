@@ -24,6 +24,7 @@ insta = "1"
 minijinja = "2"
 png = "0.17"
 proptest = "1"
+pty-process = { version = "0.5", features = ["async"] }
 rustix = { version = "1", features = ["process", "fs"] }
 schemars = "0.8"
 sd-notify = "0.4"

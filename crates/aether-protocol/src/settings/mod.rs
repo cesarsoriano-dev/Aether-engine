@@ -1,3 +1,4 @@
+mod account;
 mod audio_cursor;
 mod productivity;
 mod shell_apps;
@@ -6,6 +7,11 @@ mod widget_layout;
 mod widget_primitives;
 mod widget_profiles;
 
+pub use account::{
+    AccountSecuritySnapshot, AvatarCropOffset, AvatarCropZoom, AvatarRingStyle,
+    MAX_AVATAR_CROP_OFFSET_MILLI, MAX_AVATAR_CROP_ZOOM_MILLI, MAX_DISPLAY_NAME_LEN,
+    MIN_AVATAR_CROP_ZOOM_MILLI, PasswordChangeStatus, RedactedSecret, UserProfileSettings,
+};
 pub use audio_cursor::{
     AUDIO_SPECTRUM_BANDS, AudioPlaybackState, AudioSpectrumState, CursorSize, CursorThemeName,
     CursorThemeSource,

@@ -232,6 +232,20 @@ Singleton {
     property alias ddcError: systemStore.ddcError
     property alias powerControlState: systemStore.powerControlState
     property alias powerControlError: systemStore.powerControlError
+    property alias userProfile: systemStore.userProfile
+    property alias userProfileRevision: systemStore.userProfileRevision
+    property alias accountSecurity: systemStore.accountSecurity
+    property alias accountLoading: systemStore.accountLoading
+    property alias accountAvatarBusy: systemStore.accountAvatarBusy
+    property alias accountAvatarError: systemStore.accountAvatarError
+    property alias passwordReauthToken: systemStore.passwordReauthToken
+    property alias passwordVerifyBusy: systemStore.passwordVerifyBusy
+    property alias passwordVerifyError: systemStore.passwordVerifyError
+    property alias passwordBackoffSecs: systemStore.passwordBackoffSecs
+    property alias passwordChangeBusy: systemStore.passwordChangeBusy
+    property alias passwordChangeStatusKind: systemStore.passwordChangeStatusKind
+    property alias passwordChangeStatusReason: systemStore.passwordChangeStatusReason
+    property alias passwordStatusRevision: systemStore.passwordStatusRevision
     property alias btError: systemStore.btError
     property alias btLoading: systemStore.btLoading
     property alias btBusyMac: systemStore.btBusyMac
@@ -517,6 +531,13 @@ Singleton {
     function requestGetPowerControlState() { systemStore.requestGetPowerControlState() }
     function requestSetBatteryChargeThreshold(percent) { systemStore.requestSetBatteryChargeThreshold(percent) }
     function requestSetTdpProfile(profile) { systemStore.requestSetTdpProfile(profile) }
+    function requestGetAccountProfileSecurity() { systemStore.requestGetAccountProfileSecurity() }
+    function requestUpdateUserProfile(displayName, ringStyle, showOnLockscreen, syncDotFace) { systemStore.requestUpdateUserProfile(displayName, ringStyle, showOnLockscreen, syncDotFace) }
+    function requestSetUserAvatar(sourcePath, cropX, cropY, cropZoom, pixelArtMode) { systemStore.requestSetUserAvatar(sourcePath, cropX, cropY, cropZoom, pixelArtMode) }
+    function requestClearUserAvatar() { systemStore.requestClearUserAvatar() }
+    function requestVerifyCurrentPassword(currentPassword) { systemStore.requestVerifyCurrentPassword(currentPassword) }
+    function requestChangeUserPassword(reauthToken, currentPassword, newPassword, confirmPassword) { systemStore.requestChangeUserPassword(reauthToken, currentPassword, newPassword, confirmPassword) }
+    function clearAccountPasswordState() { systemStore.clearAccountPasswordState() }
     function dismissOsd() { overlayStore.dismissOsd() }
     function openWidgetPopover(kind, data) { overlayStore.openWidgetPopover(kind, data) }
     function closeWidgetPopover() { overlayStore.closeWidgetPopover() }

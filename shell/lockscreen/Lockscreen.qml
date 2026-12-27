@@ -431,8 +431,8 @@ ShellRoot {
                             clockFormat: lockState.clockFormat
                             dateLabel: lockClock.date ? lockState.formatDateLong(lockClock.date) : ""
                             greetingText: lockClock.date
-                                ? (lockState.greetingForHour(lockClock.date.getHours()) + ", " + lockState.username)
-                                : lockState.username
+                                ? (lockState.greetingForHour(lockClock.date.getHours()) + ", " + (lockState.displayName.length > 0 ? lockState.displayName : lockState.username))
+                                : (lockState.displayName.length > 0 ? lockState.displayName : lockState.username)
                             quoteText: lockState.resolvedClockQuote
                             surfaceText: lockState.surfaceText
                             mutedText: lockState.mutedText
@@ -445,8 +445,14 @@ ShellRoot {
                         LockAccessCard {
                             id: accessCard
                             Layout.alignment: Qt.AlignHCenter
-                            username: lockState.username
+                            username: lockState.displayName.length > 0 ? lockState.displayName : lockState.username
                             userInitials: lockRoot.userInitials
+                            avatarUrl: lockState.toFileUrl(lockState.avatarPath)
+                            avatarStaticUrl: lockState.toFileUrl(lockState.avatarStaticPath.length > 0 ? lockState.avatarStaticPath : lockState.avatarPath)
+                            avatarIsAnimated: lockState.avatarIsAnimated
+                            avatarRingStyle: lockState.avatarRingStyle
+                            showAvatarOnLockscreen: lockState.showAvatarOnLockscreen
+                            isPixelArtTheme: lockState.isPixelArtTheme
                             passwordValue: lockRoot.sharedPassword
                             placeholderText: lockState.inBackoff
                                 ? lockState.backoffMessage(Math.ceil(lockState.backoffRemainingMs / 1000))

@@ -1,3 +1,4 @@
+mod account_handlers;
 mod audio_handlers;
 mod clipboard_handlers;
 mod dev_hud_handlers;
@@ -57,6 +58,7 @@ struct ServerContext {
     compositor: Option<Arc<dyn CompositorBackend>>,
     socket_path: PathBuf,
     auth_backoff: Arc<Mutex<AuthBackoffGuard>>,
+    reauth_store: Arc<Mutex<crate::password_runtime::ReauthTokenStore>>,
     lockscreen_ready: Arc<Notify>,
     preload_cancel: Arc<std::sync::Mutex<Option<Arc<AtomicBool>>>>,
     screenshot_countdown_cancel: Arc<std::sync::Mutex<Option<watch::Sender<bool>>>>,
@@ -301,6 +303,7 @@ fn build_server_context(init: ServerContextInit) -> ServerContext {
         compositor: init.compositor,
         socket_path: init.socket_path,
         auth_backoff: Arc::new(Mutex::new(AuthBackoffGuard::new())),
+        reauth_store: Arc::new(Mutex::new(crate::password_runtime::ReauthTokenStore::new())),
         lockscreen_ready: Arc::new(Notify::new()),
         preload_cancel: Arc::new(std::sync::Mutex::new(None)),
         screenshot_countdown_cancel: Arc::new(std::sync::Mutex::new(None)),

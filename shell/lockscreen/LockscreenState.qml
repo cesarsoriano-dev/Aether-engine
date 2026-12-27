@@ -39,6 +39,12 @@ Item {
     property int localeRevision: 0
     property int effectiveMotionMs: 350
     property string username: Quickshell.env("USER") || "linux"
+    property string displayName: ""
+    property string avatarPath: ""
+    property string avatarStaticPath: ""
+    property bool avatarIsAnimated: false
+    property string avatarRingStyle: "accent_ring"
+    property bool showAvatarOnLockscreen: true
     property int failedAttempts: 0
     property double lastFailedUnix: 0
     property int backoffRemainingMs: 0
@@ -326,6 +332,12 @@ Item {
             lockState.activeAuthProvider = String(p.auth_factors.active_auth_provider || "password")
             lockState.lastAuthHint = String(p.auth_factors.last_auth_hint || "")
         }
+        if (p.display_name !== undefined) lockState.displayName = String(p.display_name || "")
+        if (p.avatar_path !== undefined) lockState.avatarPath = String(p.avatar_path || "")
+        if (p.avatar_static_path !== undefined) lockState.avatarStaticPath = String(p.avatar_static_path || "")
+        if (p.avatar_is_animated !== undefined) lockState.avatarIsAnimated = Boolean(p.avatar_is_animated)
+        if (p.avatar_ring_style) lockState.avatarRingStyle = String(p.avatar_ring_style)
+        if (p.show_avatar_on_lockscreen !== undefined) lockState.showAvatarOnLockscreen = Boolean(p.show_avatar_on_lockscreen)
     }
 
     function authFactorLabel(kind) {

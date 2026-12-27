@@ -51,6 +51,11 @@ pub fn build_public_lockscreen_payload(
         .ok()
         .filter(|value| !value.trim().is_empty())
         .unwrap_or_else(|| String::from("linux"));
+    let display_name = if active.user_profile.display_name.trim().is_empty() {
+        username.clone()
+    } else {
+        active.user_profile.display_name.clone()
+    };
 
     LockscreenPublicPayload {
         theme_id: active.active_theme.clone(),
@@ -75,6 +80,12 @@ pub fn build_public_lockscreen_payload(
         backoff_remaining_ms,
         auth_factors: aether_protocol::AuthFactorsState::default(),
         grace_state: aether_protocol::LockscreenGraceState::default(),
+        display_name,
+        avatar_path: active.user_profile.avatar_path.clone(),
+        avatar_static_path: active.user_profile.avatar_static_path.clone(),
+        avatar_is_animated: active.user_profile.avatar_is_animated,
+        avatar_ring_style: active.user_profile.avatar_ring_style,
+        show_avatar_on_lockscreen: active.user_profile.show_avatar_on_lockscreen,
     }
 }
 
@@ -157,6 +168,34 @@ mod tests {
         assert!(!serialized.contains("SECRET_NOTE_CONTENT"));
         assert!(!serialized.contains("CONFIDENTIAL_BODY"));
         assert!(!serialized.contains("PRIVATE_MEDICAL_APPT"));
+        Ok(())
+    }
+
+    #[test]
+    fn public_payload_includes_sanitized_avatar_and_x11_i3lock_plan_stays_clean()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let mut active = crate::state::default_state_for_tests()?;
+        active.user_profile.display_name = "Alice Dev".to_owned();
+        active.user_profile.avatar_path = Some("/tmp/profile/avatar.webp".to_owned());
+        active.user_profile.avatar_static_path = Some("/tmp/profile/avatar_static.png".to_owned());
+        active.user_profile.avatar_is_animated = true;
+        active.user_profile.avatar_ring_style = aether_protocol::AvatarRingStyle::GlassRing;
+        active.user_profile.show_avatar_on_lockscreen = true;
+
+        let payload = build_public_lockscreen_payload(&active, 0);
+        let serialized = serde_json::to_string(&payload)?;
+        assert_eq!(payload.display_name, "Alice Dev");
+        assert!(payload.avatar_is_animated);
+        assert!(payload.show_avatar_on_lockscreen);
+        assert!(!serialized.contains("reauth_token"));
+        assert!(!serialized.contains("current_password"));
+
+        let x11_plan = super::super::build_i3lock_color_plan(
+            &super::super::I3LockColorPalette::default(),
+            None,
+        )?;
+        assert_eq!(x11_plan.program, super::super::I3LOCK_COLOR_BIN);
+        assert!(!x11_plan.args.iter().any(|arg| arg.contains("avatar.webp")));
         Ok(())
     }
 }

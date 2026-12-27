@@ -105,6 +105,51 @@ QtObject {
         platform_profile_writable: false
     })
     property string powerControlError: ""
+    property var userProfile: ({
+        display_name: "",
+        avatar_path: "",
+        avatar_static_path: "",
+        avatar_thumb_path: "",
+        avatar_is_animated: false,
+        avatar_ring_style: "accent_ring",
+        show_avatar_on_lockscreen: true,
+        sync_dot_face: true,
+        last_password_changed_unix: 0
+    })
+    property int userProfileRevision: 0
+    property var accountSecurity: ({
+        username: "",
+        display_name: "",
+        avatar_path: "",
+        avatar_static_path: "",
+        avatar_thumb_path: "",
+        avatar_is_animated: false,
+        avatar_ring_style: "accent_ring",
+        show_avatar_on_lockscreen: true,
+        sync_dot_face: true,
+        compositor_name: "",
+        display_server: "",
+        keyboard_layout: "",
+        pam_available: true,
+        fingerprint_available: false,
+        fido2_available: false,
+        last_password_changed_display: "",
+        last_password_changed_unix: 0,
+        failed_unlock_count: 0,
+        last_failed_unlock_unix: 0,
+        backoff_remaining_secs: 0
+    })
+    property bool accountLoading: false
+    property bool accountAvatarBusy: false
+    property string accountAvatarError: ""
+    property string passwordReauthToken: ""
+    property bool passwordVerifyBusy: false
+    property string passwordVerifyError: ""
+    property int passwordBackoffSecs: 0
+    property bool passwordChangeBusy: false
+    property string passwordChangeStatusKind: ""
+    property string passwordChangeStatusReason: ""
+    property int passwordStatusRevision: 0
     property bool netAvailable: true
     property bool wifiEnabled: true
     property string wifiActiveSsid: ""
@@ -837,6 +882,73 @@ QtObject {
         store.emitCommand({ type: "open_external_manager", manager: safe })
     }
 
+    function requestGetAccountProfileSecurity() {
+        StateDiff.setScalar(store, "accountLoading", true)
+        store.emitCommand({ type: "get_account_profile_security" })
+    }
+
+    function requestUpdateUserProfile(displayName, ringStyle, showOnLockscreen, syncDotFace) {
+        store.emitCommand({
+            type: "update_user_profile",
+            display_name: String(displayName || ""),
+            avatar_ring_style: String(ringStyle || "accent_ring"),
+            show_avatar_on_lockscreen: Boolean(showOnLockscreen),
+            sync_dot_face: Boolean(syncDotFace)
+        })
+    }
+
+    function requestSetUserAvatar(sourcePath, cropX, cropY, cropZoom, pixelArtMode) {
+        StateDiff.setScalar(store, "accountAvatarBusy", true)
+        StateDiff.setScalar(store, "accountAvatarError", "")
+        store.emitCommand({
+            type: "set_user_avatar",
+            source_path: String(sourcePath || ""),
+            crop_x: Number(cropX || 0.0),
+            crop_y: Number(cropY || 0.0),
+            crop_zoom: Number(cropZoom || 1.0),
+            pixel_art_mode: Boolean(pixelArtMode)
+        })
+    }
+
+    function requestClearUserAvatar() {
+        StateDiff.setScalar(store, "accountAvatarBusy", true)
+        StateDiff.setScalar(store, "accountAvatarError", "")
+        store.emitCommand({ type: "clear_user_avatar" })
+    }
+
+    function requestVerifyCurrentPassword(currentPassword) {
+        StateDiff.setScalar(store, "passwordVerifyBusy", true)
+        StateDiff.setScalar(store, "passwordVerifyError", "")
+        StateDiff.setScalar(store, "passwordChangeStatusKind", "")
+        StateDiff.setScalar(store, "passwordChangeStatusReason", "")
+        store.emitCommand({
+            type: "verify_current_password",
+            current_password: String(currentPassword || "")
+        })
+    }
+
+    function requestChangeUserPassword(reauthToken, currentPassword, newPassword, confirmPassword) {
+        StateDiff.setScalar(store, "passwordChangeBusy", true)
+        StateDiff.setScalar(store, "passwordChangeStatusKind", "")
+        StateDiff.setScalar(store, "passwordChangeStatusReason", "")
+        store.emitCommand({
+            type: "change_user_password",
+            reauth_token: String(reauthToken || ""),
+            current_password: String(currentPassword || ""),
+            new_password: String(newPassword || ""),
+            confirm_password: String(confirmPassword || "")
+        })
+    }
+
+    function clearAccountPasswordState() {
+        StateDiff.setScalar(store, "passwordReauthToken", "")
+        StateDiff.setScalar(store, "passwordVerifyBusy", false)
+        StateDiff.setScalar(store, "passwordVerifyError", "")
+        StateDiff.setScalar(store, "passwordChangeBusy", false)
+        StateDiff.setScalar(store, "passwordChangeStatusKind", "")
+        StateDiff.setScalar(store, "passwordChangeStatusReason", "")
+    }
+
     function applyMetrics(metrics) {
         let changed = 0
         changed += StateDiff.setInt(store, "cpuPercent", metrics.cpu_percent, 0)
@@ -956,6 +1068,13 @@ QtObject {
         }
         if (state.bar_position) {
             changed += StateDiff.setString(store, "barPosition", state.bar_position, store.barPosition)
+        }
+        if (state.user_profile && typeof state.user_profile === "object") {
+            const profChanged = StateDiff.setDeep(store, "userProfile", state.user_profile)
+            if (profChanged > 0) {
+                store.userProfileRevision = store.userProfileRevision + 1
+                changed += profChanged + 1
+            }
         }
         return changed
     }
@@ -1218,10 +1337,77 @@ QtObject {
             changed += StateDiff.setString(store, "powerControlError", payload.ok ? "" : (payload.error || ""), "")
             return { handled: true, mutations: changed }
         }
+        if (payload.type === "account_profile_security" && payload.snapshot) {
+            const snap = payload.snapshot
+            let changed = StateDiff.setDeep(store, "accountSecurity", snap)
+            changed += StateDiff.setScalar(store, "accountLoading", false)
+            changed += StateDiff.setDeep(store, "userProfile", {
+                display_name: snap.display_name || "",
+                avatar_path: snap.avatar_path || "",
+                avatar_static_path: snap.avatar_static_path || "",
+                avatar_thumb_path: snap.avatar_thumb_path || "",
+                avatar_is_animated: Boolean(snap.avatar_is_animated),
+                avatar_ring_style: snap.avatar_ring_style || "accent_ring",
+                show_avatar_on_lockscreen: snap.show_avatar_on_lockscreen !== false,
+                sync_dot_face: snap.sync_dot_face !== false,
+                last_password_changed_unix: Number(snap.last_password_changed_unix || 0)
+            })
+            return { handled: true, mutations: changed }
+        }
+        if (payload.type === "user_profile_updated" && payload.profile) {
+            const prof = payload.profile
+            let changed = StateDiff.setDeep(store, "userProfile", prof)
+            changed += StateDiff.setScalar(store, "accountAvatarBusy", false)
+            changed += StateDiff.setScalar(store, "accountAvatarError", "")
+            const nextSec = Object.assign({}, store.accountSecurity || {}, {
+                display_name: prof.display_name || (store.accountSecurity && store.accountSecurity.username) || "",
+                avatar_path: prof.avatar_path || "",
+                avatar_static_path: prof.avatar_static_path || "",
+                avatar_thumb_path: prof.avatar_thumb_path || "",
+                avatar_is_animated: Boolean(prof.avatar_is_animated),
+                avatar_ring_style: prof.avatar_ring_style || "accent_ring",
+                show_avatar_on_lockscreen: prof.show_avatar_on_lockscreen !== false,
+                sync_dot_face: prof.sync_dot_face !== false,
+                last_password_changed_unix: Number(prof.last_password_changed_unix || 0)
+            })
+            changed += StateDiff.setDeep(store, "accountSecurity", nextSec)
+            store.userProfileRevision = store.userProfileRevision + 1
+            return { handled: true, mutations: changed + 1 }
+        }
+        if (payload.type === "password_reauth_verified") {
+            let changed = StateDiff.setScalar(store, "passwordVerifyBusy", false)
+            if (payload.ok && payload.reauth_token) {
+                changed += StateDiff.setString(store, "passwordReauthToken", payload.reauth_token, "")
+                changed += StateDiff.setScalar(store, "passwordVerifyError", "")
+                changed += StateDiff.setScalar(store, "passwordBackoffSecs", 0)
+            } else {
+                changed += StateDiff.setScalar(store, "passwordReauthToken", "")
+                changed += StateDiff.setString(store, "passwordVerifyError", payload.error_code, "invalid_current_password")
+                changed += StateDiff.setInt(store, "passwordBackoffSecs", payload.retry_after_secs, 0, 0)
+            }
+            store.passwordStatusRevision = store.passwordStatusRevision + 1
+            return { handled: true, mutations: changed + 1 }
+        }
+        if (payload.type === "password_change_result" && payload.status) {
+            const st = payload.status
+            let changed = StateDiff.setScalar(store, "passwordChangeBusy", false)
+            changed += StateDiff.setScalar(store, "passwordReauthToken", "")
+            changed += StateDiff.setString(store, "passwordChangeStatusKind", st.kind, "backend_error")
+            changed += StateDiff.setString(store, "passwordChangeStatusReason", st.reason || st.message || "", "")
+            changed += StateDiff.setInt(store, "passwordBackoffSecs", st.retry_after_secs, 0, 0)
+            store.passwordStatusRevision = store.passwordStatusRevision + 1
+            return { handled: true, mutations: changed + 1 }
+        }
         if (payload.type === "error") {
+            const code = String(payload.code || "")
+            let changed = StateDiff.setString(store, "lastErrorMessage", payload.message || code, "Error IPC")
+            if (code === "set_user_avatar_failed" || code === "clear_user_avatar_failed" || code === "avatar_profile_dir_failed") {
+                changed += StateDiff.setScalar(store, "accountAvatarBusy", false)
+                changed += StateDiff.setString(store, "accountAvatarError", payload.message || code, "")
+            }
             return {
                 handled: true,
-                mutations: StateDiff.setString(store, "lastErrorMessage", payload.message || payload.code, "Error IPC")
+                mutations: changed
             }
         }
         return { handled: false, mutations: 0 }

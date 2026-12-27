@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import QtQuick.Effects
 import QtQuick.Layouts
 import QtQuick.Shapes
 
@@ -16,6 +17,12 @@ Item {
 
     required property string username
     required property string userInitials
+    property string avatarUrl: ""
+    property string avatarStaticUrl: ""
+    property bool avatarIsAnimated: false
+    property string avatarRingStyle: "accent_ring"
+    property bool showAvatarOnLockscreen: true
+    property bool isPixelArtTheme: false
     required property string passwordValue
     required property string placeholderText
     required property string errorText
@@ -180,8 +187,10 @@ Item {
                     width: 64
                     height: 64
                     radius: 32
-                    border.width: 1
-                    border.color: Qt.rgba(cardHost.primary.r, cardHost.primary.g, cardHost.primary.b, 0.44)
+                    border.width: cardHost.avatarRingStyle === "none" ? 0 : 1
+                    border.color: cardHost.avatarRingStyle === "glass_ring"
+                        ? cardHost.glassBorder
+                        : Qt.rgba(cardHost.primary.r, cardHost.primary.g, cardHost.primary.b, 0.44)
 
                     gradient: Gradient {
                         GradientStop {
@@ -194,9 +203,73 @@ Item {
                         }
                     }
 
+                    Item {
+                        id: lockAvatarMask
+                        anchors.fill: parent
+                        anchors.margins: 2
+                        layer.enabled: true
+                        visible: false
+
+                        Rectangle {
+                            anchors.fill: parent
+                            radius: width / 2
+                            color: cardHost.surfaceText
+                        }
+                    }
+
+                    Item {
+                        id: lockAvatarMedia
+                        anchors.fill: parent
+                        anchors.margins: 2
+                        readonly property bool canShowPhoto: cardHost.showAvatarOnLockscreen
+                            && (cardHost.avatarStaticUrl.length > 0 || cardHost.avatarUrl.length > 0)
+                        readonly property bool canPlayAnim: lockAvatarMedia.canShowPhoto
+                            && cardHost.avatarIsAnimated
+                            && cardHost.visible
+                            && cardHost.effectiveMotionMs > 0
+                            && cardHost.avatarUrl.length > 0
+                        visible: lockAvatarMedia.canShowPhoto
+                        layer.enabled: lockAvatarMedia.visible
+                        layer.effect: MultiEffect {
+                            maskEnabled: true
+                            maskSource: lockAvatarMask
+                            maskThresholdMin: 0.5
+                            maskSpreadAtMin: 1.0
+                        }
+
+                        Image {
+                            id: lockAvatarStatic
+                            anchors.fill: parent
+                            source: lockAvatarMedia.canShowPhoto ? cardHost.avatarStaticUrl : ""
+                            visible: lockAvatarMedia.canShowPhoto
+                                && status === Image.Ready
+                                && !lockAvatarAnim.visible
+                            fillMode: Image.PreserveAspectCrop
+                            asynchronous: true
+                            cache: false
+                            mipmap: !cardHost.isPixelArtTheme
+                            smooth: !cardHost.isPixelArtTheme
+                            sourceSize.width: 128
+                            sourceSize.height: 128
+                        }
+
+                        AnimatedImage {
+                            id: lockAvatarAnim
+                            anchors.fill: parent
+                            source: lockAvatarMedia.canPlayAnim ? cardHost.avatarUrl : ""
+                            playing: lockAvatarMedia.canPlayAnim
+                            visible: lockAvatarMedia.canPlayAnim && status === AnimatedImage.Ready
+                            fillMode: Image.PreserveAspectCrop
+                            asynchronous: true
+                            cache: false
+                            smooth: !cardHost.isPixelArtTheme
+                        }
+                    }
+
                     Text {
                         anchors.centerIn: parent
                         text: cardHost.userInitials
+                        visible: !lockAvatarStatic.visible && !lockAvatarAnim.visible
                         color: cardHost.surfaceText
                         font.pixelSize: 22
                         font.weight: Font.Bold

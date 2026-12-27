@@ -23,12 +23,15 @@ AetherPopoverHost {
     property string pendingAction: ""
 
     readonly property string sessionUser: {
+        const profName = AetherBridge.userProfile && AetherBridge.userProfile.display_name
+            ? String(AetherBridge.userProfile.display_name).trim()
+            : ""
+        if (profName.length > 0) {
+            return profName
+        }
         const raw = String(Quickshell.env("USER") || "").trim()
         return raw.length > 0 ? raw : AetherI18n.t("session_title")
     }
-    readonly property string userInitial: powerPopup.sessionUser.length > 0
-        ? powerPopup.sessionUser.charAt(0).toUpperCase()
-        : "A"
     readonly property string sessionSubtitle: {
         const desktop = String(Quickshell.env("XDG_CURRENT_DESKTOP") || "").trim()
         if (desktop.length > 0) {
@@ -74,55 +77,77 @@ AetherPopoverHost {
 
         RowLayout {
             Layout.fillWidth: true
-            spacing: 10
+            spacing: 8
 
             Rectangle {
-                implicitWidth: 32
-                implicitHeight: 32
-                radius: AetherBridge.isPixelArtTheme ? 4 : 16
-                color: Qt.rgba(
-                    AetherBridge.safeAccent.r,
-                    AetherBridge.safeAccent.g,
-                    AetherBridge.safeAccent.b,
-                    0.16
-                )
-                border.width: 1
-                border.color: Qt.rgba(
-                    AetherBridge.safeAccent.r,
-                    AetherBridge.safeAccent.g,
-                    AetherBridge.safeAccent.b,
-                    0.38
-                )
-
-                Text {
-                    anchors.centerIn: parent
-                    text: powerPopup.userInitial
-                    color: AetherBridge.safeAccent
-                    font.pixelSize: 13
-                    font.weight: Font.Bold
-                }
-            }
-
-            ColumnLayout {
                 Layout.fillWidth: true
-                spacing: 1
+                implicitHeight: 42
+                radius: powerPopup.tileRadius
+                color: accountHeaderArea.containsMouse
+                    ? Qt.rgba(AetherBridge.onSurface.r, AetherBridge.onSurface.g, AetherBridge.onSurface.b, 0.08)
+                    : "transparent"
 
-                Text {
-                    Layout.fillWidth: true
-                    text: powerPopup.sessionUser
-                    color: AetherBridge.onSurface
-                    font.pixelSize: 13
-                    font.weight: Font.Bold
-                    elide: Text.ElideRight
+                Behavior on color {
+                    ColorAnimation { duration: AetherBridge.effectiveMotionMs }
                 }
 
-                Text {
-                    Layout.fillWidth: true
-                    text: powerPopup.sessionSubtitle
-                    color: AetherBridge.onSurfaceMuted
-                    font.pixelSize: 10
-                    font.weight: Font.Medium
-                    elide: Text.ElideRight
+                RowLayout {
+                    anchors.fill: parent
+                    anchors.leftMargin: 4
+                    anchors.rightMargin: 6
+                    spacing: 10
+
+                    AetherAvatar {
+                        avatarSize: 34
+                        avatarPath: String((AetherBridge.userProfile && AetherBridge.userProfile.avatar_path) || "")
+                        staticPath: String((AetherBridge.userProfile && (AetherBridge.userProfile.avatar_thumb_path || AetherBridge.userProfile.avatar_static_path)) || "")
+                        isAnimated: Boolean(AetherBridge.userProfile && AetherBridge.userProfile.avatar_is_animated)
+                        playbackAllowed: powerPopup.visible
+                        displayName: powerPopup.sessionUser
+                        ringStyle: String((AetherBridge.userProfile && AetherBridge.userProfile.avatar_ring_style) || "accent_ring")
+                        cacheBust: AetherBridge.userProfileRevision
+                    }
+
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        spacing: 1
+
+                        Text {
+                            Layout.fillWidth: true
+                            text: powerPopup.sessionUser
+                            color: AetherBridge.onSurface
+                            font.pixelSize: 13
+                            font.weight: Font.Bold
+                            elide: Text.ElideRight
+                        }
+
+                        Text {
+                            Layout.fillWidth: true
+                            text: powerPopup.sessionSubtitle
+                            color: AetherBridge.onSurfaceMuted
+                            font.pixelSize: 10
+                            font.weight: Font.Medium
+                            elide: Text.ElideRight
+                        }
+                    }
+
+                    Text {
+                        text: AetherBridge.isRtl ? "\uf053" : "\uf054"
+                        color: accountHeaderArea.containsMouse ? AetherBridge.safeAccent : AetherBridge.onSurfaceMuted
+                        font.pixelSize: 10
+                    }
+                }
+
+                MouseArea {
+                    id: accountHeaderArea
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: {
+                        powerPopup.pendingAction = ""
+                        powerPopup.closeRequested()
+                        AetherBridge.requestOpenSettingsSection("account")
+                    }
                 }
             }
 
