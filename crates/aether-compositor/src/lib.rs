@@ -1,6 +1,8 @@
 pub mod backend;
 pub mod error;
 pub mod hyprland;
+pub mod i3;
+pub mod i3_config;
 pub mod i3ipc_common;
 pub mod niri;
 pub mod niri_kdl;
@@ -16,6 +18,15 @@ pub use hyprland::{
     HyprlandBackend, HyprlandPaths, format_hyprland_batch, format_hyprland_monitor_legacy,
     format_hyprland_monitor_lua, parse_hyprland_event_line, parse_hyprland_monitors_json,
     parse_hyprland_workspace_snapshot,
+};
+pub use i3::{
+    I3Backend, I3CommandTransport, format_i3_batch, format_i3_geometry, format_i3_surgical_rule,
+    parse_i3_event_frame, parse_i3_outputs_json, validate_i3_token,
+};
+pub use i3_config::{
+    I3_THEME_CONF_FILENAME, I3ClientColors, I3ThemeConfig, PICOM_CONF_FILENAME, PicomBackendKind,
+    PicomConfig, PicomToggle, default_i3_generated_dir, render_i3_theme_conf, render_picom_conf,
+    write_i3_theme_conf_atomic, write_picom_conf_atomic,
 };
 pub use i3ipc_common::{
     DEFAULT_I3_IPC_TIMEOUT, I3_EVENT_MODE, I3_EVENT_OUTPUT, I3_EVENT_SHUTDOWN, I3_EVENT_TICK,
