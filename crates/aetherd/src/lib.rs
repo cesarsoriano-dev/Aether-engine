@@ -5,6 +5,7 @@ pub mod cursor_runtime;
 pub mod ddcci_runtime;
 pub mod details;
 pub mod dev_hud_runtime;
+pub mod display_backend;
 pub mod error;
 pub mod files_clipboard;
 pub mod files_jobs;
