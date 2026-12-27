@@ -1,7 +1,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use aether_protocol::PerformanceProfile;
+use aether_protocol::{LauncherStyle, PerformanceProfile};
 use serde::{Deserialize, Serialize};
 
 use crate::error::CoreError;
@@ -26,6 +26,8 @@ pub struct WorkspaceProfile {
     pub layout: String,
     #[serde(default)]
     pub builtin: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub launcher_style: Option<LauncherStyle>,
 }
 
 fn default_layout_name() -> String {
@@ -73,6 +75,7 @@ pub fn default_workspace_presets() -> Vec<WorkspaceProfile> {
             apps: vec!["ghostty".to_owned(), "code".to_owned()],
             layout: "dev_split".to_owned(),
             builtin: true,
+            launcher_style: None,
         },
         WorkspaceProfile {
             id: "gaming".to_owned(),
@@ -83,6 +86,7 @@ pub fn default_workspace_presets() -> Vec<WorkspaceProfile> {
             apps: vec!["steam".to_owned(), "lutris".to_owned()],
             layout: "fullscreen_clean".to_owned(),
             builtin: true,
+            launcher_style: None,
         },
         WorkspaceProfile {
             id: "diseno".to_owned(),
@@ -98,6 +102,7 @@ pub fn default_workspace_presets() -> Vec<WorkspaceProfile> {
             apps: vec!["figma".to_owned(), "krita".to_owned()],
             layout: "studio_canvas".to_owned(),
             builtin: true,
+            launcher_style: None,
         },
     ]
 }
@@ -238,6 +243,7 @@ mod tests {
             apps: vec!["obsidian".to_owned()],
             layout: "zen_single".to_owned(),
             builtin: false,
+            launcher_style: None,
         };
         let after_save = save_workspace_profile(&vault_path, custom)?;
         assert_eq!(after_save.profiles.len(), 4);
@@ -264,5 +270,19 @@ mod tests {
             validate_profile_id("Rust-Dev_2").ok().as_deref(),
             Some("rust-dev_2")
         );
+    }
+
+    #[test]
+    fn deserializes_legacy_profile_without_launcher_style() -> Result<(), Box<dyn std::error::Error>>
+    {
+        let legacy = serde_json::json!({
+            "id": "legacy",
+            "name": "Legacy",
+            "theme_id": "evergreen",
+            "layout": "tiling"
+        });
+        let profile: WorkspaceProfile = serde_json::from_value(legacy)?;
+        assert_eq!(profile.launcher_style, None);
+        Ok(())
     }
 }

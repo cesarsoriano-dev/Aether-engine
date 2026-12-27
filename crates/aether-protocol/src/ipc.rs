@@ -35,15 +35,15 @@ use crate::settings::{
     BarMaterialMode, BarPosition, BarStyle, CaffeineMode, CalendarEventDraft, CalendarEventItem,
     ClockFormat, ClockQuote, CursorSize, CursorThemeSource, DesktopAppId, DesktopWidgetsConfig,
     DesktopWidgetsSuspendReason, DockVisibilityMode, EditModeState, GameModeState, GpuPowerState,
-    KeyboardLayout, MotionPreference, NetworkConnectionState, NightLightState,
-    NotificationDisposition, NotificationMode, NotificationRule, NotificationRuleAction,
-    NotificationUrgency, OverlayVisibility, PerformanceProfile, PetAssetSource,
-    PointerAccelProfile, QuickNoteDraft, QuickNoteItem, QuickNoteText, RegionalFormatSettings,
-    ResolvedWidgetAppearance, SettingsHubState, SoundEffectsMode, StoredNotification,
-    SystemSoundEvent, TemperatureUnit, UiLanguage, VisualizerStyle, WallpaperTransition,
-    WeatherFetchState, WeatherLocation, WeatherSnapshot, WeekStartDay, WidgetGaugeStyle,
-    WidgetGlowLevel, WidgetKind, WidgetLayoutPreset, WidgetPlacement, WidgetSurfaceStyle,
-    ZenAmbientSound,
+    KeyboardLayout, LauncherModularConfig, LauncherStyle, MotionPreference, NetworkConnectionState,
+    NightLightState, NotificationDisposition, NotificationMode, NotificationRule,
+    NotificationRuleAction, NotificationUrgency, OverlayVisibility, PerformanceProfile,
+    PetAssetSource, PointerAccelProfile, QuickNoteDraft, QuickNoteItem, QuickNoteText,
+    RegionalFormatSettings, ResolvedWidgetAppearance, SettingsHubState, SoundEffectsMode,
+    StoredNotification, SystemSoundEvent, TemperatureUnit, UiLanguage, VisualizerStyle,
+    WallpaperTransition, WeatherFetchState, WeatherLocation, WeatherSnapshot, WeekStartDay,
+    WidgetGaugeStyle, WidgetGlowLevel, WidgetKind, WidgetLayoutPreset, WidgetPlacement,
+    WidgetSurfaceStyle, ZenAmbientSound,
 };
 use crate::types::{HexColor, MonitorName, SafeRelativePath, ThemeId, WidgetId, WindowId};
 
@@ -280,6 +280,10 @@ pub struct ActiveState {
     pub regional_format: RegionalFormatSettings,
     #[serde(default)]
     pub launcher: OverlayVisibility,
+    #[serde(default)]
+    pub launcher_style: LauncherStyle,
+    #[serde(default)]
+    pub launcher_modular_config: LauncherModularConfig,
     #[serde(default)]
     pub command_palette: OverlayVisibility,
     #[serde(default)]
@@ -906,6 +910,20 @@ pub enum IpcCommand {
         language: UiLanguage,
     },
     ToggleLauncher,
+    GetLauncherConfig,
+    SetLauncherStyle {
+        style: LauncherStyle,
+    },
+    SetLauncherPreviewStyle {
+        style: Option<LauncherStyle>,
+    },
+    SetLauncherModularConfig {
+        config: LauncherModularConfig,
+    },
+    ResetLauncherModularConfig,
+    RecordLauncherAppLaunch {
+        desktop_id: DesktopAppId,
+    },
     ToggleCommandPalette,
     ToggleFavoriteApp {
         app_id: DesktopAppId,
@@ -1827,8 +1845,36 @@ impl Default for StudioMotionPayload {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct LauncherUsageRankingEntry {
+    pub desktop_id: DesktopAppId,
+    pub count: u64,
+    pub last_launched_unix: i64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct LauncherConfigPayload {
+    pub style: LauncherStyle,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub preview_style: Option<LauncherStyle>,
+    #[serde(default)]
+    pub modular: LauncherModularConfig,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)]
 pub enum IpcEventPayload {
+    LauncherConfigReady {
+        config: LauncherConfigPayload,
+    },
+    LauncherConfigChanged {
+        config: LauncherConfigPayload,
+    },
+    LauncherUsageUpdated {
+        recents: Vec<LauncherUsageRankingEntry>,
+        frequent: Vec<LauncherUsageRankingEntry>,
+    },
     FullStateSnapshot {
         state: Box<ActiveState>,
     },
@@ -2516,6 +2562,57 @@ mod monitor_manager_tests {
         if let Ok(line) = encoded {
             let decoded: Result<super::IpcRequest, _> = super::decode_ndjson(&line);
             assert_eq!(decoded.ok(), Some(req));
+        }
+    }
+
+    #[test]
+    fn launcher_commands_round_trip_ndjson() -> Result<(), crate::error::ProtocolError> {
+        let desktop_id = crate::settings::DesktopAppId::new("firefox")?;
+        let commands = vec![
+            super::IpcCommand::GetLauncherConfig,
+            super::IpcCommand::SetLauncherStyle {
+                style: crate::settings::LauncherStyle::Modular,
+            },
+            super::IpcCommand::SetLauncherPreviewStyle {
+                style: Some(crate::settings::LauncherStyle::Dock),
+            },
+            super::IpcCommand::SetLauncherPreviewStyle { style: None },
+            super::IpcCommand::SetLauncherModularConfig {
+                config: crate::settings::LauncherModularConfig::default(),
+            },
+            super::IpcCommand::ResetLauncherModularConfig,
+            super::IpcCommand::RecordLauncherAppLaunch { desktop_id },
+        ];
+        for command in commands {
+            let req = super::IpcRequest::new(command);
+            let encoded = super::encode_ndjson(&req)?;
+            let decoded: super::IpcRequest = super::decode_ndjson(&encoded)?;
+            assert_eq!(decoded, req);
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn active_state_defaults_missing_launcher_fields() {
+        let legacy = serde_json::json!({
+            "protocol_version": super::IPC_PROTOCOL_VERSION,
+            "state_revision": 1,
+            "active_theme": "evergreen",
+            "mode": "dark",
+            "accent_color": "#4c9a6e",
+            "wallpapers": {}
+        });
+        let parsed: Result<super::ActiveState, _> = serde_json::from_value(legacy);
+        assert!(parsed.is_ok());
+        if let Ok(state) = parsed {
+            assert_eq!(
+                state.launcher_style,
+                crate::settings::LauncherStyle::Classic
+            );
+            assert_eq!(
+                state.launcher_modular_config,
+                crate::settings::LauncherModularConfig::default()
+            );
         }
     }
 }

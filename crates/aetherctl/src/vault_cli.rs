@@ -83,6 +83,7 @@ pub(crate) async fn execute_profile_subcommand(
                 apps,
                 layout,
                 builtin: false,
+                launcher_style: None,
             };
             run_vault_save(profile, json)
         }

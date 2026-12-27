@@ -527,6 +527,31 @@ pub enum AppsCommand {
 pub enum LauncherCommand {
     /// Toggle visibility of `AetherLauncher.qml` via `aetherd`.
     Toggle,
+    /// Inspect or configure the launcher personality (`classic`, `spotlight`, `categories`, `dock`, `smart-list`, `carousel`, `compact`, `modular`).
+    Style {
+        #[command(subcommand)]
+        action: LauncherStyleCommand,
+    },
+}
+
+#[derive(Debug, Subcommand)]
+pub enum LauncherStyleCommand {
+    /// Print the effective launcher configuration (persisted style, preview and modular blocks).
+    Get,
+    /// List the eight available launcher styles.
+    List,
+    /// Persist the active launcher style.
+    Set {
+        /// Launcher style token (kebab-case).
+        style: String,
+    },
+    /// Preview a style without persisting it; use `clear` to revert to the persisted style.
+    Preview {
+        /// Launcher style token or `clear`.
+        style: String,
+    },
+    /// Restore the default modular block layout.
+    Reset,
 }
 
 #[derive(Debug, Subcommand)]

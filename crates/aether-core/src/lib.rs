@@ -22,6 +22,7 @@ pub mod gallery;
 pub mod gaming;
 pub mod glass;
 pub mod icon_forge;
+pub mod launcher_state;
 pub mod layer3_adapters;
 pub mod layer3_templates;
 pub mod local_api;
@@ -232,6 +233,11 @@ pub use icon_forge::{
     ICON_FORGE_CATALOG, ICON_FORGE_MIN_COUNT, IconCategory, IconForgeReport, IconSpec,
     default_icon_forge_output_dir, forge_theme_icons, render_index_theme, validate_svg_hygiene,
     xml_escape,
+};
+pub use launcher_state::{
+    LAUNCHER_USAGE_FILENAME, LAUNCHER_USAGE_SCHEMA_VERSION, LauncherUsageStore,
+    MAX_LAUNCHER_USAGE_ENTRIES, RecordOutcome, default_block_config, default_size_for,
+    normalize_launcher_modular_config, sanitize_desktop_id,
 };
 pub use layer3_adapters::{
     FIREFOX_STYLESHEET_HINT, MAX_OBSIDIAN_JSON_BYTES, MAX_PROFILES_INI_BYTES,

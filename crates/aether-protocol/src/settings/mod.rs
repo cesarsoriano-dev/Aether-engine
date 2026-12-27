@@ -1,5 +1,6 @@
 mod account;
 mod audio_cursor;
+mod launcher;
 mod productivity;
 mod shell_apps;
 mod system;
@@ -16,6 +17,10 @@ pub use account::{
 pub use audio_cursor::{
     AUDIO_SPECTRUM_BANDS, AudioPlaybackState, AudioSpectrumState, CursorSize, CursorThemeName,
     CursorThemeSource,
+};
+pub use launcher::{
+    LauncherBlockSize, LauncherModularBlockConfig, LauncherModularBlockId, LauncherModularConfig,
+    LauncherStyle, LauncherUsageEntry, default_modular_blocks,
 };
 pub use productivity::{
     CalendarEventDraft, CalendarEventItem, ClockQuote, EventAccentTag, IsoDateString,

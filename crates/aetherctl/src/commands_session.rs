@@ -1,13 +1,15 @@
 use aether_protocol::{
     BarColorSource, BarMaterialMode, BarMotionMode, BarPosition, BarScrimOpacity, BarStyle,
     BarSurfaceEffect, BarSurfaceMode, BarSurfacePercent, BarSurfaceSpec, CustomShaderId,
-    DockVisibilityMode, HexColor, IpcCommand, IpcEventPayload, IpcRequest, OverlayVisibility,
+    DockVisibilityMode, HexColor, IpcCommand, IpcEventPayload, IpcRequest, LauncherStyle,
+    OverlayVisibility,
 };
 
 use crate::cli::{
     AppsCommand, BarCommand, BarMaterialModeArg, BarPositionArg, BarStyleArg, BarSurfaceArgs,
-    ClipboardCommand, DockCommand, DockModeArg, FilesCommand, LauncherCommand, PaletteCommand,
-    ScreenshotCommand, SessionCommand, SessionTargetArg, WelcomeCommand, WelcomeModeArg,
+    ClipboardCommand, DockCommand, DockModeArg, FilesCommand, LauncherCommand,
+    LauncherStyleCommand, PaletteCommand, ScreenshotCommand, SessionCommand, SessionTargetArg,
+    WelcomeCommand, WelcomeModeArg,
 };
 use crate::client::{CliError, send_ipc_request};
 use crate::print_json;
@@ -291,11 +293,74 @@ pub(crate) async fn execute_launcher_command(
     socket_path: &std::path::Path,
     action: LauncherCommand,
 ) -> Result<(), CliError> {
-    let request = match action {
-        LauncherCommand::Toggle => IpcRequest::new(IpcCommand::ToggleLauncher),
-    };
-    let reply = send_ipc_request(socket_path, &request).await?;
-    print_json(&reply)
+    match action {
+        LauncherCommand::Toggle => {
+            let reply =
+                send_ipc_request(socket_path, &IpcRequest::new(IpcCommand::ToggleLauncher)).await?;
+            print_json(&reply)
+        }
+        LauncherCommand::Style { action } => {
+            execute_launcher_style_command(socket_path, action).await
+        }
+    }
+}
+
+async fn execute_launcher_style_command(
+    socket_path: &std::path::Path,
+    action: LauncherStyleCommand,
+) -> Result<(), CliError> {
+    match action {
+        LauncherStyleCommand::Get => {
+            let reply =
+                send_ipc_request(socket_path, &IpcRequest::new(IpcCommand::GetLauncherConfig))
+                    .await?;
+            print_json(&reply)
+        }
+        LauncherStyleCommand::List => {
+            for style in LauncherStyle::ALL {
+                println!("{}", style.as_token());
+            }
+            Ok(())
+        }
+        LauncherStyleCommand::Set { style } => {
+            let style = parse_launcher_style(&style)?;
+            let reply = send_ipc_request(
+                socket_path,
+                &IpcRequest::new(IpcCommand::SetLauncherStyle { style }),
+            )
+            .await?;
+            print_json(&reply)
+        }
+        LauncherStyleCommand::Preview { style } => {
+            let style = parse_preview_style(&style)?;
+            let reply = send_ipc_request(
+                socket_path,
+                &IpcRequest::new(IpcCommand::SetLauncherPreviewStyle { style }),
+            )
+            .await?;
+            print_json(&reply)
+        }
+        LauncherStyleCommand::Reset => {
+            let reply = send_ipc_request(
+                socket_path,
+                &IpcRequest::new(IpcCommand::ResetLauncherModularConfig),
+            )
+            .await?;
+            print_json(&reply)
+        }
+    }
+}
+
+fn parse_launcher_style(raw: &str) -> Result<LauncherStyle, CliError> {
+    raw.parse::<LauncherStyle>().map_err(Into::into)
+}
+
+fn parse_preview_style(raw: &str) -> Result<Option<LauncherStyle>, CliError> {
+    if raw.trim().eq_ignore_ascii_case("clear") {
+        Ok(None)
+    } else {
+        raw.parse::<LauncherStyle>().map(Some).map_err(Into::into)
+    }
 }
 
 pub(crate) async fn execute_palette_command(
@@ -588,6 +653,39 @@ mod tests {
                 ..
             })
         ));
+    }
+
+    #[test]
+    fn parses_launcher_style_subcommands() {
+        let set = Cli::try_parse_from(["aetherctl", "launcher", "style", "set", "modular"]);
+        assert!(matches!(
+            set,
+            Ok(Cli {
+                command: Command::Launcher {
+                    action: LauncherCommand::Style {
+                        action: LauncherStyleCommand::Set { ref style }
+                    }
+                },
+                ..
+            }) if style == "modular"
+        ));
+
+        let preview = Cli::try_parse_from(["aetherctl", "launcher", "style", "preview", "clear"]);
+        assert!(matches!(
+            preview,
+            Ok(Cli {
+                command: Command::Launcher {
+                    action: LauncherCommand::Style {
+                        action: LauncherStyleCommand::Preview { ref style }
+                    }
+                },
+                ..
+            }) if style == "clear"
+        ));
+
+        for sub in ["get", "list", "reset"] {
+            assert!(Cli::try_parse_from(["aetherctl", "launcher", "style", sub]).is_ok());
+        }
     }
 
     #[test]

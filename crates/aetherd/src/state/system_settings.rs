@@ -1,8 +1,9 @@
 use aether_protocol::{
     BarMaterialMode, BarPosition, BarStyle, BarSurfaceMode, BarSurfaceSpec, CaffeineMode,
     DesktopAppId, DockVisibilityMode, GameModeState, IpcEvent, IpcEventPayload, KeyboardLayout,
-    MotionPreference, NightLightState, NotificationMode, PerformanceProfile, PointerAccelProfile,
-    SoundEffectsMode, UiLanguage,
+    LauncherConfigPayload, LauncherModularConfig, LauncherStyle, LauncherUsageEntry,
+    LauncherUsageRankingEntry, MotionPreference, NightLightState, NotificationMode,
+    PerformanceProfile, PointerAccelProfile, SoundEffectsMode, UiLanguage,
 };
 
 use crate::error::DaemonError;
@@ -460,6 +461,246 @@ impl DaemonState {
             },
         );
         self.broadcast(&event);
+        Ok(())
+    }
+
+    #[must_use]
+    pub fn launcher_config_payload(&self) -> LauncherConfigPayload {
+        LauncherConfigPayload {
+            style: self.active.launcher_style,
+            preview_style: self.preview_launcher_style,
+            modular: self.active.launcher_modular_config.clone(),
+        }
+    }
+
+    #[must_use]
+    pub fn launcher_config_event(&self) -> IpcEvent {
+        IpcEvent::new(
+            self.active.state_revision,
+            IpcEventPayload::LauncherConfigReady {
+                config: self.launcher_config_payload(),
+            },
+        )
+    }
+
+    pub fn set_launcher_style(&mut self, style: LauncherStyle) -> Result<IpcEvent, DaemonError> {
+        self.active.launcher_style = style;
+        self.bump_and_persist()?;
+        let event = IpcEvent::new(
+            self.active.state_revision,
+            IpcEventPayload::LauncherConfigChanged {
+                config: self.launcher_config_payload(),
+            },
+        );
+        self.broadcast(&event);
+        Ok(event)
+    }
+
+    #[must_use]
+    pub fn set_launcher_preview_style(&mut self, style: Option<LauncherStyle>) -> IpcEvent {
+        self.preview_launcher_style = style;
+        let event = IpcEvent::new(
+            self.active.state_revision,
+            IpcEventPayload::LauncherConfigChanged {
+                config: self.launcher_config_payload(),
+            },
+        );
+        self.broadcast(&event);
+        event
+    }
+
+    pub fn set_launcher_modular_config(
+        &mut self,
+        config: LauncherModularConfig,
+    ) -> Result<IpcEvent, DaemonError> {
+        self.active.launcher_modular_config =
+            aether_core::normalize_launcher_modular_config(&config);
+        self.bump_and_persist()?;
+        let event = IpcEvent::new(
+            self.active.state_revision,
+            IpcEventPayload::LauncherConfigChanged {
+                config: self.launcher_config_payload(),
+            },
+        );
+        self.broadcast(&event);
+        Ok(event)
+    }
+
+    pub fn reset_launcher_modular_config(&mut self) -> Result<IpcEvent, DaemonError> {
+        self.active.launcher_modular_config = LauncherModularConfig::default();
+        self.bump_and_persist()?;
+        let event = IpcEvent::new(
+            self.active.state_revision,
+            IpcEventPayload::LauncherConfigChanged {
+                config: self.launcher_config_payload(),
+            },
+        );
+        self.broadcast(&event);
+        Ok(event)
+    }
+
+    pub fn record_launcher_app_launch(
+        &mut self,
+        desktop_id: DesktopAppId,
+    ) -> Result<IpcEvent, DaemonError> {
+        let path = self
+            .xdg
+            .state_generated_dir()
+            .join(aether_core::LAUNCHER_USAGE_FILENAME);
+        let mut store = aether_core::LauncherUsageStore::load(&path)?;
+        let _ = store.record(desktop_id.as_str(), unix_now());
+        store.persist(&path)?;
+        let recents = usage_ranking(store.top_by_recency(LAUNCHER_USAGE_RANKING_LIMIT));
+        let frequent = usage_ranking(store.top_by_frequency(LAUNCHER_USAGE_RANKING_LIMIT));
+        let event = IpcEvent::new(
+            self.active.state_revision,
+            IpcEventPayload::LauncherUsageUpdated { recents, frequent },
+        );
+        self.broadcast(&event);
+        Ok(event)
+    }
+}
+
+const LAUNCHER_USAGE_RANKING_LIMIT: usize = 50;
+
+fn unix_now() -> i64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |duration| i64::try_from(duration.as_secs()).unwrap_or(0))
+}
+
+fn usage_ranking(entries: Vec<(String, LauncherUsageEntry)>) -> Vec<LauncherUsageRankingEntry> {
+    entries
+        .into_iter()
+        .filter_map(|(id, entry)| {
+            DesktopAppId::new(id)
+                .ok()
+                .map(|desktop_id| LauncherUsageRankingEntry {
+                    desktop_id,
+                    count: entry.count,
+                    last_launched_unix: entry.last_launched_unix,
+                })
+        })
+        .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use aether_protocol::LauncherModularBlockId;
+
+    fn temp_state(tmp: &tempfile::TempDir) -> Result<DaemonState, DaemonError> {
+        let xdg =
+            aether_core::XdgPaths::from_roots(tmp.path().join("state"), tmp.path().join("cache"));
+        DaemonState::load_or_default(xdg, tmp.path().join("themes"), tmp.path().join("config"))
+    }
+
+    fn tempdir() -> Result<tempfile::TempDir, DaemonError> {
+        tempfile::tempdir().map_err(|source| DaemonError::Io {
+            path: std::path::PathBuf::from("tempdir"),
+            source,
+        })
+    }
+
+    fn fixture_io(source: std::io::Error) -> DaemonError {
+        DaemonError::Io {
+            path: std::path::PathBuf::from("launcher-usage-fixture"),
+            source,
+        }
+    }
+
+    #[test]
+    fn set_launcher_style_persists_and_updates_payload() -> Result<(), DaemonError> {
+        let tmp = tempdir()?;
+        let mut state = temp_state(&tmp)?;
+        let before = state.state_revision();
+        let event = state.set_launcher_style(aether_protocol::LauncherStyle::Spotlight)?;
+        assert_eq!(
+            state.launcher_config_payload().style,
+            aether_protocol::LauncherStyle::Spotlight
+        );
+        assert_eq!(event.state_revision, before + 1);
+        assert_eq!(state.state_revision(), before + 1);
+        Ok(())
+    }
+
+    #[test]
+    fn preview_style_is_memory_only_and_does_not_persist() -> Result<(), DaemonError> {
+        let tmp = tempdir()?;
+        let mut state = temp_state(&tmp)?;
+        let before = state.state_revision();
+        let _ = state.set_launcher_preview_style(Some(aether_protocol::LauncherStyle::Carousel));
+        assert_eq!(
+            state.launcher_config_payload().preview_style,
+            Some(aether_protocol::LauncherStyle::Carousel)
+        );
+        assert_eq!(
+            state.launcher_config_payload().style,
+            aether_protocol::LauncherStyle::Classic
+        );
+        assert_eq!(state.state_revision(), before);
+        Ok(())
+    }
+
+    #[test]
+    fn modular_config_normalizes_and_reset_restores_defaults() -> Result<(), DaemonError> {
+        let tmp = tempdir()?;
+        let mut state = temp_state(&tmp)?;
+        let config = aether_protocol::LauncherModularConfig {
+            blocks: vec![aether_protocol::LauncherModularBlockConfig::new(
+                LauncherModularBlockId::System,
+                true,
+                aether_protocol::LauncherBlockSize::List,
+            )],
+        };
+        let _ = state.set_launcher_modular_config(config)?;
+        assert_eq!(
+            state.launcher_config_payload().modular.blocks.len(),
+            LauncherModularBlockId::ALL.len()
+        );
+
+        let _ = state.reset_launcher_modular_config()?;
+        assert_eq!(
+            state.launcher_config_payload().modular,
+            aether_protocol::LauncherModularConfig::default()
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn record_launch_persists_usage_file() -> Result<(), DaemonError> {
+        let tmp = tempdir()?;
+        let mut state = temp_state(&tmp)?;
+        let desktop_id = aether_protocol::DesktopAppId::new("firefox")?;
+        let _ = state.record_launcher_app_launch(desktop_id)?;
+        let path = state
+            .xdg
+            .state_generated_dir()
+            .join(aether_core::LAUNCHER_USAGE_FILENAME);
+        let store = aether_core::LauncherUsageStore::load(&path)?;
+        assert_eq!(store.entries["firefox"].count, 1);
+        Ok(())
+    }
+
+    #[test]
+    fn record_launch_refuses_to_overwrite_corrupt_usage_file() -> Result<(), DaemonError> {
+        let tmp = tempdir()?;
+        let mut state = temp_state(&tmp)?;
+        let path = state
+            .xdg
+            .state_generated_dir()
+            .join(aether_core::LAUNCHER_USAGE_FILENAME);
+        let parent = path.parent().ok_or_else(|| DaemonError::Io {
+            path: path.clone(),
+            source: std::io::Error::new(std::io::ErrorKind::InvalidInput, "missing parent"),
+        })?;
+        std::fs::create_dir_all(parent).map_err(fixture_io)?;
+        let corrupt = b"{ definitely not valid json";
+        std::fs::write(&path, corrupt).map_err(fixture_io)?;
+
+        let desktop_id = aether_protocol::DesktopAppId::new("firefox")?;
+        assert!(state.record_launcher_app_launch(desktop_id).is_err());
+        assert_eq!(std::fs::read(&path).map_err(fixture_io)?, corrupt);
         Ok(())
     }
 }

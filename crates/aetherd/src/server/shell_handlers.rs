@@ -3,8 +3,9 @@ use std::sync::Arc;
 use aether_protocol::{
     BarMaterialMode, BarPosition, BarStyle, BarSurfaceMode, BarSurfaceSpec, CaffeineMode,
     CalendarEventDraft, DesktopAppId, DockVisibilityMode, IpcEvent, IpcEventPayload,
-    KeyboardLayout, NightLightState, NotificationMode, PerformanceProfile, PointerAccelProfile,
-    QuickNoteDraft, QuickNoteText, UiLanguage, WeatherLocation,
+    KeyboardLayout, LauncherModularConfig, LauncherStyle, NightLightState, NotificationMode,
+    PerformanceProfile, PointerAccelProfile, QuickNoteDraft, QuickNoteText, UiLanguage,
+    WeatherLocation,
 };
 use tracing::warn;
 
@@ -547,5 +548,62 @@ pub(super) async fn handle_set_dock_mode(
         guard.set_dock_mode(mode),
         guard.state_revision(),
         "set_dock_mode_failed",
+    )
+}
+
+pub(super) async fn handle_get_launcher_config(ctx: &ServerContext) -> Option<IpcEvent> {
+    Some(ctx.state.lock().await.launcher_config_event())
+}
+
+pub(super) async fn handle_set_launcher_style(
+    ctx: &ServerContext,
+    style: LauncherStyle,
+) -> Option<IpcEvent> {
+    let mut guard = ctx.state.lock().await;
+    map_mutation_error(
+        guard.set_launcher_style(style),
+        guard.state_revision(),
+        "set_launcher_style_failed",
+    )
+}
+
+pub(super) async fn handle_set_launcher_preview_style(
+    ctx: &ServerContext,
+    style: Option<LauncherStyle>,
+) -> Option<IpcEvent> {
+    let _ = ctx.state.lock().await.set_launcher_preview_style(style);
+    None
+}
+
+pub(super) async fn handle_set_launcher_modular_config(
+    ctx: &ServerContext,
+    config: LauncherModularConfig,
+) -> Option<IpcEvent> {
+    let mut guard = ctx.state.lock().await;
+    map_mutation_error(
+        guard.set_launcher_modular_config(config),
+        guard.state_revision(),
+        "set_launcher_modular_config_failed",
+    )
+}
+
+pub(super) async fn handle_reset_launcher_modular_config(ctx: &ServerContext) -> Option<IpcEvent> {
+    let mut guard = ctx.state.lock().await;
+    map_mutation_error(
+        guard.reset_launcher_modular_config(),
+        guard.state_revision(),
+        "reset_launcher_modular_config_failed",
+    )
+}
+
+pub(super) async fn handle_record_launcher_app_launch(
+    ctx: &ServerContext,
+    desktop_id: DesktopAppId,
+) -> Option<IpcEvent> {
+    let mut guard = ctx.state.lock().await;
+    map_mutation_error(
+        guard.record_launcher_app_launch(desktop_id),
+        guard.state_revision(),
+        "record_launcher_app_launch_failed",
     )
 }

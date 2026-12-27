@@ -22,8 +22,8 @@ use aether_core::{
 };
 use aether_protocol::{
     ActiveState, AudioPlaybackState, EditModeState, GameModeState, IpcEvent, IpcEventPayload,
-    MonitorName, OverlayVisibility, SettingsHubState, SystemMetrics, ThemeId, UiLanguage,
-    WidgetToggle, encode_ndjson,
+    LauncherStyle, MonitorName, OverlayVisibility, SettingsHubState, SystemMetrics, ThemeId,
+    UiLanguage, WidgetToggle, encode_ndjson,
 };
 use tokio::sync::mpsc;
 
@@ -69,6 +69,7 @@ pub struct DaemonState {
     presentation_baseline: Option<Vec<aether_protocol::MonitorProfileOutputRule>>,
     last_applied_topology_key: Option<String>,
     pip_store: aether_core::PipRestoreStore,
+    preview_launcher_style: Option<LauncherStyle>,
     subscribers: Vec<mpsc::Sender<String>>,
 }
 
@@ -223,6 +224,7 @@ impl DaemonState {
             presentation_baseline: None,
             last_applied_topology_key: None,
             pip_store: aether_core::PipRestoreStore::default(),
+            preview_launcher_style: None,
             subscribers: Vec::new(),
         })
     }

@@ -47,6 +47,11 @@ pub enum ProtocolError {
     #[error("invalid dock mode '{0}': expected 'always', 'intellihide', or 'disabled'")]
     InvalidDockVisibilityMode(String),
 
+    #[error(
+        "invalid launcher style '{0}': expected 'classic', 'spotlight', 'categories', 'dock', 'smart-list', 'carousel', 'compact', or 'modular'"
+    )]
+    InvalidLauncherStyle(String),
+
     #[error("invalid motion preference '{0}': expected 'full', 'reduced', or 'disabled'")]
     InvalidMotionPreference(String),
 
