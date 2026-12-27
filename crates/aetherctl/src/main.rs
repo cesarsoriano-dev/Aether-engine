@@ -21,6 +21,7 @@ mod gaming_cli;
 mod icons_cli;
 mod migrate_cli;
 mod monitor_cli;
+mod portal_cli;
 mod recorder_cli;
 mod sandbox_cli;
 mod scratchpad_cli;
@@ -264,6 +265,7 @@ async fn execute_feature_command(
         }
         Command::Bundle { action } => bundle_cli::execute_bundle_command(action),
         Command::Share { action } => share_cli::execute_share_command(action),
+        Command::Portal { action } => portal_cli::execute_portal_command(action),
         _ => Ok(()),
     }
 }

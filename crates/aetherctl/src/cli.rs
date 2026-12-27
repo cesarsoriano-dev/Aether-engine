@@ -306,6 +306,10 @@ pub enum Command {
         #[command(subcommand)]
         action: crate::share_cli::ShareCommand,
     },
+    Portal {
+        #[command(subcommand)]
+        action: crate::portal_cli::PortalCommand,
+    },
 }
 
 #[derive(Debug, Subcommand)]

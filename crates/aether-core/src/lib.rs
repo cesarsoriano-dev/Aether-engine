@@ -40,6 +40,7 @@ pub mod notifications_v2;
 pub mod offline_bundle;
 pub mod pet_reactions;
 pub mod pet_xp;
+pub mod portal_gen;
 pub mod power;
 pub mod prune;
 pub mod recorder;
@@ -330,6 +331,10 @@ pub use pet_xp::{
     PET_XP_MAX_SESSION_MINUTES, PetXpState, build_pet_xp_status_payload, compute_pet_xp_progress,
     credit_focus_session, derive_level_from_xp, load_pet_xp_state, pet_xp_state_path,
     save_pet_xp_state_atomic, set_pet_xp_enabled, total_xp_for_level,
+};
+pub use portal_gen::{
+    PORTAL_INDEX_FILENAME, PortalBuildReport, build_theme_portal_from_registry_path,
+    build_theme_portal_site, escape_html, render_theme_portal_html, sanitize_css_hex,
 };
 pub use power::{
     BATTERY_THRESHOLD_MAX_PERCENT, BATTERY_THRESHOLD_MIN_PERCENT,
