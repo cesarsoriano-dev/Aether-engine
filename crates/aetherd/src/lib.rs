@@ -36,6 +36,7 @@ pub mod streamer_runtime;
 pub mod systemd;
 pub mod weather;
 pub mod welcome_runtime;
+pub mod x11_shell;
 
 #[cfg(test)]
 mod tests {

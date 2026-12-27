@@ -11,7 +11,7 @@
 
 **Prioridades:** `[P0]` Pre-Release v1.0 · `[P1]` Alto Impacto v2.0 · `[P2]` Supernova v3.0
 
-**Resumen de las 100 mejoras (`#1`–`#100`):** `87` `[x]` completadas · `0` `[~]` parcial · `13` `[ ]` pendientes *(actualizado: 2026-12-26)*.
+**Resumen de las 100 mejoras (`#1`–`#100`):** `90` `[x]` completadas · `0` `[~]` parcial · `10` `[ ]` pendientes *(actualizado: 2026-12-26)*.
 
 ---
 
@@ -198,7 +198,7 @@ Orden ejecutable inmediato para desbloquear v1.0 sin perder disciplina Zero-Idle
 ### Pilar 9 — Soporte Multi-Compositor X11 (i3)
 - [x] **#53 `[P2]`** Backend i3 X11 (`i3.rs`) + Generador atómico de `i3/aether-theme.conf` y `picom.conf`.
 - [x] **#54 `[P2]`** Abstracción `DisplayBackend` (Wayland vs. X11) en `aetherd` (capturas, portapapeles, inhibidor, puntero).
-- [ ] **#55 `[P2]`** Host Gráfico `aether-x11-shell` (Qt6/QML sobre `xcb` + átomos EWMH `_NET_WM_WINDOW_TYPE_DOCK` / `_NET_WM_STRUT_PARTIAL`).
+- [x] **#55 `[P2]`** Host Gráfico `aether-x11-shell` (Qt6/QML sobre `xcb` + átomos EWMH `_NET_WM_WINDOW_TYPE_DOCK` / `_NET_WM_STRUT_PARTIAL`).
 - [ ] **#56 `[P2]`** Lockscreen Dual: `ext-session-lock-v1` + `i3lock-color` Aislado (`fail-safe < 500 ms` en X11).
 - [ ] **#57 `[P2]`** Wallpaper Animado X11 Zero-Idle en ventana raíz EGL con `SmartPauseEngine`.
 
