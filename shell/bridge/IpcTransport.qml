@@ -32,6 +32,7 @@ QtObject {
         transport.sendCommand({ type: "get_system_metrics" })
         transport.sendCommand({ type: "get_bluetooth_state" })
         transport.sendCommand({ type: "get_network_state", rescan: false })
+        transport.sendCommand({ type: "get_audio_mixer_state" })
     }
 
     function parseIncomingFrame(rawLine) {

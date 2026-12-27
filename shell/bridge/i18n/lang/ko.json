@@ -148,6 +148,7 @@
     "bar_surface_mode_custom": "사용자 지정",
     "bar_surface_mode_theme": "테마",
     "bar_surface_title": "표면",
+    "bar_volume_hint": "클릭: 제어 · 휠: ±5% · 우클릭: 음소거",
     "battery": "배터리",
     "battery_ac": "AC 전원 / 데스크톱",
     "battery_charging": "충전 중",

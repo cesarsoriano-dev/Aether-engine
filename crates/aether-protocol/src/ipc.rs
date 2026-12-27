@@ -1324,6 +1324,15 @@ pub enum IpcCommand {
     SetRnnoiseEnabled {
         enabled: bool,
     },
+    SetDefaultAudioVolume {
+        #[serde(default)]
+        percent: u8,
+    },
+    StepDefaultAudioVolume {
+        #[serde(default)]
+        delta_percent: i8,
+    },
+    ToggleDefaultAudioMute,
     GetNotificationRules,
     UpsertNotificationRule {
         #[serde(default)]

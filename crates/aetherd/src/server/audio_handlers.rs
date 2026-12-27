@@ -1,14 +1,19 @@
-use std::sync::atomic::Ordering;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 
-use aether_core::is_relevant_pactl_subscribe_line;
-use aether_protocol::{AudioDeviceKind, IpcEvent, IpcEventPayload};
+use aether_core::{
+    CoalescedQuickAudioBatch, QuickAudioCommand, apply_volume_step,
+    is_relevant_pactl_subscribe_line,
+};
+use aether_protocol::{AudioDeviceKind, IpcEvent, IpcEventPayload, OsdKind};
 use tokio::io::{AsyncBufReadExt, BufReader};
 use tokio::sync::watch;
 
 use crate::audio_mixer_runtime::{
-    AUDIO_SUBSCRIBE_DEBOUNCE, move_stream_to_sink, query_audio_mixer_state, set_audio_device_mute,
-    set_audio_device_volume, set_default_audio_device, set_stream_mute, set_stream_volume,
-    spawn_pactl_subscribe, spawn_rnnoise_filter_chain,
+    AUDIO_SUBSCRIBE_DEBOUNCE, move_stream_to_sink, query_audio_mixer_state,
+    query_default_sink_volume_mute, set_audio_device_mute, set_audio_device_volume,
+    set_default_audio_device, set_default_sink_volume_percent, set_stream_mute, set_stream_volume,
+    spawn_pactl_subscribe, spawn_rnnoise_filter_chain, toggle_default_sink_mute,
 };
 
 use super::ServerContext;
@@ -240,6 +245,121 @@ pub(super) async fn handle_set_rnnoise_enabled(
         task_ctx.rnnoise_active.store(false, Ordering::SeqCst);
         broadcast_audio_mixer_state(&task_ctx).await;
     });
+    None
+}
+
+struct QuickAudioRunningGuard(Arc<AtomicBool>);
+
+impl Drop for QuickAudioRunningGuard {
+    fn drop(&mut self) {
+        self.0.store(false, Ordering::Release);
+    }
+}
+
+async fn execute_quick_audio_batch(ctx: &ServerContext, batch: CoalescedQuickAudioBatch) {
+    let mut last_err: Option<aether_core::AudioMixerError> = None;
+
+    if batch.toggle_mute
+        && let Err(err) = toggle_default_sink_mute().await
+    {
+        last_err = Some(err);
+    }
+
+    if let Some(target_pct) = batch.set_percent {
+        if let Err(err) = set_default_sink_volume_percent(target_pct).await {
+            last_err = Some(err);
+        }
+    } else if batch.step_percent != 0 {
+        match query_default_sink_volume_mute().await {
+            Ok((current_vol, _)) => {
+                let clamped_delta = i8::try_from(batch.step_percent.clamp(-100, 100)).unwrap_or(0);
+                let target_pct = apply_volume_step(current_vol, clamped_delta);
+                if let Err(err) = set_default_sink_volume_percent(target_pct).await {
+                    last_err = Some(err);
+                }
+            }
+            Err(err) => {
+                last_err = Some(err);
+            }
+        }
+    }
+
+    if let Ok((final_vol, final_muted)) = query_default_sink_volume_mute().await {
+        ctx.state
+            .lock()
+            .await
+            .broadcast_ephemeral(IpcEventPayload::OsdTriggered {
+                kind: OsdKind::Volume,
+                value: final_vol.min(100),
+                muted: final_muted,
+            });
+    }
+
+    let action_result = match last_err {
+        Some(err) => Err(err),
+        None => Ok(()),
+    };
+    emit_action_result(ctx, action_result).await;
+}
+
+fn enqueue_quick_audio_command(ctx: &ServerContext, cmd: QuickAudioCommand) {
+    let should_spawn = {
+        let mut queue = ctx
+            .audio_quick_queue
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        queue.push(cmd);
+        ctx.audio_quick_running
+            .compare_exchange(false, true, Ordering::AcqRel, Ordering::Acquire)
+            .is_ok()
+    };
+    if !should_spawn {
+        return;
+    }
+
+    let task_ctx = ctx.clone();
+    tokio::spawn(async move {
+        let _running_guard = QuickAudioRunningGuard(Arc::clone(&task_ctx.audio_quick_running));
+        loop {
+            let next_batch = {
+                let mut queue = task_ctx
+                    .audio_quick_queue
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner);
+                match queue.take() {
+                    Some(batch) => Some(batch),
+                    None => {
+                        task_ctx.audio_quick_running.store(false, Ordering::Release);
+                        None
+                    }
+                }
+            };
+            let Some(batch) = next_batch else {
+                break;
+            };
+            execute_quick_audio_batch(&task_ctx, batch).await;
+        }
+    });
+}
+
+pub(super) async fn handle_set_default_audio_volume(
+    ctx: &ServerContext,
+    percent: u8,
+) -> Option<IpcEvent> {
+    enqueue_quick_audio_command(ctx, QuickAudioCommand::SetPercent(percent));
+    None
+}
+
+pub(super) async fn handle_step_default_audio_volume(
+    ctx: &ServerContext,
+    delta_percent: i8,
+) -> Option<IpcEvent> {
+    enqueue_quick_audio_command(ctx, QuickAudioCommand::StepPercent(delta_percent));
+    None
+}
+
+pub(super) async fn handle_toggle_default_audio_mute(ctx: &ServerContext) -> Option<IpcEvent> {
+    enqueue_quick_audio_command(ctx, QuickAudioCommand::ToggleMute);
     None
 }
 

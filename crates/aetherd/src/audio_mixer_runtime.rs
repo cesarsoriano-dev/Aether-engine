@@ -4,8 +4,9 @@ use std::process::Stdio;
 use std::time::Duration;
 
 use aether_core::{
-    AudioMixerError, RNNOISE_SOURCE_NAME, clamp_volume_percent, default_ladspa_search_dirs,
-    find_rnnoise_ladspa_plugin, parse_pactl_devices_json, parse_pactl_sink_inputs_json,
+    AudioMixerError, RNNOISE_SOURCE_NAME, clamp_bar_volume_percent, clamp_volume_percent,
+    default_ladspa_search_dirs, find_rnnoise_ladspa_plugin, parse_pactl_default_mute,
+    parse_pactl_default_volume, parse_pactl_devices_json, parse_pactl_sink_inputs_json,
     render_rnnoise_filter_chain_conf, truncate_audio_mixer_for_ipc, validate_audio_node_name,
     write_atomic,
 };
@@ -216,6 +217,92 @@ pub async fn move_stream_to_sink(
     let id_str = stream_id.to_string();
     let (ok, stdout, stderr) = run_pactl_capture(&["move-sink-input", &id_str, &sink_name]).await?;
     check_pactl_error(ok, &stdout, &stderr, "failed to move stream to sink")
+}
+
+async fn run_wpctl_capture(args: &[&str]) -> Result<(bool, String, String), AudioMixerError> {
+    let mut cmd = Command::new("wpctl");
+    cmd.args(args)
+        .env("LC_ALL", "C")
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .kill_on_drop(true);
+    let output = tokio::time::timeout(AUDIO_CMD_TIMEOUT, cmd.output())
+        .await
+        .map_err(|_| AudioMixerError::Timeout("wpctl timed out".to_owned()))?
+        .map_err(|err| {
+            if err.kind() == std::io::ErrorKind::NotFound {
+                AudioMixerError::Unavailable("wpctl is not installed".to_owned())
+            } else {
+                AudioMixerError::CommandFailed(format!("wpctl failed: {err}"))
+            }
+        })?;
+    Ok((
+        output.status.success(),
+        String::from_utf8_lossy(&output.stdout).into_owned(),
+        String::from_utf8_lossy(&output.stderr).into_owned(),
+    ))
+}
+
+fn parse_wpctl_volume_mute(output: &str) -> Option<(u8, bool)> {
+    let muted = output.contains("[MUTED]");
+    let val = output
+        .split_whitespace()
+        .nth(1)
+        .and_then(|tok| tok.parse::<f32>().ok())?;
+    let pct = (val * 100.0).round().clamp(0.0, 150.0) as u8;
+    Some((pct, muted))
+}
+
+pub async fn query_default_sink_volume_mute() -> Result<(u8, bool), AudioMixerError> {
+    match run_pactl_capture(&["get-sink-volume", "@DEFAULT_SINK@"]).await {
+        Ok((vol_ok, vol_out, vol_err)) => {
+            check_pactl_error(vol_ok, &vol_out, &vol_err, "failed to read default volume")?;
+            let (mute_ok, mute_out, mute_err) =
+                run_pactl_capture(&["get-sink-mute", "@DEFAULT_SINK@"]).await?;
+            check_pactl_error(mute_ok, &mute_out, &mute_err, "failed to read default mute")?;
+            let vol = parse_pactl_default_volume(&vol_out).unwrap_or(0);
+            let muted = parse_pactl_default_mute(&mute_out).unwrap_or(false);
+            Ok((vol, muted))
+        }
+        Err(AudioMixerError::Unavailable(_)) => {
+            let (ok, out, err) = run_wpctl_capture(&["get-volume", "@DEFAULT_AUDIO_SINK@"]).await?;
+            check_pactl_error(ok, &out, &err, "failed to read default volume")?;
+            Ok(parse_wpctl_volume_mute(&out).unwrap_or((0, false)))
+        }
+        Err(err) => Err(err),
+    }
+}
+
+pub async fn set_default_sink_volume_percent(percent: u8) -> Result<(), AudioMixerError> {
+    let clamped = clamp_bar_volume_percent(percent);
+    let pct_str = format!("{clamped}%");
+    match run_pactl_capture(&["set-sink-volume", "@DEFAULT_SINK@", &pct_str]).await {
+        Ok((ok, stdout, stderr)) => {
+            check_pactl_error(ok, &stdout, &stderr, "failed to set default volume")
+        }
+        Err(AudioMixerError::Unavailable(_)) => {
+            let (ok, stdout, stderr) =
+                run_wpctl_capture(&["set-volume", "-l", "1.0", "@DEFAULT_AUDIO_SINK@", &pct_str])
+                    .await?;
+            check_pactl_error(ok, &stdout, &stderr, "failed to set default volume")
+        }
+        Err(err) => Err(err),
+    }
+}
+
+pub async fn toggle_default_sink_mute() -> Result<(), AudioMixerError> {
+    match run_pactl_capture(&["set-sink-mute", "@DEFAULT_SINK@", "toggle"]).await {
+        Ok((ok, stdout, stderr)) => {
+            check_pactl_error(ok, &stdout, &stderr, "failed to toggle default mute")
+        }
+        Err(AudioMixerError::Unavailable(_)) => {
+            let (ok, stdout, stderr) =
+                run_wpctl_capture(&["set-mute", "@DEFAULT_AUDIO_SINK@", "toggle"]).await?;
+            check_pactl_error(ok, &stdout, &stderr, "failed to toggle default mute")
+        }
+        Err(err) => Err(err),
+    }
 }
 
 pub fn spawn_pactl_subscribe() -> Result<tokio::process::Child, AudioMixerError> {

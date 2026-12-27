@@ -148,6 +148,7 @@
     "bar_surface_mode_custom": "カスタム",
     "bar_surface_mode_theme": "テーマ",
     "bar_surface_title": "サーフェス",
+    "bar_volume_hint": "クリック: 操作 · スクロール: ±5% · 右クリック: ミュート",
     "battery": "バッテリー",
     "battery_ac": "AC電源／デスクトップ",
     "battery_charging": "充電中",

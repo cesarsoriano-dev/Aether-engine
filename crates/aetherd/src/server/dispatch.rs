@@ -8,7 +8,8 @@ use crate::settings_runtime::dispatch_monitor_command;
 use super::audio_handlers::{
     handle_get_audio_mixer_state, handle_move_stream_to_sink, handle_set_audio_device_mute,
     handle_set_audio_device_volume, handle_set_audio_mixer_watch, handle_set_default_audio_device,
-    handle_set_rnnoise_enabled, handle_set_stream_mute, handle_set_stream_volume,
+    handle_set_default_audio_volume, handle_set_rnnoise_enabled, handle_set_stream_mute,
+    handle_set_stream_volume, handle_step_default_audio_volume, handle_toggle_default_audio_mute,
 };
 use super::clipboard_handlers::{
     handle_copy_clipboard_pin, handle_get_clipboard_pins, handle_pin_clipboard_entry,
@@ -679,6 +680,13 @@ async fn dispatch_audio_mixer_command(
             sink_name,
         } => handle_move_stream_to_sink(ctx, stream_id, sink_name).await,
         IpcCommand::SetRnnoiseEnabled { enabled } => handle_set_rnnoise_enabled(ctx, enabled).await,
+        IpcCommand::SetDefaultAudioVolume { percent } => {
+            handle_set_default_audio_volume(ctx, percent).await
+        }
+        IpcCommand::StepDefaultAudioVolume { delta_percent } => {
+            handle_step_default_audio_volume(ctx, delta_percent).await
+        }
+        IpcCommand::ToggleDefaultAudioMute => handle_toggle_default_audio_mute(ctx).await,
         IpcCommand::GetNotificationRules => handle_get_notification_rules(ctx).await,
         IpcCommand::UpsertNotificationRule {
             app_filter,

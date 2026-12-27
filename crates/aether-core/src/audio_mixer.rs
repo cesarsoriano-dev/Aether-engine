@@ -8,10 +8,141 @@ use serde_json::Value;
 use thiserror::Error;
 
 pub const MAX_AUDIO_VOLUME_PERCENT: u8 = 150;
+pub const BAR_MAX_VOLUME_PERCENT: u8 = 100;
+pub const BAR_VOLUME_STEP_PERCENT: i8 = 5;
 pub const MAX_AUDIO_DEVICES: usize = 16;
 pub const MAX_AUDIO_STREAMS: usize = 24;
 pub const SAFE_AUDIO_IPC_BYTES: usize = MAX_IPC_FRAME_BYTES - 4096;
 pub const RNNOISE_SOURCE_NAME: &str = "effect_output.rnnoise";
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum VolumeIconBucket {
+    Muted,
+    Low,
+    Medium,
+    High,
+}
+
+#[must_use]
+pub const fn classify_volume_bucket(volume_percent: u8, muted: bool) -> VolumeIconBucket {
+    if muted || volume_percent == 0 {
+        VolumeIconBucket::Muted
+    } else if volume_percent <= 33 {
+        VolumeIconBucket::Low
+    } else if volume_percent <= 66 {
+        VolumeIconBucket::Medium
+    } else {
+        VolumeIconBucket::High
+    }
+}
+
+#[must_use]
+pub const fn clamp_bar_volume_percent(percent: u8) -> u8 {
+    if percent > BAR_MAX_VOLUME_PERCENT {
+        BAR_MAX_VOLUME_PERCENT
+    } else {
+        percent
+    }
+}
+
+#[must_use]
+pub const fn apply_volume_step(current: u8, delta: i8) -> u8 {
+    let next = (current as i16) + (delta as i16);
+    if next <= 0 {
+        0
+    } else if next >= BAR_MAX_VOLUME_PERCENT as i16 {
+        BAR_MAX_VOLUME_PERCENT
+    } else {
+        next as u8
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum QuickAudioCommand {
+    SetPercent(u8),
+    StepPercent(i8),
+    ToggleMute,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct CoalescedQuickAudioBatch {
+    pub set_percent: Option<u8>,
+    pub step_percent: i16,
+    pub toggle_mute: bool,
+}
+
+impl CoalescedQuickAudioBatch {
+    #[must_use]
+    pub const fn is_empty(&self) -> bool {
+        self.set_percent.is_none() && self.step_percent == 0 && !self.toggle_mute
+    }
+
+    pub fn push(&mut self, cmd: QuickAudioCommand) {
+        match cmd {
+            QuickAudioCommand::SetPercent(pct) => {
+                self.set_percent = Some(clamp_bar_volume_percent(pct));
+                self.step_percent = 0;
+            }
+            QuickAudioCommand::StepPercent(delta) => {
+                if let Some(current_target) = self.set_percent {
+                    self.set_percent = Some(apply_volume_step(current_target, delta));
+                } else {
+                    self.step_percent = self
+                        .step_percent
+                        .saturating_add(i16::from(delta))
+                        .clamp(-100, 100);
+                }
+            }
+            QuickAudioCommand::ToggleMute => {
+                self.toggle_mute = !self.toggle_mute;
+            }
+        }
+    }
+
+    pub fn take(&mut self) -> Option<Self> {
+        if self.is_empty() {
+            return None;
+        }
+        let batch = *self;
+        *self = Self::default();
+        Some(batch)
+    }
+}
+
+#[must_use]
+pub fn parse_pactl_default_volume(output: &str) -> Option<u8> {
+    let mut total: u64 = 0;
+    let mut count: u64 = 0;
+    for token in output.split_whitespace() {
+        if let Some(raw) = token.strip_suffix('%')
+            && !raw.is_empty()
+            && raw.bytes().all(|b| b.is_ascii_digit())
+            && let Ok(val) = raw.parse::<u64>()
+        {
+            total = total.saturating_add(val);
+            count = count.saturating_add(1);
+        }
+    }
+    if count == 0 {
+        return None;
+    }
+    let avg = total / count;
+    Some(clamp_volume_percent(
+        u8::try_from(avg.min(u64::from(u8::MAX))).unwrap_or(100),
+    ))
+}
+
+#[must_use]
+pub fn parse_pactl_default_mute(output: &str) -> Option<bool> {
+    let lower = output.to_ascii_lowercase();
+    if lower.contains("yes") {
+        Some(true)
+    } else if lower.contains("no") {
+        Some(false)
+    } else {
+        None
+    }
+}
 
 #[derive(Debug, Clone, PartialEq, Eq, Error)]
 pub enum AudioMixerError {
@@ -439,6 +570,97 @@ mod tests {
             IpcEventPayload::AudioMixerStateUpdated { state },
         ))?;
         assert!(frame.len() <= MAX_IPC_FRAME_BYTES);
+        Ok(())
+    }
+
+    #[test]
+    fn volume_buckets_and_step_clamping_cover_all_boundaries() {
+        assert_eq!(classify_volume_bucket(0, false), VolumeIconBucket::Muted);
+        assert_eq!(classify_volume_bucket(50, true), VolumeIconBucket::Muted);
+        assert_eq!(classify_volume_bucket(1, false), VolumeIconBucket::Low);
+        assert_eq!(classify_volume_bucket(33, false), VolumeIconBucket::Low);
+        assert_eq!(classify_volume_bucket(34, false), VolumeIconBucket::Medium);
+        assert_eq!(classify_volume_bucket(66, false), VolumeIconBucket::Medium);
+        assert_eq!(classify_volume_bucket(67, false), VolumeIconBucket::High);
+        assert_eq!(classify_volume_bucket(100, false), VolumeIconBucket::High);
+        assert_eq!(classify_volume_bucket(130, false), VolumeIconBucket::High);
+
+        assert_eq!(clamp_bar_volume_percent(0), 0);
+        assert_eq!(clamp_bar_volume_percent(100), 100);
+        assert_eq!(clamp_bar_volume_percent(150), 100);
+
+        assert_eq!(apply_volume_step(2, -5), 0);
+        assert_eq!(apply_volume_step(50, 5), 55);
+        assert_eq!(apply_volume_step(98, 5), 100);
+        assert_eq!(apply_volume_step(100, -5), 95);
+    }
+
+    #[test]
+    fn coalesced_quick_audio_batch_merges_scroll_bursts_and_toggles() {
+        let mut batch = CoalescedQuickAudioBatch::default();
+        assert!(batch.is_empty());
+        batch.push(QuickAudioCommand::StepPercent(5));
+        batch.push(QuickAudioCommand::StepPercent(5));
+        batch.push(QuickAudioCommand::StepPercent(5));
+        batch.push(QuickAudioCommand::StepPercent(-5));
+        assert_eq!(batch.step_percent, 10);
+        assert!(batch.set_percent.is_none());
+
+        batch.push(QuickAudioCommand::SetPercent(120));
+        assert_eq!(batch.set_percent, Some(100));
+        assert_eq!(batch.step_percent, 0);
+
+        batch.push(QuickAudioCommand::StepPercent(-5));
+        assert_eq!(batch.set_percent, Some(95));
+
+        batch.push(QuickAudioCommand::ToggleMute);
+        assert!(batch.toggle_mute);
+        batch.push(QuickAudioCommand::ToggleMute);
+        assert!(!batch.toggle_mute);
+        batch.push(QuickAudioCommand::ToggleMute);
+        assert!(batch.toggle_mute);
+
+        let taken = batch.take();
+        assert_eq!(
+            taken,
+            Some(CoalescedQuickAudioBatch {
+                set_percent: Some(95),
+                step_percent: 0,
+                toggle_mute: true,
+            })
+        );
+        assert!(batch.is_empty());
+        assert!(batch.take().is_none());
+    }
+
+    #[test]
+    fn parses_pactl_default_volume_and_mute_outputs_and_serde_defaults()
+    -> Result<(), serde_json::Error> {
+        let vol_out = "Volume: front-left: 42598 /  65% / -11.24 dB,   front-right: 42598 /  65% / -11.24 dB\n";
+        assert_eq!(parse_pactl_default_volume(vol_out), Some(65));
+        assert_eq!(parse_pactl_default_volume("invalid"), None);
+        assert_eq!(parse_pactl_default_mute("Mute: yes\n"), Some(true));
+        assert_eq!(parse_pactl_default_mute("Mute: no\n"), Some(false));
+        assert_eq!(parse_pactl_default_mute(""), None);
+
+        let cmd_set: aether_protocol::IpcCommand =
+            serde_json::from_str(r#"{"type":"set_default_audio_volume"}"#)?;
+        assert!(matches!(
+            cmd_set,
+            aether_protocol::IpcCommand::SetDefaultAudioVolume { percent: 0 }
+        ));
+        let cmd_step: aether_protocol::IpcCommand =
+            serde_json::from_str(r#"{"type":"step_default_audio_volume"}"#)?;
+        assert!(matches!(
+            cmd_step,
+            aether_protocol::IpcCommand::StepDefaultAudioVolume { delta_percent: 0 }
+        ));
+        let cmd_toggle: aether_protocol::IpcCommand =
+            serde_json::from_str(r#"{"type":"toggle_default_audio_mute"}"#)?;
+        assert!(matches!(
+            cmd_toggle,
+            aether_protocol::IpcCommand::ToggleDefaultAudioMute
+        ));
         Ok(())
     }
 }

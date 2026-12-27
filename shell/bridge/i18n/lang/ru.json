@@ -148,6 +148,7 @@
     "bar_surface_mode_custom": "Свой",
     "bar_surface_mode_theme": "Тема",
     "bar_surface_title": "Поверхность",
+    "bar_volume_hint": "Клик: панель · Колесо: ±5% · ПКМ: без звука",
     "battery": "Батарея",
     "battery_ac": "Сеть / ПК",
     "battery_charging": "Зарядка",

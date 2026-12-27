@@ -126,6 +126,10 @@ QtObject {
     property var audioStreams: []
     property var rnnoiseState: ({ available: false, active: false })
     property string audioError: ""
+    property int audioMasterVolume: 50
+    property bool audioMasterMuted: false
+    property string audioMasterSinkName: ""
+    property bool audioMasterHydrated: false
     property var notificationRules: []
     property real notificationSnoozeUntilUnix: 0
     property string regionalTimeFormat: "auto"
@@ -775,6 +779,59 @@ QtObject {
         store.emitCommand({ type: "set_rnnoise_enabled", enabled: Boolean(enabled) })
     }
 
+    function requestSetDefaultAudioVolume(percent) {
+        const clamped = Math.max(0, Math.min(100, Math.round(Number(percent || 0))))
+        StateDiff.setScalar(store, "audioMasterVolume", clamped)
+        StateDiff.setScalar(store, "audioMasterHydrated", true)
+        store.emitCommand({ type: "set_default_audio_volume", percent: clamped })
+    }
+
+    function requestStepDefaultAudioVolume(deltaPercent) {
+        const delta = Math.max(-100, Math.min(100, Math.round(Number(deltaPercent || 0))))
+        if (delta === 0) {
+            return
+        }
+        const nextVol = Math.max(0, Math.min(100, store.audioMasterVolume + delta))
+        StateDiff.setScalar(store, "audioMasterVolume", nextVol)
+        StateDiff.setScalar(store, "audioMasterHydrated", true)
+        store.emitCommand({ type: "step_default_audio_volume", delta_percent: delta })
+    }
+
+    function requestToggleDefaultAudioMute() {
+        StateDiff.setScalar(store, "audioMasterMuted", !store.audioMasterMuted)
+        StateDiff.setScalar(store, "audioMasterHydrated", true)
+        store.emitCommand({ type: "toggle_default_audio_mute" })
+    }
+
+    function applyVolumeOsd(percent, muted) {
+        const clamped = Math.max(0, Math.min(150, Math.round(Number(percent || 0))))
+        let changed = StateDiff.setScalar(store, "audioMasterVolume", clamped)
+        changed += StateDiff.setBool(store, "audioMasterMuted", Boolean(muted))
+        changed += StateDiff.setScalar(store, "audioMasterHydrated", true)
+        return changed
+    }
+
+    function syncMasterFromSinks(sinks) {
+        if (!Array.isArray(sinks) || sinks.length === 0) {
+            return 0
+        }
+        let chosen = sinks[0]
+        for (let i = 0; i < sinks.length; i++) {
+            if (sinks[i] && sinks[i].is_default) {
+                chosen = sinks[i]
+                break
+            }
+        }
+        if (!chosen) {
+            return 0
+        }
+        let changed = StateDiff.setInt(store, "audioMasterVolume", chosen.volume_percent, 0, 0, 150)
+        changed += StateDiff.setBool(store, "audioMasterMuted", Boolean(chosen.muted))
+        changed += StateDiff.setString(store, "audioMasterSinkName", chosen.description || chosen.name, "")
+        changed += StateDiff.setScalar(store, "audioMasterHydrated", true)
+        return changed
+    }
+
     function requestOpenExternalManager(kind) {
         const safe = String(kind || "") === "bluetooth" ? "bluetooth" : "network"
         store.emitCommand({ type: "open_external_manager", manager: safe })
@@ -1125,12 +1182,14 @@ QtObject {
         }
         if (payload.type === "audio_mixer_state_updated" && payload.state) {
             const st = payload.state
+            const nextSinks = Array.isArray(st.sinks) ? st.sinks : []
             let changed = StateDiff.setBool(store, "audioAvailable", st.available)
-            changed += StateDiff.setDeep(store, "audioSinks", Array.isArray(st.sinks) ? st.sinks : [])
+            changed += StateDiff.setDeep(store, "audioSinks", nextSinks)
             changed += StateDiff.setDeep(store, "audioSources", Array.isArray(st.sources) ? st.sources : [])
             changed += StateDiff.setDeep(store, "audioStreams", Array.isArray(st.streams) ? st.streams : [])
             changed += StateDiff.setDeep(store, "rnnoiseState", st.rnnoise || ({ available: false, active: false }))
             changed += StateDiff.setString(store, "audioError", st.error, "")
+            changed += store.syncMasterFromSinks(nextSinks)
             return { handled: true, mutations: changed }
         }
         if (payload.type === "audio_mixer_action_result") {

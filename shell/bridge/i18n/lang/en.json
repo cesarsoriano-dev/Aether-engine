@@ -148,6 +148,7 @@
     "bar_surface_mode_custom": "Custom",
     "bar_surface_mode_theme": "Theme",
     "bar_surface_title": "Surface",
+    "bar_volume_hint": "Click: controls · Scroll: ±5% · Right-click: mute",
     "battery": "Battery",
     "battery_ac": "AC / Desktop",
     "battery_charging": "Charging",

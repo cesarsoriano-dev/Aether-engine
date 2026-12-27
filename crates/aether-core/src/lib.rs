@@ -86,9 +86,12 @@ pub use asset_quality::{
     parse_asset_quality_profile, select_asset_for_profile,
 };
 pub use audio_mixer::{
-    AudioMixerError, MAX_AUDIO_DEVICES, MAX_AUDIO_STREAMS, MAX_AUDIO_VOLUME_PERCENT,
-    RNNOISE_SOURCE_NAME, SAFE_AUDIO_IPC_BYTES, clamp_volume_percent, default_ladspa_search_dirs,
-    find_rnnoise_ladspa_plugin, is_relevant_pactl_subscribe_line, parse_pactl_devices_json,
+    AudioMixerError, BAR_MAX_VOLUME_PERCENT, BAR_VOLUME_STEP_PERCENT, CoalescedQuickAudioBatch,
+    MAX_AUDIO_DEVICES, MAX_AUDIO_STREAMS, MAX_AUDIO_VOLUME_PERCENT, QuickAudioCommand,
+    RNNOISE_SOURCE_NAME, SAFE_AUDIO_IPC_BYTES, VolumeIconBucket, apply_volume_step,
+    clamp_bar_volume_percent, clamp_volume_percent, classify_volume_bucket,
+    default_ladspa_search_dirs, find_rnnoise_ladspa_plugin, is_relevant_pactl_subscribe_line,
+    parse_pactl_default_mute, parse_pactl_default_volume, parse_pactl_devices_json,
     parse_pactl_sink_inputs_json, render_rnnoise_filter_chain_conf, truncate_audio_mixer_for_ipc,
     validate_audio_node_name,
 };

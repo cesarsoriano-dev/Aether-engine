@@ -259,6 +259,10 @@ Singleton {
     property alias audioStreams: systemStore.audioStreams
     property alias rnnoiseState: systemStore.rnnoiseState
     property alias audioError: systemStore.audioError
+    property alias audioMasterVolume: systemStore.audioMasterVolume
+    property alias audioMasterMuted: systemStore.audioMasterMuted
+    property alias audioMasterSinkName: systemStore.audioMasterSinkName
+    property alias audioMasterHydrated: systemStore.audioMasterHydrated
     property alias notificationRules: systemStore.notificationRules
     property alias notificationSnoozeUntilUnix: systemStore.notificationSnoozeUntilUnix
     property alias regionalTimeFormat: systemStore.regionalTimeFormat
@@ -493,6 +497,9 @@ Singleton {
     function requestSetStreamMute(id, muted) { systemStore.requestSetStreamMute(id, muted) }
     function requestMoveStreamToSink(streamId, sinkName) { systemStore.requestMoveStreamToSink(streamId, sinkName) }
     function requestSetRnnoiseEnabled(enabled) { systemStore.requestSetRnnoiseEnabled(enabled) }
+    function requestSetDefaultAudioVolume(percent) { systemStore.requestSetDefaultAudioVolume(percent) }
+    function requestStepDefaultAudioVolume(deltaPercent) { systemStore.requestStepDefaultAudioVolume(deltaPercent) }
+    function requestToggleDefaultAudioMute() { systemStore.requestToggleDefaultAudioMute() }
     function requestGetNotificationRules() { systemStore.requestGetNotificationRules() }
     function requestUpsertNotificationRule(appFilter, keyword, action) { systemStore.requestUpsertNotificationRule(appFilter, keyword, action) }
     function requestRemoveNotificationRule(id) { systemStore.requestRemoveNotificationRule(id) }
@@ -653,6 +660,9 @@ Singleton {
         if (payload.type === "full_state_snapshot" && payload.state) {
             root.hydrateSnapshot(payload.state)
             return
+        }
+        if (payload.type === "osd_triggered" && payload.kind === "volume") {
+            systemStore.applyVolumeOsd(payload.value, payload.muted)
         }
         let res = themeStore.handleEvent(payload)
         if (!res.handled) {

@@ -13,7 +13,10 @@ AetherPopoverHost {
     property bool wifiScanning: false
     property var btDevices: []
     property bool bluetoothPowered: false
-    property real audioVolume: 65
+    property bool focusAudioSection: false
+    property real audioVolume: AetherBridge.audioMasterHydrated
+        ? Math.min(100, AetherBridge.audioMasterVolume)
+        : 65
     property real screenBrightness: 80
     property var expandedNotifGroups: ({})
     property bool notifRulesExpanded: false
@@ -85,9 +88,17 @@ AetherPopoverHost {
         controlPopup.refreshWifiScan()
         btDevicesProc.running = true
         btPowerReadProc.running = true
+        AetherBridge.requestAudioMixerState()
         audioReadProc.running = true
         brightnessReadProc.running = true
         AetherBridge.requestGetDdcDisplays()
+    }
+
+    Connections {
+        target: AetherBridge
+        function onAudioMasterVolumeChanged() {
+            controlPopup.audioVolume = Math.max(0, Math.min(100, AetherBridge.audioMasterVolume))
+        }
     }
 
     function connectWifi(ssid) {
@@ -483,6 +494,7 @@ AetherPopoverHost {
                 implicitHeight: slidersGrid.implicitHeight + 24
                 cardRadius: 12
                 padding: 12
+                active: controlPopup.focusAudioSection
 
                 GridLayout {
                     id: slidersGrid
@@ -494,7 +506,11 @@ AetherPopoverHost {
                     rowSpacing: 10
 
                     AetherButton {
-                        icon: controlPopup.audioVolume <= 0 ? "\uf026" : "\uf028"
+                        icon: (AetherBridge.audioMasterMuted || controlPopup.audioVolume <= 0)
+                            ? "\uf6a9"
+                            : (controlPopup.audioVolume <= 33
+                                ? "\uf026"
+                                : (controlPopup.audioVolume <= 66 ? "\uf027" : "\uf028"))
                         variant: "ghost"
                         implicitHeight: 24
                         horizontalPadding: 4
@@ -515,10 +531,7 @@ AetherPopoverHost {
                         onMoved: function (newValue) {
                             controlPopup.audioVolume = newValue
                             const rounded = Math.round(newValue)
-                            audioProc.command = ["wpctl", "set-volume", "@DEFAULT_AUDIO_SINK@", rounded + "%"]
-                            audioProc.running = true
-                            AetherBridge.triggerOsd("volume", rounded)
-                            AetherBridge.requestPlaySound("volume_tick")
+                            AetherBridge.requestSetDefaultAudioVolume(rounded)
                         }
                     }
 

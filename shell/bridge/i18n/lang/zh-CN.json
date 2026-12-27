@@ -148,6 +148,7 @@
     "bar_surface_mode_custom": "自定义",
     "bar_surface_mode_theme": "主题",
     "bar_surface_title": "表面材质",
+    "bar_volume_hint": "点击：控制 · 滚轮：±5% · 右键：静音",
     "battery": "电池",
     "battery_ac": "交流电 / 台式机",
     "battery_charging": "充电中",

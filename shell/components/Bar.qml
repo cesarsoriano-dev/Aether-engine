@@ -67,6 +67,7 @@ PanelWindow {
     }
 
     property string activePopover: ""
+    property bool controlCenterFocusAudio: false
 
     screen: targetScreen
     implicitHeight: barWindow.isVertical ? 0 : (barWindow.isFullGlass ? 40 : (40 + barWindow.barGap))
@@ -105,10 +106,23 @@ PanelWindow {
             if (name === "audio") {
                 AetherBridge.requestAudioMixerWatch(false)
             }
+            barWindow.controlCenterFocusAudio = false
             barWindow.activePopover = ""
         } else {
+            if (name !== "control") {
+                barWindow.controlCenterFocusAudio = false
+            }
             barWindow.activePopover = name
         }
+    }
+
+    function toggleControlCenterAudio() {
+        if (barWindow.activePopover === "control") {
+            barWindow.closeAllPopovers()
+            return
+        }
+        barWindow.controlCenterFocusAudio = true
+        barWindow.togglePopover("control")
     }
 
     function closeAllPopovers() {
@@ -116,6 +130,7 @@ PanelWindow {
         if (barWindow.activePopover === "audio") {
             AetherBridge.requestAudioMixerWatch(false)
         }
+        barWindow.controlCenterFocusAudio = false
         barWindow.activePopover = ""
     }
 
@@ -298,6 +313,34 @@ PanelWindow {
 
         readonly property bool netOpen: barWindow.activePopover === "network"
         readonly property bool btOpen: barWindow.activePopover === "bluetooth"
+        readonly property bool volOpen: (barWindow.activePopover === "control" && barWindow.controlCenterFocusAudio)
+            || barWindow.activePopover === "audio"
+        readonly property int volPercent: AetherBridge.audioMasterVolume
+        readonly property bool volMuted: AetherBridge.audioMasterMuted || netBtPill.volPercent <= 0
+        readonly property string volGlyph: {
+            if (netBtPill.volMuted) {
+                return "\uf6a9"
+            }
+            if (netBtPill.volPercent <= 33) {
+                return "\uf026"
+            }
+            if (netBtPill.volPercent <= 66) {
+                return "\uf027"
+            }
+            return "\uf028"
+        }
+        readonly property string volStatusText: {
+            if (!AetherBridge.audioAvailable) {
+                return AetherI18n.t("audio_unavailable")
+            }
+            const pctText = netBtPill.volMuted
+                ? (AetherI18n.t("audio_muted_badge") + " (" + netBtPill.volPercent + "%)")
+                : (netBtPill.volPercent + "%")
+            if (AetherBridge.audioMasterSinkName.length > 0) {
+                return pctText + " · " + AetherBridge.audioMasterSinkName
+            }
+            return pctText
+        }
         readonly property bool netConnected: AetherBridge.wifiActiveSsid.length > 0 || AetherBridge.ethernetConnected
         readonly property string netStatusText: {
             if (!AetherBridge.netAvailable) return AetherI18n.t("net_unavailable")
@@ -318,18 +361,18 @@ PanelWindow {
             return AetherI18n.t("bt_status_on")
         }
 
-        implicitWidth: vertical ? 30 : (compact ? 48 : 54)
-        implicitHeight: vertical ? 50 : (compact ? 22 : 26)
+        implicitWidth: vertical ? 30 : (compact ? 72 : 82)
+        implicitHeight: vertical ? 76 : (compact ? 22 : 26)
         radius: vertical ? 8 : Math.max(6, barWindow.islandRadius - 5)
         color: compact ? "transparent" : AetherBridge.glassPillBg
         border.width: compact ? 0 : 1
-        border.color: (netBtPill.netOpen || netBtPill.btOpen) ? AetherBridge.safeAccent : AetherBridge.outline
+        border.color: (netBtPill.netOpen || netBtPill.btOpen || netBtPill.volOpen) ? AetherBridge.safeAccent : AetherBridge.outline
 
         GridLayout {
             anchors.fill: parent
             anchors.margins: 2
-            columns: netBtPill.vertical ? 1 : 3
-            rows: netBtPill.vertical ? 3 : 1
+            columns: netBtPill.vertical ? 1 : 5
+            rows: netBtPill.vertical ? 5 : 1
             columnSpacing: 1
             rowSpacing: 1
 
@@ -347,7 +390,7 @@ PanelWindow {
                         ? "\uf796"
                         : "\uf1eb"
                     color: netBtPill.netOpen
-                        ? AetherBridge.surfaceColor
+                        ? AetherBridge.safeAccentText
                         : (netBtPill.netConnected
                             ? AetherBridge.safeAccent
                             : (AetherBridge.wifiEnabled ? AetherBridge.onSurface : AetherBridge.onSurfaceMuted))
@@ -388,7 +431,7 @@ PanelWindow {
                     anchors.centerIn: parent
                     text: "\uf293"
                     color: netBtPill.btOpen
-                        ? AetherBridge.surfaceColor
+                        ? AetherBridge.safeAccentText
                         : (AetherBridge.btConnectedCount > 0
                             ? AetherBridge.safeAccent
                             : (AetherBridge.btPowered ? AetherBridge.onSurface : AetherBridge.onSurfaceMuted))
@@ -418,6 +461,62 @@ PanelWindow {
                 Controls.ToolTip.visible: btMouse.containsMouse
                 Controls.ToolTip.delay: 350
                 Controls.ToolTip.text: AetherI18n.t("bt_tooltip") + " · " + netBtPill.btStatusText
+            }
+
+            Rectangle {
+                Layout.alignment: Qt.AlignCenter
+                implicitWidth: netBtPill.vertical ? 14 : 1
+                implicitHeight: netBtPill.vertical ? 1 : 12
+                color: AetherBridge.outline
+                opacity: 0.7
+            }
+
+            Rectangle {
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                radius: 5
+                color: netBtPill.volOpen
+                    ? AetherBridge.safeAccent
+                    : (volMouse.containsMouse ? AetherBridge.primarySubtle : "transparent")
+
+                Text {
+                    anchors.centerIn: parent
+                    text: netBtPill.volGlyph
+                    color: netBtPill.volOpen
+                        ? AetherBridge.safeAccentText
+                        : (netBtPill.volMuted
+                            ? AetherBridge.onSurfaceMuted
+                            : (volMouse.containsMouse ? AetherBridge.safeAccent : AetherBridge.onSurface))
+                    opacity: (netBtPill.volMuted && !netBtPill.volOpen) ? 0.52 : 1.0
+                    font.pixelSize: netBtPill.compact ? 10 : 11
+                }
+
+                MouseArea {
+                    id: volMouse
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: function (mouse) {
+                        if (mouse.button === Qt.RightButton || mouse.button === Qt.MiddleButton) {
+                            AetherBridge.requestToggleDefaultAudioMute()
+                        } else {
+                            barWindow.toggleControlCenterAudio()
+                        }
+                    }
+                    onWheel: function (wheel) {
+                        wheel.accepted = true
+                        if (wheel.angleDelta.y > 0) {
+                            AetherBridge.requestStepDefaultAudioVolume(5)
+                        } else if (wheel.angleDelta.y < 0) {
+                            AetherBridge.requestStepDefaultAudioVolume(-5)
+                        }
+                    }
+                }
+
+                Controls.ToolTip.visible: volMouse.containsMouse
+                Controls.ToolTip.delay: 350
+                Controls.ToolTip.text: AetherI18n.t("volume") + " · " + netBtPill.volStatusText + "\n" + AetherI18n.t("bar_volume_hint")
             }
         }
     }
@@ -1991,6 +2090,7 @@ PanelWindow {
         asynchronous: true
         sourceComponent: ControlCenterPopover {
             parentBar: barWindow
+            focusAudioSection: barWindow.controlCenterFocusAudio
             onCloseRequested: barWindow.closeAllPopovers()
         }
     }
