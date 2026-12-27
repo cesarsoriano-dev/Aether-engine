@@ -68,6 +68,7 @@ pub mod theme_delta;
 pub mod translator;
 pub mod trusted_registries;
 pub mod vault;
+pub mod wasm_sandbox;
 pub mod welcome;
 
 pub use app_integrations::{
@@ -484,6 +485,12 @@ pub use vault::{
     WorkspaceVaultStore, default_workspace_presets, delete_workspace_profile, load_or_seed_vault,
     persist_vault, save_workspace_profile, switch_workspace_profile, validate_profile_id,
     vault_store_path,
+};
+pub use wasm_sandbox::{
+    MAX_WASM_BINARY_BYTES, MAX_WASM_FUEL_BUDGET, MAX_WASM_MEMORY_MIB, MAX_WASM_PLUGIN_ID_LEN,
+    MAX_WASM_TIMEOUT_MS, PluginManifest, VerifiedWasmPlugin, WASM_MAGIC_HEADER,
+    WasmPluginPermission, WasmSandboxRuntime, WasmTickOutput, enforce_plugin_permission,
+    load_verified_wasm_plugin, validate_plugin_manifest, validate_wasm_magic_header,
 };
 pub use welcome::{
     FileManagerLaunchPlan, SAFE_WELCOME_IPC_BYTES, WelcomeProfileTargets,
