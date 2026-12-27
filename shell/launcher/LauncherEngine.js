@@ -1,0 +1,445 @@
+.pragma library
+
+var STYLE_TOKENS = [
+    "classic",
+    "spotlight",
+    "categories",
+    "dock",
+    "smart-list",
+    "carousel",
+    "compact",
+    "modular"
+]
+
+var CATEGORY_LIST = [
+    { id: "all", icon: "\uf00a", titleKey: "cat_all" },
+    { id: "favorites", icon: "\uf005", titleKey: "cat_favorites" },
+    { id: "internet", icon: "\uf0ac", titleKey: "cat_internet" },
+    { id: "work", icon: "\uf0b1", titleKey: "cat_work" },
+    { id: "multimedia", icon: "\uf001", titleKey: "cat_multimedia" },
+    { id: "graphics", icon: "\uf53f", titleKey: "cat_graphics" },
+    { id: "games", icon: "\uf11b", titleKey: "cat_games" },
+    { id: "system", icon: "\uf085", titleKey: "cat_system" },
+    { id: "utilities", icon: "\uf0ad", titleKey: "cat_utilities" },
+    { id: "other", icon: "\uf12e", titleKey: "cat_other" }
+]
+
+var CATEGORY_FALLBACK_ICONS = {
+    internet: "internet-web-browser",
+    work: "applications-development",
+    multimedia: "applications-multimedia",
+    graphics: "applications-graphics",
+    games: "applications-games",
+    system: "applications-system",
+    utilities: "applications-utilities",
+    other: "application-x-executable"
+}
+
+function normalizeStyle(raw) {
+    var token = String(raw || "").trim().toLowerCase()
+    if (token === "smartlist") {
+        return "smart-list"
+    }
+    if (STYLE_TOKENS.indexOf(token) !== -1) {
+        return token
+    }
+    return "classic"
+}
+
+function normalizeBlockSize(raw) {
+    var token = String(raw || "").trim().toLowerCase()
+    if (token === "compact" || token === "list" || token === "grid_2_col") {
+        return token
+    }
+    return "compact"
+}
+
+function resolveStyleViewUrl(style) {
+    var normalized = normalizeStyle(style)
+    if (normalized === "classic"
+        || normalized === "spotlight"
+        || normalized === "categories"
+        || normalized === "dock"
+        || normalized === "smart-list"
+        || normalized === "carousel"
+        || normalized === "compact"
+        || normalized === "modular") {
+        return "views/LauncherClassicView.qml"
+    }
+    return "views/LauncherClassicView.qml"
+}
+
+function normalizeExecBase(execVal) {
+    if (!execVal) {
+        return ""
+    }
+    var raw = ""
+    if (typeof execVal === "string") {
+        raw = execVal
+    } else if (Array.isArray(execVal) && execVal.length > 0) {
+        raw = String(execVal[0] || "")
+    } else if (execVal.command && Array.isArray(execVal.command) && execVal.command.length > 0) {
+        raw = String(execVal.command[0] || "")
+    }
+    raw = raw.trim()
+    if (raw.length === 0) {
+        return ""
+    }
+    var parts = raw.split(/\s+/)
+    var cmd = ""
+    for (var i = 0; i < parts.length; i++) {
+        var token = parts[i].replace(/^["']|["']$/g, "")
+        if (token === "env" || token.indexOf("=") !== -1) {
+            continue
+        }
+        cmd = token
+        break
+    }
+    if (cmd.length === 0) {
+        return ""
+    }
+    var slash = cmd.lastIndexOf("/")
+    if (slash !== -1 && slash + 1 < cmd.length) {
+        cmd = cmd.slice(slash + 1)
+    }
+    return cmd.toLowerCase()
+}
+
+function normalizeTextKey(raw) {
+    return String(raw || "").trim().toLowerCase().replace(/\s+/g, " ")
+}
+
+function metadataScore(entry) {
+    if (!entry) {
+        return 0
+    }
+    var score = 0
+    if (String(entry.icon || "").trim().length > 0) score += 4
+    if (String(entry.comment || "").trim().length > 0) score += 3
+    if (String(entry.genericName || "").trim().length > 0) score += 2
+    if (entry.categories && entry.categories.length > 0) score += 2
+    if (entry.keywords && entry.keywords.length > 0) score += 2
+    var idText = String(entry.id || "").toLowerCase()
+    if (idText.indexOf("/") === -1) score += 1
+    if (idText.endsWith(".desktop")) score += 1
+    var pathText = String(entry.desktopFile || entry.path || "").toLowerCase()
+    if (pathText.indexOf("/.local/share/applications/") !== -1) score += 3
+    else if (pathText.indexOf("/usr/local/share/applications/") !== -1) score += 2
+    else if (pathText.indexOf("/usr/share/applications/") !== -1) score += 1
+    return score
+}
+
+function buildDedupeSignature(entry) {
+    var nameKey = normalizeTextKey(entry.name)
+    if (nameKey.length === 0) {
+        return "id:" + normalizeTextKey(entry.id)
+    }
+    var execBase = normalizeExecBase(entry.command || entry.exec || entry.execString || "")
+    if (execBase.length > 0) {
+        return "nx:" + nameKey + "|" + execBase
+    }
+    var iconKey = normalizeTextKey(entry.icon)
+    var descKey = normalizeTextKey(entry.comment || entry.genericName)
+    if (iconKey.length > 0 || descKey.length > 0) {
+        return "nd:" + nameKey + "|" + iconKey + "|" + descKey
+    }
+    return "nm:" + nameKey
+}
+
+function deduplicateDesktopEntries(rawEntries) {
+    if (!rawEntries || rawEntries.length === 0) {
+        return []
+    }
+    var bestBySig = {}
+    var order = []
+    for (var i = 0; i < rawEntries.length; i++) {
+        var entry = rawEntries[i]
+        if (!entry || entry.noDisplay) {
+            continue
+        }
+        var sig = buildDedupeSignature(entry)
+        var score = metadataScore(entry)
+        if (!bestBySig.hasOwnProperty(sig)) {
+            bestBySig[sig] = { entry: entry, score: score }
+            order.push(sig)
+        } else if (score > bestBySig[sig].score) {
+            bestBySig[sig] = { entry: entry, score: score }
+        }
+    }
+    var out = []
+    for (var j = 0; j < order.length; j++) {
+        out.push(bestBySig[order[j]].entry)
+    }
+    return out
+}
+
+function classifyEntryCategories(entry) {
+    var out = []
+    var seen = {}
+    function pushTag(tag) {
+        if (!seen[tag]) {
+            seen[tag] = true
+            out.push(tag)
+        }
+    }
+    var cats = entry && entry.categories ? entry.categories : []
+    for (var i = 0; i < cats.length; i++) {
+        var c = String(cats[i] || "")
+        if (c === "Game") {
+            pushTag("games")
+        } else if (c === "Network") {
+            pushTag("internet")
+        } else if (c === "Office" || c === "Development") {
+            pushTag("work")
+        } else if (c === "AudioVideo" || c === "Audio" || c === "Video") {
+            pushTag("multimedia")
+        } else if (c === "Graphics") {
+            pushTag("graphics")
+        } else if (c === "System" || c === "Settings") {
+            pushTag("system")
+        } else if (c === "Utility") {
+            pushTag("utilities")
+        }
+    }
+    if (out.length === 0) {
+        out.push("other")
+    }
+    return out
+}
+
+function classifyPrimaryCategory(entry) {
+    var tags = classifyEntryCategories(entry)
+    var priority = ["games", "internet", "work", "multimedia", "graphics", "system", "utilities", "other"]
+    for (var i = 0; i < priority.length; i++) {
+        if (tags.indexOf(priority[i]) !== -1) {
+            return priority[i]
+        }
+    }
+    return "other"
+}
+
+function fallbackIconName(entry) {
+    var bucket = classifyPrimaryCategory(entry)
+    return CATEGORY_FALLBACK_ICONS[bucket] || "application-x-executable"
+}
+
+function matchesCategory(entry, categoryId, favs) {
+    if (!entry) {
+        return false
+    }
+    if (categoryId === "all" || !categoryId) {
+        return true
+    }
+    if (categoryId === "favorites") {
+        return Array.isArray(favs) && favs.indexOf(String(entry.id)) !== -1
+    }
+    return classifyEntryCategories(entry).indexOf(categoryId) !== -1
+}
+
+function computeCategoryCounts(entries, favs) {
+    var counts = {
+        all: 0,
+        favorites: 0,
+        internet: 0,
+        work: 0,
+        multimedia: 0,
+        graphics: 0,
+        games: 0,
+        system: 0,
+        utilities: 0,
+        other: 0
+    }
+    if (!entries || entries.length === 0) {
+        return counts
+    }
+    var favList = Array.isArray(favs) ? favs : []
+    for (var i = 0; i < entries.length; i++) {
+        var entry = entries[i]
+        if (!entry) {
+            continue
+        }
+        counts.all += 1
+        if (favList.indexOf(String(entry.id)) !== -1) {
+            counts.favorites += 1
+        }
+        var tags = classifyEntryCategories(entry)
+        for (var j = 0; j < tags.length; j++) {
+            var tag = tags[j]
+            counts[tag] = (counts[tag] || 0) + 1
+        }
+    }
+    return counts
+}
+
+function fuzzyScore(text, query) {
+    if (query.length === 0) {
+        return 1
+    }
+    if (text.length === 0) {
+        return 0
+    }
+    var direct = text.indexOf(query)
+    if (direct === 0) {
+        return 120 - Math.min(40, text.length)
+    }
+    if (direct > 0) {
+        var prev = text.charAt(direct - 1)
+        var wordBonus = (prev === " " || prev === "-" || prev === "_" || prev === ".") ? 25 : 0
+        return 70 + wordBonus - Math.min(30, direct)
+    }
+    var qi = 0
+    var streak = 0
+    var score = 0
+    for (var ti = 0; ti < text.length && qi < query.length; ti++) {
+        if (text.charAt(ti) === query.charAt(qi)) {
+            qi += 1
+            streak += 1
+            score += 4 + streak * 2
+        } else {
+            streak = 0
+        }
+    }
+    return qi === query.length ? score : 0
+}
+
+function queryMatchScore(entry, queryLower) {
+    if (!queryLower || queryLower.length === 0) {
+        return 1
+    }
+    if (!entry) {
+        return 0
+    }
+    var name = String(entry.name || "").toLowerCase()
+    var generic = String(entry.genericName || "").toLowerCase()
+    var comment = String(entry.comment || "").toLowerCase()
+    var idText = String(entry.id || "").toLowerCase()
+    var execText = normalizeExecBase(entry.command || entry.exec || entry.execString || "")
+    var best = Math.max(
+        fuzzyScore(name, queryLower) * 3,
+        fuzzyScore(execText, queryLower) * 2,
+        fuzzyScore(idText, queryLower) * 2,
+        fuzzyScore(generic, queryLower),
+        fuzzyScore(comment, queryLower)
+    )
+    var kw = entry.keywords
+    if (kw && kw.length > 0) {
+        for (var k = 0; k < kw.length; k++) {
+            var kwScore = fuzzyScore(String(kw[k] || "").toLowerCase(), queryLower) * 2
+            if (kwScore > best) {
+                best = kwScore
+            }
+        }
+    }
+    return best
+}
+
+function buildUsageMap(usageRanking) {
+    var map = {}
+    if (!usageRanking) {
+        return map
+    }
+    var lists = []
+    if (Array.isArray(usageRanking.frequent)) lists.push(usageRanking.frequent)
+    if (Array.isArray(usageRanking.recents)) lists.push(usageRanking.recents)
+    for (var l = 0; l < lists.length; l++) {
+        var arr = lists[l]
+        for (var i = 0; i < arr.length; i++) {
+            var item = arr[i]
+            if (!item || !item.desktop_id) {
+                continue
+            }
+            var key = String(item.desktop_id)
+            var count = Number(item.count || 0)
+            var last = Number(item.last_launched_unix || 0)
+            if (!map.hasOwnProperty(key)) {
+                map[key] = { count: count, last: last }
+            } else {
+                map[key].count = Math.max(map[key].count, count)
+                map[key].last = Math.max(map[key].last, last)
+            }
+        }
+    }
+    return map
+}
+
+function filterAndRankApps(entries, query, categoryId, favs, usageRanking, sortOrder) {
+    var q = String(query || "").trim().toLowerCase()
+    var favList = Array.isArray(favs) ? favs : []
+    var usage = buildUsageMap(usageRanking)
+    var mode = String(sortOrder || "smart")
+    var scored = []
+
+    for (var i = 0; i < entries.length; i++) {
+        var entry = entries[i]
+        if (!matchesCategory(entry, categoryId, favList)) {
+            continue
+        }
+        var qScore = queryMatchScore(entry, q)
+        if (q.length > 0 && qScore <= 0) {
+            continue
+        }
+        var idStr = String(entry.id || "")
+        var isFav = favList.indexOf(idStr) !== -1
+        var stat = usage[idStr] || { count: 0, last: 0 }
+        scored.push({
+            entry: entry,
+            qScore: qScore,
+            isFav: isFav,
+            count: stat.count,
+            last: stat.last,
+            name: String(entry.name || "")
+        })
+    }
+
+    scored.sort(function (a, b) {
+        if (q.length > 0 && a.qScore !== b.qScore) {
+            return b.qScore - a.qScore
+        }
+        if (mode === "alpha") {
+            return a.name.localeCompare(b.name)
+        }
+        if (mode === "recent") {
+            if (a.last !== b.last) return b.last - a.last
+            if (a.isFav !== b.isFav) return a.isFav ? -1 : 1
+            return a.name.localeCompare(b.name)
+        }
+        if (mode === "frequent") {
+            if (a.count !== b.count) return b.count - a.count
+            if (a.last !== b.last) return b.last - a.last
+            return a.name.localeCompare(b.name)
+        }
+        if (q.length === 0 && (categoryId === "all" || !categoryId)) {
+            if (a.isFav !== b.isFav) return a.isFav ? -1 : 1
+            if (a.count !== b.count) return b.count - a.count
+            if (a.last !== b.last) return b.last - a.last
+        }
+        return a.name.localeCompare(b.name)
+    })
+
+    var results = []
+    for (var j = 0; j < scored.length; j++) {
+        results.push(scored[j].entry)
+    }
+    return results
+}
+
+function appDescription(entry, fallbackText) {
+    if (!entry) {
+        return ""
+    }
+    if (entry.comment && String(entry.comment).length > 0) {
+        return String(entry.comment)
+    }
+    if (entry.genericName && String(entry.genericName).length > 0) {
+        return String(entry.genericName)
+    }
+    return String(fallbackText || "")
+}
+
+function monogramText(name) {
+    var clean = String(name || "").trim()
+    if (clean.length === 0) {
+        return "?"
+    }
+    return clean.charAt(0).toUpperCase()
+}

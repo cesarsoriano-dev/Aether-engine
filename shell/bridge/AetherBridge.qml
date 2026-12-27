@@ -299,6 +299,12 @@ Singleton {
     property alias settingsHubVisible: overlayStore.settingsHubVisible
     property alias requestedHubSection: overlayStore.requestedHubSection
     property alias launcherVisible: overlayStore.launcherVisible
+    property alias launcherStyle: overlayStore.launcherStyle
+    property alias launcherPreviewStyle: overlayStore.launcherPreviewStyle
+    readonly property alias effectiveLauncherStyle: overlayStore.effectiveLauncherStyle
+    property alias launcherModularConfig: overlayStore.launcherModularConfig
+    property alias launcherUsageRanking: overlayStore.launcherUsageRanking
+    property alias launcherShortcutLabel: overlayStore.launcherShortcutLabel
     property alias filesVisible: overlayStore.filesVisible
     property alias filesSnapshot: overlayStore.filesSnapshot
     property alias filesTrashEntries: overlayStore.filesTrashEntries
@@ -553,6 +559,12 @@ Singleton {
     function requestCloseSettingsHub() { overlayStore.requestCloseSettingsHub() }
     function toggleLauncher() { overlayStore.toggleLauncher() }
     function requestCloseLauncher() { overlayStore.requestCloseLauncher() }
+    function getLauncherConfig() { overlayStore.getLauncherConfig() }
+    function setLauncherStyle(style) { overlayStore.setLauncherStyle(style) }
+    function setLauncherPreviewStyle(styleOrEmpty) { overlayStore.setLauncherPreviewStyle(styleOrEmpty) }
+    function setLauncherModularConfig(config) { overlayStore.setLauncherModularConfig(config) }
+    function resetLauncherModularConfig() { overlayStore.resetLauncherModularConfig() }
+    function recordLauncherAppLaunch(desktopId) { overlayStore.recordLauncherAppLaunch(desktopId) }
     function toggleCommandPalette() { overlayStore.toggleCommandPalette() }
     function requestCloseCommandPalette() { overlayStore.requestCloseCommandPalette() }
     function toggleClipboard() { overlayStore.toggleClipboard() }

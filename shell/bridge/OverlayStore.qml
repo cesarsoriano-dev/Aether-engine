@@ -12,6 +12,22 @@ QtObject {
     property bool settingsHubVisible: false
     property string requestedHubSection: ""
     property bool launcherVisible: false
+    property string launcherStyle: "classic"
+    property string launcherPreviewStyle: ""
+    readonly property string effectiveLauncherStyle: store.launcherPreviewStyle.length > 0
+        ? store.launcherPreviewStyle
+        : store.launcherStyle
+    property var launcherModularConfig: ({
+        blocks: [
+            { id: "favorites", visible: true, size: "grid_2_col" },
+            { id: "recents", visible: true, size: "list" },
+            { id: "categories", visible: true, size: "grid_2_col" },
+            { id: "recommended", visible: true, size: "list" },
+            { id: "system", visible: true, size: "compact" }
+        ]
+    })
+    property var launcherUsageRanking: ({ recents: [], frequent: [] })
+    property string launcherShortcutLabel: "Super + Space"
     property bool commandPaletteVisible: false
     property bool clipboardVisible: false
     property var clipboardPins: []
@@ -466,6 +482,79 @@ QtObject {
             return
         }
         store.emitCommand({ type: "toggle_launcher" })
+    }
+
+    function normalizeLauncherStyleToken(raw) {
+        const s = String(raw || "").trim().toLowerCase()
+        if (s === "smartlist") {
+            return "smart-list"
+        }
+        if (s === "classic" || s === "spotlight" || s === "categories" || s === "dock"
+            || s === "smart-list" || s === "carousel" || s === "compact" || s === "modular") {
+            return s
+        }
+        return "classic"
+    }
+
+    function getLauncherConfig() {
+        if (!store.isConnected()) {
+            return
+        }
+        store.emitCommand({ type: "get_launcher_config" })
+    }
+
+    function setLauncherStyle(style) {
+        const normalized = store.normalizeLauncherStyleToken(style)
+        StateDiff.setString(store, "launcherStyle", normalized, "classic")
+        if (store.isConnected()) {
+            store.emitCommand({ type: "set_launcher_style", style: normalized })
+        }
+    }
+
+    function setLauncherPreviewStyle(styleOrEmpty) {
+        const raw = String(styleOrEmpty || "").trim()
+        const normalized = raw.length > 0 ? store.normalizeLauncherStyleToken(raw) : ""
+        StateDiff.setString(store, "launcherPreviewStyle", normalized, "")
+        if (store.isConnected()) {
+            store.emitCommand({
+                type: "set_launcher_preview_style",
+                style: normalized.length > 0 ? normalized : null
+            })
+        }
+    }
+
+    function setLauncherModularConfig(config) {
+        if (!config || !Array.isArray(config.blocks)) {
+            return
+        }
+        StateDiff.setDeep(store, "launcherModularConfig", config)
+        if (store.isConnected()) {
+            store.emitCommand({ type: "set_launcher_modular_config", config: config })
+        }
+    }
+
+    function resetLauncherModularConfig() {
+        const fallback = {
+            blocks: [
+                { id: "favorites", visible: true, size: "grid_2_col" },
+                { id: "recents", visible: true, size: "list" },
+                { id: "categories", visible: true, size: "grid_2_col" },
+                { id: "recommended", visible: true, size: "list" },
+                { id: "system", visible: true, size: "compact" }
+            ]
+        }
+        StateDiff.setDeep(store, "launcherModularConfig", fallback)
+        if (store.isConnected()) {
+            store.emitCommand({ type: "reset_launcher_modular_config" })
+        }
+    }
+
+    function recordLauncherAppLaunch(desktopId) {
+        const cleanId = String(desktopId || "").trim()
+        if (cleanId.length === 0 || !store.isConnected()) {
+            return
+        }
+        store.emitCommand({ type: "record_launcher_app_launch", desktop_id: cleanId })
     }
 
     function toggleCommandPalette() {
@@ -1347,6 +1436,17 @@ QtObject {
         if (state.launcher) {
             changed += StateDiff.setBool(store, "launcherVisible", state.launcher === "visible")
         }
+        if (state.launcher_style) {
+            changed += StateDiff.setString(
+                store,
+                "launcherStyle",
+                store.normalizeLauncherStyleToken(state.launcher_style),
+                "classic"
+            )
+        }
+        if (state.launcher_modular_config && Array.isArray(state.launcher_modular_config.blocks)) {
+            changed += StateDiff.setDeep(store, "launcherModularConfig", state.launcher_modular_config)
+        }
         if (state.command_palette) {
             changed += StateDiff.setBool(store, "commandPaletteVisible", state.command_palette === "visible")
         }
@@ -1416,6 +1516,32 @@ QtObject {
         }
         if (payload.type === "launcher_toggled") {
             return { handled: true, mutations: StateDiff.setBool(store, "launcherVisible", payload.state === "visible") }
+        }
+        if ((payload.type === "launcher_config_ready" || payload.type === "launcher_config_changed") && payload.config) {
+            const cfg = payload.config
+            let changed = 0
+            if (cfg.style) {
+                changed += StateDiff.setString(
+                    store,
+                    "launcherStyle",
+                    store.normalizeLauncherStyleToken(cfg.style),
+                    "classic"
+                )
+            }
+            const previewRaw = cfg.preview_style ? String(cfg.preview_style).trim() : ""
+            const previewVal = previewRaw.length > 0 ? store.normalizeLauncherStyleToken(previewRaw) : ""
+            changed += StateDiff.setString(store, "launcherPreviewStyle", previewVal, "")
+            if (cfg.modular && Array.isArray(cfg.modular.blocks)) {
+                changed += StateDiff.setDeep(store, "launcherModularConfig", cfg.modular)
+            }
+            return { handled: true, mutations: changed }
+        }
+        if (payload.type === "launcher_usage_updated") {
+            const ranking = {
+                recents: Array.isArray(payload.recents) ? payload.recents : [],
+                frequent: Array.isArray(payload.frequent) ? payload.frequent : []
+            }
+            return { handled: true, mutations: StateDiff.setDeep(store, "launcherUsageRanking", ranking) }
         }
         if (payload.type === "command_palette_toggled") {
             return { handled: true, mutations: StateDiff.setBool(store, "commandPaletteVisible", payload.state === "visible") }
