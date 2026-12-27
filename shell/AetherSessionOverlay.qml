@@ -61,6 +61,11 @@ PanelWindow {
         sessionWindow.dismissOverlay()
     }
 
+    function triggerLogout() {
+        AetherBridge.requestLogoutSession()
+        sessionWindow.dismissOverlay()
+    }
+
     function runSystemctl(verb) {
         sessionActionProc.command = ["systemctl", verb]
         sessionActionProc.running = true
@@ -129,6 +134,9 @@ PanelWindow {
                 event.accepted = true
             } else if (event.key === Qt.Key_L) {
                 sessionWindow.triggerLock()
+                event.accepted = true
+            } else if (event.key === Qt.Key_E) {
+                sessionWindow.triggerLogout()
                 event.accepted = true
             } else if (event.key === Qt.Key_R) {
                 sessionWindow.runSystemctl("reboot")
@@ -256,7 +264,7 @@ PanelWindow {
 
             RowLayout {
                 Layout.alignment: Qt.AlignHCenter
-                spacing: 18
+                spacing: 14
 
                 component SessionActionCard: AetherGlassCard {
                     id: actionCard
@@ -267,8 +275,8 @@ PanelWindow {
                     property bool danger: false
                     property bool featured: false
 
-                    implicitWidth: 176
-                    implicitHeight: 168
+                    implicitWidth: 156
+                    implicitHeight: 164
                     padding: 16
                     interactive: true
                     popoverSurface: true
@@ -352,6 +360,14 @@ PanelWindow {
                     descText: AetherI18n.t("session_lock_desc")
                     keyHint: "L"
                     onClicked: sessionWindow.triggerLock()
+                }
+
+                SessionActionCard {
+                    iconText: "\uf2f5"
+                    titleText: AetherI18n.t("logout_session")
+                    descText: AetherI18n.t("session_logout_desc")
+                    keyHint: "E"
+                    onClicked: sessionWindow.triggerLogout()
                 }
 
                 SessionActionCard {

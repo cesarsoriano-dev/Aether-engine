@@ -41,6 +41,11 @@ pub(crate) async fn execute_session_command(
                 .await;
             Ok(())
         }
+        SessionCommand::Logout => {
+            let reply =
+                send_ipc_request(socket_path, &IpcRequest::new(IpcCommand::LogoutSession)).await?;
+            print_json(&reply)
+        }
         SessionCommand::Switch { target } => switch_session_shell(target).await,
     }
 }
@@ -730,6 +735,20 @@ mod tests {
             Ok(Cli {
                 command: Command::Clipboard {
                     action: ClipboardCommand::Toggle
+                },
+                ..
+            })
+        ));
+    }
+
+    #[test]
+    fn parses_session_logout_subcommand() {
+        let parsed = Cli::try_parse_from(["aetherctl", "session", "logout"]);
+        assert!(matches!(
+            parsed,
+            Ok(Cli {
+                command: Command::Session {
+                    action: SessionCommand::Logout
                 },
                 ..
             })

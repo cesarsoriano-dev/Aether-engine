@@ -68,6 +68,16 @@ ColumnLayout {
 
                 AetherButton {
                     Layout.fillWidth: true
+                    icon: "\uf2f5"
+                    text: AetherI18n.t("logout_session")
+                    onClicked: {
+                        AetherBridge.requestLogoutSession()
+                        powerTab.closeRequested()
+                    }
+                }
+
+                AetherButton {
+                    Layout.fillWidth: true
                     icon: "\uf186"
                     text: AetherI18n.t("suspend")
                     onClicked: powerTab.executePowerAction("suspend")

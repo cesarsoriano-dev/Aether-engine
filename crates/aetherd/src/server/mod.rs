@@ -16,6 +16,7 @@ mod notification_handlers;
 mod pet_handlers;
 mod recorder_handlers;
 mod scratchpad_handlers;
+mod session_logout;
 mod shell_handlers;
 mod store_handlers;
 mod streamer_handlers;

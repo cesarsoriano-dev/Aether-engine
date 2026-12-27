@@ -521,6 +521,7 @@ Singleton {
     function openWidgetPopover(kind, data) { overlayStore.openWidgetPopover(kind, data) }
     function closeWidgetPopover() { overlayStore.closeWidgetPopover() }
     function requestLockSession() { overlayStore.requestLockSession() }
+    function requestLogoutSession() { overlayStore.requestLogoutSession() }
     function requestToggleSettingsHub() { overlayStore.requestToggleSettingsHub() }
     function requestOpenSettingsSection(sectionId) { overlayStore.requestOpenSettingsSection(sectionId) }
     function requestCloseSettingsHub() { overlayStore.requestCloseSettingsHub() }

@@ -321,6 +321,8 @@ pub enum SessionCommand {
     Toggle,
     /// Lock the Wayland session aesthetically first, then suspend the system.
     Suspend,
+    /// Gracefully log out of the active Wayland/X11 desktop session.
+    Logout,
     /// Switch the active desktop shell between `aether` and `hyde`.
     Switch {
         #[arg(value_enum)]

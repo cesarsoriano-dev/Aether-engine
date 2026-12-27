@@ -1136,6 +1136,7 @@ pub enum IpcCommand {
     },
     ToggleWallpaperPicker,
     LockSession,
+    LogoutSession,
     LockscreenReady,
     GetLockscreenSnapshot,
     RecordLockAuthFailure,
@@ -2366,5 +2367,23 @@ mod monitor_manager_tests {
         let scale =
             MonitorScale::from_factor(0.999_999_999_999_999_7).map(MonitorScale::hundredths);
         assert_eq!(scale, Ok(100));
+    }
+
+    #[test]
+    fn logout_session_command_round_trips_ndjson() {
+        let req = super::IpcRequest::new(super::IpcCommand::LogoutSession);
+        let encoded = super::encode_ndjson(&req);
+        assert!(encoded.is_ok());
+        if let Ok(line) = encoded {
+            assert!(line.contains(r#""type":"logout_session""#));
+            let decoded: Result<super::IpcRequest, _> = super::decode_ndjson(&line);
+            assert!(matches!(
+                decoded,
+                Ok(super::IpcRequest {
+                    command: super::IpcCommand::LogoutSession,
+                    ..
+                })
+            ));
+        }
     }
 }

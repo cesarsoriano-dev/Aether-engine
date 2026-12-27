@@ -413,6 +413,13 @@ QtObject {
         }
     }
 
+    function requestLogoutSession() {
+        store.closeAllForLock()
+        if (store.isConnected()) {
+            store.emitCommand({ type: "logout_session" })
+        }
+    }
+
     function requestToggleSettingsHub() {
         if (!store.isConnected()) {
             store.settingsHubVisible = !store.settingsHubVisible

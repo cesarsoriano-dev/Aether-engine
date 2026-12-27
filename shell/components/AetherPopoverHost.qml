@@ -20,46 +20,79 @@ PanelWindow {
     property int cardWidth: 360
     property int cardHeight: 340
     property int cardPadding: 16
+    property int barClearance: 10
     property int cardRadius: Math.max(16, Math.min(22, AetherBridge.geometryRounding))
     property string layerNamespace: "aether:popover"
     property bool entered: false
 
     readonly property int edgeGap: Math.max(10, AetherBridge.geometryGapsOut)
-    readonly property int effectiveWidth: Math.min(
-        popoverHost.cardWidth,
-        Math.max(220, viewport.width - popoverHost.edgeGap * 2)
-    )
-    readonly property int effectiveHeight: Math.min(
-        popoverHost.cardHeight,
-        Math.max(160, viewport.height - popoverHost.edgeGap * 2)
-    )
+    readonly property int barThickness: {
+        if (!popoverHost.parentBar) {
+            return AetherBridge.barPosition === "top" ? 52 : 62
+        }
+        if (AetherBridge.barPosition === "top") {
+            return Math.max(
+                40,
+                Math.round(popoverHost.parentBar.height || 0),
+                Math.round(popoverHost.parentBar.implicitHeight || 0)
+            )
+        }
+        return Math.max(
+            50,
+            Math.round(popoverHost.parentBar.width || 0),
+            Math.round(popoverHost.parentBar.implicitWidth || 0)
+        )
+    }
+    readonly property int effectiveWidth: viewport.width > 0
+        ? Math.min(popoverHost.cardWidth, Math.max(220, viewport.width - popoverHost.edgeGap * 2))
+        : popoverHost.cardWidth
+    readonly property int effectiveHeight: viewport.height > 0
+        ? Math.min(popoverHost.cardHeight, Math.max(160, viewport.height - popoverHost.edgeGap * 2))
+        : popoverHost.cardHeight
     readonly property int resolvedX: {
         const gap = popoverHost.edgeGap
-        const vw = Math.max(popoverHost.effectiveWidth + gap * 2, viewport.width)
-        const barW = popoverHost.parentBar ? Math.max(40, popoverHost.parentBar.width) : 56
+        const clearance = popoverHost.barClearance
+        const vw = viewport.width > 0
+            ? Math.max(popoverHost.effectiveWidth + gap * 2, viewport.width)
+            : (popoverHost.effectiveWidth + gap * 2)
+        const barW = popoverHost.barThickness
         let raw = gap
         if (AetherBridge.barPosition === "left") {
-            raw = barW + 8
-        } else if (AetherBridge.barPosition === "right") {
-            raw = vw - barW - popoverHost.effectiveWidth - 8
-        } else {
-            const alignRight = AetherBridge.isRtl
-                ? (popoverHost.horizontalAlign !== "end")
-                : (popoverHost.horizontalAlign === "end")
-            if (alignRight) {
-                raw = vw - popoverHost.effectiveWidth - gap
+            raw = barW + clearance
+            if (viewport.width <= 0) {
+                return raw
             }
+            return Math.max(barW + clearance, Math.min(vw - popoverHost.effectiveWidth - gap, raw))
+        }
+        if (AetherBridge.barPosition === "right") {
+            raw = vw - barW - popoverHost.effectiveWidth - clearance
+            return Math.max(gap, Math.min(vw - barW - popoverHost.effectiveWidth - clearance, raw))
+        }
+        const alignRight = AetherBridge.isRtl
+            ? (popoverHost.horizontalAlign !== "end")
+            : (popoverHost.horizontalAlign === "end")
+        if (alignRight) {
+            raw = vw - popoverHost.effectiveWidth - gap
         }
         return Math.max(gap, Math.min(vw - popoverHost.effectiveWidth - gap, raw))
     }
     readonly property int resolvedY: {
         const gap = popoverHost.edgeGap
-        const vh = Math.max(popoverHost.effectiveHeight + gap * 2, viewport.height)
-        const barH = popoverHost.parentBar ? Math.max(36, popoverHost.parentBar.height) : 48
-        let raw = gap
+        const clearance = popoverHost.barClearance
+        const barH = popoverHost.barThickness
         if (AetherBridge.barPosition === "top") {
-            raw = barH + 8
-        } else if (popoverHost.verticalAlign === "end") {
+            const minTop = barH + clearance
+            if (viewport.height <= 0) {
+                return minTop
+            }
+            const maxTop = Math.max(minTop, viewport.height - popoverHost.effectiveHeight - gap)
+            return Math.max(minTop, Math.min(maxTop, minTop))
+        }
+        const vh = viewport.height > 0
+            ? Math.max(popoverHost.effectiveHeight + gap * 2, viewport.height)
+            : (popoverHost.effectiveHeight + gap * 2)
+        let raw = gap
+        if (popoverHost.verticalAlign === "end") {
             raw = vh - popoverHost.effectiveHeight - gap
         }
         return Math.max(gap, Math.min(vh - popoverHost.effectiveHeight - gap, raw))
@@ -135,7 +168,7 @@ PanelWindow {
             LayoutMirroring.enabled: AetherBridge.isRtl
             LayoutMirroring.childrenInherit: true
             x: popoverHost.resolvedX
-            y: popoverHost.entered ? popoverHost.resolvedY : popoverHost.resolvedY - 6
+            y: popoverHost.entered ? popoverHost.resolvedY : popoverHost.resolvedY + 4
             width: popoverHost.effectiveWidth
             height: popoverHost.effectiveHeight
             opacity: popoverHost.entered ? 1.0 : 0.0

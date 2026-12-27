@@ -63,6 +63,7 @@ use super::notification_handlers::{
     handle_set_notification_rule_enabled, handle_set_notification_snooze,
     handle_upsert_notification_rule, is_snooze_active, load_rules,
 };
+use super::session_logout::handle_logout_session;
 use super::shell_handlers::{
     handle_add_quick_note, handle_get_advanced_telemetry, handle_get_power_control_state,
     handle_get_system_details, handle_move_window_to_workspace, handle_refresh_local_calendars,
@@ -246,6 +247,7 @@ async fn dispatch_shell_and_widgets_command(
             handle_set_desktop_pet_asset(ctx, source).await
         }
         IpcCommand::LockSession => handle_lock_session(ctx).await,
+        IpcCommand::LogoutSession => handle_logout_session(ctx).await,
         IpcCommand::LockscreenReady => handle_lockscreen_ready(ctx).await,
         IpcCommand::GetLockscreenSnapshot => handle_get_lockscreen_snapshot(ctx).await,
         IpcCommand::RecordLockAuthFailure => handle_record_lock_auth_failure(ctx).await,
