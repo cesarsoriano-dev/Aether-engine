@@ -111,6 +111,11 @@ const SEARCH_CATALOG = [
             titleKey: "nav_account",
             section: "account",
             keywords: "cuenta account perfil profile avatar foto gif webp contrasena password pam seguridad security huella fido2 face"
+        },
+        {
+            titleKey: "terminal_fetch.title",
+            section: "input_dev",
+            keywords: "terminal fetch fastfetch aetherfetch zsh bash fish kitty ghostty wezterm foot alacritty konsole hook startup"
         }
 ]
 

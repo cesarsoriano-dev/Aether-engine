@@ -120,13 +120,13 @@ pub use settings::{
     NotificationUrgency, OverlayVisibility, PasswordChangeStatus, PerformanceProfile, PetAssetPath,
     PetAssetSource, PetMotionMode, PetSpeed, PetWidgetConfig, PointerAccelProfile, QuickNoteDraft,
     QuickNoteItem, QuickNoteKind, QuickNoteState, QuickNoteText, ReadStatus, RedactedSecret,
-    RegionalFormatSettings, ResolvedWidgetAppearance, SettingsHubState, SoundEffectsMode,
-    StoredNotification, SystemSoundEvent, TemperatureUnit, ThemeWidgetsProfile, UiLanguage,
-    UserProfileSettings, VisualizerStyle, WallpaperTransition, WeatherFetchState,
-    WeatherForecastDay, WeatherLocation, WeatherSnapshot, WeekStartDay, WidgetAnchor,
-    WidgetGaugeStyle, WidgetGlowLevel, WidgetKind, WidgetLayoutPreset, WidgetPlacement,
-    WidgetScale, WidgetStyleSource, WidgetSurfaceStyle, WidgetToggle, WidgetVisibility,
-    ZenAmbientSound, default_widget_placements,
+    RegionalFormatSettings, ResolvedWidgetAppearance, SettingsHubState, ShellHookEntry,
+    ShellHookTarget, SoundEffectsMode, StoredNotification, SystemSoundEvent, TemperatureUnit,
+    TerminalFetchHookStatusPayload, ThemeWidgetsProfile, UiLanguage, UserProfileSettings,
+    VisualizerStyle, WallpaperTransition, WeatherFetchState, WeatherForecastDay, WeatherLocation,
+    WeatherSnapshot, WeekStartDay, WidgetAnchor, WidgetGaugeStyle, WidgetGlowLevel, WidgetKind,
+    WidgetLayoutPreset, WidgetPlacement, WidgetScale, WidgetStyleSource, WidgetSurfaceStyle,
+    WidgetToggle, WidgetVisibility, ZenAmbientSound, default_widget_placements,
 };
 pub use store::{StoreActionOutcome, StoreThemeItem};
 pub use streamer::{StreamerModeBaseline, StreamerPrivacyConfig};

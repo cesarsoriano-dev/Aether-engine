@@ -370,6 +370,80 @@ window#waybar {
 }
 "#;
 
+const KONSOLE_COLORSCHEME_TEMPLATE: &str = r#"[Background]
+Color={{ bg | rgb_csv }}
+
+[BackgroundFaint]
+Color={{ surface_container | rgb_csv }}
+
+[BackgroundIntense]
+Color={{ surface | rgb_csv }}
+
+[Color0]
+Color={{ bg | rgb_csv }}
+
+[Color0Intense]
+Color={{ outline | rgb_csv }}
+
+[Color1]
+Color={{ keyword | rgb_csv }}
+
+[Color1Intense]
+Color={{ keyword | rgb_csv }}
+
+[Color2]
+Color={{ string | rgb_csv }}
+
+[Color2Intense]
+Color={{ string | rgb_csv }}
+
+[Color3]
+Color={{ constant | rgb_csv }}
+
+[Color3Intense]
+Color={{ constant | rgb_csv }}
+
+[Color4]
+Color={{ primary | rgb_csv }}
+
+[Color4Intense]
+Color={{ function | rgb_csv }}
+
+[Color5]
+Color={{ secondary | rgb_csv }}
+
+[Color5Intense]
+Color={{ tertiary | rgb_csv }}
+
+[Color6]
+Color={{ type_name | rgb_csv }}
+
+[Color6Intense]
+Color={{ primary | rgb_csv }}
+
+[Color7]
+Color={{ fg | rgb_csv }}
+
+[Color7Intense]
+Color={{ on_surface | rgb_csv }}
+
+[Foreground]
+Color={{ fg | rgb_csv }}
+
+[ForegroundFaint]
+Color={{ comment | rgb_csv }}
+
+[ForegroundIntense]
+Color={{ on_surface | rgb_csv }}
+
+[General]
+Blur=false
+ColorRandomization=false
+Description=Aether Engine ({{ theme_id }})
+Opacity=1
+Wallpaper=
+"#;
+
 #[derive(Debug, Clone, Serialize)]
 pub struct TemplateContext {
     pub theme_id: String,
@@ -498,6 +572,7 @@ pub struct RenderedTemplates {
     pub alacritty_toml: String,
     pub foot_ini: String,
     pub wezterm_lua: String,
+    pub konsole_colorscheme: String,
     pub waybar_aether_css: String,
     pub layer3: crate::layer3_templates::Layer3RenderedTemplates,
 }
@@ -521,6 +596,7 @@ pub fn render_all_templates(context: &TemplateContext) -> Result<RenderedTemplat
         alacritty_toml: render_named(&env, "alacritty.toml", context)?,
         foot_ini: render_named(&env, "foot.ini", context)?,
         wezterm_lua: render_named(&env, "wezterm.lua", context)?,
+        konsole_colorscheme: render_named(&env, "konsole.colorscheme", context)?,
         waybar_aether_css: render_named(&env, "waybar-aether.css", context)?,
         layer3: crate::layer3_templates::render_layer3_templates(&env, context)?,
     })
@@ -561,6 +637,10 @@ pub fn write_rendered_templates(
         &editors.join("wezterm.lua"),
         rendered.wezterm_lua.as_bytes(),
     )?;
+    write_atomic(
+        &editors.join("konsole.colorscheme"),
+        rendered.konsole_colorscheme.as_bytes(),
+    )?;
     write_atomic(&icons.join("folder.svg"), rendered.folder_svg.as_bytes())?;
     write_atomic(
         &base.join("waybar-aether.css"),
@@ -572,6 +652,7 @@ pub fn write_rendered_templates(
 
 fn build_template_environment() -> Result<Environment<'static>, CoreError> {
     let mut env = Environment::new();
+    env.add_filter("rgb_csv", hex_to_rgb_csv_filter);
     let definitions = [
         ("ghostty.conf", GHOSTTY_TEMPLATE),
         ("gtk-theme.css", GTK_CSS_TEMPLATE),
@@ -589,6 +670,7 @@ fn build_template_environment() -> Result<Environment<'static>, CoreError> {
         ("alacritty.toml", ALACRITTY_TOML_TEMPLATE),
         ("foot.ini", FOOT_INI_TEMPLATE),
         ("wezterm.lua", WEZTERM_LUA_TEMPLATE),
+        ("konsole.colorscheme", KONSOLE_COLORSCHEME_TEMPLATE),
         ("waybar-aether.css", WAYBAR_AETHER_CSS_TEMPLATE),
     ];
 
@@ -621,4 +703,18 @@ fn render_named(
             target: name,
             detail: err.to_string(),
         })
+}
+
+fn hex_to_rgb_csv_filter(value: String) -> String {
+    let digits = value.trim().trim_start_matches('#');
+    if digits.len() >= 6
+        && let (Ok(r), Ok(g), Ok(b)) = (
+            u8::from_str_radix(&digits[0..2], 16),
+            u8::from_str_radix(&digits[2..4], 16),
+            u8::from_str_radix(&digits[4..6], 16),
+        )
+    {
+        return format!("{r},{g},{b}");
+    }
+    "255,255,255".to_owned()
 }

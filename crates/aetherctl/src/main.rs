@@ -16,6 +16,7 @@ mod dev_commands;
 mod doctor_fix;
 mod downloader_http;
 mod fetch;
+mod fetch_hook_cli;
 mod fetch_v2;
 mod font_cli;
 mod gaming_cli;
@@ -60,7 +61,7 @@ use crate::commands_widgets::{
     execute_cursor_command, execute_desktop_widgets_command, execute_widget_command,
 };
 use crate::dev_commands::{run_doctor, run_inspect, run_validate, run_watch};
-use crate::fetch::{FetchConfig, resolve_active_fetch_asset, run_fetch};
+use crate::fetch_hook_cli::{FetchCliArgs, execute_fetch_cli};
 use crate::themes_cli::{run_restore, run_showcase};
 
 #[tokio::main]
@@ -113,22 +114,29 @@ async fn execute(cli: Cli) -> Result<ExitCode, CliError> {
             return execute_bench_command(&socket_path, &args).await;
         }
         Command::Fetch {
+            action,
             asset,
             loops,
             columns,
             rows,
+            static_frame,
+            protocol,
+            no_fastfetch,
         } => {
-            let asset_path = match asset {
-                Some(explicit) => explicit,
-                None => resolve_active_fetch_asset(&socket_path).await?,
-            };
-            let config = FetchConfig {
-                asset_path,
-                loops,
-                columns,
-                rows,
-            };
-            run_fetch(&config).await?;
+            execute_fetch_cli(
+                &socket_path,
+                FetchCliArgs {
+                    action,
+                    asset,
+                    loops,
+                    columns,
+                    rows,
+                    static_frame,
+                    protocol,
+                    no_fastfetch,
+                },
+            )
+            .await?;
         }
         Command::Doctor {
             fix,
@@ -298,10 +306,14 @@ mod tests {
             parsed,
             Ok(Cli {
                 command: Command::Fetch {
+                    action: None,
                     asset: Some(_),
                     loops: 1,
                     columns: 26,
                     rows: 14,
+                    static_frame: false,
+                    protocol: crate::cli::FetchProtocolArg::Auto,
+                    no_fastfetch: false,
                 },
                 ..
             })
@@ -314,7 +326,70 @@ mod tests {
         assert!(matches!(
             parsed,
             Ok(Cli {
-                command: Command::Fetch { asset: None, .. },
+                command: Command::Fetch {
+                    action: None,
+                    asset: None,
+                    ..
+                },
+                ..
+            })
+        ));
+    }
+
+    #[test]
+    fn parses_fetch_protocol_flags_and_hook_subcommands() {
+        let flags = Cli::try_parse_from([
+            "aetherctl",
+            "fetch",
+            "--static",
+            "--protocol",
+            "kitty-static",
+            "--no-fastfetch",
+            "--loops",
+            "0",
+        ]);
+        assert!(matches!(
+            flags,
+            Ok(Cli {
+                command: Command::Fetch {
+                    action: None,
+                    static_frame: true,
+                    protocol: crate::cli::FetchProtocolArg::KittyStatic,
+                    no_fastfetch: true,
+                    loops: 0,
+                    ..
+                },
+                ..
+            })
+        ));
+
+        let hook_status = Cli::try_parse_from(["aetherctl", "fetch", "hook", "status", "--json"]);
+        assert!(matches!(
+            hook_status,
+            Ok(Cli {
+                command: Command::Fetch {
+                    action: Some(crate::cli::FetchSubcommand::Hook {
+                        action: crate::cli::FetchHookCommand::Status { json: true }
+                    }),
+                    ..
+                },
+                ..
+            })
+        ));
+
+        let hook_install =
+            Cli::try_parse_from(["aetherctl", "fetch", "hook", "install", "--shell", "zsh"]);
+        assert!(matches!(
+            hook_install,
+            Ok(Cli {
+                command: Command::Fetch {
+                    action: Some(crate::cli::FetchSubcommand::Hook {
+                        action: crate::cli::FetchHookCommand::Install {
+                            shell: crate::cli::FetchShellArg::Zsh
+                        }
+                    }),
+                    ..
+                },
                 ..
             })
         ));
@@ -393,7 +468,7 @@ mod tests {
             delay_ms: 75,
         };
         let seqs = crate::fetch::encode_kitty_animation_frame_chunks(&frame, 1);
-        assert!(seqs.len() == 1 && seqs[0].contains("a=f,f=32,i=1,s=4,v=4,z=75,q=2"));
+        assert!(seqs.len() == 1 && seqs[0].contains("a=f,f=32,i=1,s=4,v=4,z=75,X=1,q=2"));
     }
 
     #[test]

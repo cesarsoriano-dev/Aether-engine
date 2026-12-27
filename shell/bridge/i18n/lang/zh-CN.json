@@ -1007,6 +1007,13 @@
     "account.last_password_change": "上次修改密码",
     "account.last_pw_unavailable": "不可用",
     "account.failed_unlocks_label": "解锁失败次数",
-    "account.masked_streamer": "已隐藏（直播模式）"
+    "account.masked_streamer": "已隐藏（直播模式）",
+    "terminal_fetch.title": "终端启动时运行 AetherFetch",
+    "terminal_fetch.desc": "在交互式终端会话中自动显示主题化 AetherFetch（支持 Kitty、Ghostty、WezTerm、Foot、Konsole、Alacritty、VTE）。",
+    "terminal_fetch.env_hint": "在脚本、管道及 IDE 内置终端中自动跳过。设置 AETHER_NO_FETCH=1 可临时关闭。",
+    "terminal_fetch.status_on": "已启用",
+    "terminal_fetch.status_off": "已关闭",
+    "terminal_fetch.welcome_optin": "打开终端时显示 AetherFetch",
+    "terminal_fetch.welcome_hint": "向当前 Shell 配置文件添加可安全移除的托管代码块。"
   }
 }

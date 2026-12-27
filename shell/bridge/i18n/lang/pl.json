@@ -1007,6 +1007,13 @@
     "account.last_password_change": "Ostatnia zmiana hasła",
     "account.last_pw_unavailable": "Niedostępne",
     "account.failed_unlocks_label": "Nieudane próby odblokowania",
-    "account.masked_streamer": "Ukryte (Tryb Streamera)"
+    "account.masked_streamer": "Ukryte (Tryb Streamera)",
+    "terminal_fetch.title": "AetherFetch przy starcie terminala",
+    "terminal_fetch.desc": "Automatycznie wyświetla baner AetherFetch w interaktywnych terminalach (Kitty, Ghostty, WezTerm, Foot, Konsole, Alacritty, VTE).",
+    "terminal_fetch.env_hint": "Automatycznie pomijane w skryptach, potokach i terminalach IDE. Ustaw AETHER_NO_FETCH=1, aby tymczasowo wyłączyć.",
+    "terminal_fetch.status_on": "Włączone",
+    "terminal_fetch.status_off": "Wyłączone",
+    "terminal_fetch.welcome_optin": "Pokazuj AetherFetch po otwarciu terminala",
+    "terminal_fetch.welcome_hint": "Dodaje bezpieczny, usuwalny blok do pliku konfiguracyjnego aktywnej powłoki."
   }
 }

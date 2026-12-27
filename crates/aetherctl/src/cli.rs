@@ -61,22 +61,53 @@ pub enum Command {
         #[arg(long)]
         compare: bool,
     },
-    /// Render animated WebP/GIF or static assets in Kitty/Ghostty (integrates with Fastfetch in Kitty).
+    #[command(args_conflicts_with_subcommands = true)]
     Fetch {
-        /// Path to the WebP, GIF, PNG, or JPG asset (defaults to active theme's fetch.asset).
+        #[command(subcommand)]
+        action: Option<FetchSubcommand>,
+
+        #[arg(
+            help = "Path to the WebP, GIF, PNG, or JPG asset (defaults to active theme's fetch.asset)."
+        )]
         asset: Option<PathBuf>,
 
-        /// Number of animation loops to play (ignored for static images).
-        #[arg(long, default_value_t = 1)]
+        #[arg(
+            long,
+            default_value_t = 1,
+            help = "Number of animation loops to play (0 = infinite)."
+        )]
         loops: u32,
 
-        /// Target terminal columns for image placement.
-        #[arg(long, default_value_t = 26)]
+        #[arg(
+            long,
+            default_value_t = 26,
+            help = "Target terminal columns for image placement."
+        )]
         columns: u32,
 
-        /// Target terminal rows for image placement.
-        #[arg(long, default_value_t = 14)]
+        #[arg(
+            long,
+            default_value_t = 14,
+            help = "Target terminal rows for image placement."
+        )]
         rows: u32,
+
+        #[arg(
+            long = "static",
+            default_value_t = false,
+            help = "Force static Frame 0 rendering even on animated terminals."
+        )]
+        static_frame: bool,
+
+        #[arg(long, value_enum, default_value_t = FetchProtocolArg::Auto, help = "Explicit graphics protocol override.")]
+        protocol: FetchProtocolArg,
+
+        #[arg(
+            long,
+            default_value_t = false,
+            help = "Render graphic/art only without invoking Fastfetch."
+        )]
+        no_fastfetch: bool,
     },
     /// Run environment, daemon, and Qt6/Quickshell health diagnostics (optionally with guided `--fix`).
     Doctor {
@@ -1144,5 +1175,50 @@ pub enum StreamerCommand {
     Status {
         #[arg(long)]
         json: bool,
+    },
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, ValueEnum)]
+pub enum FetchProtocolArg {
+    #[default]
+    Auto,
+    KittyAnim,
+    KittyStatic,
+    Sixel,
+    Halfblock,
+    None,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, ValueEnum)]
+pub enum FetchShellArg {
+    #[default]
+    Auto,
+    Zsh,
+    Bash,
+    Fish,
+    All,
+}
+
+#[derive(Debug, Subcommand)]
+pub enum FetchSubcommand {
+    Hook {
+        #[command(subcommand)]
+        action: FetchHookCommand,
+    },
+}
+
+#[derive(Debug, Subcommand)]
+pub enum FetchHookCommand {
+    Status {
+        #[arg(long)]
+        json: bool,
+    },
+    Install {
+        #[arg(long, value_enum, default_value_t = FetchShellArg::Auto)]
+        shell: FetchShellArg,
+    },
+    Uninstall {
+        #[arg(long, value_enum, default_value_t = FetchShellArg::Auto)]
+        shell: FetchShellArg,
     },
 }

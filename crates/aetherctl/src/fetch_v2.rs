@@ -2,9 +2,9 @@ use std::env;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-pub use aether_core::{
-    FetchRendererMode, FetchUserConfig, parse_fetch_user_toml, unquote_toml_str,
-};
+#[cfg(test)]
+use aether_core::FetchRendererMode;
+pub use aether_core::{FetchUserConfig, parse_fetch_user_toml, unquote_toml_str};
 
 use crate::fetch::FetchFrame;
 
@@ -42,6 +42,7 @@ pub fn load_fetch_user_config(path: &Path) -> FetchUserConfig {
     }
 }
 
+#[cfg(test)]
 #[must_use]
 pub fn detect_fetch_renderer(
     requested: FetchRendererMode,
@@ -272,15 +273,7 @@ pub fn collect_local_fetch_snapshot(theme: &str) -> FetchInfoSnapshot {
     let wm = env::var("XDG_CURRENT_DESKTOP")
         .or_else(|_| env::var("DESKTOP_SESSION"))
         .unwrap_or_else(|_| "Wayland".to_owned());
-    let shell = env::var("SHELL")
-        .ok()
-        .and_then(|p| {
-            Path::new(&p)
-                .file_name()
-                .and_then(|n| n.to_str())
-                .map(str::to_owned)
-        })
-        .unwrap_or_else(|| "sh".to_owned());
+    let shell = crate::fetch::detect_real_shell_label();
     FetchInfoSnapshot {
         os,
         kernel,

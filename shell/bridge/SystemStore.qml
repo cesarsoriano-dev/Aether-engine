@@ -150,6 +150,9 @@ QtObject {
     property string passwordChangeStatusKind: ""
     property string passwordChangeStatusReason: ""
     property int passwordStatusRevision: 0
+    property var terminalFetchHookStatus: ({ active_shell: "", active_installed: false, shells: [] })
+    property bool terminalFetchHookBusy: false
+    property string terminalFetchHookError: ""
     property bool netAvailable: true
     property bool wifiEnabled: true
     property string wifiActiveSsid: ""
@@ -949,6 +952,21 @@ QtObject {
         StateDiff.setScalar(store, "passwordChangeStatusReason", "")
     }
 
+    function requestGetTerminalFetchHookStatus() {
+        StateDiff.setScalar(store, "terminalFetchHookError", "")
+        store.emitCommand({ type: "get_terminal_fetch_hook_status" })
+    }
+
+    function requestSetTerminalFetchHook(enabled, shell) {
+        StateDiff.setScalar(store, "terminalFetchHookBusy", true)
+        StateDiff.setScalar(store, "terminalFetchHookError", "")
+        store.emitCommand({
+            type: "set_terminal_fetch_hook",
+            enabled: Boolean(enabled),
+            shell: String(shell || "auto")
+        })
+    }
+
     function applyMetrics(metrics) {
         let changed = 0
         changed += StateDiff.setInt(store, "cpuPercent", metrics.cpu_percent, 0)
@@ -1398,12 +1416,22 @@ QtObject {
             store.passwordStatusRevision = store.passwordStatusRevision + 1
             return { handled: true, mutations: changed + 1 }
         }
+        if (payload.type === "terminal_fetch_hook_status" && payload.status) {
+            let changed = StateDiff.setDeep(store, "terminalFetchHookStatus", payload.status)
+            changed += StateDiff.setScalar(store, "terminalFetchHookBusy", false)
+            changed += StateDiff.setScalar(store, "terminalFetchHookError", "")
+            return { handled: true, mutations: changed }
+        }
         if (payload.type === "error") {
             const code = String(payload.code || "")
             let changed = StateDiff.setString(store, "lastErrorMessage", payload.message || code, "Error IPC")
             if (code === "set_user_avatar_failed" || code === "clear_user_avatar_failed" || code === "avatar_profile_dir_failed") {
                 changed += StateDiff.setScalar(store, "accountAvatarBusy", false)
                 changed += StateDiff.setString(store, "accountAvatarError", payload.message || code, "")
+            }
+            if (code === "terminal_hook_status_failed" || code === "terminal_hook_update_failed") {
+                changed += StateDiff.setScalar(store, "terminalFetchHookBusy", false)
+                changed += StateDiff.setString(store, "terminalFetchHookError", payload.message || code, "")
             }
             return {
                 handled: true,

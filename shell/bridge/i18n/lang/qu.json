@@ -1007,6 +1007,13 @@
     "account.last_password_change": "Qhipa tikray",
     "account.last_pw_unavailable": "Mana kanchu",
     "account.failed_unlocks_label": "Pantasqa yaykuykuna",
-    "account.masked_streamer": "Pakasqa (Streamer)"
+    "account.masked_streamer": "Pakasqa (Streamer)",
+    "terminal_fetch.title": "AetherFetch terminal qallariypi",
+    "terminal_fetch.desc": "AetherFetch rikch'ayta kikillanmanta rikuchin terminal kichariqtin (Kitty, Ghostty, WezTerm, Foot, Konsole, Alacritty, VTE).",
+    "terminal_fetch.env_hint": "IDE terminalkunapi mana lluqsinchu. AETHER_NO_FETCH=1 churay wichq'anaykipaq.",
+    "terminal_fetch.status_on": "Kichasqa",
+    "terminal_fetch.status_off": "Wichq'asqa",
+    "terminal_fetch.welcome_optin": "Terminal kichariqtin AetherFetch rikuchiy",
+    "terminal_fetch.welcome_hint": "Shell rc qillqaykiman amachasqa qillqata yapan (IDEpi mana lluqsinchu)."
   }
 }

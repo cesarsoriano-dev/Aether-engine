@@ -652,7 +652,7 @@ mod tests {
         let standards_linked = matches!(
             event.payload,
             IpcEventPayload::AppIntegrationsUpdated { ref entries }
-                if entries.len() == 24
+                if entries.len() == 25
                     && entries
                         .iter()
                         .filter(|e| matches!(

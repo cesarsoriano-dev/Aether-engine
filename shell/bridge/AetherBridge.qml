@@ -246,6 +246,9 @@ Singleton {
     property alias passwordChangeStatusKind: systemStore.passwordChangeStatusKind
     property alias passwordChangeStatusReason: systemStore.passwordChangeStatusReason
     property alias passwordStatusRevision: systemStore.passwordStatusRevision
+    property alias terminalFetchHookStatus: systemStore.terminalFetchHookStatus
+    property alias terminalFetchHookBusy: systemStore.terminalFetchHookBusy
+    property alias terminalFetchHookError: systemStore.terminalFetchHookError
     property alias btError: systemStore.btError
     property alias btLoading: systemStore.btLoading
     property alias btBusyMac: systemStore.btBusyMac
@@ -538,6 +541,8 @@ Singleton {
     function requestVerifyCurrentPassword(currentPassword) { systemStore.requestVerifyCurrentPassword(currentPassword) }
     function requestChangeUserPassword(reauthToken, currentPassword, newPassword, confirmPassword) { systemStore.requestChangeUserPassword(reauthToken, currentPassword, newPassword, confirmPassword) }
     function clearAccountPasswordState() { systemStore.clearAccountPasswordState() }
+    function requestGetTerminalFetchHookStatus() { systemStore.requestGetTerminalFetchHookStatus() }
+    function requestSetTerminalFetchHook(enabled, shell) { systemStore.requestSetTerminalFetchHook(enabled, shell) }
     function dismissOsd() { overlayStore.dismissOsd() }
     function openWidgetPopover(kind, data) { overlayStore.openWidgetPopover(kind, data) }
     function closeWidgetPopover() { overlayStore.closeWidgetPopover() }

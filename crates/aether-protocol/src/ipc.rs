@@ -1634,6 +1634,12 @@ pub enum IpcCommand {
         new_password: crate::settings::RedactedSecret,
         confirm_password: crate::settings::RedactedSecret,
     },
+    GetTerminalFetchHookStatus,
+    SetTerminalFetchHook {
+        enabled: bool,
+        #[serde(default)]
+        shell: crate::settings::ShellHookTarget,
+    },
     Ping,
 }
 
@@ -2341,6 +2347,9 @@ pub enum IpcEventPayload {
     },
     PasswordChangeResult {
         status: crate::settings::PasswordChangeStatus,
+    },
+    TerminalFetchHookStatus {
+        status: crate::settings::TerminalFetchHookStatusPayload,
     },
     Pong,
     Error {

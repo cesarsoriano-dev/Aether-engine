@@ -1007,6 +1007,13 @@
     "account.last_password_change": "Son parola değişikliği",
     "account.last_pw_unavailable": "Kullanılamıyor",
     "account.failed_unlocks_label": "Başarısız kilit açma",
-    "account.masked_streamer": "Gizli (Yayıncı modu)"
+    "account.masked_streamer": "Gizli (Yayıncı modu)",
+    "terminal_fetch.title": "Terminal Başlangıcında AetherFetch",
+    "terminal_fetch.desc": "Etkileşimli terminal oturumlarında temalı AetherFetch çıktısını otomatik gösterir (Kitty, Ghostty, WezTerm, Foot, Konsole, Alacritty, VTE).",
+    "terminal_fetch.env_hint": "Betiklerde, yönlendirmelerde ve IDE terminallerinde otomatik atlanır. Geçici kapatmak için AETHER_NO_FETCH=1 ayarlayın.",
+    "terminal_fetch.status_on": "Etkin",
+    "terminal_fetch.status_off": "Kapalı",
+    "terminal_fetch.welcome_optin": "Yeni terminal açıldığında AetherFetch göster",
+    "terminal_fetch.welcome_hint": "Etkin kabuk yapılandırmasına güvenli ve geri alınabilir bir blok ekler."
   }
 }

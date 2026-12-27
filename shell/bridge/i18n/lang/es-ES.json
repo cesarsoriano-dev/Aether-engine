@@ -1007,6 +1007,13 @@
     "account.last_password_change": "Último cambio de contraseña",
     "account.last_pw_unavailable": "No disponible",
     "account.failed_unlocks_label": "Intentos fallidos de desbloqueo",
-    "account.masked_streamer": "Oculto (Modo Streamer)"
+    "account.masked_streamer": "Oculto (Modo Streamer)",
+    "terminal_fetch.title": "AetherFetch al iniciar la terminal",
+    "terminal_fetch.desc": "Muestra automáticamente tu banner temático AetherFetch en sesiones interactivas (Kitty, Ghostty, WezTerm, Foot, Konsole, Alacritty, VTE).",
+    "terminal_fetch.env_hint": "Se omite automáticamente en scripts, tuberías y terminales de IDEs. Define AETHER_NO_FETCH=1 para omitirlo temporalmente.",
+    "terminal_fetch.status_on": "Activo",
+    "terminal_fetch.status_off": "Inactivo",
+    "terminal_fetch.welcome_optin": "Mostrar AetherFetch al abrir una terminal",
+    "terminal_fetch.welcome_hint": "Añade un bloque seguro y reversible al rc de tu shell (omitido en IDEs y sesiones sin TTY)."
   }
 }

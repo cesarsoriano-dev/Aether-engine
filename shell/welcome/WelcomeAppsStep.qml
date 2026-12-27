@@ -349,6 +349,49 @@ ColumnLayout {
                     }
                 }
             }
+
+            Rectangle {
+                Layout.fillWidth: true
+                implicitHeight: 1
+                color: Qt.rgba(AetherBridge.outline.r, AetherBridge.outline.g, AetherBridge.outline.b, 0.5)
+            }
+
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 10
+
+                Component.onCompleted: AetherBridge.requestGetTerminalFetchHookStatus()
+
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    spacing: 2
+
+                    Text {
+                        Layout.fillWidth: true
+                        text: AetherI18n.t("terminal_fetch.welcome_optin")
+                        color: AetherBridge.onSurface
+                        font.pixelSize: 12
+                        font.bold: true
+                        wrapMode: Text.WordWrap
+                    }
+
+                    Text {
+                        Layout.fillWidth: true
+                        text: AetherI18n.t("terminal_fetch.welcome_hint")
+                        color: AetherBridge.onSurfaceMuted
+                        font.pixelSize: 10
+                        wrapMode: Text.WordWrap
+                    }
+                }
+
+                AetherSwitch {
+                    checked: Boolean(AetherBridge.terminalFetchHookStatus && AetherBridge.terminalFetchHookStatus.active_installed)
+                    enabledState: !AetherBridge.terminalFetchHookBusy
+                    onToggled: function (nextVal) {
+                        AetherBridge.requestSetTerminalFetchHook(nextVal, "auto")
+                    }
+                }
+            }
         }
     }
 

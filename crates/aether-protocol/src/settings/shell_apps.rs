@@ -317,6 +317,7 @@ pub enum AppIntegrationTarget {
     Alacritty,
     Foot,
     Wezterm,
+    Konsole,
     Neovim,
     Zed,
     Helix,
@@ -347,6 +348,7 @@ impl AppIntegrationTarget {
             Self::Alacritty => "Alacritty",
             Self::Foot => "Foot",
             Self::Wezterm => "WezTerm",
+            Self::Konsole => "Konsole",
             Self::Neovim => "Neovim",
             Self::Zed => "Zed",
             Self::Helix => "Helix",
@@ -377,6 +379,7 @@ impl AppIntegrationTarget {
             | Self::Alacritty
             | Self::Foot
             | Self::Wezterm
+            | Self::Konsole
             | Self::Neovim
             | Self::Zed
             | Self::Helix

@@ -7,7 +7,8 @@ use crate::settings_runtime::dispatch_monitor_command;
 
 use super::account_handlers::{
     handle_change_user_password, handle_clear_user_avatar, handle_get_account_profile_security,
-    handle_set_user_avatar, handle_update_user_profile, handle_verify_current_password,
+    handle_get_terminal_fetch_hook_status, handle_set_terminal_fetch_hook, handle_set_user_avatar,
+    handle_update_user_profile, handle_verify_current_password,
 };
 use super::audio_handlers::{
     handle_get_audio_mixer_state, handle_move_stream_to_sink, handle_set_audio_device_mute,
@@ -1027,6 +1028,10 @@ async fn dispatch_account_command(command: IpcCommand, ctx: &ServerContext) -> O
                 confirm_password,
             )
             .await
+        }
+        IpcCommand::GetTerminalFetchHookStatus => handle_get_terminal_fetch_hook_status(ctx).await,
+        IpcCommand::SetTerminalFetchHook { enabled, shell } => {
+            handle_set_terminal_fetch_hook(ctx, enabled, shell).await
         }
         _ => None,
     }

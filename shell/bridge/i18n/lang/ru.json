@@ -1007,6 +1007,13 @@
     "account.last_password_change": "Последняя смена пароля",
     "account.last_pw_unavailable": "Недоступно",
     "account.failed_unlocks_label": "Неудачные попытки входа",
-    "account.masked_streamer": "Скрыто (режим стримера)"
+    "account.masked_streamer": "Скрыто (режим стримера)",
+    "terminal_fetch.title": "AetherFetch при запуске терминала",
+    "terminal_fetch.desc": "Автоматически показывает баннер AetherFetch в интерактивных терминалах (Kitty, Ghostty, WezTerm, Foot, Konsole, Alacritty, VTE).",
+    "terminal_fetch.env_hint": "Автоматически пропускается в скриптах, конвейерах и терминалах IDE. Для временного отключения задайте AETHER_NO_FETCH=1.",
+    "terminal_fetch.status_on": "Вкл.",
+    "terminal_fetch.status_off": "Выкл.",
+    "terminal_fetch.welcome_optin": "Показывать AetherFetch при открытии терминала",
+    "terminal_fetch.welcome_hint": "Добавляет безопасный удаляемый блок в конфиг активной оболочки."
   }
 }

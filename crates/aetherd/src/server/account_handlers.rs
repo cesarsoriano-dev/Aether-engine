@@ -374,3 +374,71 @@ fn current_unix_secs() -> i64 {
         .and_then(|d| i64::try_from(d.as_secs()).ok())
         .unwrap_or(0)
 }
+
+pub(super) async fn handle_get_terminal_fetch_hook_status(ctx: &ServerContext) -> Option<IpcEvent> {
+    let rev = ctx.state.lock().await.state_revision();
+    let result = tokio::task::spawn_blocking(|| {
+        let paths = aether_core::ShellHookPaths::from_env()?;
+        Ok::<_, aether_core::CoreError>(aether_core::inspect_shell_hooks(&paths))
+    })
+    .await;
+    match result {
+        Ok(Ok(status)) => Some(IpcEvent::new(
+            rev,
+            IpcEventPayload::TerminalFetchHookStatus { status },
+        )),
+        Ok(Err(err)) => Some(error_event(
+            rev,
+            "terminal_hook_status_failed",
+            err.to_string(),
+        )),
+        Err(err) => Some(error_event(
+            rev,
+            "terminal_hook_status_failed",
+            err.to_string(),
+        )),
+    }
+}
+
+pub(super) async fn handle_set_terminal_fetch_hook(
+    ctx: &ServerContext,
+    enabled: bool,
+    shell: aether_protocol::ShellHookTarget,
+) -> Option<IpcEvent> {
+    let result = tokio::task::spawn_blocking(move || {
+        let paths = aether_core::ShellHookPaths::from_env()?;
+        if enabled {
+            aether_core::install_shell_hook(&paths, shell)
+        } else {
+            aether_core::uninstall_shell_hook(&paths, shell)
+        }
+    })
+    .await;
+    match result {
+        Ok(Ok(status)) => {
+            let mut guard = ctx.state.lock().await;
+            let event = IpcEvent::new(
+                guard.state_revision(),
+                IpcEventPayload::TerminalFetchHookStatus { status },
+            );
+            guard.broadcast(&event);
+            Some(event)
+        }
+        Ok(Err(err)) => {
+            let rev = ctx.state.lock().await.state_revision();
+            Some(error_event(
+                rev,
+                "terminal_hook_update_failed",
+                err.to_string(),
+            ))
+        }
+        Err(err) => {
+            let rev = ctx.state.lock().await.state_revision();
+            Some(error_event(
+                rev,
+                "terminal_hook_update_failed",
+                err.to_string(),
+            ))
+        }
+    }
+}

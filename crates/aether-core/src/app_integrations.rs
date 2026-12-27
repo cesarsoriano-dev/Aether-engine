@@ -401,6 +401,79 @@ fn probe_symlink(
     })
 }
 
+struct KonsoleColorSchemeAdapter;
+
+impl KonsoleColorSchemeAdapter {
+    fn resolve_paths(config_home: &Path, xdg: &XdgPaths) -> (PathBuf, PathBuf) {
+        let data_dir = home_dir_from_config_home(config_home)
+            .map(|h| h.join(".local/share/konsole"))
+            .unwrap_or_else(|| config_home.join("konsole"));
+        (
+            data_dir.join("Aether.colorscheme"),
+            xdg.state_generated_dir()
+                .join("editors/konsole.colorscheme"),
+        )
+    }
+
+    fn is_installed(config_home: &Path, path_env: &str) -> bool {
+        let konsole_dir = home_dir_from_config_home(config_home)
+            .map(|h| h.join(".local/share/konsole"))
+            .unwrap_or_else(|| config_home.join("konsole"));
+        konsole_dir.exists() || binary_exists_in_path("konsole", path_env)
+    }
+}
+
+impl AppAdapter for KonsoleColorSchemeAdapter {
+    fn target(&self) -> AppIntegrationTarget {
+        AppIntegrationTarget::Konsole
+    }
+
+    fn inspect(&self, config_home: &Path, xdg: &XdgPaths, path_env: &str) -> AppIntegrationEntry {
+        let (config_path, generated_path) = Self::resolve_paths(config_home, xdg);
+        let presence = if !Self::is_installed(config_home, path_env) {
+            IntegrationPresence::NotInstalled
+        } else if is_linked_to(&config_path, &generated_path) {
+            IntegrationPresence::InstalledAndLinked
+        } else {
+            IntegrationPresence::InstalledPending
+        };
+        AppIntegrationEntry {
+            target: self.target(),
+            tier: self.tier(),
+            presence,
+            config_path: config_path.to_string_lossy().into_owned(),
+            generated_path: generated_path.to_string_lossy().into_owned(),
+            opt_in_only: false,
+            hint: None,
+        }
+    }
+
+    fn sync(
+        &self,
+        config_home: &Path,
+        xdg: &XdgPaths,
+        path_env: &str,
+    ) -> Result<AppIntegrationEntry, CoreError> {
+        let (config_path, generated_path) = Self::resolve_paths(config_home, xdg);
+        if !Self::is_installed(config_home, path_env) {
+            return Ok(self.inspect(config_home, xdg, path_env));
+        }
+        ensure_atomic_symlink(&config_path, &generated_path)?;
+        Ok(self.inspect(config_home, xdg, path_env))
+    }
+
+    fn rollback(
+        &self,
+        config_home: &Path,
+        xdg: &XdgPaths,
+        path_env: &str,
+    ) -> Result<AppIntegrationEntry, CoreError> {
+        let (config_path, generated_path) = Self::resolve_paths(config_home, xdg);
+        let _ = rollback_atomic_symlink(&config_path, &generated_path)?;
+        Ok(self.inspect(config_home, xdg, path_env))
+    }
+}
+
 fn detected_app_adapters() -> Vec<Box<dyn AppAdapter>> {
     vec![
         probe_symlink(
@@ -443,6 +516,7 @@ fn detected_app_adapters() -> Vec<Box<dyn AppAdapter>> {
             "wezterm",
             None,
         ),
+        Box::new(KonsoleColorSchemeAdapter),
         probe_symlink(
             AppIntegrationTarget::Neovim,
             "nvim/colors/aether.lua",
@@ -770,4 +844,79 @@ fn build_temp_symlink_path(parent: &Path, target: &Path) -> PathBuf {
     let pid = std::process::id();
     let seq = SYMLINK_SEQ.fetch_add(1, Ordering::Relaxed);
     parent.join(format!(".{name}.link.{pid}.{seq}"))
+}
+
+#[cfg(test)]
+mod terminal_integration_tests {
+    use tempfile::tempdir;
+
+    use super::*;
+    use crate::color::{OklchColor, derive_palette_with_overrides};
+    use crate::templates::{TemplateContext, render_all_templates, write_rendered_templates};
+
+    #[test]
+    fn syncs_all_terminal_integrations_including_konsole_without_hyde_paths()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let dir = tempdir()?;
+        let home = dir.path().join("home");
+        let config_home = home.join(".config");
+        let xdg = XdgPaths::from_roots(dir.path().join("state"), dir.path().join("cache"));
+
+        for sub in ["ghostty", "kitty", "alacritty", "foot", "wezterm"] {
+            fs::create_dir_all(config_home.join(sub))?;
+        }
+        fs::create_dir_all(home.join(".local/share/konsole"))?;
+
+        let theme_id = aether_protocol::ThemeId::new("evergreen")?;
+        let palette = derive_palette_with_overrides(
+            OklchColor::new(0.58, 0.13, 150.0),
+            aether_protocol::ThemeMode::Dark,
+            None,
+        )?;
+        let ctx =
+            TemplateContext::from_palette(&theme_id, aether_protocol::ThemeMode::Dark, &palette);
+        let rendered = render_all_templates(&ctx)?;
+        assert!(rendered.konsole_colorscheme.contains("[Background]"));
+        assert!(
+            rendered
+                .konsole_colorscheme
+                .contains("Description=Aether Engine (evergreen)")
+        );
+        assert!(!rendered.kitty_conf.to_ascii_lowercase().contains("hyde"));
+        assert!(!rendered.ghostty_conf.to_ascii_lowercase().contains("hyde"));
+        write_rendered_templates(&xdg, &rendered)?;
+
+        let synced = sync_app_integrations_in(&config_home, &xdg, "")?;
+        let expected_targets = [
+            AppIntegrationTarget::Ghostty,
+            AppIntegrationTarget::Kitty,
+            AppIntegrationTarget::Alacritty,
+            AppIntegrationTarget::Foot,
+            AppIntegrationTarget::Wezterm,
+            AppIntegrationTarget::Konsole,
+        ];
+        for target in expected_targets {
+            let entry = synced.iter().find(|e| e.target == target);
+            assert!(entry.is_some(), "missing entry for {target:?}");
+            if let Some(item) = entry {
+                assert_eq!(item.presence, IntegrationPresence::InstalledAndLinked);
+                assert!(!item.config_path.to_ascii_lowercase().contains("hyde"));
+            }
+        }
+
+        let rolled = rollback_app_integration_target_in(
+            &config_home,
+            &xdg,
+            "",
+            AppIntegrationTarget::Konsole,
+        )?;
+        let konsole_after = rolled
+            .iter()
+            .find(|e| e.target == AppIntegrationTarget::Konsole);
+        assert!(matches!(
+            konsole_after,
+            Some(entry) if entry.presence == IntegrationPresence::InstalledPending
+        ));
+        Ok(())
+    }
 }

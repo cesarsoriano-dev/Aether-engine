@@ -1007,6 +1007,13 @@
     "account.last_password_change": "最終パスワード変更",
     "account.last_pw_unavailable": "取得不可",
     "account.failed_unlocks_label": "ロック解除失敗回数",
-    "account.masked_streamer": "非表示（配信モード）"
+    "account.masked_streamer": "非表示（配信モード）",
+    "terminal_fetch.title": "ターミナル起動時に AetherFetch を表示",
+    "terminal_fetch.desc": "対話型ターミナル起動時にテーマ連動の AetherFetch を自動表示します（Kitty / Ghostty / WezTerm / Foot / Konsole / Alacritty / VTE）。",
+    "terminal_fetch.env_hint": "スクリプト・パイプ・IDE内蔵ターミナルでは自動スキップされます。一時無効化は AETHER_NO_FETCH=1。",
+    "terminal_fetch.status_on": "有効",
+    "terminal_fetch.status_off": "無効",
+    "terminal_fetch.welcome_optin": "新しいターミナルで AetherFetch を表示する",
+    "terminal_fetch.welcome_hint": "使用中シェルの設定ファイルに安全な管理ブロックを追加します。"
   }
 }

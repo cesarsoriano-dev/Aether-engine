@@ -55,6 +55,7 @@ pub mod sandbox_themes;
 pub mod scratchpad;
 pub mod screenshot_editor;
 pub mod share_rice;
+pub mod shell_hook;
 pub mod signing;
 pub mod solar;
 pub mod sound;
@@ -67,6 +68,7 @@ pub mod sync;
 pub mod tablet_profiles;
 pub mod telemetry;
 pub mod templates;
+pub mod terminal_detect;
 pub mod theme_catalog;
 pub mod theme_dedup;
 pub mod theme_delta;
@@ -421,6 +423,11 @@ pub use share_rice::{
     SHARE_RICE_VERSION, decode_share_rice_uri, encode_share_rice_uri,
     render_share_rice_block_preview,
 };
+pub use shell_hook::{
+    HOOK_BEGIN_MARKER, HOOK_END_MARKER, ManagedShell, ShellHookPaths, has_hook_block,
+    inspect_shell_hooks, install_shell_hook, remove_hook_block, render_shell_hook_block,
+    uninstall_shell_hook, upsert_hook_block,
+};
 pub use signing::{
     DEV_PUBLIC_KEY_ENV, Ed25519DetachedSignature, Ed25519SecretSeed,
     OFFICIAL_ED25519_PUBLIC_KEY_HEX, SIGNING_KEY_ENV, SignaturePolicy, TrustedPublicKey,
@@ -494,6 +501,9 @@ pub use telemetry::{
 };
 pub use templates::{
     RenderedTemplates, TemplateContext, render_all_templates, write_rendered_templates,
+};
+pub use terminal_detect::{
+    FetchProtocol, FetchProtocolOverride, TerminalEnv, TerminalKind, resolve_fetch_protocol,
 };
 pub use theme_catalog::{
     DEFAULT_ESTIMATED_THEME_BYTES, DiskEstimate, RegistryThemeEntry, ThemePackSpec, ThemeRegistry,

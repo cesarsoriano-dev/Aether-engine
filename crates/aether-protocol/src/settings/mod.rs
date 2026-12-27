@@ -3,6 +3,7 @@ mod audio_cursor;
 mod productivity;
 mod shell_apps;
 mod system;
+mod terminal;
 mod widget_layout;
 mod widget_primitives;
 mod widget_profiles;
@@ -35,6 +36,7 @@ pub use system::{
     PointerAccelProfile, RegionalFormatSettings, SettingsHubState, TemperatureUnit, UiLanguage,
     WeekStartDay,
 };
+pub use terminal::{ShellHookEntry, ShellHookTarget, TerminalFetchHookStatusPayload};
 pub use widget_layout::{
     DesktopWidgetsConfig, EditModeState, WidgetKind, WidgetLayoutPreset, WidgetPlacement,
     WidgetVisibility, default_widget_placements,

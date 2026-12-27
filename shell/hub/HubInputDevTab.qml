@@ -610,4 +610,99 @@ ColumnLayout {
             }
         }
     }
+
+    AetherGlassCard {
+        id: terminalFetchCard
+        Layout.fillWidth: true
+        implicitHeight: fetchHookCol.implicitHeight + 28
+        padding: 14
+
+        readonly property var hookState: AetherBridge.terminalFetchHookStatus || ({})
+        readonly property string activeShell: String(terminalFetchCard.hookState.active_shell || "")
+        readonly property bool hookActive: Boolean(terminalFetchCard.hookState.active_installed)
+
+        Component.onCompleted: AetherBridge.requestGetTerminalFetchHookStatus()
+
+        ColumnLayout {
+            id: fetchHookCol
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.top: parent.top
+            spacing: 8
+
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 8
+
+                AetherIconLabel {
+                    icon: "\uf120"
+                    text: AetherI18n.t("terminal_fetch.title")
+                    iconColor: AetherBridge.safeAccent
+                    textColor: AetherBridge.onSurface
+                    iconSize: 13
+                    fontSize: 12
+                    bold: true
+                    gap: 7
+                    fillText: true
+                    Layout.fillWidth: true
+                }
+
+                Rectangle {
+                    visible: terminalFetchCard.activeShell.length > 0
+                    implicitHeight: 20
+                    implicitWidth: shellPillLbl.implicitWidth + 12
+                    radius: 10
+                    color: terminalFetchCard.hookActive
+                        ? Qt.rgba(AetherBridge.safeAccent.r, AetherBridge.safeAccent.g, AetherBridge.safeAccent.b, 0.16)
+                        : AetherBridge.glassPillBg
+                    border.width: 1
+                    border.color: terminalFetchCard.hookActive ? AetherBridge.safeAccent : AetherBridge.outline
+
+                    Text {
+                        id: shellPillLbl
+                        anchors.centerIn: parent
+                        text: terminalFetchCard.activeShell + " · " + (terminalFetchCard.hookActive
+                            ? AetherI18n.t("terminal_fetch.status_on")
+                            : AetherI18n.t("terminal_fetch.status_off"))
+                        color: terminalFetchCard.hookActive ? AetherBridge.safeAccent : AetherBridge.onSurfaceMuted
+                        font.pixelSize: 10
+                        font.weight: Font.Bold
+                    }
+                }
+
+                AetherSwitch {
+                    checked: terminalFetchCard.hookActive
+                    enabledState: !AetherBridge.terminalFetchHookBusy
+                    onToggled: function (nextVal) {
+                        AetherBridge.requestSetTerminalFetchHook(nextVal, "auto")
+                    }
+                }
+            }
+
+            Text {
+                Layout.fillWidth: true
+                text: AetherI18n.t("terminal_fetch.desc")
+                color: AetherBridge.onSurfaceMuted
+                font.pixelSize: 11
+                wrapMode: Text.WordWrap
+            }
+
+            Text {
+                Layout.fillWidth: true
+                text: AetherI18n.t("terminal_fetch.env_hint")
+                color: AetherBridge.onSurfaceMuted
+                font.pixelSize: 10
+                wrapMode: Text.WordWrap
+            }
+
+            Text {
+                visible: AetherBridge.terminalFetchHookError.length > 0
+                Layout.fillWidth: true
+                text: AetherBridge.terminalFetchHookError
+                color: AetherBridge.dangerColor
+                font.pixelSize: 10
+                wrapMode: Text.WordWrap
+            }
+        }
+    }
 }

@@ -269,7 +269,7 @@ fn layer3_opt_in_backup_preservation_and_byte_exact_rollback()
     fs::create_dir_all(config_home.join("zellij/themes"))?;
 
     let initial = inspect_app_integrations_in(&config_home, &xdg, "");
-    assert_eq!(initial.len(), 24);
+    assert_eq!(initial.len(), 25);
     let starship_entry = initial
         .iter()
         .find(|e| e.target == AppIntegrationTarget::Starship)
@@ -281,7 +281,7 @@ fn layer3_opt_in_backup_preservation_and_byte_exact_rollback()
     );
 
     let after_bulk = sync_app_integrations_in(&config_home, &xdg, "")?;
-    assert_eq!(after_bulk.len(), 24);
+    assert_eq!(after_bulk.len(), 25);
     assert_eq!(fs::read(&starship_cfg)?, original_bytes);
     assert!(!build_backup_path(&starship_cfg).exists());
     assert!(ff_profile.join("chrome/userChrome.css").is_symlink());

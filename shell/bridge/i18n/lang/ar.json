@@ -1007,6 +1007,13 @@
     "account.last_password_change": "آخر تغيير لكلمة المرور",
     "account.last_pw_unavailable": "غير متاح",
     "account.failed_unlocks_label": "محاولات فتح فاشلة",
-    "account.masked_streamer": "مخفي (وضع البث)"
+    "account.masked_streamer": "مخفي (وضع البث)",
+    "terminal_fetch.title": "تشغيل AetherFetch عند بدء الطرفية",
+    "terminal_fetch.desc": "يعرض شعار AetherFetch تلقائياً في جلسات الطرفية التفاعلية (Kitty وGhostty وWezTerm وFoot وKonsole وAlacritty وVTE).",
+    "terminal_fetch.env_hint": "يُتخطى تلقائياً في السكربتات والأنابيب وطرفيات بيئات التطوير. عيّن AETHER_NO_FETCH=1 لتعطيله مؤقتاً.",
+    "terminal_fetch.status_on": "مفعّل",
+    "terminal_fetch.status_off": "متوقف",
+    "terminal_fetch.welcome_optin": "عرض AetherFetch عند فتح طرفية جديدة",
+    "terminal_fetch.welcome_hint": "يضيف كتلة آمنة وقابلة للإزالة إلى ملف إعدادات الصدفة النشطة."
   }
 }
