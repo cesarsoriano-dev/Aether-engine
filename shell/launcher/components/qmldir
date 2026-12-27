@@ -8,3 +8,4 @@ LauncherDetailPane 1.0 LauncherDetailPane.qml
 LauncherCategoryCard 1.0 LauncherCategoryCard.qml
 LauncherDockRail 1.0 LauncherDockRail.qml
 LauncherCarouselCard 1.0 LauncherCarouselCard.qml
+ModularBlockFrame 1.0 ModularBlockFrame.qml

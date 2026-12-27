@@ -124,7 +124,234 @@ function resolveStyleViewUrl(style) {
     if (normalized === "carousel") {
         return "views/LauncherCarouselView.qml"
     }
+    if (normalized === "modular") {
+        return "views/LauncherModularView.qml"
+    }
     return "views/LauncherClassicView.qml"
+}
+
+var MODULAR_BLOCK_IDS = [
+    "favorites",
+    "recents",
+    "categories",
+    "recommended",
+    "system"
+]
+
+var MODULAR_BLOCK_SIZES = [
+    "compact",
+    "list",
+    "grid_2_col"
+]
+
+var DEFAULT_MODULAR_BLOCKS = [
+    { id: "favorites", visible: true, size: "grid_2_col" },
+    { id: "recents", visible: true, size: "list" },
+    { id: "categories", visible: true, size: "grid_2_col" },
+    { id: "recommended", visible: true, size: "list" },
+    { id: "system", visible: true, size: "compact" }
+]
+
+function normalizeModularConfig(raw) {
+    var input = raw && Array.isArray(raw.blocks) ? raw.blocks : []
+    var seen = {}
+    var out = []
+    for (var i = 0; i < input.length; i++) {
+        var b = input[i]
+        if (!b || !b.id) {
+            continue
+        }
+        var id = String(b.id).trim().toLowerCase()
+        if (MODULAR_BLOCK_IDS.indexOf(id) === -1 || seen[id]) {
+            continue
+        }
+        seen[id] = true
+        out.push({
+            id: id,
+            visible: b.visible !== false,
+            size: normalizeBlockSize(b.size)
+        })
+    }
+    for (var d = 0; d < DEFAULT_MODULAR_BLOCKS.length; d++) {
+        var def = DEFAULT_MODULAR_BLOCKS[d]
+        if (!seen[def.id]) {
+            seen[def.id] = true
+            out.push({
+                id: def.id,
+                visible: def.visible,
+                size: def.size
+            })
+        }
+    }
+    var anyVisible = false
+    for (var v = 0; v < out.length; v++) {
+        if (out[v].visible) {
+            anyVisible = true
+            break
+        }
+    }
+    if (!anyVisible && out.length > 0) {
+        out[0].visible = true
+    }
+    return { blocks: out }
+}
+
+function cloneModularBlocks(config) {
+    var normalized = normalizeModularConfig(config)
+    var out = []
+    for (var i = 0; i < normalized.blocks.length; i++) {
+        var b = normalized.blocks[i]
+        out.push({ id: b.id, visible: b.visible, size: b.size })
+    }
+    return out
+}
+
+function moveModularBlock(config, blockId, targetIndex) {
+    var blocks = cloneModularBlocks(config)
+    var fromIdx = -1
+    for (var i = 0; i < blocks.length; i++) {
+        if (blocks[i].id === blockId) {
+            fromIdx = i
+            break
+        }
+    }
+    if (fromIdx === -1) {
+        return { blocks: blocks }
+    }
+    var clamped = Math.max(0, Math.min(blocks.length - 1, Math.floor(Number(targetIndex || 0))))
+    if (clamped === fromIdx) {
+        return { blocks: blocks }
+    }
+    var moved = blocks.splice(fromIdx, 1)[0]
+    blocks.splice(clamped, 0, moved)
+    return { blocks: blocks }
+}
+
+function toggleModularBlockVisibility(config, blockId) {
+    var blocks = cloneModularBlocks(config)
+    var visibleCount = 0
+    for (var i = 0; i < blocks.length; i++) {
+        if (blocks[i].visible) {
+            visibleCount += 1
+        }
+    }
+    for (var j = 0; j < blocks.length; j++) {
+        if (blocks[j].id === blockId) {
+            if (blocks[j].visible && visibleCount <= 1) {
+                return { blocks: blocks }
+            }
+            blocks[j].visible = !blocks[j].visible
+            break
+        }
+    }
+    return { blocks: blocks }
+}
+
+function setModularBlockSize(config, blockId, size) {
+    var blocks = cloneModularBlocks(config)
+    var normalizedSize = normalizeBlockSize(size)
+    for (var i = 0; i < blocks.length; i++) {
+        if (blocks[i].id === blockId) {
+            blocks[i].size = normalizedSize
+            break
+        }
+    }
+    return { blocks: blocks }
+}
+
+function cycleModularBlockSize(config, blockId) {
+    var blocks = cloneModularBlocks(config)
+    for (var i = 0; i < blocks.length; i++) {
+        if (blocks[i].id === blockId) {
+            var cur = MODULAR_BLOCK_SIZES.indexOf(blocks[i].size)
+            var next = MODULAR_BLOCK_SIZES[(cur + 1) % MODULAR_BLOCK_SIZES.length]
+            blocks[i].size = next
+            break
+        }
+    }
+    return { blocks: blocks }
+}
+
+function modularBlockTitleKey(blockId) {
+    if (blockId === "favorites") return "cat_favorites"
+    if (blockId === "recents") return "launcher_sort_recent"
+    if (blockId === "categories") return "launcher_modular_block_categories"
+    if (blockId === "recommended") return "launcher_modular_block_recommended"
+    if (blockId === "system") return "cat_system"
+    return "cat_other"
+}
+
+function modularBlockIconName(blockId) {
+    if (blockId === "favorites") return "\uf005"
+    if (blockId === "recents") return "\uf017"
+    if (blockId === "categories") return "\uf00a"
+    if (blockId === "recommended") return "\uf0e7"
+    if (blockId === "system") return "\uf085"
+    return "\uf12e"
+}
+
+function buildModularBlockData(apps, favoriteIds, usageRanking, blockId, searchQuery) {
+    var entries = Array.isArray(apps) ? apps : []
+    var favList = Array.isArray(favoriteIds) ? favoriteIds : []
+    var q = String(searchQuery || "").trim()
+    var id = String(blockId || "")
+    if (id === "favorites") {
+        return {
+            kind: "apps",
+            items: buildCategoryDrilldownApps(entries, favList, usageRanking, "favorites", q)
+        }
+    }
+    if (id === "recents") {
+        return {
+            kind: "apps",
+            items: buildCategoryDrilldownApps(entries, favList, usageRanking, "recents", q).slice(0, 8)
+        }
+    }
+    if (id === "categories") {
+        var overview = buildCategoryOverview(entries, favList, usageRanking)
+        var cats = overview.categories || []
+        if (q.length > 0) {
+            var qLower = q.toLowerCase()
+            var filteredCats = []
+            for (var c = 0; c < cats.length; c++) {
+                if (cats[c].id.toLowerCase().indexOf(qLower) !== -1) {
+                    filteredCats.push(cats[c])
+                }
+            }
+            return { kind: "categories", items: filteredCats }
+        }
+        return { kind: "categories", items: cats }
+    }
+    if (id === "system") {
+        var sysPool = []
+        var seenSys = {}
+        for (var s = 0; s < entries.length; s++) {
+            var se = entries[s]
+            if (!se) {
+                continue
+            }
+            var sid = String(se.id || "")
+            if (seenSys[sid]) {
+                continue
+            }
+            var tags = classifyEntryCategories(se)
+            if (tags.indexOf("system") !== -1 || tags.indexOf("utilities") !== -1) {
+                seenSys[sid] = true
+                sysPool.push(se)
+            }
+        }
+        return {
+            kind: "apps",
+            items: filterAndRankApps(sysPool, q, "all", favList, usageRanking, "smart").slice(0, 8)
+        }
+    }
+    var recList = q.length > 0
+        ? filterAndRankApps(entries, q, "all", favList, usageRanking, "smart")
+        : filterAndRankApps(entries, "", "all", favList, usageRanking, "frequent")
+    return {
+        kind: "apps",
+        items: recList.slice(0, 8)
+    }
 }
 
 function clampCarouselIndex(index, count) {
