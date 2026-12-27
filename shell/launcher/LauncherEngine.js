@@ -118,7 +118,61 @@ function resolveStyleViewUrl(style) {
     if (normalized === "categories") {
         return "views/LauncherCategoriesView.qml"
     }
+    if (normalized === "dock") {
+        return "views/LauncherDockView.qml"
+    }
     return "views/LauncherClassicView.qml"
+}
+
+function buildDockRailItems(apps, favoriteIds, usageRanking) {
+    var entries = Array.isArray(apps) ? apps : []
+    var overview = buildCategoryOverview(entries, favoriteIds, usageRanking)
+    var out = [
+        {
+            id: "all",
+            titleKey: categoryTitleKey("all"),
+            iconName: categoryIconName("all"),
+            count: entries.length,
+            disabled: entries.length === 0
+        }
+    ]
+    var qa = overview.quickAccess || []
+    for (var i = 0; i < qa.length; i++) {
+        out.push(qa[i])
+    }
+    var cats = overview.categories || []
+    for (var j = 0; j < cats.length; j++) {
+        out.push(cats[j])
+    }
+    return out
+}
+
+function buildDockApps(apps, favoriteIds, usageRanking, categoryId, searchQuery) {
+    var entries = Array.isArray(apps) ? apps : []
+    var favList = Array.isArray(favoriteIds) ? favoriteIds : []
+    var usage = buildUsageMap(usageRanking)
+    var cat = String(categoryId || "all")
+    var q = String(searchQuery || "").trim()
+    var baseEntries = cat === "all"
+        ? filterAndRankApps(entries, q, "all", favList, usageRanking, "alpha")
+        : buildCategoryDrilldownApps(entries, favList, usageRanking, cat, q)
+    var items = []
+    for (var i = 0; i < baseEntries.length; i++) {
+        var entry = baseEntries[i]
+        if (!entry) {
+            continue
+        }
+        var idStr = String(entry.id || "")
+        var stat = usage[idStr] || { count: 0, last: 0 }
+        items.push({
+            entry: entry,
+            launchCount: stat.count,
+            lastLaunchedUnix: stat.last,
+            categories: classifyEntryCategories(entry),
+            isFavorite: favList.indexOf(idStr) !== -1
+        })
+    }
+    return items
 }
 
 function buildCategoryOverview(apps, favoriteIds, usageRanking) {
