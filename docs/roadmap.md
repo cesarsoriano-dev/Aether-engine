@@ -215,7 +215,7 @@ Orden ejecutable inmediato para desbloquear v1.0 sin perder disciplina Zero-Idle
 - [x] **#79 `[P2]`** Perfiles de Tabletas Gráficas por App (Wacom/Huion/OpenTabletDriver para Krita/Blender/Inkscape).
 - [x] **#81 `[P2]`** Control de Energía Avanzado y Límite de Carga de Batería (80 % vía `sysfs` + perfiles TDP).
 - [x] **#83 `[P2]`** Traductor y Diccionario Técnico Local en `AetherPalette` (prefijo `tr:`).
-- [ ] **#85 `[P2]`** Benchmark Comparativo Reproducible vs. GNOME/KDE/Waybar (RAM, CPU idle y latencia).
+- [x] **#85 `[P2]`** Benchmark Comparativo Reproducible vs. GNOME/KDE/Waybar (RAM, CPU idle y latencia).
 
 ### Pilar 12 — Extensibilidad WASM y Lanzamiento Supernova
 - [x] **#86 `[P2]`** Sandbox de Plugins WebAssembly (`wasmtime`) para Widgets con aislamiento estricto y permisos declarativos.

@@ -1,3 +1,4 @@
+mod bench_compare;
 mod bench_report;
 mod bundle_cli;
 mod cli;
@@ -97,6 +98,7 @@ async fn execute(cli: Cli) -> Result<ExitCode, CliError> {
             check_budgets,
             shell_dir,
             offline,
+            compare,
         } => {
             let args = BenchCommandArgs {
                 iterations,
@@ -106,6 +108,7 @@ async fn execute(cli: Cli) -> Result<ExitCode, CliError> {
                 check_budgets,
                 shell_dir: shell_dir.as_deref(),
                 offline,
+                compare,
             };
             return execute_bench_command(&socket_path, &args).await;
         }

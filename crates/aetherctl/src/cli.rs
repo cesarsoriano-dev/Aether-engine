@@ -57,6 +57,9 @@ pub enum Command {
         /// Deterministic offline mode for CI (skips live daemon IPC and RSS sampling).
         #[arg(long)]
         offline: bool,
+
+        #[arg(long)]
+        compare: bool,
     },
     /// Render animated WebP/GIF or static assets in Kitty/Ghostty (integrates with Fastfetch in Kitty).
     Fetch {

@@ -6,6 +6,9 @@ use aether_protocol::{
     ProtocolError, UiLanguage,
 };
 
+use crate::bench_compare::{
+    build_comparative_benchmark_report, render_comparative_json, render_comparative_markdown,
+};
 use crate::bench_report::{
     BenchOptions, BenchReportFormat, render_json_report, render_markdown_report,
     run_reproducible_benchmark, write_report_output,
@@ -52,13 +55,19 @@ pub(crate) struct BenchCommandArgs<'a> {
     pub check_budgets: bool,
     pub shell_dir: Option<&'a Path>,
     pub offline: bool,
+    pub compare: bool,
 }
 
 pub(crate) async fn execute_bench_command(
     socket_path: &Path,
     args: &BenchCommandArgs<'_>,
 ) -> Result<ExitCode, CliError> {
-    if args.report.is_some() || args.out.is_some() || args.check_budgets || args.offline {
+    if args.report.is_some()
+        || args.out.is_some()
+        || args.check_budgets
+        || args.offline
+        || args.compare
+    {
         let options = BenchOptions {
             socket_path,
             iterations: args.iterations,
@@ -71,9 +80,17 @@ pub(crate) async fn execute_bench_command(
             Some(BenchReportArg::Json) | None => BenchReportFormat::Json,
             Some(BenchReportArg::Markdown) => BenchReportFormat::Markdown,
         };
-        let rendered = match format {
-            BenchReportFormat::Json => render_json_report(&report)?,
-            BenchReportFormat::Markdown => render_markdown_report(&report),
+        let rendered = if args.compare {
+            let compared = build_comparative_benchmark_report(&report);
+            match format {
+                BenchReportFormat::Json => render_comparative_json(&compared)?,
+                BenchReportFormat::Markdown => render_comparative_markdown(&compared),
+            }
+        } else {
+            match format {
+                BenchReportFormat::Json => render_json_report(&report)?,
+                BenchReportFormat::Markdown => render_markdown_report(&report),
+            }
         };
         write_report_output(&rendered, args.out)?;
         if args.check_budgets && !report.all_budgets_passed {
