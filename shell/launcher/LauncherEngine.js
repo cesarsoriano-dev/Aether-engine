@@ -121,7 +121,78 @@ function resolveStyleViewUrl(style) {
     if (normalized === "dock") {
         return "views/LauncherDockView.qml"
     }
+    if (normalized === "carousel") {
+        return "views/LauncherCarouselView.qml"
+    }
     return "views/LauncherClassicView.qml"
+}
+
+function clampCarouselIndex(index, count) {
+    var total = Math.max(0, Math.floor(Number(count || 0)))
+    if (total === 0) {
+        return 0
+    }
+    var idx = Math.floor(Number(index || 0))
+    if (idx < 0) {
+        return 0
+    }
+    if (idx >= total) {
+        return total - 1
+    }
+    return idx
+}
+
+function stepCarouselIndex(index, delta, count) {
+    var total = Math.max(0, Math.floor(Number(count || 0)))
+    if (total === 0) {
+        return 0
+    }
+    var step = Math.floor(Number(delta || 0))
+    return clampCarouselIndex(clampCarouselIndex(index, total) + step, total)
+}
+
+function carouselProgressRatio(index, count) {
+    var total = Math.max(0, Math.floor(Number(count || 0)))
+    if (total <= 1) {
+        return total === 1 ? 1.0 : 0.0
+    }
+    return clampCarouselIndex(index, total) / (total - 1)
+}
+
+function buildCarouselApps(apps, favoriteIds, usageRanking, selectedCategory, searchQuery) {
+    var entries = Array.isArray(apps) ? apps : []
+    var favList = Array.isArray(favoriteIds) ? favoriteIds : []
+    var usage = buildUsageMap(usageRanking)
+    var cat = String(selectedCategory || "all")
+    var q = String(searchQuery || "").trim()
+    var baseEntries
+    if (cat === "all") {
+        if (q.length === 0) {
+            baseEntries = filterAndRankApps(entries, "", "all", favList, usageRanking, "recent")
+        } else {
+            baseEntries = filterAndRankApps(entries, q, "all", favList, usageRanking, "smart")
+        }
+    } else {
+        baseEntries = buildCategoryDrilldownApps(entries, favList, usageRanking, cat, q)
+    }
+    var out = []
+    for (var i = 0; i < baseEntries.length; i++) {
+        var entry = baseEntries[i]
+        if (!entry) {
+            continue
+        }
+        var idStr = String(entry.id || "")
+        var stat = usage[idStr] || { count: 0, last: 0 }
+        out.push({
+            entry: entry,
+            categories: classifyEntryCategories(entry),
+            primaryCategory: classifyPrimaryCategory(entry),
+            isFavorite: favList.indexOf(idStr) !== -1,
+            launchCount: stat.count,
+            lastLaunchedUnix: stat.last
+        })
+    }
+    return out
 }
 
 function buildDockRailItems(apps, favoriteIds, usageRanking) {
