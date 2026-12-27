@@ -64,6 +64,30 @@ var SPOTLIGHT_CATEGORY_IDS = [
     "utilities"
 ]
 
+var SORT_ORDERS = [
+    "name",
+    "recent",
+    "favorites"
+]
+
+function normalizeSortOrder(raw) {
+    var token = String(raw || "").trim().toLowerCase()
+    if (SORT_ORDERS.indexOf(token) !== -1) {
+        return token
+    }
+    return "name"
+}
+
+function categoryTitleKey(categoryId) {
+    var id = String(categoryId || "other")
+    for (var i = 0; i < CATEGORY_LIST.length; i++) {
+        if (CATEGORY_LIST[i].id === id) {
+            return CATEGORY_LIST[i].titleKey
+        }
+    }
+    return "cat_other"
+}
+
 function resolveStyleViewUrl(style) {
     var normalized = normalizeStyle(style)
     if (normalized === "spotlight") {
@@ -72,7 +96,64 @@ function resolveStyleViewUrl(style) {
     if (normalized === "compact") {
         return "views/LauncherCompactView.qml"
     }
+    if (normalized === "smart-list") {
+        return "views/LauncherSmartListView.qml"
+    }
     return "views/LauncherClassicView.qml"
+}
+
+function buildSmartListApps(apps, favoriteIds, usageRanking, selectedCategory, searchQuery, sortOrder) {
+    var entries = Array.isArray(apps) ? apps : []
+    var favList = Array.isArray(favoriteIds) ? favoriteIds : []
+    var usage = buildUsageMap(usageRanking)
+    var category = String(selectedCategory || "all")
+    var q = String(searchQuery || "").trim().toLowerCase()
+    var mode = normalizeSortOrder(sortOrder)
+    var items = []
+
+    for (var i = 0; i < entries.length; i++) {
+        var entry = entries[i]
+        if (!entry || !matchesCategory(entry, category, favList)) {
+            continue
+        }
+        var qScore = queryMatchScore(entry, q)
+        if (q.length > 0 && qScore <= 0) {
+            continue
+        }
+        var idStr = String(entry.id || "")
+        var stat = usage[idStr] || { count: 0, last: 0 }
+        var categories = classifyEntryCategories(entry)
+        items.push({
+            entry: entry,
+            qScore: qScore,
+            name: String(entry.name || ""),
+            isFavorite: favList.indexOf(idStr) !== -1,
+            launchCount: stat.count,
+            lastLaunchedUnix: stat.last,
+            categories: categories,
+            primaryCategory: classifyPrimaryCategory(entry)
+        })
+    }
+
+    items.sort(function (a, b) {
+        if (q.length > 0 && a.qScore !== b.qScore) {
+            return b.qScore - a.qScore
+        }
+        if (mode === "favorites") {
+            if (a.isFavorite !== b.isFavorite) return a.isFavorite ? -1 : 1
+            if (a.lastLaunchedUnix !== b.lastLaunchedUnix) return b.lastLaunchedUnix - a.lastLaunchedUnix
+            if (a.launchCount !== b.launchCount) return b.launchCount - a.launchCount
+            return a.name.toLowerCase().localeCompare(b.name.toLowerCase())
+        }
+        if (mode === "recent") {
+            if (a.lastLaunchedUnix !== b.lastLaunchedUnix) return b.lastLaunchedUnix - a.lastLaunchedUnix
+            if (a.launchCount !== b.launchCount) return b.launchCount - a.launchCount
+            return a.name.toLowerCase().localeCompare(b.name.toLowerCase())
+        }
+        return a.name.toLowerCase().localeCompare(b.name.toLowerCase())
+    })
+
+    return items
 }
 
 function buildCompactApps(apps, favoriteIds, usageRanking, searchQuery, maxCount) {
