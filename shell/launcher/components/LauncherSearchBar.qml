@@ -12,6 +12,7 @@ RowLayout {
     property string placeholderText: AetherI18n.t("launcher_search")
     property string shortcutLabel: AetherBridge.launcherShortcutLabel
     property bool showShortcutChip: true
+    property bool clearOnEscape: true
     readonly property bool inputActiveFocus: field.inputActiveFocus
 
     signal queryEdited(string newText)
@@ -41,7 +42,7 @@ RowLayout {
         }
         onAccepted: bar.accepted()
         onEscapePressed: {
-            if (bar.text.length > 0) {
+            if (bar.clearOnEscape && bar.text.length > 0) {
                 bar.queryEdited("")
             } else {
                 bar.escapePressed()

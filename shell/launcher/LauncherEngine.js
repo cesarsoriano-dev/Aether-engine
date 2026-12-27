@@ -54,19 +54,41 @@ function normalizeBlockSize(raw) {
     return "compact"
 }
 
+var SPOTLIGHT_CATEGORY_IDS = [
+    "all",
+    "favorites",
+    "internet",
+    "work",
+    "multimedia",
+    "system",
+    "utilities"
+]
+
 function resolveStyleViewUrl(style) {
     var normalized = normalizeStyle(style)
-    if (normalized === "classic"
-        || normalized === "spotlight"
-        || normalized === "categories"
-        || normalized === "dock"
-        || normalized === "smart-list"
-        || normalized === "carousel"
-        || normalized === "compact"
-        || normalized === "modular") {
-        return "views/LauncherClassicView.qml"
+    if (normalized === "spotlight") {
+        return "views/LauncherSpotlightView.qml"
     }
     return "views/LauncherClassicView.qml"
+}
+
+function buildSpotlightCategories() {
+    var out = []
+    for (var i = 0; i < CATEGORY_LIST.length; i++) {
+        if (SPOTLIGHT_CATEGORY_IDS.indexOf(CATEGORY_LIST[i].id) !== -1) {
+            out.push(CATEGORY_LIST[i])
+        }
+    }
+    return out
+}
+
+function buildSpotlightApps(entries, query, categoryId, favs, usageRanking) {
+    var q = String(query || "").trim()
+    var cat = String(categoryId || "all")
+    if (q.length === 0 && cat === "all") {
+        return filterAndRankApps(entries, "", "all", favs, usageRanking, "recent")
+    }
+    return filterAndRankApps(entries, q, cat, favs, usageRanking, "smart")
 }
 
 function normalizeExecBase(execVal) {
