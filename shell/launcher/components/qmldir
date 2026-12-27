@@ -5,3 +5,4 @@ LauncherAppIcon 1.0 LauncherAppIcon.qml
 LauncherCategoryChip 1.0 LauncherCategoryChip.qml
 LauncherActionMenu 1.0 LauncherActionMenu.qml
 LauncherDetailPane 1.0 LauncherDetailPane.qml
+LauncherCategoryCard 1.0 LauncherCategoryCard.qml

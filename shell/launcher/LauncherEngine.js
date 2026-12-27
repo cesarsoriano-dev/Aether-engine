@@ -80,12 +80,28 @@ function normalizeSortOrder(raw) {
 
 function categoryTitleKey(categoryId) {
     var id = String(categoryId || "other")
+    if (id === "recents") {
+        return "launcher_sort_recent"
+    }
     for (var i = 0; i < CATEGORY_LIST.length; i++) {
         if (CATEGORY_LIST[i].id === id) {
             return CATEGORY_LIST[i].titleKey
         }
     }
     return "cat_other"
+}
+
+function categoryIconName(categoryId) {
+    var id = String(categoryId || "other")
+    if (id === "recents") {
+        return "\uf017"
+    }
+    for (var i = 0; i < CATEGORY_LIST.length; i++) {
+        if (CATEGORY_LIST[i].id === id) {
+            return CATEGORY_LIST[i].icon
+        }
+    }
+    return "\uf12e"
 }
 
 function resolveStyleViewUrl(style) {
@@ -99,7 +115,173 @@ function resolveStyleViewUrl(style) {
     if (normalized === "smart-list") {
         return "views/LauncherSmartListView.qml"
     }
+    if (normalized === "categories") {
+        return "views/LauncherCategoriesView.qml"
+    }
     return "views/LauncherClassicView.qml"
+}
+
+function buildCategoryOverview(apps, favoriteIds, usageRanking) {
+    var entries = Array.isArray(apps) ? apps : []
+    var favList = Array.isArray(favoriteIds) ? favoriteIds : []
+    var usage = buildUsageMap(usageRanking)
+    var counts = computeCategoryCounts(entries, favList)
+    var recentsCount = 0
+    for (var i = 0; i < entries.length; i++) {
+        var entry = entries[i]
+        if (!entry) {
+            continue
+        }
+        var stat = usage[String(entry.id || "")]
+        if (stat && (stat.last > 0 || stat.count > 0)) {
+            recentsCount += 1
+        }
+    }
+    var quickAccess = [
+        {
+            id: "favorites",
+            titleKey: categoryTitleKey("favorites"),
+            iconName: categoryIconName("favorites"),
+            count: counts.favorites || 0,
+            disabled: (counts.favorites || 0) === 0
+        },
+        {
+            id: "recents",
+            titleKey: categoryTitleKey("recents"),
+            iconName: categoryIconName("recents"),
+            count: recentsCount,
+            disabled: recentsCount === 0
+        }
+    ]
+    var categories = []
+    for (var j = 0; j < CATEGORY_LIST.length; j++) {
+        var cat = CATEGORY_LIST[j]
+        if (cat.id === "all" || cat.id === "favorites") {
+            continue
+        }
+        var catCount = counts[cat.id] || 0
+        if (catCount > 0) {
+            categories.push({
+                id: cat.id,
+                titleKey: cat.titleKey,
+                iconName: cat.icon,
+                count: catCount,
+                disabled: false
+            })
+        }
+    }
+    return {
+        quickAccess: quickAccess,
+        categories: categories
+    }
+}
+
+function buildCategoryDrilldownApps(apps, favoriteIds, usageRanking, categoryId, searchQuery) {
+    var entries = Array.isArray(apps) ? apps : []
+    var favList = Array.isArray(favoriteIds) ? favoriteIds : []
+    var usage = buildUsageMap(usageRanking)
+    var cat = String(categoryId || "all")
+    var q = String(searchQuery || "").trim().toLowerCase()
+
+    if (q.length > 0 && (cat === "all" || cat.length === 0)) {
+        return filterAndRankApps(entries, q, "all", favList, usageRanking, "smart")
+    }
+    if (cat === "recents") {
+        var recentItems = []
+        var seenRecents = {}
+        for (var i = 0; i < entries.length; i++) {
+            var re = entries[i]
+            if (!re) {
+                continue
+            }
+            var rId = String(re.id || "")
+            if (seenRecents[rId]) {
+                continue
+            }
+            var stat = usage[rId]
+            if (!stat || (stat.last <= 0 && stat.count <= 0)) {
+                continue
+            }
+            var rScore = queryMatchScore(re, q)
+            if (q.length > 0 && rScore <= 0) {
+                continue
+            }
+            seenRecents[rId] = true
+            recentItems.push({
+                entry: re,
+                qScore: rScore,
+                last: stat.last,
+                count: stat.count,
+                name: String(re.name || "")
+            })
+        }
+        recentItems.sort(function (a, b) {
+            if (q.length > 0 && a.qScore !== b.qScore) return b.qScore - a.qScore
+            if (a.last !== b.last) return b.last - a.last
+            if (a.count !== b.count) return b.count - a.count
+            return a.name.toLowerCase().localeCompare(b.name.toLowerCase())
+        })
+        var outRecents = []
+        for (var r = 0; r < recentItems.length; r++) {
+            outRecents.push(recentItems[r].entry)
+        }
+        return outRecents
+    }
+    if (cat === "favorites") {
+        var favItems = []
+        var seenFavs = {}
+        for (var f = 0; f < entries.length; f++) {
+            var fe = entries[f]
+            if (!fe) {
+                continue
+            }
+            var fId = String(fe.id || "")
+            if (seenFavs[fId] || favList.indexOf(fId) === -1) {
+                continue
+            }
+            var fScore = queryMatchScore(fe, q)
+            if (q.length > 0 && fScore <= 0) {
+                continue
+            }
+            var fStat = usage[fId] || { count: 0, last: 0 }
+            seenFavs[fId] = true
+            favItems.push({
+                entry: fe,
+                qScore: fScore,
+                last: fStat.last,
+                count: fStat.count,
+                name: String(fe.name || "")
+            })
+        }
+        favItems.sort(function (a, b) {
+            if (q.length > 0 && a.qScore !== b.qScore) return b.qScore - a.qScore
+            if (a.last !== b.last) return b.last - a.last
+            if (a.count !== b.count) return b.count - a.count
+            return a.name.toLowerCase().localeCompare(b.name.toLowerCase())
+        })
+        var outFavs = []
+        for (var k = 0; k < favItems.length; k++) {
+            outFavs.push(favItems[k].entry)
+        }
+        return outFavs
+    }
+    if (cat === "all" || cat.length === 0) {
+        return []
+    }
+    var seen = {}
+    var uniqueEntries = []
+    for (var u = 0; u < entries.length; u++) {
+        var ue = entries[u]
+        if (!ue) {
+            continue
+        }
+        var uId = String(ue.id || "")
+        if (!seen[uId]) {
+            seen[uId] = true
+            uniqueEntries.push(ue)
+        }
+    }
+    return filterAndRankApps(uniqueEntries, q, cat, favList, usageRanking, "smart")
 }
 
 function buildSmartListApps(apps, favoriteIds, usageRanking, selectedCategory, searchQuery, sortOrder) {
