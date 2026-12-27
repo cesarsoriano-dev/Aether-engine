@@ -3,7 +3,9 @@ use std::fs;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use aether_core::{XdgPaths, read_png_dimensions, render_annotated_crop, write_atomic};
 use aether_protocol::{AnnotationOp, CropRect, ScreenshotExportAction, UiLanguage};
@@ -13,8 +15,53 @@ use tokio::process::Command;
 
 use crate::error::DaemonError;
 
-pub const CAPTURE_OVERLAY_HIDE_MS: u64 = 180;
+pub const CAPTURE_OVERLAY_HIDE_MS: u64 = 250;
+pub const MAX_CAPTURE_OVERLAY_HIDE_MS: u64 = 500;
+pub const GRIM_CAPTURE_TIMEOUT: Duration = Duration::from_secs(10);
 pub const MAX_ACTIVE_PINS: usize = 8;
+
+#[derive(Clone, Default)]
+pub struct CaptureInFlightFlag(Arc<AtomicBool>);
+
+impl CaptureInFlightFlag {
+    #[must_use]
+    pub fn new() -> Self {
+        Self(Arc::new(AtomicBool::new(false)))
+    }
+
+    #[must_use]
+    pub fn is_active(&self) -> bool {
+        self.0.load(Ordering::Acquire)
+    }
+
+    #[must_use]
+    pub fn try_acquire(&self) -> Option<CaptureInFlightGuard> {
+        self.0
+            .compare_exchange(false, true, Ordering::AcqRel, Ordering::Acquire)
+            .ok()
+            .map(|_| CaptureInFlightGuard(Arc::clone(&self.0)))
+    }
+}
+
+pub struct CaptureInFlightGuard(Arc<AtomicBool>);
+
+impl Drop for CaptureInFlightGuard {
+    fn drop(&mut self) {
+        self.0.store(false, Ordering::Release);
+    }
+}
+
+#[must_use]
+pub const fn resolve_capture_settle_ms(bar_possibly_visible: bool, settle_ms: u64) -> u64 {
+    if !bar_possibly_visible {
+        return 0;
+    }
+    if settle_ms > MAX_CAPTURE_OVERLAY_HIDE_MS {
+        MAX_CAPTURE_OVERLAY_HIDE_MS
+    } else {
+        settle_ms
+    }
+}
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ScreenshotCapabilities {
@@ -217,29 +264,27 @@ pub async fn capture_active_screen_to_temp(
 
 async fn try_capture_with_grim(temp_path: &Path, output_name: Option<&str>) -> bool {
     if let Some(name) = output_name
-        && let Ok(status) = Command::new("grim")
-            .args(["-o", name])
-            .arg(temp_path)
-            .stdin(Stdio::null())
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .status()
-            .await
-        && status.success()
-        && temp_path.is_file()
+        && run_grim_command(Some(name), temp_path).await
     {
         return true;
     }
 
+    run_grim_command(None, temp_path).await
+}
+
+async fn run_grim_command(output_name: Option<&str>, temp_path: &Path) -> bool {
+    let mut cmd = Command::new("grim");
+    if let Some(name) = output_name {
+        cmd.args(["-o", name]);
+    }
+    cmd.arg(temp_path)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .kill_on_drop(true);
     matches!(
-        Command::new("grim")
-            .arg(temp_path)
-            .stdin(Stdio::null())
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .status()
-            .await,
-        Ok(status) if status.success() && temp_path.is_file()
+        tokio::time::timeout(GRIM_CAPTURE_TIMEOUT, cmd.status()).await,
+        Ok(Ok(status)) if status.success() && temp_path.is_file()
     )
 }
 
@@ -307,25 +352,29 @@ async fn try_capture_with_xdg_portal(temp_path: &Path, session_id: u64) -> bool 
     tokio::time::sleep(std::time::Duration::from_millis(80)).await;
     let options = format!("{{'handle_token': <'{token}'>, 'interactive': <false>}}");
     let call_ok = matches!(
-        Command::new("gdbus")
-            .args([
-                "call",
-                "--session",
-                "--dest",
-                "org.freedesktop.portal.Desktop",
-                "--object-path",
-                "/org/freedesktop/portal/desktop",
-                "--method",
-                "org.freedesktop.portal.Screenshot.Screenshot",
-                "",
-                &options,
-            ])
-            .stdin(Stdio::null())
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .status()
-            .await,
-        Ok(status) if status.success()
+        tokio::time::timeout(
+            GRIM_CAPTURE_TIMEOUT,
+            Command::new("gdbus")
+                .args([
+                    "call",
+                    "--session",
+                    "--dest",
+                    "org.freedesktop.portal.Desktop",
+                    "--object-path",
+                    "/org/freedesktop/portal/desktop",
+                    "--method",
+                    "org.freedesktop.portal.Screenshot.Screenshot",
+                    "",
+                    &options,
+                ])
+                .stdin(Stdio::null())
+                .stdout(Stdio::null())
+                .stderr(Stdio::null())
+                .kill_on_drop(true)
+                .status(),
+        )
+        .await,
+        Ok(Ok(status)) if status.success()
     );
     if !call_ok {
         let _ = monitor.kill().await;
@@ -892,5 +941,37 @@ mod tests {
         assert!(!should_update_last_region(full, 1920, 1080, true));
         assert!(should_update_last_region(sub, 1920, 1080, true));
         Ok(())
+    }
+
+    #[test]
+    fn capture_in_flight_flag_blocks_overlap_and_releases_on_drop() {
+        let flag = CaptureInFlightFlag::new();
+        assert!(!flag.is_active());
+        let first = flag.try_acquire();
+        assert!(first.is_some());
+        assert!(flag.is_active());
+        assert!(flag.try_acquire().is_none());
+        drop(first);
+        assert!(!flag.is_active());
+        let second = flag.try_acquire();
+        assert!(second.is_some());
+        assert!(flag.is_active());
+        drop(second);
+        assert!(!flag.is_active());
+    }
+
+    #[test]
+    fn resolve_capture_settle_ms_bounds_and_skips_when_hidden() {
+        assert_eq!(resolve_capture_settle_ms(false, CAPTURE_OVERLAY_HIDE_MS), 0);
+        assert_eq!(
+            resolve_capture_settle_ms(true, CAPTURE_OVERLAY_HIDE_MS),
+            CAPTURE_OVERLAY_HIDE_MS
+        );
+        assert_eq!(
+            resolve_capture_settle_ms(true, MAX_CAPTURE_OVERLAY_HIDE_MS + 1000),
+            MAX_CAPTURE_OVERLAY_HIDE_MS
+        );
+        let settle = resolve_capture_settle_ms(true, CAPTURE_OVERLAY_HIDE_MS);
+        assert!((200..=MAX_CAPTURE_OVERLAY_HIDE_MS).contains(&settle));
     }
 }

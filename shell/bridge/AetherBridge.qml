@@ -320,6 +320,7 @@ Singleton {
     property alias wallpaperPickerVisible: overlayStore.wallpaperPickerVisible
     property alias sessionOverlayVisible: overlayStore.sessionOverlayVisible
     property alias screenshotBarOpen: overlayStore.screenshotBarOpen
+    property alias screenshotCapturePending: overlayStore.screenshotCapturePending
     property alias screenshotBarMode: overlayStore.screenshotBarMode
     property alias screenshotSessionActive: overlayStore.screenshotSessionActive
     property alias screenshotSessionId: overlayStore.screenshotSessionId

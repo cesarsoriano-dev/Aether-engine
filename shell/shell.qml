@@ -115,7 +115,7 @@ ShellRoot {
 
     Loader {
         id: screenshotBarLoader
-        active: AetherBridge.screenshotBarOpen || AetherBridge.screenshotCountdownRemaining > 0
+        active: !AetherBridge.screenshotCapturePending && (AetherBridge.screenshotBarOpen || AetherBridge.screenshotCountdownRemaining > 0)
         asynchronous: false
         sourceComponent: AetherScreenshotBar {}
     }

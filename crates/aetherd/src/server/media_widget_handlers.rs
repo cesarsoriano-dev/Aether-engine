@@ -18,7 +18,7 @@ use crate::screenshot_runtime::{
     CAPTURE_OVERLAY_HIDE_MS, ExportScreenshotRequest, ScreenshotExportOutcome,
     capture_active_screen_to_temp, copy_png_file_to_clipboard, crop_png_file_in_place,
     detect_active_window_crop, detect_screenshot_capabilities, export_annotated_screenshot,
-    load_last_region, save_last_region_if_meaningful,
+    load_last_region, resolve_capture_settle_ms, save_last_region_if_meaningful,
 };
 use crate::state::{DaemonState, OpenScreenshotSessionParams};
 
@@ -296,6 +296,9 @@ pub(super) async fn handle_open_screenshot_bar(
     mode: ScreenshotCaptureMode,
     delay_secs: u8,
 ) -> Option<IpcEvent> {
+    if ctx.screenshot_capture_in_flight.is_active() {
+        return None;
+    }
     let was_counting = cancel_pending_screenshot_countdown(ctx);
     let mut guard = ctx.state.lock().await;
     if was_counting {
@@ -395,6 +398,9 @@ pub(super) async fn handle_start_screenshot_session(
     mode: ScreenshotCaptureMode,
     delay_secs: u8,
 ) -> Option<IpcEvent> {
+    if ctx.screenshot_capture_in_flight.is_active() {
+        return None;
+    }
     let _ = cancel_pending_screenshot_countdown(ctx);
     {
         let mut guard = ctx.state.lock().await;
@@ -405,11 +411,13 @@ pub(super) async fn handle_start_screenshot_session(
 
     let capped_delay = delay_secs.min(MAX_SCREENSHOT_DELAY_SECS);
     if capped_delay == 0 {
+        let _capture_guard = ctx.screenshot_capture_in_flight.try_acquire()?;
         ctx.state
             .lock()
             .await
             .broadcast_ephemeral(IpcEventPayload::ScreenshotBarClosed);
-        tokio::time::sleep(std::time::Duration::from_millis(CAPTURE_OVERLAY_HIDE_MS)).await;
+        let settle_ms = resolve_capture_settle_ms(true, CAPTURE_OVERLAY_HIDE_MS);
+        tokio::time::sleep(std::time::Duration::from_millis(settle_ms)).await;
         return capture_and_open_screenshot_session(ctx, mode).await;
     }
 
@@ -450,6 +458,15 @@ pub(super) async fn handle_start_screenshot_session(
                 .unwrap_or_else(std::sync::PoisonError::into_inner);
             *slot = None;
         }
+        let Some(_capture_guard) = task_ctx.screenshot_capture_in_flight.try_acquire() else {
+            let mut guard = task_ctx.state.lock().await;
+            guard.broadcast_ephemeral(IpcEventPayload::ScreenshotCountdownUpdated {
+                remaining_secs: 0,
+                mode,
+            });
+            guard.broadcast_ephemeral(IpcEventPayload::ScreenshotBarClosed);
+            return;
+        };
         {
             let mut guard = task_ctx.state.lock().await;
             guard.broadcast_ephemeral(IpcEventPayload::ScreenshotCountdownUpdated {
@@ -458,7 +475,8 @@ pub(super) async fn handle_start_screenshot_session(
             });
             guard.broadcast_ephemeral(IpcEventPayload::ScreenshotBarClosed);
         }
-        tokio::time::sleep(std::time::Duration::from_millis(CAPTURE_OVERLAY_HIDE_MS)).await;
+        let settle_ms = resolve_capture_settle_ms(true, CAPTURE_OVERLAY_HIDE_MS);
+        tokio::time::sleep(std::time::Duration::from_millis(settle_ms)).await;
         if let Some(err_event) = capture_and_open_screenshot_session(&task_ctx, mode).await {
             let mut guard = task_ctx.state.lock().await;
             guard.broadcast(&err_event);

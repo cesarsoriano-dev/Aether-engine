@@ -93,6 +93,7 @@ QtObject {
     property int storePage: 0
 
     property bool screenshotBarOpen: false
+    property bool screenshotCapturePending: false
     property string screenshotBarMode: "region_editor"
     property bool screenshotSessionActive: false
     property int screenshotSessionId: 0
@@ -1211,6 +1212,8 @@ QtObject {
         const safeDelay = delaySecs === undefined
             ? store.screenshotDelaySecs
             : Math.max(0, Math.min(60, Math.round(Number(delaySecs || 0))))
+        StateDiff.setScalar(store, "screenshotCapturePending", false)
+        StateDiff.setScalar(store, "screenshotCountdownRemaining", 0)
         StateDiff.setScalar(store, "screenshotBarMode", safeMode)
         StateDiff.setScalar(store, "screenshotDelaySecs", safeDelay)
         StateDiff.setScalar(store, "screenshotBarOpen", true)
@@ -1223,6 +1226,7 @@ QtObject {
     }
 
     function requestCloseScreenshotBar() {
+        StateDiff.setScalar(store, "screenshotCapturePending", false)
         StateDiff.setScalar(store, "screenshotBarOpen", false)
         StateDiff.setScalar(store, "screenshotCountdownRemaining", 0)
         store.emitCommand({ type: "close_screenshot_bar" })
@@ -1233,11 +1237,16 @@ QtObject {
     }
 
     function requestStartScreenshot(mode, delaySecs) {
+        if (store.screenshotCapturePending) {
+            return
+        }
         const safeMode = store.normalizeScreenshotMode(mode)
         const safeDelay = Math.max(0, Math.min(60, Math.round(Number(delaySecs || 0))))
         StateDiff.setScalar(store, "screenshotBarMode", safeMode)
         StateDiff.setScalar(store, "screenshotDelaySecs", safeDelay)
         if (safeDelay === 0) {
+            StateDiff.setScalar(store, "screenshotCapturePending", true)
+            StateDiff.setScalar(store, "screenshotCountdownRemaining", 0)
             StateDiff.setScalar(store, "screenshotBarOpen", false)
         }
         store.emitCommand({
@@ -1272,6 +1281,7 @@ QtObject {
 
     function requestCancelScreenshot(sessionId) {
         const sid = Number(sessionId || store.screenshotSessionId)
+        StateDiff.setScalar(store, "screenshotCapturePending", false)
         StateDiff.setScalar(store, "screenshotBarOpen", false)
         StateDiff.setScalar(store, "screenshotSessionActive", false)
         StateDiff.setScalar(store, "screenshotImagePath", "")
@@ -1561,12 +1571,17 @@ QtObject {
             if (payload.delay_secs !== undefined) {
                 changed += StateDiff.setInt(store, "screenshotDelaySecs", payload.delay_secs, 0, 0, 60)
             }
+            changed += StateDiff.setScalar(store, "screenshotCapturePending", false)
+            changed += StateDiff.setScalar(store, "screenshotCountdownRemaining", 0)
             changed += StateDiff.setScalar(store, "screenshotBarOpen", true)
             changed += StateDiff.setScalar(store, "screenshotSessionActive", false)
             return { handled: true, mutations: changed }
         }
         if (payload.type === "screenshot_bar_closed") {
-            return { handled: true, mutations: StateDiff.setScalar(store, "screenshotBarOpen", false) }
+            let changed = StateDiff.setScalar(store, "screenshotBarOpen", false)
+            changed += StateDiff.setScalar(store, "screenshotCountdownRemaining", 0)
+            changed += StateDiff.setScalar(store, "screenshotCapturePending", false)
+            return { handled: true, mutations: changed }
         }
         if (payload.type === "screenshot_session_opened") {
             let changed = StateDiff.setInt(store, "screenshotSessionId", payload.session_id, 0)
@@ -1577,13 +1592,15 @@ QtObject {
             changed += StateDiff.setDeep(store, "screenshotInitialCrop", payload.initial_crop || null)
             changed += StateDiff.setBool(store, "screenshotOcrAvailable", Boolean(payload.ocr_available))
             changed += StateDiff.setString(store, "screenshotExternalEditor", payload.external_editor || "", "")
+            changed += StateDiff.setScalar(store, "screenshotCapturePending", false)
             changed += StateDiff.setScalar(store, "screenshotCountdownRemaining", 0)
             changed += StateDiff.setScalar(store, "screenshotBarOpen", false)
             changed += StateDiff.setBool(store, "screenshotSessionActive", store.screenshotImagePath.length > 0)
             return { handled: true, mutations: changed }
         }
         if (payload.type === "screenshot_session_closed") {
-            let changed = StateDiff.setScalar(store, "screenshotSessionActive", false)
+            let changed = StateDiff.setScalar(store, "screenshotCapturePending", false)
+            changed += StateDiff.setScalar(store, "screenshotSessionActive", false)
             changed += StateDiff.setScalar(store, "screenshotImagePath", "")
             changed += StateDiff.setScalar(store, "screenshotSessionId", 0)
             changed += StateDiff.setDeep(store, "screenshotInitialCrop", null)

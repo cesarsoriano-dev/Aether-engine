@@ -247,9 +247,10 @@ pub fn render_compositor_tokens(state: &ActiveState) -> String {
          }}\n\
          \n\
          # Hyprland 0.57+ adaptive glassmorphism layer blur rules (0% QML shader cost)\n\
-         layerrule = blur on, match:namespace ^(aether:bar|aether:picker|aether:hub|aether:popover|aether:widget-popover|aether:osd|aether:launcher|aether:dock|aether:notifications|aether:clipboard|aether:welcome)$\n\
-         layerrule = ignore_alpha 0.25, match:namespace ^(aether:bar|aether:picker|aether:hub|aether:popover|aether:widget-popover|aether:osd|aether:launcher|aether:dock|aether:notifications|aether:clipboard|aether:welcome)$\n\
+         layerrule = blur on, match:namespace ^(aether:bar|aether:picker|aether:hub|aether:popover|aether:widget-popover|aether:osd|aether:launcher|aether:dock|aether:notifications|aether:clipboard|aether:welcome|aether:screenshot-bar)$\n\
+         layerrule = ignore_alpha 0.25, match:namespace ^(aether:bar|aether:picker|aether:hub|aether:popover|aether:widget-popover|aether:osd|aether:launcher|aether:dock|aether:notifications|aether:clipboard|aether:welcome|aether:screenshot-bar)$\n\
          layerrule = blur_popups on, match:namespace ^(aether:bar|aether:picker|aether:hub|aether:launcher|aether:dock|aether:clipboard|aether:welcome)$\n\
+         layerrule = no_anim on, match:namespace ^(aether:screenshot-bar|aether:screenshot)$\n\
          windowrule = float on, match:title ^Aether Settings Hub$\n\
          windowrule = center on, match:title ^Aether Settings Hub$\n\
          windowrule = border_size 0, match:title ^Aether Settings Hub$\n",
@@ -281,9 +282,14 @@ pub fn render_compositor_tokens_lua(state: &ActiveState) -> String {
          \n\
          hl.layer_rule({{\n\
              name = \"aether_layer_blur\",\n\
-             match = {{ namespace = \"^(aether:bar|aether:picker|aether:hub|aether:popover|aether:widget-popover|aether:osd|aether:launcher|aether:dock|aether:notifications|aether:clipboard|aether:welcome)$\" }},\n\
+             match = {{ namespace = \"^(aether:bar|aether:picker|aether:hub|aether:popover|aether:widget-popover|aether:osd|aether:launcher|aether:dock|aether:notifications|aether:clipboard|aether:welcome|aether:screenshot-bar)$\" }},\n\
              blur = true,\n\
              ignore_alpha = 0.25,\n\
+         }})\n\
+         hl.layer_rule({{\n\
+             name = \"aether_screenshot_no_anim\",\n\
+             match = {{ namespace = \"^(aether:screenshot-bar|aether:screenshot)$\" }},\n\
+             no_anim = true,\n\
          }})\n\
          hl.window_rule({{\n\
              name = \"aether_settings_hub\",\n\
@@ -1092,9 +1098,14 @@ mod monitor_manager_tests {
         assert!(conf.contains("windowrule = float on, match:title ^Aether Settings Hub$"));
         assert!(conf.contains("windowrule = center on, match:title ^Aether Settings Hub$"));
         assert!(conf.contains("aether:welcome"));
+        assert!(conf.contains(
+            "layerrule = no_anim on, match:namespace ^(aether:screenshot-bar|aether:screenshot)$"
+        ));
 
         let lua = super::render_compositor_tokens_lua(&state);
         assert!(lua.contains("name = \"aether_settings_hub\""));
+        assert!(lua.contains("name = \"aether_screenshot_no_anim\""));
+        assert!(lua.contains("no_anim = true"));
         assert!(lua.contains("title = \"^Aether Settings Hub$\""));
         assert!(lua.contains("float = true"));
         assert!(lua.contains("center = true"));

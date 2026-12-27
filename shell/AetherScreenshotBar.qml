@@ -13,6 +13,7 @@ PanelWindow {
     id: shotBarWindow
 
     readonly property bool isCountdown: AetherBridge.screenshotCountdownRemaining > 0
+    readonly property bool hidingForCapture: AetherBridge.screenshotCapturePending
     readonly property string activeMode: shotBarWindow.isCountdown
         ? AetherBridge.screenshotCountdownMode
         : AetherBridge.screenshotBarMode
@@ -36,6 +37,7 @@ PanelWindow {
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.OnDemand
     WlrLayershell.namespace: "aether:screenshot-bar"
     color: "transparent"
+    visible: !shotBarWindow.hidingForCapture
 
     implicitWidth: pillCard.implicitWidth + 16
     implicitHeight: pillCard.implicitHeight + 16
@@ -46,7 +48,7 @@ PanelWindow {
     }
 
     BackgroundEffect.blurRegion: Region {
-        item: pillCard
+        item: shotBarWindow.visible ? pillCard : null
         radius: 16
     }
 
@@ -63,6 +65,7 @@ PanelWindow {
         LayoutMirroring.childrenInherit: true
         anchors.fill: parent
         focus: true
+        opacity: shotBarWindow.hidingForCapture ? 0.0 : 1.0
 
         Keys.onEscapePressed: function (event) {
             event.accepted = true
@@ -70,7 +73,7 @@ PanelWindow {
         }
 
         Keys.onReturnPressed: function (event) {
-            if (!shotBarWindow.isCountdown) {
+            if (!shotBarWindow.isCountdown && !shotBarWindow.hidingForCapture) {
                 event.accepted = true
                 AetherBridge.requestStartScreenshot(
                     AetherBridge.screenshotBarMode,
@@ -100,6 +103,7 @@ PanelWindow {
 
         AetherGlassCard {
             id: pillCard
+            visible: !shotBarWindow.hidingForCapture
             anchors.centerIn: parent
             implicitWidth: (shotBarWindow.isCountdown ? countdownRow.implicitWidth : controlRow.implicitWidth) + 24
             implicitHeight: shotBarWindow.isCountdown ? 52 : 46
@@ -109,6 +113,7 @@ PanelWindow {
             showGlow: true
 
             Behavior on implicitWidth {
+                enabled: !shotBarWindow.hidingForCapture
                 NumberAnimation { duration: AetherBridge.effectiveMotionMs; easing.type: Easing.OutCubic }
             }
 
@@ -269,13 +274,18 @@ PanelWindow {
                     icon: "\uf030"
                     text: AetherI18n.t("shot_capture")
                     active: true
+                    enabled: !shotBarWindow.hidingForCapture
                     implicitHeight: 30
                     fontSize: 11
                     horizontalPadding: 12
-                    onClicked: AetherBridge.requestStartScreenshot(
-                        AetherBridge.screenshotBarMode,
-                        AetherBridge.screenshotDelaySecs
-                    )
+                    onClicked: {
+                        if (!shotBarWindow.hidingForCapture) {
+                            AetherBridge.requestStartScreenshot(
+                                AetherBridge.screenshotBarMode,
+                                AetherBridge.screenshotDelaySecs
+                            )
+                        }
+                    }
                 }
 
                 Rectangle {
