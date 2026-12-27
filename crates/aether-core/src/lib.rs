@@ -23,6 +23,7 @@ pub mod glass;
 pub mod icon_forge;
 pub mod layer3_adapters;
 pub mod layer3_templates;
+pub mod local_api;
 pub mod mangohud;
 pub mod media;
 pub mod media_cache;
@@ -220,6 +221,14 @@ pub use layer3_adapters::{
     parse_obsidian_vault_path, resolve_mozilla_userchrome_target, resolve_obsidian_snippet_target,
 };
 pub use layer3_templates::Layer3RenderedTemplates;
+pub use local_api::{
+    DEFAULT_LOCAL_API_BIND, DEFAULT_LOCAL_API_MAX_BODY_BYTES, DEFAULT_LOCAL_API_PORT,
+    DEFAULT_LOCAL_API_RATE_LIMIT_PER_MIN, LocalApiBearerToken, LocalApiConfig, LocalApiError,
+    LocalApiMethod, LocalApiRateLimiter, LocalApiRequestMeta, LocalApiRoute, MAX_BEARER_TOKEN_LEN,
+    MAX_LOCAL_API_BODY_BYTES, MIN_BEARER_TOKEN_LEN, authorize_local_api_request,
+    constant_time_eq_bytes, validate_local_api_bind, validate_local_api_config,
+    verify_bearer_header,
+};
 pub use mangohud::{
     DisplayHdrVrrState, GAMING_HDR_VRR_STATE_FILENAME, GamingTelemetryConfig,
     MANGOHUD_GENERATED_FILENAME, MangoHudOklchPalette, derive_mangohud_oklch_palette,
