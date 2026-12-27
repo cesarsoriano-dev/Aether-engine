@@ -145,6 +145,12 @@ pub(super) async fn handle_remove_calendar_event(ctx: &ServerContext, id: u64) -
     )
 }
 
+pub(super) async fn handle_refresh_local_calendars(ctx: &ServerContext) -> Option<IpcEvent> {
+    let mut guard = ctx.state.lock().await;
+    let _ = guard.refresh_local_calendars();
+    None
+}
+
 pub(super) async fn handle_get_system_details(ctx: &ServerContext) -> Option<IpcEvent> {
     let (rev, rx_kib_s, tx_kib_s) = {
         let guard = ctx.state.lock().await;

@@ -139,6 +139,40 @@ function formatBarDateTime(dateTable, dateObj, use12h) {
     return dayShort + " " + dayNum + " " + monthShort + "  " + formatClockTime(dateObj, Boolean(use12h))
 }
 
+function monthNameFull(dateTable, monthIndex0) {
+    if (!dateTable || !dateTable.monthsFull) {
+        return ""
+    }
+    var idx = Number(monthIndex0)
+    if (isNaN(idx) || idx < 0 || idx > 11) {
+        return ""
+    }
+    var raw = String(dateTable.monthsFull[idx] || "")
+    if (raw.length === 0) {
+        return ""
+    }
+    return raw.charAt(0).toUpperCase() + raw.slice(1)
+}
+
+function monthNameShort(dateTable, monthIndex0) {
+    if (!dateTable || !dateTable.monthsShort) {
+        return ""
+    }
+    var idx = Number(monthIndex0)
+    if (isNaN(idx) || idx < 0 || idx > 11) {
+        return ""
+    }
+    return String(dateTable.monthsShort[idx] || "")
+}
+
+function formatCompactDate(dateTable, year, month1, day) {
+    var mShort = monthNameShort(dateTable, Number(month1) - 1)
+    if (mShort.length === 0) {
+        return String(year) + "-" + pad2(Number(month1)) + "-" + pad2(Number(day))
+    }
+    return pad2(Number(day)) + " " + mShort.toUpperCase() + " " + String(year)
+}
+
 function translateFromDict(activeDict, fallbackDict, key) {
     if (activeDict && activeDict[key] !== undefined) {
         return String(activeDict[key])

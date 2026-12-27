@@ -155,6 +155,7 @@ Singleton {
     property alias petXpForNextLevel: widgetsStore.petXpForNextLevel
     property alias quickNotes: widgetsStore.quickNotes
     property alias calendarEvents: widgetsStore.calendarEvents
+    property alias icsCalendarEvents: widgetsStore.icsCalendarEvents
     property alias focusDurationMinutes: widgetsStore.focusDurationMinutes
     property alias focusBreakMinutes: widgetsStore.focusBreakMinutes
     property alias focusSessionLabel: widgetsStore.focusSessionLabel
@@ -410,6 +411,7 @@ Singleton {
     function requestSaveCalendarEvent(eventId, dateStr, timeStr, title, accentTag) { widgetsStore.requestSaveCalendarEvent(eventId, dateStr, timeStr, title, accentTag) }
     function requestToggleCalendarEvent(eventId) { widgetsStore.requestToggleCalendarEvent(eventId) }
     function requestRemoveCalendarEvent(eventId) { widgetsStore.requestRemoveCalendarEvent(eventId) }
+    function requestRefreshLocalCalendars() { widgetsStore.requestRefreshLocalCalendars() }
     function requestSetWeatherLocation(city) { widgetsStore.requestSetWeatherLocation(city) }
     function requestRefreshWeather() { widgetsStore.requestRefreshWeather() }
     function requestUpdateDesktopWidgets(overrides) { widgetsStore.requestUpdateDesktopWidgets(overrides) }

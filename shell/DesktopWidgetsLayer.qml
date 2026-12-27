@@ -297,10 +297,15 @@ PanelWindow {
         return d
     }
 
+    property bool calendarWantsKeyboardFocus: false
+
     screen: targetScreen
     exclusionMode: ExclusionMode.Ignore
     WlrLayershell.layer: AetherBridge.widgetEditModeActive ? WlrLayer.Overlay : WlrLayer.Bottom
-    WlrLayershell.keyboardFocus: AetherBridge.widgetEditModeActive ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
+    WlrLayershell.keyboardFocus: (AetherBridge.widgetEditModeActive
+        || widgetsWindow.calendarWantsKeyboardFocus)
+        ? WlrKeyboardFocus.OnDemand
+        : WlrKeyboardFocus.None
     WlrLayershell.namespace: "aether:widgets"
     color: "transparent"
 
@@ -310,6 +315,7 @@ PanelWindow {
         id: interactiveMask
         Region { item: mediaLoader.slotItem && mediaLoader.slotItem.visible ? mediaLoader.slotItem : null }
         Region { item: notesLoader.slotItem && notesLoader.slotItem.visible ? notesLoader.slotItem : null }
+        Region { item: calendarLoader.slotItem && calendarLoader.slotItem.visible ? calendarLoader.slotItem : null }
         Region { item: focusTimerLoader.slotItem && focusTimerLoader.slotItem.visible ? focusTimerLoader.slotItem : null }
         Region { item: devHudLoader.slotItem && devHudLoader.slotItem.visible ? devHudLoader.slotItem : null }
         Region { item: weatherLoader.slotItem && weatherLoader.slotItem.visible ? weatherLoader.slotItem : null }
@@ -1740,6 +1746,12 @@ PanelWindow {
         readonly property Item slotItem: item as Item
         active: AetherBridge.isWidgetVisible("calendar")
         z: slotItem ? slotItem.z : 5
+        onItemChanged: Qt.callLater(widgetsWindow.syncInteractiveMask)
+        onActiveChanged: {
+            if (!active) {
+                widgetsWindow.calendarWantsKeyboardFocus = false
+            }
+        }
         sourceComponent: Component {
     DraggableWidgetSlot {
         id: calendarSlot
@@ -1748,14 +1760,16 @@ PanelWindow {
         safeTop: widgetsWindow.safeTopInset
         safeWidth: widgetsWindow.safeWidth
         safeHeight: widgetsWindow.safeHeight
-        baseWidth: 264
-        baseHeight: Math.max(196, calendarWidget.implicitHeight)
+        baseWidth: Math.max(264, calendarWidget.preferredWidth)
+        baseHeight: Math.max(220, calendarWidget.implicitHeight)
         onGeometrySettled: widgetsWindow.syncInteractiveMask()
 
         CalendarDesktopWidget {
             id: calendarWidget
             anchors.fill: parent
             currentDate: desktopClock.date
+            onWantsKeyboardFocusChanged: widgetsWindow.calendarWantsKeyboardFocus = wantsKeyboardFocus
+            Component.onDestruction: widgetsWindow.calendarWantsKeyboardFocus = false
         }
     }
         }

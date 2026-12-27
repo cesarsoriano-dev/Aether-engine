@@ -1,6 +1,7 @@
 pub mod app_integrations;
 pub mod asset_quality;
 pub mod audio_mixer;
+pub mod calendar_math;
 pub mod chameleon;
 pub mod cli_i18n;
 pub mod color;
@@ -90,6 +91,13 @@ pub use audio_mixer::{
     find_rnnoise_ladspa_plugin, is_relevant_pactl_subscribe_line, parse_pactl_devices_json,
     parse_pactl_sink_inputs_json, render_rnnoise_filter_chain_conf, truncate_audio_mixer_for_ipc,
     validate_audio_node_name,
+};
+pub use calendar_math::{
+    AgendaEntry, AgendaEntrySource, CALENDAR_MAX_YEAR, CALENDAR_MIN_YEAR, CalendarGridCell,
+    CalendarWeekStart, ICS_EVENT_ID_BASE, MAX_ICS_IPC_EVENTS, build_month_grid,
+    clamp_calendar_year, days_in_month, decade_bounds, extract_hashtags, filter_agenda_entries,
+    index_agenda_by_date, is_leap_year, iso_weekday, load_local_ics_calendar_items,
+    normalize_iso_date, parse_iso_date, shift_year_month,
 };
 pub use chameleon::{
     ChameleonApcaMetrics, ChameleonModeRequest, ChameleonRequest, ChameleonResult,

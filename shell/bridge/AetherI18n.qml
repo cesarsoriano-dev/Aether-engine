@@ -107,6 +107,33 @@ Singleton {
         return I18nRuntime.formatBarDateTime(table, dateObj, AetherBridge.effectiveTimeFormat === "hour12")
     }
 
+    function monthNameFull(monthIndex0) {
+        const rev = i18n.revision
+        if (rev < 0) {
+            return ""
+        }
+        const table = i18n.activeDate || i18n.fallbackDate
+        return I18nRuntime.monthNameFull(table, monthIndex0)
+    }
+
+    function monthNameShort(monthIndex0) {
+        const rev = i18n.revision
+        if (rev < 0) {
+            return ""
+        }
+        const table = i18n.activeDate || i18n.fallbackDate
+        return I18nRuntime.monthNameShort(table, monthIndex0)
+    }
+
+    function formatCompactDate(year, month1, day) {
+        const rev = i18n.revision
+        if (rev < 0) {
+            return ""
+        }
+        const table = i18n.activeDate || i18n.fallbackDate
+        return I18nRuntime.formatCompactDate(table, year, month1, day)
+    }
+
     FileView {
         id: localeFileView
         path: I18nRuntime.localeFilePath(i18n.i18nBaseUrl, i18n.activeCode)

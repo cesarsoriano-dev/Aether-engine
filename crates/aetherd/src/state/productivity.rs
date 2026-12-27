@@ -255,6 +255,22 @@ impl DaemonState {
         Ok(event)
     }
 
+    pub fn refresh_local_calendars(&mut self) -> IpcEvent {
+        let loaded = aether_core::load_local_ics_calendar_items(&self.config_home);
+        if self.active.ics_calendar_events != loaded {
+            self.active.ics_calendar_events = loaded;
+            self.active.state_revision = self.active.state_revision.saturating_add(1);
+        }
+        let event = IpcEvent::new(
+            self.active.state_revision,
+            IpcEventPayload::IcsCalendarEventsChanged {
+                events: self.active.ics_calendar_events.clone(),
+            },
+        );
+        self.broadcast(&event);
+        event
+    }
+
     pub fn set_weather_location(
         &mut self,
         location: Option<WeatherLocation>,

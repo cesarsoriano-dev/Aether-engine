@@ -75,6 +75,7 @@ QtObject {
 
     property var quickNotes: []
     property var calendarEvents: []
+    property var icsCalendarEvents: []
     property int focusDurationMinutes: 25
     property int focusBreakMinutes: 5
     property string focusSessionLabel: "Sesión de enfoque"
@@ -236,6 +237,10 @@ QtObject {
 
     function requestRemoveCalendarEvent(eventId) {
         store.emitCommand({ type: "remove_calendar_event", id: Number(eventId) })
+    }
+
+    function requestRefreshLocalCalendars() {
+        store.emitCommand({ type: "refresh_local_calendars" })
     }
 
     function requestSetWeatherLocation(city) {
@@ -623,6 +628,11 @@ QtObject {
         if (Array.isArray(state.calendar_events)) {
             changed += StateDiff.setDeep(store, "calendarEvents", state.calendar_events)
         }
+        if (Array.isArray(state.ics_calendar_events)) {
+            changed += StateDiff.setDeep(store, "icsCalendarEvents", state.ics_calendar_events)
+        } else {
+            changed += StateDiff.setDeep(store, "icsCalendarEvents", [])
+        }
         changed += store.applyWeatherStatePayload(state.weather, state.weather_state)
         return changed
     }
@@ -682,6 +692,9 @@ QtObject {
         }
         if (payload.type === "calendar_events_changed" && Array.isArray(payload.events)) {
             return { handled: true, mutations: StateDiff.setDeep(store, "calendarEvents", payload.events) }
+        }
+        if (payload.type === "ics_calendar_events_changed" && Array.isArray(payload.events)) {
+            return { handled: true, mutations: StateDiff.setDeep(store, "icsCalendarEvents", payload.events) }
         }
         if (payload.type === "weather_updated") {
             return { handled: true, mutations: store.applyWeatherStatePayload(payload.weather, payload.weather_state) }

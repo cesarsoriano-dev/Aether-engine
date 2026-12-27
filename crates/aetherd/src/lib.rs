@@ -959,6 +959,39 @@ mod tests {
         Ok(())
     }
 
+    #[tokio::test]
+    async fn refresh_local_calendars_loads_ics_events_over_ipc() -> Result<(), DaemonError> {
+        let (dir, socket_path, _xdg, shutdown_tx) = spawn_test_daemon().await?;
+        let cal_dir = dir.path().join("config").join("aether").join("calendars");
+        let ics = concat!(
+            "BEGIN:VCALENDAR\r\n",
+            "VERSION:2.0\r\n",
+            "BEGIN:VEVENT\r\n",
+            "UID:demo-2026@aether\r\n",
+            "DTSTART:20261226T101500\r\n",
+            "SUMMARY:Design Review #dev\r\n",
+            "END:VEVENT\r\n",
+            "END:VCALENDAR\r\n"
+        );
+        aether_core::write_atomic(&cal_dir.join("work.ics"), ics.as_bytes())?;
+
+        let refreshed = send_request(
+            &socket_path,
+            &IpcRequest::new(IpcCommand::RefreshLocalCalendars),
+        )
+        .await?;
+        let _ = shutdown_tx.send(true);
+        assert!(matches!(
+            refreshed.payload,
+            IpcEventPayload::IcsCalendarEventsChanged { ref events }
+                if events.len() == 1
+                    && events[0].date.as_str() == "2026-12-26"
+                    && events[0].time.as_deref() == Some("10:15")
+                    && events[0].title.as_str() == "Design Review #dev"
+        ));
+        Ok(())
+    }
+
     #[test]
     fn legacy_quick_note_json_deserializes_with_defaults() -> Result<(), serde_json::Error> {
         let raw = r#"{"id": 7, "text": "Nota antigua", "state": "open"}"#;

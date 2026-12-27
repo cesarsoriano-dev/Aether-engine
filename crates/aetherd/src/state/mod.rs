@@ -185,6 +185,7 @@ impl DaemonState {
             theme_assets::recompute_resolved_bar_surface(&themes_root, &config_home, &mut active);
         active.serial_ports = detect_serial_ports_in(Path::new("/dev"));
         active.app_integrations = inspect_app_integrations(&config_home, &xdg);
+        active.ics_calendar_events = aether_core::load_local_ics_calendar_items(&config_home);
         active.effective_motion_ms = active
             .motion_preference
             .effective_duration_ms(active.game_mode, active.performance_profile);

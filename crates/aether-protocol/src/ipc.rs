@@ -366,6 +366,8 @@ pub struct ActiveState {
     pub quick_notes: Vec<QuickNoteItem>,
     #[serde(default)]
     pub calendar_events: Vec<CalendarEventItem>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub ics_calendar_events: Vec<CalendarEventItem>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub weather: Option<WeatherSnapshot>,
     #[serde(default)]
@@ -970,6 +972,7 @@ pub enum IpcCommand {
     RemoveCalendarEvent {
         id: u64,
     },
+    RefreshLocalCalendars,
     GetSystemDetails,
     GetAdvancedTelemetry,
     TerminateProcess {
@@ -1887,6 +1890,9 @@ pub enum IpcEventPayload {
         notes: Vec<QuickNoteItem>,
     },
     CalendarEventsChanged {
+        events: Vec<CalendarEventItem>,
+    },
+    IcsCalendarEventsChanged {
         events: Vec<CalendarEventItem>,
     },
     SystemDetails {
