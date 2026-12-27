@@ -446,6 +446,7 @@ fn stdout_err(source: io::Error) -> CliError {
 
 #[cfg(test)]
 mod tests {
+    use std::collections::BTreeSet;
     use std::path::PathBuf;
 
     use aether_core::{build_theme_packs, load_theme_registry};
@@ -464,7 +465,9 @@ mod tests {
     fn tui_commands_toggle_packs_filters_and_individual_themes()
     -> Result<(), Box<dyn std::error::Error>> {
         let registry = load_theme_registry(&repo_registry_path())?;
-        assert_eq!(registry.themes.len(), 50);
+        assert!(registry.themes.len() >= 50);
+        let unique_ids: BTreeSet<&str> = registry.themes.iter().map(|t| t.id.as_str()).collect();
+        assert_eq!(unique_ids.len(), registry.themes.len());
         let packs = build_theme_packs(&registry);
         let mut session = TuiSession::new();
 

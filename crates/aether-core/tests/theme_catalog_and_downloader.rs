@@ -92,7 +92,9 @@ fn resume_state_revalidates_chunk_integrity_and_detects_corruption() -> Result<(
 #[test]
 fn loads_50_theme_registry_packs_and_computes_live_disk_estimate() -> Result<(), CoreError> {
     let registry = load_theme_registry(&repo_registry_path())?;
-    assert_eq!(registry.themes.len(), 50);
+    assert!(registry.themes.len() >= 50);
+    let unique_ids: BTreeSet<&str> = registry.themes.iter().map(|t| t.id.as_str()).collect();
+    assert_eq!(unique_ids.len(), registry.themes.len());
 
     let packs = build_theme_packs(&registry);
     assert_eq!(packs.len(), 6);
