@@ -2,6 +2,7 @@ pub mod auth_parallel;
 pub mod payload;
 pub mod proximity;
 pub mod security;
+pub mod x11_lock;
 
 use std::env;
 use std::future::Future;
@@ -33,6 +34,11 @@ pub use proximity::{
     probe_bluetooth_connected, usb_sysfs_contains_device,
 };
 pub use security::{AuthBackoffGuard, BACKOFF_SCHEDULE_SECS, PamSecretBuffer};
+pub use x11_lock::{
+    I3LOCK_COLOR_BIN, I3LockColorPalette, I3LockColorPlan, LockscreenBackendKind, X11LockOutcome,
+    X11LockOutcomeKind, X11LockRunner, activate_x11_lockscreen, activate_x11_lockscreen_default,
+    build_i3lock_color_plan, sanitize_i3lock_hex, select_lockscreen_backend_kind,
+};
 
 pub const LOCKSCREEN_WATCHDOG_TIMEOUT: Duration = Duration::from_millis(500);
 pub const LOCKSCREEN_COLD_START_WATCHDOG: Duration = Duration::from_millis(1_800);
