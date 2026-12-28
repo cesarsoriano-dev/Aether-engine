@@ -171,11 +171,11 @@ pub use files::{
     SAFE_FILES_IPC_BYTES, build_quicklook_payload, count_trash_entries, create_directory,
     create_empty_file, current_unix_secs, default_new_file_name, delete_trash_entry, empty_trash,
     execute_batch_operation, format_paths_for_clipboard, format_trashinfo, format_unix_iso8601_utc,
-    is_image_extension, is_relevant_gio_monitor_line, list_directory, list_trash_entries,
-    mime_for_path_extension, move_to_trash, parse_trashinfo, percent_decode_trash_path,
-    percent_encode_trash_path, rename_entry, resolve_default_dir, resolve_trash_root,
-    restore_trash_entry, truncate_files_snapshot_for_ipc, truncate_trash_entries_for_ipc,
-    validate_fs_path, validate_single_entry_name,
+    is_image_extension, is_relevant_gio_monitor_line, is_symlink_unsupported_err, list_directory,
+    list_trash_entries, mime_for_path_extension, move_to_trash, natural_cmp, parse_trashinfo,
+    percent_decode_trash_path, percent_encode_trash_path, rename_entry, resolve_default_dir,
+    resolve_trash_root, restore_trash_entry, truncate_files_snapshot_for_ipc,
+    truncate_trash_entries_for_ipc, validate_fs_path, validate_single_entry_name,
 };
 pub use files_ops::{
     DEFAULT_FILES_PAGE_LIMIT, MAX_FILES_PAGE_LIMIT, apply_filter_and_paginate, copy_entry_to,
@@ -186,11 +186,14 @@ pub use files_ops::{
     read_system_mounts, split_stem_and_ext,
 };
 pub use files_phase2::{
-    FileUndoAction, FileUndoStack, MAX_FILE_UNDO_STACK, archive_extension, detect_archive_format,
-    format_permissions_rwx, parse_7z_slt_output, parse_df_bytes_output, parse_lsblk_json,
-    parse_octal_permissions, parse_tar_list_output, parse_unzip_l_output, parse_xdg_user_dirs,
-    resolve_xdg_user_dirs, should_wrap_extraction_in_subdir, validate_archive_entry_path,
-    validate_archive_listing, validate_device_or_uuid,
+    FileUndoAction, FileUndoStack, MAX_FILE_UNDO_STACK, MAX_FILES_ARCHIVE_COMPRESSION_RATIO,
+    MAX_FILES_ARCHIVE_ENTRIES, MAX_FILES_ARCHIVE_UNCOMPRESSED_BYTES, archive_extension,
+    detect_archive_format, format_permissions_rwx, parse_7z_slt_output, parse_df_bytes_output,
+    parse_lsblk_json, parse_octal_permissions, parse_tar_list_output, parse_unzip_l_output,
+    parse_unzip_zl_uncompressed_bytes, parse_xdg_user_dirs, resolve_xdg_user_dirs,
+    safe_archive_member_arg, should_wrap_extraction_in_subdir, validate_7z_slt_safety,
+    validate_archive_entry_path, validate_archive_link_target, validate_archive_listing,
+    validate_archive_safety_stats, validate_device_or_uuid, validate_tar_verbose_links_and_size,
 };
 pub use files_phase3::{
     BatchRenameSpec, FileSearchFilter, MAX_FILES_SEARCH_DEPTH, MAX_FILES_SEARCH_RESULTS,

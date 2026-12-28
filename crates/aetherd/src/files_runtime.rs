@@ -54,9 +54,28 @@ pub fn get_or_create_file_thumbnail(xdg: &XdgPaths, path: &Path) -> Option<Strin
     Some(target.display().to_string())
 }
 
+pub fn spawn_reaped_detached(
+    mut cmd: std::process::Command,
+    err_path: &str,
+) -> Result<(), FilesError> {
+    let mut child = cmd
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+        .map_err(|source| FilesError::Io {
+            path: err_path.to_owned(),
+            source,
+        })?;
+    std::thread::spawn(move || {
+        let _ = child.wait();
+    });
+    Ok(())
+}
+
 pub fn spawn_gio_monitor(dir: &Path) -> std::io::Result<Child> {
     Command::new("gio")
-        .args(["monitor", "-d"])
+        .args(["monitor", "-d", "--"])
         .arg(dir)
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
@@ -69,15 +88,7 @@ pub fn open_file_external(path: &Path) -> Result<(), FilesError> {
     if !path.exists() {
         return Err(FilesError::NotFound(path.display().to_string()));
     }
-    let _child = std::process::Command::new("xdg-open")
-        .arg(path)
-        .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .spawn()
-        .map_err(|source| FilesError::Io {
-            path: path.display().to_string(),
-            source,
-        })?;
-    Ok(())
+    let mut cmd = std::process::Command::new("xdg-open");
+    cmd.arg(path);
+    spawn_reaped_detached(cmd, &path.display().to_string())
 }

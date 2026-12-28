@@ -1420,6 +1420,8 @@ pub enum IpcCommand {
         sort_by: FileSortField,
         #[serde(default)]
         descending: bool,
+        #[serde(default = "default_true_flag")]
+        dirs_first: bool,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         filter_query: Option<String>,
         #[serde(default)]
@@ -1518,6 +1520,8 @@ pub enum IpcCommand {
     FilesSetPermissions {
         path: String,
         mode_octal: String,
+        #[serde(default)]
+        recursive: bool,
     },
     FilesListMounts,
     FilesMountDevice {
@@ -1525,6 +1529,8 @@ pub enum IpcCommand {
     },
     FilesUnmountDevice {
         target: String,
+        #[serde(default)]
+        eject: bool,
     },
     SetFilesWatch {
         #[serde(default, skip_serializing_if = "Option::is_none")]

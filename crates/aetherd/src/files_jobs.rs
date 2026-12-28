@@ -457,7 +457,21 @@ fn copy_dir_chunked(
             path: child_src.display().to_string(),
             source,
         })?;
-        let cancelled = if meta.is_dir() && !meta.file_type().is_symlink() {
+        let cancelled = if meta.file_type().is_symlink() {
+            let link_target = fs::read_link(&child_src).map_err(|source| FilesError::Io {
+                path: child_src.display().to_string(),
+                source,
+            })?;
+            if let Err(source) = std::os::unix::fs::symlink(&link_target, &child_dst)
+                && !aether_core::is_symlink_unsupported_err(&source)
+            {
+                return Err(FilesError::Io {
+                    path: child_dst.display().to_string(),
+                    source,
+                });
+            }
+            false
+        } else if meta.is_dir() {
             copy_dir_chunked(&child_src, &child_dst, ctx)?
         } else {
             copy_file_chunked(&child_src, &child_dst, ctx)?

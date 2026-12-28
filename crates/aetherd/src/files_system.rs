@@ -9,8 +9,9 @@ use aether_core::{
     FilesError, archive_extension, detect_archive_format, format_permissions_rwx,
     next_collision_safe_path, parse_7z_slt_output, parse_df_bytes_output, parse_gio_content_type,
     parse_lsblk_json, parse_octal_permissions, parse_tar_list_output, parse_unzip_l_output,
-    should_wrap_extraction_in_subdir, validate_archive_listing, validate_device_or_uuid,
-    validate_single_entry_name,
+    parse_unzip_zl_uncompressed_bytes, safe_archive_member_arg, should_wrap_extraction_in_subdir,
+    validate_7z_slt_safety, validate_archive_listing, validate_archive_safety_stats,
+    validate_device_or_uuid, validate_single_entry_name, validate_tar_verbose_links_and_size,
 };
 use aether_protocol::{
     FileArchiveCapabilities, FileArchiveFormat, FilePropertiesPayload, FileVolumeInfo,
@@ -109,7 +110,7 @@ pub async fn create_archive_command(
         .filter_map(|p| {
             p.file_name()
                 .and_then(|n| n.to_str())
-                .map(ToOwned::to_owned)
+                .map(safe_archive_member_arg)
         })
         .collect();
     if rel_names.is_empty() {
@@ -117,77 +118,124 @@ pub async fn create_archive_command(
     }
     let out_str = out_path.display().to_string();
     let (program, mut args) = match format {
-        FileArchiveFormat::Zip => ("zip", vec!["-r".to_owned(), out_str]),
-        FileArchiveFormat::TarGz => ("tar", vec!["-czf".to_owned(), out_str]),
-        FileArchiveFormat::TarXz => ("tar", vec!["-cJf".to_owned(), out_str]),
-        FileArchiveFormat::TarZst => ("tar", vec!["--zstd".to_owned(), "-cf".to_owned(), out_str]),
-        FileArchiveFormat::SevenZ => ("7z", vec!["a".to_owned(), out_str]),
+        FileArchiveFormat::Zip => ("zip", vec!["-r".to_owned(), out_str, "--".to_owned()]),
+        FileArchiveFormat::TarGz => (
+            "tar",
+            vec![
+                "--force-local".to_owned(),
+                "-czf".to_owned(),
+                out_str,
+                "--".to_owned(),
+            ],
+        ),
+        FileArchiveFormat::TarXz => (
+            "tar",
+            vec![
+                "--force-local".to_owned(),
+                "-cJf".to_owned(),
+                out_str,
+                "--".to_owned(),
+            ],
+        ),
+        FileArchiveFormat::TarZst => (
+            "tar",
+            vec![
+                "--force-local".to_owned(),
+                "--zstd".to_owned(),
+                "-cf".to_owned(),
+                out_str,
+                "--".to_owned(),
+            ],
+        ),
+        FileArchiveFormat::SevenZ => ("7z", vec!["a".to_owned(), out_str, "--".to_owned()]),
     };
     args.extend(rel_names);
     let _ = run_cmd_stdout(program, &args, Some(base_dir), ARCHIVE_TIMEOUT).await?;
     Ok(out_path)
 }
 
-async fn list_archive_entries(
+async fn list_archive_entries_and_safety(
     format: FileArchiveFormat,
-    archive_str: &str,
-) -> Result<Vec<String>, FilesError> {
-    let listing_raw = match format {
+    archive_path: &Path,
+) -> Result<(Vec<String>, u64), FilesError> {
+    let archive_str = archive_path.display().to_string();
+    let compressed_bytes = fs::metadata(archive_path).map(|m| m.len()).unwrap_or(0);
+    let (entries, uncompressed_bytes) = match format {
         FileArchiveFormat::Zip => {
-            run_cmd_stdout(
+            let names_raw = run_cmd_stdout(
                 "unzip",
-                &["-Z1".to_owned(), archive_str.to_owned()],
+                &["-Z1".to_owned(), "--".to_owned(), archive_str.clone()],
                 None,
                 SYS_TIMEOUT,
             )
-            .await?
-        }
-        FileArchiveFormat::TarGz => {
-            run_cmd_stdout(
-                "tar",
-                &["-tzf".to_owned(), archive_str.to_owned()],
-                None,
-                SYS_TIMEOUT,
-            )
-            .await?
-        }
-        FileArchiveFormat::TarXz => {
-            run_cmd_stdout(
-                "tar",
-                &["-tJf".to_owned(), archive_str.to_owned()],
-                None,
-                SYS_TIMEOUT,
-            )
-            .await?
-        }
-        FileArchiveFormat::TarZst => {
-            run_cmd_stdout(
-                "tar",
+            .await?;
+            let entries = parse_unzip_l_output(&names_raw);
+            let details_raw = run_cmd_stdout(
+                "unzip",
                 &[
-                    "--zstd".to_owned(),
-                    "-tf".to_owned(),
-                    archive_str.to_owned(),
+                    "-Z".to_owned(),
+                    "-l".to_owned(),
+                    "--".to_owned(),
+                    archive_str,
                 ],
                 None,
                 SYS_TIMEOUT,
             )
-            .await?
+            .await
+            .unwrap_or_default();
+            let uncompressed = parse_unzip_zl_uncompressed_bytes(&details_raw);
+            (entries, uncompressed)
+        }
+        FileArchiveFormat::TarGz | FileArchiveFormat::TarXz | FileArchiveFormat::TarZst => {
+            let flag = match format {
+                FileArchiveFormat::TarGz => vec!["--force-local".to_owned(), "-tzf".to_owned()],
+                FileArchiveFormat::TarXz => vec!["--force-local".to_owned(), "-tJf".to_owned()],
+                _ => vec![
+                    "--force-local".to_owned(),
+                    "--zstd".to_owned(),
+                    "-tf".to_owned(),
+                ],
+            };
+            let mut list_args = flag;
+            list_args.push(archive_str.clone());
+            let listing_raw = run_cmd_stdout("tar", &list_args, None, SYS_TIMEOUT).await?;
+            let entries = parse_tar_list_output(&listing_raw);
+
+            let mut verb_args = match format {
+                FileArchiveFormat::TarGz => vec!["--force-local".to_owned(), "-tvzf".to_owned()],
+                FileArchiveFormat::TarXz => vec!["--force-local".to_owned(), "-tvJf".to_owned()],
+                _ => vec![
+                    "--force-local".to_owned(),
+                    "--zstd".to_owned(),
+                    "-tvf".to_owned(),
+                ],
+            };
+            verb_args.push(archive_str);
+            let verb_raw = run_cmd_stdout("tar", &verb_args, None, SYS_TIMEOUT).await?;
+            let uncompressed = validate_tar_verbose_links_and_size(&verb_raw)?;
+            (entries, uncompressed)
         }
         FileArchiveFormat::SevenZ => {
-            run_cmd_stdout(
+            let listing_raw = run_cmd_stdout(
                 "7z",
-                &["l".to_owned(), "-slt".to_owned(), archive_str.to_owned()],
+                &[
+                    "l".to_owned(),
+                    "-slt".to_owned(),
+                    "--".to_owned(),
+                    archive_str,
+                ],
                 None,
                 SYS_TIMEOUT,
             )
-            .await?
+            .await?;
+            let entries = parse_7z_slt_output(&listing_raw);
+            let uncompressed = validate_7z_slt_safety(&listing_raw)?;
+            (entries, uncompressed)
         }
     };
-    Ok(match format {
-        FileArchiveFormat::Zip => parse_unzip_l_output(&listing_raw),
-        FileArchiveFormat::SevenZ => parse_7z_slt_output(&listing_raw),
-        _ => parse_tar_list_output(&listing_raw),
-    })
+    validate_archive_listing(&entries)?;
+    validate_archive_safety_stats(entries.len(), uncompressed_bytes, compressed_bytes)?;
+    Ok((entries, uncompressed_bytes))
 }
 
 pub async fn extract_archive_command(
@@ -210,8 +258,7 @@ pub async fn extract_archive_command(
     }
 
     let archive_str = archive_path.display().to_string();
-    let entries = list_archive_entries(format, &archive_str).await?;
-    validate_archive_listing(&entries)?;
+    let (entries, _uncompressed) = list_archive_entries_and_safety(format, archive_path).await?;
 
     let extract_root = if should_wrap_extraction_in_subdir(&entries) {
         let stem_name = archive_path
@@ -233,19 +280,44 @@ pub async fn extract_archive_command(
     let (program, args) = match format {
         FileArchiveFormat::Zip => (
             "unzip",
-            vec!["-n".to_owned(), archive_str, "-d".to_owned(), target_str],
+            vec![
+                "-n".to_owned(),
+                "--".to_owned(),
+                archive_str,
+                "-d".to_owned(),
+                target_str,
+            ],
         ),
         FileArchiveFormat::TarGz => (
             "tar",
-            vec!["-xzf".to_owned(), archive_str, "-C".to_owned(), target_str],
+            vec![
+                "--force-local".to_owned(),
+                "--no-same-owner".to_owned(),
+                "--no-same-permissions".to_owned(),
+                "-xzf".to_owned(),
+                archive_str,
+                "-C".to_owned(),
+                target_str,
+            ],
         ),
         FileArchiveFormat::TarXz => (
             "tar",
-            vec!["-xJf".to_owned(), archive_str, "-C".to_owned(), target_str],
+            vec![
+                "--force-local".to_owned(),
+                "--no-same-owner".to_owned(),
+                "--no-same-permissions".to_owned(),
+                "-xJf".to_owned(),
+                archive_str,
+                "-C".to_owned(),
+                target_str,
+            ],
         ),
         FileArchiveFormat::TarZst => (
             "tar",
             vec![
+                "--force-local".to_owned(),
+                "--no-same-owner".to_owned(),
+                "--no-same-permissions".to_owned(),
                 "--zstd".to_owned(),
                 "-xf".to_owned(),
                 archive_str,
@@ -258,8 +330,9 @@ pub async fn extract_archive_command(
             vec![
                 "x".to_owned(),
                 "-y".to_owned(),
-                archive_str,
                 format!("-o{target_str}"),
+                "--".to_owned(),
+                archive_str,
             ],
         ),
     };
@@ -311,12 +384,13 @@ fn bounded_dir_stats(root: &Path) -> (u64, u32, bool) {
     (size, count, truncated)
 }
 
-async fn query_volume_info(path: &Path) -> Option<FileVolumeInfo> {
+pub async fn query_volume_info(path: &Path) -> Option<FileVolumeInfo> {
     let out = run_cmd_stdout(
         "df",
         &[
             "-B1".to_owned(),
             "--output=size,avail,target".to_owned(),
+            "--".to_owned(),
             path.display().to_string(),
         ],
         None,
@@ -334,10 +408,12 @@ pub async fn collect_file_properties(path: &Path) -> Result<FilePropertiesPayloa
     })?;
     let is_symlink = meta.file_type().is_symlink();
     let is_dir = meta.is_dir() && !is_symlink;
-    let symlink_target = if is_symlink {
-        fs::read_link(path).ok().map(|p| p.display().to_string())
+    let (symlink_target, symlink_broken) = if is_symlink {
+        let target = fs::read_link(path).ok().map(|p| p.display().to_string());
+        let broken = !path.exists();
+        (target, broken)
     } else {
-        None
+        (None, false)
     };
     let name = path
         .file_name()
@@ -379,6 +455,7 @@ pub async fn collect_file_properties(path: &Path) -> Result<FilePropertiesPayloa
             "info".to_owned(),
             "-a".to_owned(),
             "standard::content-type".to_owned(),
+            "--".to_owned(),
             path.display().to_string(),
         ],
         None,
@@ -403,6 +480,7 @@ pub async fn collect_file_properties(path: &Path) -> Result<FilePropertiesPayloa
         is_dir,
         is_symlink,
         symlink_target,
+        symlink_broken,
         size_bytes,
         size_recursive_truncated,
         item_count,
@@ -416,13 +494,54 @@ pub async fn collect_file_properties(path: &Path) -> Result<FilePropertiesPayloa
     })
 }
 
-pub fn apply_file_permissions(path: &Path, mode_octal: &str) -> Result<(), FilesError> {
+pub fn apply_file_permissions_recursive(
+    path: &Path,
+    mode_octal: &str,
+    recursive: bool,
+) -> Result<(), FilesError> {
     let mode = parse_octal_permissions(mode_octal)?;
+    let meta = fs::symlink_metadata(path).map_err(|source| FilesError::Io {
+        path: path.display().to_string(),
+        source,
+    })?;
+    if meta.file_type().is_symlink() {
+        return Err(FilesError::InvalidPath(
+            "cannot chmod symlink directly".to_owned(),
+        ));
+    }
     let perms = fs::Permissions::from_mode(mode);
     fs::set_permissions(path, perms).map_err(|source| FilesError::Io {
         path: path.display().to_string(),
         source,
-    })
+    })?;
+    if !recursive || !meta.is_dir() {
+        return Ok(());
+    }
+    let mut stack = vec![path.to_path_buf()];
+    let mut count: u32 = 0;
+    while let Some(dir) = stack.pop() {
+        let Ok(iter) = fs::read_dir(&dir) else {
+            continue;
+        };
+        for entry in iter.flatten() {
+            if count >= MAX_PROP_WALK_ENTRIES {
+                return Ok(());
+            }
+            let p = entry.path();
+            let Ok(child_meta) = fs::symlink_metadata(&p) else {
+                continue;
+            };
+            if child_meta.file_type().is_symlink() {
+                continue;
+            }
+            count = count.saturating_add(1);
+            let _ = fs::set_permissions(&p, fs::Permissions::from_mode(mode));
+            if child_meta.is_dir() {
+                stack.push(p);
+            }
+        }
+    }
+    Ok(())
 }
 
 pub async fn list_mount_devices() -> (Vec<MountDeviceEntry>, bool) {
@@ -478,6 +597,78 @@ pub async fn unmount_device(target: &str) -> Result<(), FilesError> {
     let _ = run_cmd_stdout(
         "udisksctl",
         &["unmount".to_owned(), "-b".to_owned(), valid.to_owned()],
+        None,
+        SYS_TIMEOUT,
+    )
+    .await?;
+    Ok(())
+}
+
+pub async fn eject_device(target: &str) -> Result<(), FilesError> {
+    if !tool_exists("udisksctl") {
+        return Err(FilesError::InvalidPath(
+            "missing tool: udisksctl".to_owned(),
+        ));
+    }
+    let valid = validate_device_or_uuid(target)?;
+    let pk_raw = run_cmd_stdout(
+        "lsblk",
+        &[
+            "-no".to_owned(),
+            "PKNAME,RM,HOTPLUG".to_owned(),
+            valid.to_owned(),
+        ],
+        None,
+        SYS_TIMEOUT,
+    )
+    .await
+    .unwrap_or_default();
+    let line = pk_raw.lines().next().unwrap_or("").trim();
+    let parts: Vec<&str> = line.split_whitespace().collect();
+    let (parent_name, removable_flag) = match parts.as_slice() {
+        [pk, rm, hp] => (Some(*pk), *rm == "1" || *hp == "1"),
+        [rm, hp] => (None, *rm == "1" || *hp == "1"),
+        _ => (None, false),
+    };
+    if !removable_flag {
+        return Err(FilesError::InvalidPath(
+            "refusing to eject non-removable internal disk".to_owned(),
+        ));
+    }
+    let parent_dev = match parent_name {
+        Some(pk) if !pk.is_empty() => format!("/dev/{pk}"),
+        _ => valid.to_owned(),
+    };
+    let parts_raw = run_cmd_stdout(
+        "lsblk",
+        &[
+            "-lno".to_owned(),
+            "PATH,MOUNTPOINT".to_owned(),
+            parent_dev.clone(),
+        ],
+        None,
+        SYS_TIMEOUT,
+    )
+    .await
+    .unwrap_or_default();
+    for pline in parts_raw.lines() {
+        let mut cols = pline.split_whitespace();
+        let Some(dev_path) = cols.next() else {
+            continue;
+        };
+        if cols.next().is_some() {
+            let _ = run_cmd_stdout(
+                "udisksctl",
+                &["unmount".to_owned(), "-b".to_owned(), dev_path.to_owned()],
+                None,
+                SYS_TIMEOUT,
+            )
+            .await?;
+        }
+    }
+    let _ = run_cmd_stdout(
+        "udisksctl",
+        &["power-off".to_owned(), "-b".to_owned(), parent_dev],
         None,
         SYS_TIMEOUT,
     )

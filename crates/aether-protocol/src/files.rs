@@ -18,6 +18,7 @@ pub enum FileSortField {
     Name,
     Size,
     Modified,
+    Type,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -167,6 +168,10 @@ pub struct FileDirectorySnapshot {
     pub truncated: bool,
     #[serde(default)]
     pub trash_count: u32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub volume_total_bytes: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub volume_avail_bytes: Option<u64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub error: Option<String>,
 }

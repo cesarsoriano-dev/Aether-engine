@@ -14,7 +14,7 @@ use serde::Deserialize;
 use crate::files::{FilesError, is_image_extension, validate_single_entry_name};
 use crate::files_ops::split_stem_and_ext;
 
-pub const MAX_FILES_WATCHERS: usize = 2;
+pub const MAX_FILES_WATCHERS: usize = 8;
 pub const MAX_FILES_SEARCH_RESULTS: usize = 500;
 pub const MAX_FILES_SEARCH_DEPTH: usize = 12;
 pub const SAFE_SEARCH_IPC_BYTES: usize = 58_000;
@@ -1013,7 +1013,7 @@ mod tests {
             PathBuf::from("/var"),
             PathBuf::from("/usr"),
         ]);
-        assert_eq!(deduped.len(), 2);
+        assert_eq!(deduped.len(), 3);
 
         let term = resolve_terminal_candidate(Some("kitty;rm -rf /"), |name| {
             (name == "alacritty").then(|| PathBuf::from("/usr/bin/alacritty"))

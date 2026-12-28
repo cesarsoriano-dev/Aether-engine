@@ -751,6 +751,7 @@ async fn dispatch_files_command(command: IpcCommand, ctx: &ServerContext) -> Opt
             show_hidden,
             sort_by,
             descending,
+            dirs_first,
             filter_query,
             offset,
             limit,
@@ -763,6 +764,7 @@ async fn dispatch_files_command(command: IpcCommand, ctx: &ServerContext) -> Opt
                     show_hidden,
                     sort_by,
                     descending,
+                    dirs_first,
                     filter_query,
                     offset,
                     limit,
@@ -864,14 +866,18 @@ async fn dispatch_files_p2_command(command: IpcCommand, ctx: &ServerContext) -> 
             handle_files_extract_archive(ctx, path, dest_dir).await
         }
         IpcCommand::FilesGetProperties { path } => handle_files_get_properties(ctx, path).await,
-        IpcCommand::FilesSetPermissions { path, mode_octal } => {
-            handle_files_set_permissions(ctx, path, mode_octal).await
-        }
+        IpcCommand::FilesSetPermissions {
+            path,
+            mode_octal,
+            recursive,
+        } => handle_files_set_permissions(ctx, path, mode_octal, recursive).await,
         IpcCommand::FilesListMounts => handle_files_list_mounts(ctx).await,
         IpcCommand::FilesMountDevice { device_or_uuid } => {
             handle_files_mount_device(ctx, device_or_uuid).await
         }
-        IpcCommand::FilesUnmountDevice { target } => handle_files_unmount_device(ctx, target).await,
+        IpcCommand::FilesUnmountDevice { target, eject } => {
+            handle_files_unmount_device(ctx, target, eject).await
+        }
         other => dispatch_files_p3_command(other, ctx).await,
     }
 }

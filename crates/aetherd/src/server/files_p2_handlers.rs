@@ -16,9 +16,9 @@ use crate::files_jobs::{
 };
 use crate::files_runtime::current_trash_root;
 use crate::files_system::{
-    apply_file_permissions, collect_file_properties, create_archive_command,
-    detect_archive_capabilities, extract_archive_command, list_mount_devices, mount_device,
-    unmount_device,
+    apply_file_permissions_recursive, collect_file_properties, create_archive_command,
+    detect_archive_capabilities, eject_device, extract_archive_command, list_mount_devices,
+    mount_device, unmount_device,
 };
 
 use super::ServerContext;
@@ -769,13 +769,14 @@ pub(super) async fn handle_files_set_permissions(
     ctx: &ServerContext,
     path: String,
     mode_octal: String,
+    recursive: bool,
 ) -> Option<IpcEvent> {
     let task_ctx = ctx.clone();
     tokio::spawn(async move {
         let mode_for_log = mode_octal.clone();
         let res = tokio::task::spawn_blocking(move || {
             let validated = validate_fs_path(&path)?;
-            apply_file_permissions(&validated, &mode_octal)?;
+            apply_file_permissions_recursive(&validated, &mode_octal, recursive)?;
             Ok::<PathBuf, FilesError>(validated)
         })
         .await
@@ -882,10 +883,15 @@ pub(super) async fn handle_files_mount_device(
 pub(super) async fn handle_files_unmount_device(
     ctx: &ServerContext,
     target: String,
+    eject: bool,
 ) -> Option<IpcEvent> {
     let task_ctx = ctx.clone();
     tokio::spawn(async move {
-        let res = unmount_device(&target).await;
+        let res = if eject {
+            eject_device(&target).await
+        } else {
+            unmount_device(&target).await
+        };
         let error = res.err().map(|e| e.to_string());
         emit_report(
             &task_ctx,

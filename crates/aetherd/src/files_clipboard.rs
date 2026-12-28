@@ -332,7 +332,7 @@ async fn run_gio_c(args: &[&str], path_arg: Option<&Path>) -> Option<String> {
         .stderr(Stdio::null())
         .kill_on_drop(true);
     if let Some(p) = path_arg {
-        cmd.arg(p);
+        cmd.arg("--").arg(p);
     }
     let out = tokio::time::timeout(CLIP_TIMEOUT, cmd.output())
         .await
@@ -408,17 +408,7 @@ pub fn launch_with_desktop_id(path: &Path, desktop_id: &str) -> Result<(), Files
     }
     let desktop_path = resolve_desktop_file(desktop_id)
         .ok_or_else(|| FilesError::NotFound(desktop_id.to_owned()))?;
-    let _child = std::process::Command::new("gio")
-        .arg("launch")
-        .arg(&desktop_path)
-        .arg(path)
-        .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .spawn()
-        .map_err(|source| FilesError::Io {
-            path: desktop_id.to_owned(),
-            source,
-        })?;
-    Ok(())
+    let mut cmd = std::process::Command::new("gio");
+    cmd.arg("launch").arg(&desktop_path).arg("--").arg(path);
+    crate::files_runtime::spawn_reaped_detached(cmd, desktop_id)
 }

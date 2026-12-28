@@ -238,6 +238,22 @@ fn is_descendant_or_same(parent: &Path, candidate: &Path) -> bool {
     candidate == parent || candidate.starts_with(parent)
 }
 
+fn copy_symlink_preserve(src: &Path, dst: &Path) -> Result<(), FilesError> {
+    let link_target = fs::read_link(src).map_err(|source| FilesError::Io {
+        path: src.display().to_string(),
+        source,
+    })?;
+    if let Err(source) = std::os::unix::fs::symlink(&link_target, dst)
+        && !crate::files::is_symlink_unsupported_err(&source)
+    {
+        return Err(FilesError::Io {
+            path: dst.display().to_string(),
+            source,
+        });
+    }
+    Ok(())
+}
+
 fn copy_dir_recursive_checked(src: &Path, dst: &Path) -> Result<(), FilesError> {
     fs::create_dir_all(dst).map_err(|source| FilesError::Io {
         path: dst.display().to_string(),
@@ -254,7 +270,9 @@ fn copy_dir_recursive_checked(src: &Path, dst: &Path) -> Result<(), FilesError> 
             path: entry_path.display().to_string(),
             source,
         })?;
-        if meta.is_dir() && !meta.file_type().is_symlink() {
+        if meta.file_type().is_symlink() {
+            copy_symlink_preserve(&entry_path, &target)?;
+        } else if meta.is_dir() {
             copy_dir_recursive_checked(&entry_path, &target)?;
         } else {
             fs::copy(&entry_path, &target).map_err(|source| FilesError::Io {
@@ -271,7 +289,9 @@ pub fn copy_entry_to(src: &Path, dst: &Path) -> Result<(), FilesError> {
         path: src.display().to_string(),
         source,
     })?;
-    if meta.is_dir() && !meta.file_type().is_symlink() {
+    if meta.file_type().is_symlink() {
+        copy_symlink_preserve(src, dst)?;
+    } else if meta.is_dir() {
         if is_descendant_or_same(src, dst) {
             return Err(FilesError::InvalidPath(dst.display().to_string()));
         }

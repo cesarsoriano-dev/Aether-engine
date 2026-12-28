@@ -24,14 +24,29 @@ pub const FILES_THUMB_CACHE_QUOTA_BYTES: u64 = 128 * 1024 * 1024;
 pub const FILES_THUMB_MAX_SIDE: u32 = 160;
 pub const SAFE_FILES_IPC_BYTES: usize = MAX_IPC_FRAME_BYTES - 4096;
 
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone)]
 pub struct ListDirOptions {
     pub show_hidden: bool,
     pub sort_by: FileSortField,
     pub descending: bool,
+    pub dirs_first: bool,
     pub filter_query: Option<String>,
     pub offset: usize,
     pub limit: usize,
+}
+
+impl Default for ListDirOptions {
+    fn default() -> Self {
+        Self {
+            show_hidden: false,
+            sort_by: FileSortField::Name,
+            descending: false,
+            dirs_first: true,
+            filter_query: None,
+            offset: 0,
+            limit: 0,
+        }
+    }
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -347,6 +362,8 @@ pub fn list_directory(
         has_more,
         truncated: false,
         trash_count,
+        volume_total_bytes: None,
+        volume_avail_bytes: None,
         error: None,
     };
     let mut truncated = false;
@@ -359,17 +376,78 @@ pub fn list_directory(
     Ok(snapshot)
 }
 
+#[must_use]
+pub fn natural_cmp(a: &str, b: &str) -> Ordering {
+    let ab = a.as_bytes();
+    let bb = b.as_bytes();
+    let mut i = 0usize;
+    let mut j = 0usize;
+    while i < ab.len() && j < bb.len() {
+        let ac = ab[i];
+        let bc = bb[j];
+        if ac.is_ascii_digit() && bc.is_ascii_digit() {
+            let a_start = i;
+            let b_start = j;
+            while i < ab.len() && ab[i].is_ascii_digit() {
+                i += 1;
+            }
+            while j < bb.len() && bb[j].is_ascii_digit() {
+                j += 1;
+            }
+            let a_digits = &ab[a_start..i];
+            let b_digits = &bb[b_start..j];
+            let a_nz = a_digits
+                .iter()
+                .position(|&c| c != b'0')
+                .unwrap_or(a_digits.len());
+            let b_nz = b_digits
+                .iter()
+                .position(|&c| c != b'0')
+                .unwrap_or(b_digits.len());
+            let a_sig = &a_digits[a_nz..];
+            let b_sig = &b_digits[b_nz..];
+            let len_ord = a_sig.len().cmp(&b_sig.len());
+            if len_ord != Ordering::Equal {
+                return len_ord;
+            }
+            let dig_ord = a_sig.cmp(b_sig);
+            if dig_ord != Ordering::Equal {
+                return dig_ord;
+            }
+            let zero_ord = a_digits.len().cmp(&b_digits.len());
+            if zero_ord != Ordering::Equal {
+                return zero_ord;
+            }
+        } else {
+            let al = ac.to_ascii_lowercase();
+            let bl = bc.to_ascii_lowercase();
+            if al != bl {
+                return al.cmp(&bl);
+            }
+            i += 1;
+            j += 1;
+        }
+    }
+    ab.len().cmp(&bb.len()).then_with(|| a.cmp(b))
+}
+
 fn sort_file_entries(entries: &mut [FileEntry], options: &ListDirOptions) {
     entries.sort_by(|a, b| {
-        let a_dir = a.kind == FileEntryKind::Directory;
-        let b_dir = b.kind == FileEntryKind::Directory;
-        if a_dir != b_dir {
-            return b_dir.cmp(&a_dir);
+        if options.dirs_first {
+            let a_dir = a.kind == FileEntryKind::Directory;
+            let b_dir = b.kind == FileEntryKind::Directory;
+            if a_dir != b_dir {
+                return b_dir.cmp(&a_dir);
+            }
         }
         let ord = match options.sort_by {
-            FileSortField::Name => a.name.to_lowercase().cmp(&b.name.to_lowercase()),
+            FileSortField::Name => natural_cmp(&a.name, &b.name),
             FileSortField::Size => a.size_bytes.cmp(&b.size_bytes),
             FileSortField::Modified => a.modified_unix.cmp(&b.modified_unix),
+            FileSortField::Type => a
+                .ext
+                .cmp(&b.ext)
+                .then_with(|| natural_cmp(&a.name, &b.name)),
         };
         let ordered = if options.descending {
             ord.reverse()
@@ -377,7 +455,7 @@ fn sort_file_entries(entries: &mut [FileEntry], options: &ListDirOptions) {
             ord
         };
         if ordered == Ordering::Equal {
-            a.name.cmp(&b.name)
+            natural_cmp(&a.name, &b.name).then_with(|| a.name.cmp(&b.name))
         } else {
             ordered
         }
@@ -557,16 +635,28 @@ fn unique_trash_id(files_dir: &Path, info_dir: &Path, base_name: &str) -> String
     candidate
 }
 
+pub fn is_symlink_unsupported_err(err: &std::io::Error) -> bool {
+    matches!(err.raw_os_error(), Some(1 | 22 | 38 | 95))
+}
+
 fn copy_dir_recursive(src: &Path, dst: &Path) -> std::io::Result<()> {
     fs::create_dir_all(dst)?;
     for entry in fs::read_dir(src)? {
         let entry = entry?;
+        let child_src = entry.path();
         let target = dst.join(entry.file_name());
-        let ft = entry.file_type()?;
-        if ft.is_dir() {
-            copy_dir_recursive(&entry.path(), &target)?;
+        let ft = fs::symlink_metadata(&child_src)?.file_type();
+        if ft.is_symlink() {
+            let link_target = fs::read_link(&child_src)?;
+            if let Err(err) = std::os::unix::fs::symlink(&link_target, &target)
+                && !is_symlink_unsupported_err(&err)
+            {
+                return Err(err);
+            }
+        } else if ft.is_dir() {
+            copy_dir_recursive(&child_src, &target)?;
         } else {
-            fs::copy(entry.path(), target)?;
+            fs::copy(&child_src, &target)?;
         }
     }
     Ok(())
@@ -574,7 +664,11 @@ fn copy_dir_recursive(src: &Path, dst: &Path) -> std::io::Result<()> {
 
 fn move_across_fs(src: &Path, dst: &Path) -> Result<(), FilesError> {
     let meta = fs::symlink_metadata(src).map_err(|source| io_err(src, source))?;
-    if meta.is_dir() {
+    if meta.file_type().is_symlink() {
+        let link_target = fs::read_link(src).map_err(|source| io_err(src, source))?;
+        std::os::unix::fs::symlink(&link_target, dst).map_err(|source| io_err(dst, source))?;
+        fs::remove_file(src).map_err(|source| io_err(src, source))?;
+    } else if meta.is_dir() {
         copy_dir_recursive(src, dst).map_err(|source| io_err(dst, source))?;
         fs::remove_dir_all(src).map_err(|source| io_err(src, source))?;
     } else {
@@ -591,6 +685,15 @@ pub fn move_to_trash(
 ) -> Result<String, FilesError> {
     if fs::symlink_metadata(target).is_err() {
         return Err(FilesError::NotFound(target.display().to_string()));
+    }
+    let home_dir = std::env::var_os("HOME").map(PathBuf::from);
+    let mounts = crate::files_ops::read_system_mounts();
+    if crate::files_ops::is_protected_delete_path_with_mounts(target, home_dir.as_deref(), &mounts)
+    {
+        return Err(FilesError::InvalidPath(format!(
+            "protected path cannot be trashed: {}",
+            target.display()
+        )));
     }
     let base_name = target
         .file_name()
@@ -1567,6 +1670,108 @@ mod tests {
         assert_eq!(ql.kind, QuickLookKind::Image);
         assert!(ql.truncated);
         assert!(ql.thumbnail_path.is_none());
+        Ok(())
+    }
+
+    #[test]
+    fn natural_sort_handles_huge_numbers_type_sort_and_dirs_first() {
+        assert_eq!(natural_cmp("file2.txt", "file10.txt"), Ordering::Less);
+        assert_eq!(natural_cmp("img001.png", "img1.png"), Ordering::Greater);
+        assert_eq!(
+            natural_cmp(
+                "item99999999999999999999999999999.txt",
+                "item100000000000000000000000000000.txt"
+            ),
+            Ordering::Less
+        );
+
+        let mut list = vec![
+            FileEntry {
+                name: "z.rs".to_owned(),
+                path: "/t/z.rs".to_owned(),
+                kind: FileEntryKind::File,
+                size_bytes: 1,
+                modified_unix: 1,
+                permissions_octal: "0644".to_owned(),
+                is_hidden: false,
+                ext: "rs".to_owned(),
+                thumbnail_path: None,
+            },
+            FileEntry {
+                name: "a_dir".to_owned(),
+                path: "/t/a_dir".to_owned(),
+                kind: FileEntryKind::Directory,
+                size_bytes: 0,
+                modified_unix: 1,
+                permissions_octal: "0755".to_owned(),
+                is_hidden: false,
+                ext: String::new(),
+                thumbnail_path: None,
+            },
+            FileEntry {
+                name: "b.md".to_owned(),
+                path: "/t/b.md".to_owned(),
+                kind: FileEntryKind::File,
+                size_bytes: 1,
+                modified_unix: 1,
+                permissions_octal: "0644".to_owned(),
+                is_hidden: false,
+                ext: "md".to_owned(),
+                thumbnail_path: None,
+            },
+        ];
+        sort_file_entries(
+            &mut list,
+            &ListDirOptions {
+                sort_by: FileSortField::Type,
+                dirs_first: false,
+                ..ListDirOptions::default()
+            },
+        );
+        assert_eq!(list[0].name, "a_dir");
+        assert_eq!(list[1].name, "b.md");
+        assert_eq!(list[2].name, "z.rs");
+    }
+
+    #[test]
+    fn large_unicode_directory_stays_under_ndjson_limit() -> Result<(), FilesError> {
+        let dir = tempdir().map_err(|e| io_err(Path::new("/tmp"), e))?;
+        for i in 0..1050usize {
+            let name = format!("archivo_{i:04}_café_ñ.txt");
+            fs::write(dir.path().join(name), b"x").map_err(|e| io_err(dir.path(), e))?;
+        }
+        let snap = list_directory(
+            dir.path(),
+            &ListDirOptions {
+                limit: 250,
+                ..ListDirOptions::default()
+            },
+            0,
+            |_, _| None,
+        )?;
+        assert_eq!(snap.total_entries, 1050);
+        assert!(snap.has_more);
+        let wire = serde_json::to_vec(&snap).map_err(|e| FilesError::InvalidPath(e.to_string()))?;
+        assert!(wire.len() <= 64 * 1024);
+        Ok(())
+    }
+
+    #[test]
+    fn move_to_trash_blocks_root_and_copy_preserves_symlinks() -> Result<(), FilesError> {
+        let dir = tempdir().map_err(|e| io_err(Path::new("/tmp"), e))?;
+        let trash = dir.path().join("trash");
+        assert!(move_to_trash(Path::new("/"), &trash, 100).is_err());
+
+        let src_dir = dir.path().join("src");
+        let dst_dir = dir.path().join("dst");
+        fs::create_dir_all(&src_dir).map_err(|e| io_err(&src_dir, e))?;
+        let broken_link = src_dir.join("broken_ln");
+        std::os::unix::fs::symlink("missing_target", &broken_link)
+            .map_err(|e| io_err(&broken_link, e))?;
+        crate::files_ops::copy_entry_to(&src_dir, &dst_dir)?;
+        let copied_target =
+            fs::read_link(dst_dir.join("broken_ln")).map_err(|e| io_err(&dst_dir, e))?;
+        assert_eq!(copied_target, PathBuf::from("missing_target"));
         Ok(())
     }
 }

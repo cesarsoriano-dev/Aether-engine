@@ -148,15 +148,8 @@ pub fn open_terminal_in_dir_with_pref(
             "no supported terminal emulator found".to_owned(),
         ));
     };
-    let _child = std::process::Command::new(bin)
-        .current_dir(dir)
-        .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .spawn()
-        .map_err(|source| FilesError::Io {
-            path: dir.display().to_string(),
-            source,
-        })?;
+    let mut cmd = std::process::Command::new(bin);
+    cmd.current_dir(dir);
+    crate::files_runtime::spawn_reaped_detached(cmd, &dir.display().to_string())?;
     Ok(name)
 }

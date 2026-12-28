@@ -300,11 +300,165 @@ pub fn validate_archive_entry_path(entry: &str) -> Result<(), FilesError> {
     Ok(())
 }
 
+pub const MAX_FILES_ARCHIVE_ENTRIES: usize = 50_000;
+pub const MAX_FILES_ARCHIVE_UNCOMPRESSED_BYTES: u64 = 10 * 1024 * 1024 * 1024;
+pub const MAX_FILES_ARCHIVE_COMPRESSION_RATIO: u64 = 200;
+const MIN_COMPRESSED_BYTES_FOR_RATIO_CHECK: u64 = 64 * 1024;
+
 pub fn validate_archive_listing(entries: &[String]) -> Result<(), FilesError> {
+    if entries.len() > MAX_FILES_ARCHIVE_ENTRIES {
+        return Err(FilesError::InvalidPath(format!(
+            "archive exceeds entry limit ({} > {MAX_FILES_ARCHIVE_ENTRIES})",
+            entries.len()
+        )));
+    }
     for entry in entries {
         validate_archive_entry_path(entry)?;
     }
     Ok(())
+}
+
+pub fn validate_archive_safety_stats(
+    entry_count: usize,
+    uncompressed_bytes: u64,
+    compressed_bytes: u64,
+) -> Result<(), FilesError> {
+    if entry_count > MAX_FILES_ARCHIVE_ENTRIES {
+        return Err(FilesError::InvalidPath(format!(
+            "archive exceeds entry limit ({entry_count} > {MAX_FILES_ARCHIVE_ENTRIES})"
+        )));
+    }
+    if uncompressed_bytes > MAX_FILES_ARCHIVE_UNCOMPRESSED_BYTES {
+        return Err(FilesError::InvalidPath(format!(
+            "archive exceeds uncompressed size limit ({uncompressed_bytes} > {MAX_FILES_ARCHIVE_UNCOMPRESSED_BYTES})"
+        )));
+    }
+    if compressed_bytes >= MIN_COMPRESSED_BYTES_FOR_RATIO_CHECK
+        && uncompressed_bytes / compressed_bytes.max(1) > MAX_FILES_ARCHIVE_COMPRESSION_RATIO
+    {
+        return Err(FilesError::InvalidPath(
+            "archive blocked: suspicious compression ratio".to_owned(),
+        ));
+    }
+    Ok(())
+}
+
+pub fn validate_archive_link_target(link_name: &str, link_target: &str) -> Result<(), FilesError> {
+    validate_archive_entry_path(link_name)?;
+    let target = link_target.trim();
+    if target.is_empty() {
+        return Ok(());
+    }
+    if target.starts_with('/') || target.starts_with('\\') || target.contains('\0') {
+        return Err(FilesError::InvalidPath(format!(
+            "unsafe archive link target: {target}"
+        )));
+    }
+    let normalized = target.replace('\\', "/");
+    let path = Path::new(&normalized);
+    if path.is_absolute()
+        || path
+            .components()
+            .any(|c| matches!(c, Component::ParentDir | Component::Prefix(_)))
+    {
+        return Err(FilesError::InvalidPath(format!(
+            "archive link escapes root: {link_name} -> {target}"
+        )));
+    }
+    Ok(())
+}
+
+#[must_use]
+pub fn safe_archive_member_arg(raw_name: &str) -> String {
+    if raw_name.starts_with('-') || raw_name.starts_with('@') {
+        format!("./{raw_name}")
+    } else {
+        raw_name.to_owned()
+    }
+}
+
+pub fn validate_tar_verbose_links_and_size(output: &str) -> Result<u64, FilesError> {
+    let mut total: u64 = 0;
+    for line in output.lines() {
+        let trimmed = line.trim();
+        if trimmed.is_empty() {
+            continue;
+        }
+        let parts: Vec<&str> = trimmed.split_whitespace().collect();
+        if parts.len() >= 6
+            && let Ok(sz) = parts[2].parse::<u64>()
+        {
+            total = total.saturating_add(sz);
+        }
+        if (trimmed.starts_with('l') || trimmed.starts_with('h'))
+            && let Some((left, right)) = trimmed.split_once(" -> ")
+        {
+            let link_name = left.split_whitespace().last().unwrap_or("");
+            validate_archive_link_target(link_name, right)?;
+        } else if (trimmed.starts_with('l') || trimmed.starts_with('h'))
+            && let Some((left, right)) = trimmed.split_once(" link to ")
+        {
+            let link_name = left.split_whitespace().last().unwrap_or("");
+            validate_archive_link_target(link_name, right)?;
+        }
+    }
+    Ok(total)
+}
+
+#[must_use]
+pub fn parse_unzip_zl_uncompressed_bytes(output: &str) -> u64 {
+    let mut total: u64 = 0;
+    for line in output.lines() {
+        let trimmed = line.trim();
+        if trimmed.is_empty()
+            || trimmed.starts_with("Archive:")
+            || trimmed.starts_with("Zip file size:")
+            || trimmed.ends_with("0.0%")
+            || trimmed.contains("files,")
+            || trimmed.contains("file,")
+        {
+            continue;
+        }
+        let parts: Vec<&str> = trimmed.split_whitespace().collect();
+        if parts.len() >= 9
+            && let Ok(sz) = parts[3].parse::<u64>()
+        {
+            total = total.saturating_add(sz);
+        }
+    }
+    total
+}
+
+pub fn validate_7z_slt_safety(output: &str) -> Result<u64, FilesError> {
+    let mut past_sep = false;
+    let mut cur_path = String::new();
+    let mut total: u64 = 0;
+    for line in output.lines() {
+        let trimmed = line.trim();
+        if trimmed.starts_with("----------") {
+            past_sep = true;
+            continue;
+        }
+        if !past_sep {
+            continue;
+        }
+        if let Some(rest) = trimmed.strip_prefix("Path = ") {
+            cur_path = rest.to_owned();
+        } else if let Some(rest) = trimmed.strip_prefix("Size = ")
+            && let Ok(sz) = rest.parse::<u64>()
+        {
+            total = total.saturating_add(sz);
+        } else if let Some(rest) = trimmed.strip_prefix("Symbolic Link = ")
+            && !rest.is_empty()
+        {
+            validate_archive_link_target(&cur_path, rest)?;
+        } else if let Some(rest) = trimmed.strip_prefix("Hard Link = ")
+            && !rest.is_empty()
+        {
+            validate_archive_link_target(&cur_path, rest)?;
+        }
+    }
+    Ok(total)
 }
 
 #[must_use]
@@ -642,5 +796,34 @@ Path = ../evil\n";
         assert!(validate_device_or_uuid("/dev/sda1").is_ok());
         assert!(validate_device_or_uuid("ABCD-1234").is_ok());
         assert!(validate_device_or_uuid("--bad").is_err());
+    }
+
+    #[test]
+    fn validates_archive_bomb_limits_links_and_safe_member_args() {
+        assert_eq!(safe_archive_member_arg("-rf"), "./-rf");
+        assert_eq!(safe_archive_member_arg("@list.txt"), "./@list.txt");
+        assert_eq!(safe_archive_member_arg("normal.txt"), "normal.txt");
+
+        assert!(validate_archive_safety_stats(10, 1024, 128).is_ok());
+        assert!(validate_archive_safety_stats(MAX_FILES_ARCHIVE_ENTRIES + 1, 1024, 128).is_err());
+        assert!(
+            validate_archive_safety_stats(1, MAX_FILES_ARCHIVE_UNCOMPRESSED_BYTES + 1, 1024)
+                .is_err()
+        );
+        assert!(validate_archive_safety_stats(1, 200 * 1024 * 1024, 128 * 1024).is_err());
+
+        assert!(validate_archive_link_target("a/link", "../secret").is_err());
+        assert!(validate_archive_link_target("a/link", "/etc/passwd").is_err());
+        assert!(validate_archive_link_target("a/link", "sub/ok.txt").is_ok());
+
+        let bad_tar = "lrwxrwxrwx 0/0 0 2026-01-01 00:00 escape -> ../../etc/shadow\n";
+        assert!(validate_tar_verbose_links_and_size(bad_tar).is_err());
+        let ok_tar = "-rw-r--r-- 0/0 4096 2026-01-01 00:00 dir/file.txt\n";
+        assert_eq!(validate_tar_verbose_links_and_size(ok_tar).ok(), Some(4096));
+
+        let bad_7z = "----------\nPath = badlink\nSize = 0\nSymbolic Link = /etc/passwd\n";
+        assert!(validate_7z_slt_safety(bad_7z).is_err());
+        let ok_7z = "----------\nPath = dir/a.txt\nSize = 2048\n";
+        assert_eq!(validate_7z_slt_safety(ok_7z).ok(), Some(2048));
     }
 }

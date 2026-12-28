@@ -131,6 +131,8 @@ pub struct FilePropertiesPayload {
     pub is_symlink: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub symlink_target: Option<String>,
+    #[serde(default)]
+    pub symlink_broken: bool,
     pub size_bytes: u64,
     #[serde(default)]
     pub size_recursive_truncated: bool,

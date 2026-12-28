@@ -56,7 +56,9 @@ async fn broadcast_directory_snapshot(
     let xdg = ctx.state.lock().await.xdg_paths();
     let trash_root = current_trash_root();
     let fallback_path = target.display().to_string();
-    let snapshot = tokio::task::spawn_blocking(move || {
+    let vol_target = target.clone();
+    let volume_fut = crate::files_system::query_volume_info(&vol_target);
+    let snapshot_fut = tokio::task::spawn_blocking(move || {
         let trash_count = trash_root.as_deref().map_or(0, count_trash_entries);
         match list_directory(&target, &options, trash_count, |entry_path, _ext| {
             get_or_create_file_thumbnail(&xdg, entry_path)
@@ -71,13 +73,18 @@ async fn broadcast_directory_snapshot(
                 has_more: false,
                 truncated: false,
                 trash_count,
+                volume_total_bytes: None,
+                volume_avail_bytes: None,
                 error: Some(err.to_string()),
             },
         }
-    })
-    .await
-    .ok();
-    if let Some(snapshot) = snapshot {
+    });
+    let (snapshot_res, vol) = tokio::join!(snapshot_fut, volume_fut);
+    if let Ok(mut snapshot) = snapshot_res {
+        if let Some(info) = vol {
+            snapshot.volume_total_bytes = Some(info.total_bytes);
+            snapshot.volume_avail_bytes = Some(info.avail_bytes);
+        }
         ctx.state
             .lock()
             .await
@@ -137,6 +144,7 @@ pub(super) struct ListFilesDirParams {
     pub show_hidden: bool,
     pub sort_by: FileSortField,
     pub descending: bool,
+    pub dirs_first: bool,
     pub filter_query: Option<String>,
     pub offset: usize,
     pub limit: usize,
@@ -161,6 +169,7 @@ pub(super) async fn handle_list_files_dir(
         show_hidden: params.show_hidden,
         sort_by: params.sort_by,
         descending: params.descending,
+        dirs_first: params.dirs_first,
         filter_query: params.filter_query,
         offset: params.offset,
         limit: params.limit,
