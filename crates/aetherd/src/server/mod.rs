@@ -65,6 +65,8 @@ struct ServerContext {
     screenshot_capture_in_flight: crate::screenshot_runtime::CaptureInFlightFlag,
     bt_scan_cancel: Arc<std::sync::Mutex<Option<watch::Sender<bool>>>>,
     bt_scanning: Arc<AtomicBool>,
+    net_scan_cancel: Arc<std::sync::Mutex<Option<watch::Sender<bool>>>>,
+    net_scanning: Arc<AtomicBool>,
     clipboard_secret_cancel: Arc<std::sync::Mutex<Option<watch::Sender<bool>>>>,
     clipboard_pins_path: PathBuf,
     audio_watch_cancel: Arc<std::sync::Mutex<Option<watch::Sender<bool>>>>,
@@ -328,6 +330,8 @@ fn build_server_context(init: ServerContextInit) -> ServerContext {
         screenshot_capture_in_flight: crate::screenshot_runtime::CaptureInFlightFlag::new(),
         bt_scan_cancel: Arc::new(std::sync::Mutex::new(None)),
         bt_scanning: Arc::new(AtomicBool::new(false)),
+        net_scan_cancel: Arc::new(std::sync::Mutex::new(None)),
+        net_scanning: Arc::new(AtomicBool::new(false)),
         clipboard_secret_cancel: Arc::new(std::sync::Mutex::new(None)),
         clipboard_pins_path: init.clipboard_pins_path,
         audio_watch_cancel: Arc::new(std::sync::Mutex::new(None)),
@@ -384,6 +388,17 @@ async fn shutdown_background_tasks(ctx: &ServerContext) {
 }
 
 async fn shutdown_net_bt(ctx: &ServerContext) {
+    if ctx
+        .net_scanning
+        .swap(false, std::sync::atomic::Ordering::SeqCst)
+        && let Some(tx) = ctx
+            .net_scan_cancel
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .take()
+    {
+        let _ = tx.send(true);
+    }
     if ctx
         .bt_scanning
         .swap(false, std::sync::atomic::Ordering::SeqCst)

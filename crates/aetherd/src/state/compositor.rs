@@ -269,6 +269,12 @@ impl DaemonState {
             ));
         }
 
+        self.broadcast(&IpcEvent::new(
+            rev,
+            IpcEventPayload::PerformanceProfileChanged {
+                profile: self.active.performance_profile,
+            },
+        ));
         let eco_event = IpcEvent::new(rev, IpcEventPayload::EcoModeChanged { enabled });
         self.broadcast(&eco_event);
         Ok(eco_event)

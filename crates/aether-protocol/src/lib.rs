@@ -72,8 +72,9 @@ pub use ipc::{
     MAX_IPC_FRAME_BYTES, MonitorVrrMode, MotionCurveMode, NetworkDetailSnapshot, NvmeSmartSummary,
     OsdKind, PetReaction, PetReactionStatePayload, PetXpProgress, PetXpStatusPayload,
     PowerControlStatePayload, ProcessMetricEntry, ProximityDeviceKind, RecorderStatusPayload,
-    StudioMotionPayload, SystemMetrics, ThemeSummary, WallpaperKind, WallpaperState,
-    WallpaperVariant, WidgetUpdate, decode_ndjson, default_pinned_dock_apps, encode_ndjson,
+    StudioMotionPayload, SystemMetrics, SystemPowerActionKind, ThemeSummary, WallpaperKind,
+    WallpaperState, WallpaperVariant, WidgetUpdate, decode_ndjson, default_pinned_dock_apps,
+    encode_ndjson,
 };
 pub use ipc_sdk::{
     AETHER_IPC_SDK_VERSION, DeclarativeWidgetPayload, MAX_ACTION_ID_LEN, MAX_WIDGET_ELEMENTS,

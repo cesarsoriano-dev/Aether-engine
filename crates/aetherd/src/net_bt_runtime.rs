@@ -363,6 +363,7 @@ pub async fn query_network_state(rescan: bool) -> NetworkState {
     let mut state = NetworkState {
         available: true,
         wifi_enabled: summary.wifi_enabled,
+        scanning: false,
         active_ssid: summary.active_ssid,
         active_iface: summary.active_iface,
         ethernet_connected: summary.ethernet_connected,

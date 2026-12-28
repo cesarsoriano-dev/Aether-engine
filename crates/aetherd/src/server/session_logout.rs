@@ -3,14 +3,19 @@ use std::path::Path;
 use std::process::Stdio;
 use std::time::Duration;
 
-use aether_protocol::{IpcEvent, IpcEventPayload};
+use aether_protocol::{IpcEvent, IpcEventPayload, NotificationUrgency, SystemPowerActionKind};
 use tokio::process::Command;
 use tokio::time::timeout;
 use tracing::{info, warn};
+use zbus::Connection;
 
 use super::{ServerContext, error_event};
 
 const LOGOUT_COMMAND_TIMEOUT: Duration = Duration::from_secs(5);
+const POWER_COMMAND_TIMEOUT: Duration = Duration::from_secs(8);
+const LOGIN1_SERVICE: &str = "org.freedesktop.login1";
+const LOGIN1_PATH: &str = "/org/freedesktop/login1";
+const LOGIN1_MANAGER_IFACE: &str = "org.freedesktop.login1.Manager";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct LogoutEnv {
@@ -243,15 +248,13 @@ pub(super) async fn handle_logout_session(ctx: &ServerContext) -> Option<IpcEven
                 stderr = %stderr,
                 "logout command returned non-zero status"
             );
-            Some(error_event(
-                rev,
-                "logout_failed",
-                if stderr.is_empty() {
-                    format!("logout command '{}' failed", plan.program)
-                } else {
-                    stderr
-                },
-            ))
+            let msg = if stderr.is_empty() {
+                format!("logout command '{}' failed", plan.program)
+            } else {
+                stderr
+            };
+            notify_session_error(ctx, "Aether Session", &msg).await;
+            Some(error_event(rev, "logout_failed", msg))
         }
         Ok(Err(err)) => {
             warn!(
@@ -260,11 +263,9 @@ pub(super) async fn handle_logout_session(ctx: &ServerContext) -> Option<IpcEven
                 error = %err,
                 "failed to spawn logout command"
             );
-            Some(error_event(
-                rev,
-                "logout_spawn_failed",
-                format!("failed to execute '{}': {err}", plan.program),
-            ))
+            let msg = format!("failed to execute '{}': {err}", plan.program);
+            notify_session_error(ctx, "Aether Session", &msg).await;
+            Some(error_event(rev, "logout_spawn_failed", msg))
         }
         Err(_) => {
             warn!(
@@ -272,13 +273,211 @@ pub(super) async fn handle_logout_session(ctx: &ServerContext) -> Option<IpcEven
                 program = %plan.program,
                 "logout command timed out"
             );
-            Some(error_event(
-                rev,
-                "logout_timeout",
-                format!("logout command '{}' timed out", plan.program),
-            ))
+            let msg = format!("logout command '{}' timed out", plan.program);
+            notify_session_error(ctx, "Aether Session", &msg).await;
+            Some(error_event(rev, "logout_timeout", msg))
         }
     }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct SystemPowerCommandPlan {
+    pub verb: &'static str,
+    pub program: String,
+    pub args: Vec<String>,
+}
+
+pub(crate) const fn power_action_verb(action: SystemPowerActionKind) -> &'static str {
+    match action {
+        SystemPowerActionKind::Suspend => "suspend",
+        SystemPowerActionKind::Reboot => "reboot",
+        SystemPowerActionKind::PowerOff => "poweroff",
+    }
+}
+
+pub(crate) const fn power_action_can_method(action: SystemPowerActionKind) -> &'static str {
+    match action {
+        SystemPowerActionKind::Suspend => "CanSuspend",
+        SystemPowerActionKind::Reboot => "CanReboot",
+        SystemPowerActionKind::PowerOff => "CanPowerOff",
+    }
+}
+
+pub(crate) fn resolve_system_power_command<F>(
+    action: SystemPowerActionKind,
+    binary_exists: F,
+) -> Option<SystemPowerCommandPlan>
+where
+    F: Fn(&str) -> bool,
+{
+    let verb = power_action_verb(action);
+    if binary_exists("systemctl") {
+        return Some(SystemPowerCommandPlan {
+            verb,
+            program: String::from("systemctl"),
+            args: vec![verb.to_owned()],
+        });
+    }
+    if binary_exists("loginctl") {
+        return Some(SystemPowerCommandPlan {
+            verb,
+            program: String::from("loginctl"),
+            args: vec![verb.to_owned()],
+        });
+    }
+    None
+}
+
+pub(crate) fn classify_logind_can_reply(
+    action: SystemPowerActionKind,
+    reply: &str,
+) -> Result<(), String> {
+    let trimmed = reply.trim().to_ascii_lowercase();
+    match trimmed.as_str() {
+        "yes" | "challenge" => Ok(()),
+        "no" | "na" => {
+            let msg = match action {
+                SystemPowerActionKind::Suspend => {
+                    "Suspend unavailable: systemd sleep.target/suspend.target is masked or unsupported on this host".to_owned()
+                }
+                SystemPowerActionKind::Reboot => {
+                    "Reboot unavailable: systemd-logind denied or disabled reboot".to_owned()
+                }
+                SystemPowerActionKind::PowerOff => {
+                    "Power off unavailable: systemd-logind denied or disabled poweroff".to_owned()
+                }
+            };
+            Err(msg)
+        }
+        _ => Ok(()),
+    }
+}
+
+async fn query_logind_can_action(action: SystemPowerActionKind) -> Option<String> {
+    let conn = Connection::system().await.ok()?;
+    let reply = conn
+        .call_method(
+            Some(LOGIN1_SERVICE),
+            LOGIN1_PATH,
+            Some(LOGIN1_MANAGER_IFACE),
+            power_action_can_method(action),
+            &(),
+        )
+        .await
+        .ok()?;
+    reply.body().deserialize::<String>().ok()
+}
+
+async fn notify_session_error(ctx: &ServerContext, summary: &str, body: &str) {
+    let mut guard = ctx.state.lock().await;
+    let _ = guard.record_notification("Aether", summary, body, NotificationUrgency::Critical);
+}
+
+pub(super) async fn handle_system_power_action(
+    ctx: &ServerContext,
+    action: SystemPowerActionKind,
+) -> Option<IpcEvent> {
+    let rev = {
+        let mut guard = ctx.state.lock().await;
+        guard.hide_all_overlays_for_lock();
+        guard.state_revision()
+    };
+
+    let Some(plan) = resolve_system_power_command(action, binary_in_path) else {
+        let msg = format!(
+            "cannot execute '{}': neither systemctl nor loginctl found in PATH",
+            power_action_verb(action)
+        );
+        notify_session_error(ctx, "Aether Power", &msg).await;
+        return Some(error_event(rev, "power_action_unavailable", msg));
+    };
+
+    if !ctx.live_reloads_enabled {
+        return Some(IpcEvent::new(rev, IpcEventPayload::Pong));
+    }
+
+    if let Some(can_reply) = query_logind_can_action(action).await
+        && let Err(reason) = classify_logind_can_reply(action, &can_reply)
+    {
+        warn!(
+            verb = plan.verb,
+            can_reply = %can_reply,
+            "systemd-logind reports power action unavailable"
+        );
+        notify_session_error(ctx, "Aether Power", &reason).await;
+        return Some(error_event(rev, "power_action_unavailable", reason));
+    }
+
+    let task_ctx = ctx.clone();
+    tokio::spawn(async move {
+        info!(
+            verb = plan.verb,
+            program = %plan.program,
+            "executing system power command"
+        );
+        let mut cmd = Command::new(&plan.program);
+        cmd.args(&plan.args)
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::piped())
+            .kill_on_drop(true);
+
+        match timeout(POWER_COMMAND_TIMEOUT, cmd.output()).await {
+            Ok(Ok(output)) if output.status.success() => {}
+            Ok(Ok(output)) => {
+                let stderr = String::from_utf8_lossy(&output.stderr).trim().to_owned();
+                warn!(
+                    verb = plan.verb,
+                    program = %plan.program,
+                    code = ?output.status.code(),
+                    stderr = %stderr,
+                    "system power command failed"
+                );
+                let msg = if stderr.is_empty() {
+                    format!("{} {} failed", plan.program, plan.verb)
+                } else {
+                    stderr
+                };
+                notify_session_error(&task_ctx, "Aether Power", &msg).await;
+                let mut guard = task_ctx.state.lock().await;
+                guard.broadcast_ephemeral(IpcEventPayload::Error {
+                    code: "power_action_failed".to_owned(),
+                    message: msg,
+                });
+            }
+            Ok(Err(err)) => {
+                warn!(
+                    verb = plan.verb,
+                    program = %plan.program,
+                    error = %err,
+                    "failed to spawn system power command"
+                );
+                let msg = format!("failed to execute '{}': {err}", plan.program);
+                notify_session_error(&task_ctx, "Aether Power", &msg).await;
+                let mut guard = task_ctx.state.lock().await;
+                guard.broadcast_ephemeral(IpcEventPayload::Error {
+                    code: "power_action_failed".to_owned(),
+                    message: msg,
+                });
+            }
+            Err(_) => {
+                warn!(
+                    verb = plan.verb,
+                    program = %plan.program,
+                    "system power command timed out"
+                );
+                let msg = format!("{} {} timed out", plan.program, plan.verb);
+                notify_session_error(&task_ctx, "Aether Power", &msg).await;
+                let mut guard = task_ctx.state.lock().await;
+                guard.broadcast_ephemeral(IpcEventPayload::Error {
+                    code: "power_action_timeout".to_owned(),
+                    message: msg,
+                });
+            }
+        }
+    });
+
+    Some(IpcEvent::new(rev, IpcEventPayload::Pong))
 }
 
 #[cfg(test)]
@@ -371,5 +570,45 @@ mod tests {
         let self_plan = resolve_logout_command(&empty_env(), |_| false);
         assert_eq!(self_plan.strategy, "loginctl_self");
         assert_eq!(self_plan.args, vec!["terminate-session", "self"]);
+    }
+
+    #[test]
+    fn resolves_system_power_commands_with_systemctl_then_loginctl() {
+        let suspend =
+            resolve_system_power_command(SystemPowerActionKind::Suspend, |bin| bin == "systemctl");
+        assert_eq!(
+            suspend,
+            Some(SystemPowerCommandPlan {
+                verb: "suspend",
+                program: String::from("systemctl"),
+                args: vec![String::from("suspend")],
+            })
+        );
+
+        let poweroff =
+            resolve_system_power_command(SystemPowerActionKind::PowerOff, |bin| bin == "loginctl");
+        assert_eq!(
+            poweroff,
+            Some(SystemPowerCommandPlan {
+                verb: "poweroff",
+                program: String::from("loginctl"),
+                args: vec![String::from("poweroff")],
+            })
+        );
+
+        let missing = resolve_system_power_command(SystemPowerActionKind::Reboot, |_| false);
+        assert!(missing.is_none());
+    }
+
+    #[test]
+    fn classifies_logind_can_power_replies() {
+        assert!(classify_logind_can_reply(SystemPowerActionKind::PowerOff, "yes").is_ok());
+        assert!(classify_logind_can_reply(SystemPowerActionKind::Reboot, "challenge").is_ok());
+        let suspend_no = classify_logind_can_reply(SystemPowerActionKind::Suspend, "no");
+        assert!(suspend_no.is_err());
+        if let Err(reason) = suspend_no {
+            assert!(reason.contains("suspend.target"));
+        }
+        assert!(classify_logind_can_reply(SystemPowerActionKind::PowerOff, "na").is_err());
     }
 }

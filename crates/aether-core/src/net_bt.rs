@@ -512,6 +512,9 @@ pub fn parse_nmcli_general_and_device(
 
     block.flush(&mut summary, &mut wifi_ipv4, &mut eth_ipv4, &mut eth_iface);
 
+    if summary.active_ssid.is_some() {
+        summary.wifi_enabled = true;
+    }
     if summary.active_iface.is_none() && eth_iface.is_some() {
         summary.active_iface = eth_iface;
     }
@@ -754,6 +757,7 @@ IP4.ADDRESS[1]:10.0.0.5/24
         let mut net = NetworkState {
             available: true,
             wifi_enabled: true,
+            scanning: false,
             active_ssid: Some("ActiveNet".to_owned()),
             active_iface: Some("wlan0".to_owned()),
             ethernet_connected: false,
@@ -783,5 +787,20 @@ IP4.ADDRESS[1]:10.0.0.5/24
         ))?;
         assert!(net_frame.len() <= MAX_IPC_FRAME_BYTES);
         Ok(())
+    }
+
+    #[test]
+    fn active_wifi_connection_forces_wifi_enabled_true() {
+        let dev_show = "\
+GENERAL.DEVICE:wlan0
+GENERAL.TYPE:wifi
+GENERAL.STATE:100 (connected)
+GENERAL.CONNECTION:GEMELOS 5G
+IP4.ADDRESS[1]:192.168.1.36/24
+";
+        let summary = parse_nmcli_general_and_device("activado\n", dev_show);
+        assert!(summary.wifi_enabled);
+        assert_eq!(summary.active_ssid.as_deref(), Some("GEMELOS 5G"));
+        assert_eq!(summary.ipv4.as_deref(), Some("192.168.1.36"));
     }
 }

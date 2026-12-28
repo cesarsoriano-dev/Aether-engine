@@ -135,6 +135,8 @@ pub struct NetworkState {
     pub available: bool,
     #[serde(default)]
     pub wifi_enabled: bool,
+    #[serde(default)]
+    pub scanning: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub active_ssid: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]

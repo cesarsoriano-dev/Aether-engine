@@ -57,18 +57,18 @@ use super::media_widget_handlers::{
     handle_unpin_screenshot, handle_update_desktop_widgets_config, sync_audio_visualizer,
 };
 use super::net_bt_handlers::{
-    handle_bluetooth_device_action, handle_bluetooth_scan, handle_get_bluetooth_state,
-    handle_get_network_state, handle_get_peripheral_batteries, handle_get_wifi_qr,
-    handle_open_external_manager, handle_set_tailscale_active, handle_toggle_bluetooth_power,
-    handle_toggle_vpn_profile, handle_toggle_wifi_power, handle_wifi_connect,
-    handle_wifi_disconnect,
+    handle_bluetooth_device_action, handle_bluetooth_scan, handle_cancel_network_scan,
+    handle_get_bluetooth_state, handle_get_network_state, handle_get_peripheral_batteries,
+    handle_get_wifi_qr, handle_open_external_manager, handle_set_tailscale_active,
+    handle_toggle_bluetooth_power, handle_toggle_vpn_profile, handle_toggle_wifi_power,
+    handle_wifi_connect, handle_wifi_disconnect,
 };
 use super::notification_handlers::{
     handle_get_notification_rules, handle_remove_notification_rule,
     handle_set_notification_rule_enabled, handle_set_notification_snooze,
     handle_upsert_notification_rule, is_snooze_active, load_rules,
 };
-use super::session_logout::handle_logout_session;
+use super::session_logout::{handle_logout_session, handle_system_power_action};
 use super::shell_handlers::{
     handle_add_quick_note, handle_get_advanced_telemetry, handle_get_launcher_config,
     handle_get_power_control_state, handle_get_system_details, handle_move_window_to_workspace,
@@ -268,6 +268,7 @@ async fn dispatch_shell_and_widgets_command(
         }
         IpcCommand::LockSession => handle_lock_session(ctx).await,
         IpcCommand::LogoutSession => handle_logout_session(ctx).await,
+        IpcCommand::SystemPowerAction { action } => handle_system_power_action(ctx, action).await,
         IpcCommand::LockscreenReady => handle_lockscreen_ready(ctx).await,
         IpcCommand::GetLockscreenSnapshot => handle_get_lockscreen_snapshot(ctx).await,
         IpcCommand::RecordLockAuthFailure => handle_record_lock_auth_failure(ctx).await,
@@ -627,6 +628,7 @@ async fn dispatch_net_bt_command(command: IpcCommand, ctx: &ServerContext) -> Op
             handle_bluetooth_device_action(ctx, mac, "remove").await
         }
         IpcCommand::GetNetworkState { rescan } => handle_get_network_state(ctx, rescan).await,
+        IpcCommand::CancelNetworkScan => handle_cancel_network_scan(ctx).await,
         IpcCommand::ToggleWifiPower { enabled } => handle_toggle_wifi_power(ctx, enabled).await,
         IpcCommand::WifiConnect { ssid, password } => {
             handle_wifi_connect(ctx, ssid, password.map(Zeroizing::new)).await

@@ -40,8 +40,22 @@ async fn broadcast_bt_state(ctx: &ServerContext) {
         .broadcast_ephemeral(IpcEventPayload::BluetoothStateUpdated { state });
 }
 
+fn cancel_active_net_scan(ctx: &ServerContext) -> bool {
+    let mut slot = ctx
+        .net_scan_cancel
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    if let Some(sender) = slot.take() {
+        let _ = sender.send(true);
+        ctx.net_scanning.store(false, Ordering::SeqCst);
+        return true;
+    }
+    ctx.net_scanning.swap(false, Ordering::SeqCst)
+}
+
 async fn broadcast_net_state(ctx: &ServerContext, rescan: bool) {
-    let state = query_network_state(rescan).await;
+    let mut state = query_network_state(rescan).await;
+    state.scanning = ctx.net_scanning.load(Ordering::SeqCst);
     ctx.state
         .lock()
         .await
@@ -193,10 +207,79 @@ pub(super) async fn handle_get_network_state(
     ctx: &ServerContext,
     rescan: bool,
 ) -> Option<IpcEvent> {
+    if !rescan {
+        let task_ctx = ctx.clone();
+        tokio::spawn(async move {
+            broadcast_net_state(&task_ctx, false).await;
+        });
+        return None;
+    }
+
+    let _ = cancel_active_net_scan(ctx);
+    let (cancel_tx, mut cancel_rx) = watch::channel(false);
+    {
+        let mut slot = ctx
+            .net_scan_cancel
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        *slot = Some(cancel_tx);
+    }
+    ctx.net_scanning.store(true, Ordering::SeqCst);
+
     let task_ctx = ctx.clone();
     tokio::spawn(async move {
-        broadcast_net_state(&task_ctx, rescan).await;
+        let mut cached = query_network_state(false).await;
+        let can_scan = cached.available && cached.wifi_enabled;
+        cached.scanning = can_scan && task_ctx.net_scanning.load(Ordering::SeqCst);
+        task_ctx
+            .state
+            .lock()
+            .await
+            .broadcast_ephemeral(IpcEventPayload::NetworkStateUpdated { state: cached });
+
+        if !can_scan {
+            let _ = cancel_active_net_scan(&task_ctx);
+            return;
+        }
+
+        let scan_fut = query_network_state(true);
+        tokio::pin!(scan_fut);
+        let outcome = tokio::select! {
+            changed = cancel_rx.changed() => {
+                let _ = changed;
+                None
+            }
+            fresh = &mut scan_fut => Some(fresh),
+        };
+
+        {
+            let mut slot = task_ctx
+                .net_scan_cancel
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            *slot = None;
+        }
+        task_ctx.net_scanning.store(false, Ordering::SeqCst);
+
+        if let Some(mut fresh) = outcome {
+            fresh.scanning = false;
+            task_ctx
+                .state
+                .lock()
+                .await
+                .broadcast_ephemeral(IpcEventPayload::NetworkStateUpdated { state: fresh });
+        }
     });
+    None
+}
+
+pub(super) async fn handle_cancel_network_scan(ctx: &ServerContext) -> Option<IpcEvent> {
+    if cancel_active_net_scan(ctx) {
+        let task_ctx = ctx.clone();
+        tokio::spawn(async move {
+            broadcast_net_state(&task_ctx, false).await;
+        });
+    }
     None
 }
 
@@ -204,6 +287,7 @@ pub(super) async fn handle_toggle_wifi_power(
     ctx: &ServerContext,
     enabled: bool,
 ) -> Option<IpcEvent> {
+    let _ = cancel_active_net_scan(ctx);
     let task_ctx = ctx.clone();
     tokio::spawn(async move {
         let outcome = set_wifi_power(enabled).await;
@@ -211,6 +295,7 @@ pub(super) async fn handle_toggle_wifi_power(
             tokio::time::sleep(std::time::Duration::from_millis(600)).await;
         }
         let mut state = query_network_state(false).await;
+        state.scanning = false;
         if let Err(err) = outcome {
             state.error = Some(err.to_string());
         }

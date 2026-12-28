@@ -193,6 +193,14 @@ pub struct ClipboardPinItem {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
+pub enum SystemPowerActionKind {
+    Suspend,
+    Reboot,
+    PowerOff,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
 pub enum OsdKind {
     Volume,
     Brightness,
@@ -1170,6 +1178,9 @@ pub enum IpcCommand {
     ToggleWallpaperPicker,
     LockSession,
     LogoutSession,
+    SystemPowerAction {
+        action: SystemPowerActionKind,
+    },
     LockscreenReady,
     GetLockscreenSnapshot,
     RecordLockAuthFailure,
@@ -1303,6 +1314,7 @@ pub enum IpcCommand {
         #[serde(default)]
         rescan: bool,
     },
+    CancelNetworkScan,
     ToggleWifiPower {
         enabled: bool,
     },
@@ -2533,6 +2545,43 @@ mod monitor_manager_tests {
                 decoded,
                 Ok(super::IpcRequest {
                     command: super::IpcCommand::LogoutSession,
+                    ..
+                })
+            ));
+        }
+    }
+
+    #[test]
+    fn system_power_action_and_cancel_network_scan_round_trip_ndjson() {
+        for action in [
+            super::SystemPowerActionKind::Suspend,
+            super::SystemPowerActionKind::Reboot,
+            super::SystemPowerActionKind::PowerOff,
+        ] {
+            let req = super::IpcRequest::new(super::IpcCommand::SystemPowerAction { action });
+            let encoded = super::encode_ndjson(&req);
+            assert!(encoded.is_ok());
+            if let Ok(line) = encoded {
+                assert!(line.contains(r#""type":"system_power_action""#));
+                let decoded: Result<super::IpcRequest, _> = super::decode_ndjson(&line);
+                assert!(matches!(
+                    decoded,
+                    Ok(super::IpcRequest {
+                        command: super::IpcCommand::SystemPowerAction { action: got },
+                        ..
+                    }) if got == action
+                ));
+            }
+        }
+        let cancel_req = super::IpcRequest::new(super::IpcCommand::CancelNetworkScan);
+        let encoded = super::encode_ndjson(&cancel_req);
+        assert!(encoded.is_ok());
+        if let Ok(line) = encoded {
+            let decoded: Result<super::IpcRequest, _> = super::decode_ndjson(&line);
+            assert!(matches!(
+                decoded,
+                Ok(super::IpcRequest {
+                    command: super::IpcCommand::CancelNetworkScan,
                     ..
                 })
             ));
