@@ -9,6 +9,7 @@ Rectangle {
 
     property string text: ""
     property string placeholderText: ""
+    property int debounceMs: 45
     readonly property bool inputActiveFocus: input.activeFocus
 
     signal queryEdited(string newText)
@@ -23,6 +24,43 @@ Rectangle {
 
     function blurInput() {
         input.focus = false
+    }
+
+    function flushPendingQuery() {
+        if (queryDebounceTimer.running) {
+            queryDebounceTimer.stop()
+            if (input.text !== searchBox.text) {
+                searchBox.queryEdited(input.text)
+            }
+        }
+    }
+
+    onTextChanged: {
+        if (!queryDebounceTimer.running && input.text !== searchBox.text) {
+            input.text = searchBox.text
+        }
+    }
+
+    Component.onCompleted: {
+        if (input.text !== searchBox.text) {
+            input.text = searchBox.text
+        }
+    }
+
+    Component.onDestruction: {
+        queryDebounceTimer.stop()
+    }
+
+    Timer {
+        id: queryDebounceTimer
+        interval: Math.max(0, searchBox.debounceMs)
+        repeat: false
+        running: false
+        onTriggered: {
+            if (input.text !== searchBox.text) {
+                searchBox.queryEdited(input.text)
+            }
+        }
     }
 
     implicitWidth: 320
@@ -68,7 +106,6 @@ Rectangle {
                 anchors.verticalCenter: parent.verticalCenter
                 anchors.left: parent.left
                 anchors.right: parent.right
-                text: searchBox.text
                 color: AetherBridge.onSurface
                 selectionColor: AetherBridge.primary
                 selectedTextColor: AetherBridge.surfaceColor
@@ -76,14 +113,28 @@ Rectangle {
                 clip: true
 
                 onTextChanged: {
-                    if (text !== searchBox.text) {
+                    if (text === searchBox.text) {
+                        queryDebounceTimer.stop()
+                        return
+                    }
+                    if (text.length === 0 || searchBox.debounceMs <= 0) {
+                        queryDebounceTimer.stop()
                         searchBox.queryEdited(text)
+                    } else {
+                        queryDebounceTimer.restart()
                     }
                 }
-                onAccepted: searchBox.accepted()
-                Keys.onEscapePressed: searchBox.escapePressed()
+                onAccepted: {
+                    searchBox.flushPendingQuery()
+                    searchBox.accepted()
+                }
+                Keys.onEscapePressed: {
+                    queryDebounceTimer.stop()
+                    searchBox.escapePressed()
+                }
                 Keys.onUpPressed: function (event) {
                     event.accepted = true
+                    searchBox.flushPendingQuery()
                     if (event.modifiers & Qt.ShiftModifier) {
                         searchBox.shiftNavigationKeyPressed(Qt.Key_Up)
                     } else {
@@ -92,6 +143,7 @@ Rectangle {
                 }
                 Keys.onDownPressed: function (event) {
                     event.accepted = true
+                    searchBox.flushPendingQuery()
                     if (event.modifiers & Qt.ShiftModifier) {
                         searchBox.shiftNavigationKeyPressed(Qt.Key_Down)
                     } else {
@@ -122,10 +174,12 @@ Rectangle {
                 }
                 Keys.onTabPressed: function (event) {
                     event.accepted = true
+                    searchBox.flushPendingQuery()
                     searchBox.navigationKeyPressed(Qt.Key_Tab)
                 }
                 Keys.onBacktabPressed: function (event) {
                     event.accepted = true
+                    searchBox.flushPendingQuery()
                     searchBox.shiftNavigationKeyPressed(Qt.Key_Backtab)
                 }
                 Keys.onDeletePressed: function (event) {
@@ -140,7 +194,7 @@ Rectangle {
         }
 
         Rectangle {
-            visible: searchBox.text.length > 0
+            visible: input.text.length > 0
             implicitWidth: 20
             implicitHeight: 20
             radius: 10
@@ -159,6 +213,8 @@ Rectangle {
                 hoverEnabled: true
                 cursorShape: Qt.PointingHandCursor
                 onClicked: {
+                    queryDebounceTimer.stop()
+                    input.text = ""
                     searchBox.queryEdited("")
                     input.forceActiveFocus()
                 }

@@ -559,50 +559,99 @@ PanelWindow {
                                 elide: Text.ElideRight
                             }
 
+                            Timer {
+                                id: paletteQueryDebounce
+                                interval: 45
+                                repeat: false
+                                running: false
+                                onTriggered: {
+                                    if (paletteWindow.query !== inputField.text) {
+                                        paletteWindow.query = inputField.text
+                                        paletteWindow.selectedIndex = 0
+                                    }
+                                }
+                            }
+
                             TextInput {
                                 id: inputField
                                 anchors.verticalCenter: parent.verticalCenter
                                 anchors.left: parent.left
                                 anchors.right: parent.right
-                                text: paletteWindow.query
                                 color: AetherBridge.onSurface
                                 selectionColor: AetherBridge.primary
                                 selectedTextColor: AetherBridge.surfaceColor
                                 font.pixelSize: 14
                                 clip: true
 
+                                function flushPaletteQuery() {
+                                    if (paletteQueryDebounce.running) {
+                                        paletteQueryDebounce.stop()
+                                        if (paletteWindow.query !== inputField.text) {
+                                            paletteWindow.query = inputField.text
+                                            paletteWindow.selectedIndex = 0
+                                        }
+                                    }
+                                }
+
+                                Component.onCompleted: inputField.text = paletteWindow.query
+                                Component.onDestruction: paletteQueryDebounce.stop()
+                                Connections {
+                                    target: paletteWindow
+                                    function onQueryChanged() {
+                                        if (!paletteQueryDebounce.running && inputField.text !== paletteWindow.query) {
+                                            inputField.text = paletteWindow.query
+                                        }
+                                    }
+                                }
+
                                 onTextChanged: {
-                                    paletteWindow.query = text
-                                    paletteWindow.selectedIndex = 0
+                                    if (text === paletteWindow.query) {
+                                        paletteQueryDebounce.stop()
+                                        return
+                                    }
+                                    if (text.length === 0) {
+                                        paletteQueryDebounce.stop()
+                                        paletteWindow.query = ""
+                                        paletteWindow.selectedIndex = 0
+                                    } else {
+                                        paletteQueryDebounce.restart()
+                                    }
                                 }
                                 Keys.onEscapePressed: function (event) {
                                     event.accepted = true
+                                    paletteQueryDebounce.stop()
                                     paletteWindow.closePalette()
                                 }
                                 Keys.onUpPressed: function (event) {
                                     event.accepted = true
+                                    inputField.flushPaletteQuery()
                                     paletteWindow.moveSelection(-1)
                                 }
                                 Keys.onDownPressed: function (event) {
                                     event.accepted = true
+                                    inputField.flushPaletteQuery()
                                     paletteWindow.moveSelection(1)
                                 }
                                 Keys.onTabPressed: function (event) {
                                     event.accepted = true
+                                    inputField.flushPaletteQuery()
                                     paletteWindow.moveSelection(1)
                                 }
                                 Keys.onBacktabPressed: function (event) {
                                     event.accepted = true
+                                    inputField.flushPaletteQuery()
                                     paletteWindow.moveSelection(-1)
                                 }
                                 Keys.onReturnPressed: function (event) {
                                     event.accepted = true
+                                    inputField.flushPaletteQuery()
                                     if (paletteWindow.results.length > 0) {
                                         paletteWindow.executeItem(paletteWindow.results[paletteWindow.selectedIndex])
                                     }
                                 }
                                 Keys.onEnterPressed: function (event) {
                                     event.accepted = true
+                                    inputField.flushPaletteQuery()
                                     if (paletteWindow.results.length > 0) {
                                         paletteWindow.executeItem(paletteWindow.results[paletteWindow.selectedIndex])
                                     }

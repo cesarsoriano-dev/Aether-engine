@@ -292,7 +292,7 @@ Item {
                             }
 
                             ListView {
-                                id: smartList; anchors.fill: parent; anchors.rightMargin: view.showLateralDetail ? 8 : 0
+                                id: smartList; anchors.fill: parent; anchors.rightMargin: view.showLateralDetail ? 8 : 0; reuseItems: true
                                 clip: true; boundsBehavior: Flickable.StopAtBounds; cacheBuffer: 220; model: view.displayItems
                                 Controls.ScrollBar.vertical: Controls.ScrollBar {
                                     id: vScroll; policy: Controls.ScrollBar.AsNeeded; width: 4

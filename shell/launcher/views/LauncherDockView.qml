@@ -259,7 +259,7 @@ Item {
                             }
 
                             ListView {
-                                id: dockList; anchors.fill: parent; clip: true
+                                id: dockList; anchors.fill: parent; clip: true; reuseItems: true
                                 boundsBehavior: Flickable.StopAtBounds; cacheBuffer: 220; model: view.displayItems
                                 Controls.ScrollBar.vertical: Controls.ScrollBar {
                                     id: vScroll; policy: Controls.ScrollBar.AsNeeded; width: 4
