@@ -34,6 +34,10 @@ const POWER_PROFILES_PATH: &str = "/net/hadess/PowerProfiles";
 const POWER_PROFILES_IFACE: &str = "net.hadess.PowerProfiles";
 const DBUS_PROPERTIES_IFACE: &str = "org.freedesktop.DBus.Properties";
 const CAFFEINE_INHIBIT_REASON: &str = "Aether Settings Hub Caffeine Mode";
+const AETHER_TOOL_TITLE_REGEX: &str =
+    "^(Aether Theme Studio|Aether Monitor Manager|Aether Dev Inspector|AetherFiles( — .*)?)$";
+const UTILITY_DIALOG_CLASS_REGEX: &str = "^(hyprpolkitagent|org\\.kde\\.polkit-kde-authentication-agent-1|pavucontrol|pavucontrol-qt|org\\.pulseaudio\\.pavucontrol|nm-connection-editor|blueman-manager|nwg-displays|qt5ct|qt6ct|gnome-calculator|org\\.gnome\\.Calculator|org\\.kde\\.kcalc|kcalc|qalculate-gtk|qalculate-qt|galculator|mate-calc|xfce4-calculator|zenity|yad|kdialog|xdg-desktop-portal-gtk|xdg-desktop-portal-kde|org\\.gnome\\.file-roller|file-roller|ark)$";
+const FILE_PICKER_TITLE_REGEX: &str = "^(Open File|Save File|Save As|Choose Files|Choose Folder|Open Folder|Save Folder|Select a File|Select Folder|Select File|Confirm to replace files|File Operation Progress).*$";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum NightLightBackend {
@@ -253,8 +257,21 @@ pub fn render_compositor_tokens(state: &ActiveState) -> String {
          layerrule = no_anim on, match:namespace ^(aether:screenshot-bar|aether:screenshot)$\n\
          windowrule = float on, match:title ^Aether Settings Hub$\n\
          windowrule = center on, match:title ^Aether Settings Hub$\n\
-         windowrule = border_size 0, match:title ^Aether Settings Hub$\n",
-        state.active_theme.as_str()
+         windowrule = border_size 0, match:title ^Aether Settings Hub$\n\
+         windowrule = float on, match:title {tool_title}\n\
+         windowrule = center on, match:title {tool_title}\n\
+         windowrule = border_size 0, match:title {tool_title}\n\
+         windowrule = float on, match:title ^Aether Screenshot Pin$\n\
+         windowrule = pin on, match:title ^Aether Screenshot Pin$\n\
+         windowrule = border_size 0, match:title ^Aether Screenshot Pin$\n\
+         windowrule = float on, match:class {dialog_class}\n\
+         windowrule = center on, match:class {dialog_class}\n\
+         windowrule = float on, match:title {picker_title}\n\
+         windowrule = center on, match:title {picker_title}\n",
+        state.active_theme.as_str(),
+        tool_title = AETHER_TOOL_TITLE_REGEX,
+        dialog_class = UTILITY_DIALOG_CLASS_REGEX,
+        picker_title = FILE_PICKER_TITLE_REGEX,
     )
 }
 
@@ -297,7 +314,36 @@ pub fn render_compositor_tokens_lua(state: &ActiveState) -> String {
              float = true,\n\
              center = true,\n\
              border_size = 0,\n\
-         }})\n"
+         }})\n\
+         hl.window_rule({{\n\
+             name = \"aether_tool_windows\",\n\
+             match = {{ title = \"{tool_title}\" }},\n\
+             float = true,\n\
+             center = true,\n\
+             border_size = 0,\n\
+         }})\n\
+         hl.window_rule({{\n\
+             name = \"aether_screenshot_pin_rule\",\n\
+             match = {{ title = \"^Aether Screenshot Pin$\" }},\n\
+             float = true,\n\
+             pin = true,\n\
+             border_size = 0,\n\
+         }})\n\
+         hl.window_rule({{\n\
+             name = \"aether_utility_dialogs_float\",\n\
+             match = {{ class = \"{dialog_class}\" }},\n\
+             float = true,\n\
+             center = true,\n\
+         }})\n\
+         hl.window_rule({{\n\
+             name = \"aether_file_picker_modals_float\",\n\
+             match = {{ title = \"{picker_title}\" }},\n\
+             float = true,\n\
+             center = true,\n\
+         }})\n",
+        tool_title = AETHER_TOOL_TITLE_REGEX,
+        dialog_class = UTILITY_DIALOG_CLASS_REGEX,
+        picker_title = FILE_PICKER_TITLE_REGEX,
     )
 }
 
@@ -1098,12 +1144,20 @@ mod monitor_manager_tests {
         assert!(conf.contains("windowrule = float on, match:title ^Aether Settings Hub$"));
         assert!(conf.contains("windowrule = center on, match:title ^Aether Settings Hub$"));
         assert!(conf.contains("aether:welcome"));
+        assert!(conf.contains("AetherFiles"));
         assert!(conf.contains(
             "layerrule = no_anim on, match:namespace ^(aether:screenshot-bar|aether:screenshot)$"
         ));
 
         let lua = super::render_compositor_tokens_lua(&state);
         assert!(lua.contains("name = \"aether_settings_hub\""));
+        assert!(lua.contains("name = \"aether_tool_windows\""));
+        assert!(lua.contains("name = \"aether_screenshot_pin_rule\""));
+        assert!(lua.contains("name = \"aether_utility_dialogs_float\""));
+        assert!(lua.contains("name = \"aether_file_picker_modals_float\""));
+        assert!(lua.contains("AetherFiles"));
+        assert!(lua.contains("pavucontrol"));
+        assert!(lua.contains("gnome-calculator"));
         assert!(lua.contains("name = \"aether_screenshot_no_anim\""));
         assert!(lua.contains("no_anim = true"));
         assert!(lua.contains("title = \"^Aether Settings Hub$\""));
