@@ -52,7 +52,11 @@ If you have ever built a modern Wayland desktop on Linux, you know the routine: 
 <br>
 
 <div align="center">
-  <img src="docs/assets/benchmarks-bento.jpg" alt="Aether Engine Verified Benchmarks" width="900">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/benchmarks-dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset="docs/assets/benchmarks-light.svg">
+    <img src="docs/assets/benchmarks-dark.svg" alt="Aether Engine Verified Benchmarks Chart" width="900">
+  </picture>
 </div>
 
 <p align="center">
@@ -90,20 +94,28 @@ If you have ever built a modern Wayland desktop on Linux, you know the routine: 
 
 ```mermaid
 flowchart LR
-  CLI["aetherctl (CLI)"]
-  SDK["aether-ipc SDK"]
-  UI["Quickshell (Qt6/QML)\n4 sub-stores + StateDiff.js"]
+  classDef client fill:#0284c7,stroke:#38bdf8,stroke-width:2px,color:#ffffff
+  classDef socket fill:#10b981,stroke:#6ee7b7,stroke-width:2px,color:#ffffff
+  classDef daemon fill:#7c3aed,stroke:#c4b5fd,stroke-width:2px,color:#ffffff
+  classDef core fill:#db2777,stroke:#f9a8d4,stroke-width:2px,color:#ffffff
+  classDef comp fill:#d97706,stroke:#fcd34d,stroke-width:2px,color:#ffffff
+  classDef target fill:#0f172a,stroke:#38bdf8,stroke-width:1.5px,color:#f8fafc
+  classDef pending fill:#1e293b,stroke:#f59e0b,stroke-width:1.5px,stroke-dasharray: 5 5,color:#fde68a
 
-  SOCK(("Unix Socket\n0600 · SO_PEERCRED\nNDJSON ≤ 64 KiB"))
+  CLI["aetherctl (CLI)"]:::client
+  SDK["aether-ipc SDK"]:::client
+  UI["Quickshell (Qt6/QML)\n4 sub-stores + StateDiff.js"]:::client
 
-  DAEMON["aetherd (Tokio)\nstate · zbus · PTY\nSmartPauseEngine"]
-  CORE["aether-core (pure)\nOKLCH/APCA · BLAKE3\nEd25519 · PCM audio"]
-  COMP["aether-compositor\nCompositorBackend"]
+  SOCK(("Unix Socket\n0600 · SO_PEERCRED\nNDJSON ≤ 64 KiB")):::socket
 
-  HYPR["Hyprland (Lua / IPC)"]
-  NIRI["Niri (KDL / socket)"]
-  SWAY["Sway / SwayFX (i3-ipc)"]
-  I3["i3 X11 (backend ready)"]
+  DAEMON["aetherd (Tokio)\nstate · zbus · PTY\nSmartPauseEngine"]:::daemon
+  CORE["aether-core (pure)\nOKLCH/APCA · BLAKE3\nEd25519 · PCM audio"]:::core
+  COMP["aether-compositor\nCompositorBackend"]:::comp
+
+  HYPR["Hyprland (Lua / IPC)"]:::target
+  NIRI["Niri (KDL / socket)"]:::target
+  SWAY["Sway / SwayFX (i3-ipc)"]:::target
+  I3["i3 X11 (backend ready)"]:::pending
 
   CLI <--> SOCK
   SDK <--> SOCK
@@ -138,6 +150,7 @@ flowchart LR
 | `crates/aetherctl` | 40 | 13,690 | CLI, theme validator/builder, offline benchmark suite, `doctor --fix`, TUI |
 | `shell/` (QML + JS + GLSL) | 151 | 64,612 | Quickshell UI, 4 reactive sub-stores + `StateDiff.js`, 9 GLSL 440 shaders |
 
+> [!NOTE]
 > **Honest status note:** `crates/aether-core/src/wasm_sandbox.rs` (plugin sandboxing) and `crates/aether-core/src/local_api.rs` (loopback REST/WS API) are implemented and unit-tested as pure-domain contracts today; no `wasmtime` runtime or HTTP/WS server listener is linked in `aetherd` yet.
 
 </details>
@@ -215,9 +228,9 @@ aetherctl bench --offline --report json --shell-dir shell --check-budgets
   <img src="docs/assets/divider.png" width="100%" alt="">
 </p>
 
-## Create Your Own Theme (Use Any Tool You Want)
+## Create Your Own Theme
 
-You **do not need to know Rust**, and you are **never locked into one art app**. Paint in **Krita**, design in **Figma** or **Photoshop**, render in **Blender**, craft pixel art in **Aseprite**, or build vectors in **Inkscape**—Aether Engine only cares about the final files inside your theme directory.
+Aether Engine only cares about the final assets inside your theme directory—use whatever creative workflow you prefer, with **no Rust required**.
 
 ```text
 themes/my-theme/

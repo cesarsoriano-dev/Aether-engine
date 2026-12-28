@@ -1,0 +1,74 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="390" viewBox="0 0 900 390" fill="none">
+  <defs>
+    <linearGradient id="bgGradL" x1="0" y1="0" x2="900" y2="390" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="50%" stop-color="#f8fafc"/>
+      <stop offset="100%" stop-color="#f1f5f9"/>
+    </linearGradient>
+    <linearGradient id="prismBarL" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#0284c7"/>
+      <stop offset="50%" stop-color="#7c3aed"/>
+      <stop offset="100%" stop-color="#db2777"/>
+    </linearGradient>
+    <linearGradient id="emeraldGradL" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#059669"/>
+      <stop offset="100%" stop-color="#10b981"/>
+    </linearGradient>
+    <linearGradient id="cyanGradL" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#0284c7"/>
+      <stop offset="100%" stop-color="#06b6d4"/>
+    </linearGradient>
+    <linearGradient id="violetGradL" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#7c3aed"/>
+      <stop offset="100%" stop-color="#8b5cf6"/>
+    </linearGradient>
+    <linearGradient id="amberGradL" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#d97706"/>
+      <stop offset="100%" stop-color="#f59e0b"/>
+    </linearGradient>
+  </defs>
+
+  <rect x="0.5" y="0.5" width="899" height="389" rx="16" fill="url(#bgGradL)" stroke="#cbd5e1"/>
+  <rect x="0.5" y="0.5" width="899" height="4" rx="2" fill="url(#prismBarL)"/>
+
+  <text x="36" y="46" fill="#0f172a" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="18" font-weight="700" letter-spacing="0.4">AETHER ENGINE · VERIFIED BENCHMARKS</text>
+  <text x="864" y="46" text-anchor="end" fill="#475569" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12">aetherctl bench --offline · main</text>
+
+  <line x1="36" y1="64" x2="864" y2="64" stroke="#e2e8f0" stroke-width="1"/>
+
+  <g font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif">
+    <text x="36" y="102" fill="#1e293b" font-size="14" font-weight="600">Idle Wakeups (131 QML files)</text>
+    <text x="864" y="102" text-anchor="end" fill="#047857" font-family="ui-monospace, monospace" font-size="13" font-weight="700">0.0 / s  (0 FrameAnimation · 0 unconditional timers)</text>
+    <rect x="36" y="114" width="828" height="14" rx="7" fill="#e2e8f0"/>
+    <rect x="36" y="114" width="8" height="14" rx="7" fill="url(#emeraldGradL)"/>
+
+    <text x="36" y="158" fill="#1e293b" font-size="14" font-weight="600">BLAKE3 Hot Cache Hit</text>
+    <text x="864" y="158" text-anchor="end" fill="#0369a1" font-family="ui-monospace, monospace" font-size="13" font-weight="700">5.07 µs  /  15.0 ms budget  (2,958× faster)</text>
+    <rect x="36" y="170" width="828" height="14" rx="7" fill="#e2e8f0"/>
+    <rect x="36" y="170" width="12" height="14" rx="7" fill="url(#cyanGradL)"/>
+
+    <text x="36" y="214" fill="#1e293b" font-size="14" font-weight="600">Cold 4K Decode + OKLCH / APCA</text>
+    <text x="864" y="214" text-anchor="end" fill="#6d28d9" font-family="ui-monospace, monospace" font-size="13" font-weight="700">11.01 ms  /  80.0 ms budget  (13.8% used)</text>
+    <rect x="36" y="226" width="828" height="14" rx="7" fill="#e2e8f0"/>
+    <rect x="36" y="226" width="114" height="14" rx="7" fill="url(#violetGradL)"/>
+
+    <text x="36" y="270" fill="#1e293b" font-size="14" font-weight="600">Lockscreen Fail-Safe Handover (simulated)</text>
+    <text x="864" y="270" text-anchor="end" fill="#b45309" font-family="ui-monospace, monospace" font-size="13" font-weight="700">0.030 ms  /  500.0 ms budget  (16,666× faster)</text>
+    <rect x="36" y="282" width="828" height="14" rx="7" fill="#e2e8f0"/>
+    <rect x="36" y="282" width="10" height="14" rx="7" fill="url(#amberGradL)"/>
+
+    <line x1="36" y1="316" x2="864" y2="316" stroke="#e2e8f0" stroke-width="1"/>
+
+    <rect x="36" y="332" width="194" height="40" rx="10" fill="#059669" fill-opacity="0.10" stroke="#059669" stroke-opacity="0.45"/>
+    <text x="133" y="357" text-anchor="middle" fill="#047857" font-size="13" font-weight="700">✓ 754 / 754 Tests (0.987 s)</text>
+
+    <rect x="247" y="332" width="194" height="40" rx="10" fill="#0284c7" fill-opacity="0.10" stroke="#0284c7" stroke-opacity="0.45"/>
+    <text x="344" y="357" text-anchor="middle" fill="#0369a1" font-size="13" font-weight="700">0 unsafe · 0 warnings</text>
+
+    <rect x="458" y="332" width="194" height="40" rx="10" fill="#7c3aed" fill-opacity="0.10" stroke="#7c3aed" stroke-opacity="0.45"/>
+    <text x="555" y="357" text-anchor="middle" fill="#6d28d9" font-size="13" font-weight="700">53 Themes · 111K Rust</text>
+
+    <rect x="669" y="332" width="195" height="40" rx="10" fill="#db2777" fill-opacity="0.10" stroke="#db2777" stroke-opacity="0.45"/>
+    <text x="766" y="357" text-anchor="middle" fill="#be185d" font-size="13" font-weight="700">15 Locales + RTL · 1,053 keys</text>
+  </g>
+</svg>
