@@ -62,7 +62,7 @@ En la sesión aislada real de Sway 1.12, `swaymsg -t get_tree` reportó como `fl
 ### Inclusión en `~/.config/sway/config` (manual, no aplicada en esta sesión)
 
 ```conf
-include /home/lesorius/aether-engine/systemd/sway-aether-binds.conf
+include /home/<user>/aether-engine/systemd/sway-aether-binds.conf
 ```
 
 La plantilla define `set $mod Mod4`; si usas otro modificador, ajusta esa línea o copia las definiciones con tu variable. Tras guardar: `swaymsg reload`. No se modificó `~/.config/sway/`.
@@ -79,8 +79,8 @@ touch ~/.local/state/aether/generated/niri_aether.kdl
 Añadir al final de `~/.config/niri/config.kdl` (rutas absolutas; Niri no expande `~` en `include`):
 
 ```kdl
-include "/home/lesorius/aether-engine/systemd/niri-aether-binds.kdl"
-include "/home/lesorius/.local/state/aether/generated/niri_aether.kdl"
+include "/home/<user>/aether-engine/systemd/niri-aether-binds.kdl"
+include "/home/<user>/.local/state/aether/generated/niri_aether.kdl"
 ```
 
 Después: `niri msg action load-config-file`.
