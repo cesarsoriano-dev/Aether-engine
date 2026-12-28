@@ -4,6 +4,7 @@ import QtQuick
 import QtQuick.Layouts
 import "../bridge"
 import "../components"
+import "FilesFormatHelper.js" as FormatHelper
 
 RowLayout {
     id: tabBar
@@ -21,6 +22,7 @@ RowLayout {
 
     signal tabSelected(int idx)
     signal tabClosed(int idx)
+    signal filesDroppedOnTab(int idx, var paths, bool copyMode, bool isInternal)
     signal newTabRequested()
     signal toggleDualPaneRequested()
     signal toggleShelfRequested()
@@ -58,18 +60,61 @@ RowLayout {
                     required property var modelData
                     required property int index
                     readonly property bool isActive: tabChip.index === tabBar.activeIndex
+                    property bool dropHovered: false
 
                     height: 26
                     width: Math.max(90, Math.min(180, tabInner.implicitWidth + 16))
                     radius: tabBar.rowRadius
-                    color: tabChip.isActive ? tabBar.activeBg : AetherBridge.surfaceContainer
-                    border.width: 1
-                    border.color: tabChip.isActive ? tabBar.activeBorder : AetherBridge.outline
+                    color: tabChip.dropHovered
+                        ? AetherBridge.primarySubtle
+                        : (tabChip.isActive ? tabBar.activeBg : AetherBridge.surfaceContainer)
+                    border.width: tabChip.dropHovered ? 1.5 : 1
+                    border.color: tabChip.dropHovered
+                        ? AetherBridge.primary
+                        : (tabChip.isActive ? tabBar.activeBorder : AetherBridge.outline)
 
                     MouseArea {
                         anchors.fill: parent
+                        acceptedButtons: Qt.LeftButton | Qt.MiddleButton
                         cursorShape: Qt.PointingHandCursor
-                        onClicked: tabBar.tabSelected(tabChip.index)
+                        onClicked: function(mouse) {
+                            if (mouse.button === Qt.MiddleButton && tabBar.tabs.length > 1) {
+                                tabBar.tabClosed(tabChip.index)
+                            } else {
+                                tabBar.tabSelected(tabChip.index)
+                            }
+                        }
+                    }
+
+                    DropArea {
+                        anchors.fill: parent
+                        function isTargetValid(dragEvent) {
+                            const dest = String((tabChip.modelData && tabChip.modelData.path) || "")
+                            const paths = dragEvent && dragEvent.hasUrls ? FormatHelper.urlsToLocalPaths(dragEvent.urls) : []
+                            return dest.length > 0 && FormatHelper.isValidDropDirectory(dest, "", paths)
+                        }
+                        onEntered: function(dragEvent) {
+                            if (isTargetValid(dragEvent)) {
+                                tabChip.dropHovered = true
+                                dragEvent.accept(Qt.CopyAction | Qt.MoveAction)
+                            } else {
+                                dragEvent.accepted = false
+                            }
+                        }
+                        onExited: tabChip.dropHovered = false
+                        onDropped: function(dropEvent) {
+                            tabChip.dropHovered = false
+                            const paths = dropEvent && dropEvent.hasUrls ? FormatHelper.urlsToLocalPaths(dropEvent.urls) : []
+                            const mode = FormatHelper.internalDragMode(dropEvent)
+                            const internal = mode.length > 0
+                            if (!isTargetValid(dropEvent)) {
+                                dropEvent.accepted = false
+                                return
+                            }
+                            const copyMode = !internal || mode === "copy"
+                            tabBar.filesDroppedOnTab(tabChip.index, paths, copyMode, internal)
+                            dropEvent.accept(copyMode ? Qt.CopyAction : Qt.MoveAction)
+                        }
                     }
 
                     RowLayout {

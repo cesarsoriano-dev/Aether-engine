@@ -13,11 +13,12 @@ Item {
     property var hashResult: null
     property color safeAccent: AetherBridge.accentLabel
     property int modeBits: 420
+    property bool recursiveChmod: false
     property int cardRadius: AetherBridge.isPixelArtTheme ? 4 : Math.max(10, AetherBridge.effectiveRounding)
     readonly property bool inputActiveFocus: compareInput.activeFocus || octalInput.activeFocus
 
     signal closed()
-    signal applyPermissions(string path, string modeOctal)
+    signal applyPermissions(string path, string modeOctal, bool recursive)
     signal computeHashRequested(string path)
 
     function copyHash(val) {
@@ -191,8 +192,13 @@ Item {
                     Text {
                         visible: propLayer.properties && Boolean(propLayer.properties.symlink_target)
                         Layout.fillWidth: true; elide: Text.ElideMiddle
-                        text: propLayer.properties && propLayer.properties.symlink_target ? String(propLayer.properties.symlink_target) : ""
-                        color: AetherBridge.onSurface; font.pixelSize: 10
+                        text: propLayer.properties && propLayer.properties.symlink_target
+                            ? (String(propLayer.properties.symlink_target) + (propLayer.properties.symlink_broken ? " (broken)" : ""))
+                            : ""
+                        color: propLayer.properties && propLayer.properties.symlink_broken
+                            ? AetherBridge.dangerColor
+                            : AetherBridge.onSurface
+                        font.pixelSize: 10
                     }
                 }
             }
@@ -418,6 +424,14 @@ Item {
                     }
                 }
 
+                AetherButton {
+                    visible: propLayer.properties && Boolean(propLayer.properties.is_dir)
+                    implicitHeight: 28; horizontalPadding: 8; fontSize: 10
+                    variant: propLayer.recursiveChmod ? "primary" : "ghost"
+                    text: "-R"
+                    onClicked: propLayer.recursiveChmod = !propLayer.recursiveChmod
+                }
+
                 Item { Layout.fillWidth: true }
 
                 AetherButton {
@@ -430,7 +444,11 @@ Item {
                     text: AetherI18n.t("files_apply")
                     onClicked: {
                         if (propLayer.properties && propLayer.properties.path) {
-                            propLayer.applyPermissions(String(propLayer.properties.path), propLayer.formatOctal(propLayer.modeBits))
+                            propLayer.applyPermissions(
+                                String(propLayer.properties.path),
+                                propLayer.formatOctal(propLayer.modeBits),
+                                Boolean(propLayer.properties.is_dir && propLayer.recursiveChmod)
+                            )
                         }
                     }
                 }

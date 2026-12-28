@@ -11,6 +11,8 @@ Rectangle {
     id: crumbsRoot
 
     property string currentPath: ""
+    property string homePath: ""
+    property var knownSubdirs: []
     property bool editMode: false
     property bool readOnlyMode: false
     property string readOnlyLabel: ""
@@ -198,8 +200,32 @@ Rectangle {
         font.pixelSize: 11
         background: null
         Keys.onEscapePressed: crumbsRoot.endEdit()
+        Keys.onTabPressed: function(event) {
+            const raw = text.trim()
+            const base = crumbsRoot.currentPath.length > 0 ? crumbsRoot.currentPath : "/"
+            const slash = raw.lastIndexOf("/")
+            const dirPart = slash >= 0 ? (slash === 0 ? "/" : raw.slice(0, slash)) : base
+            const prefix = (slash >= 0 ? raw.slice(slash + 1) : raw).toLowerCase()
+            if (dirPart === base && Array.isArray(crumbsRoot.knownSubdirs)) {
+                for (let i = 0; i < crumbsRoot.knownSubdirs.length; i++) {
+                    const name = String(crumbsRoot.knownSubdirs[i] || "")
+                    if (name.toLowerCase().indexOf(prefix) === 0) {
+                        text = (base === "/" ? "/" : (base + "/")) + name
+                        cursorPosition = text.length
+                        event.accepted = true
+                        return
+                    }
+                }
+            }
+            event.accepted = true
+        }
         onAccepted: {
-            const clean = text.trim()
+            let clean = text.trim()
+            if (clean === "~" && crumbsRoot.homePath.length > 0) {
+                clean = crumbsRoot.homePath
+            } else if (clean.indexOf("~/") === 0 && crumbsRoot.homePath.length > 0) {
+                clean = crumbsRoot.homePath + clean.slice(1)
+            }
             crumbsRoot.editMode = false
             if (clean.length > 0) {
                 crumbsRoot.navigateRequested(clean)

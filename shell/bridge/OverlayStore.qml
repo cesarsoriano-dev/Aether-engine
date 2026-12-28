@@ -740,7 +740,7 @@ QtObject {
         store.emitCommand({ type: "set_files_watches", paths: [] })
     }
 
-    function requestListFilesDir(pathStr, showHidden, sortBy, descending, filterQuery, offset, limit, windowId) {
+    function requestListFilesDir(pathStr, showHidden, sortBy, descending, filterQuery, offset, limit, windowId, dirsFirst) {
         if (!store.isConnected()) {
             return
         }
@@ -759,6 +759,7 @@ QtObject {
             show_hidden: Boolean(showHidden),
             sort_by: String(sortBy || "name"),
             descending: Boolean(descending),
+            dirs_first: dirsFirst === undefined ? true : Boolean(dirsFirst),
             offset: safeOffset,
             limit: safeLimit
         }
@@ -998,13 +999,14 @@ QtObject {
         store.filesProperties = null
     }
 
-    function requestFilesSetPermissions(pathStr, modeOctal) {
+    function requestFilesSetPermissions(pathStr, modeOctal, recursive) {
         const clean = String(pathStr || "").trim()
         if (clean.length > 0 && store.isConnected()) {
             store.emitCommand({
                 type: "files_set_permissions",
                 path: clean,
-                mode_octal: String(modeOctal || "0644")
+                mode_octal: String(modeOctal || "0644"),
+                recursive: Boolean(recursive)
             })
         }
     }
@@ -1022,10 +1024,14 @@ QtObject {
         }
     }
 
-    function requestFilesUnmountDevice(target) {
+    function requestFilesUnmountDevice(target, eject) {
         const clean = String(target || "").trim()
         if (clean.length > 0 && store.isConnected()) {
-            store.emitCommand({ type: "files_unmount_device", target: clean })
+            store.emitCommand({
+                type: "files_unmount_device",
+                target: clean,
+                eject: Boolean(eject)
+            })
         }
     }
 

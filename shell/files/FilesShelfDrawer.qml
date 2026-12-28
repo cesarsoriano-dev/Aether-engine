@@ -14,6 +14,7 @@ Rectangle {
     property int rowRadius: AetherBridge.isPixelArtTheme ? 3 : 8
 
     signal removePath(string pathStr)
+    signal requestExternalDrag(real px, real py, var paths, bool copyMode)
     signal dryRunRequested()
     signal copyHereRequested()
     signal moveHereRequested()
@@ -72,6 +73,43 @@ Rectangle {
                 implicitHeight: 24; horizontalPadding: 8; fontSize: 10; variant: "ghost"
                 icon: "\uf0e7"; text: AetherI18n.t("files_dryrun_btn")
                 onClicked: shelf.dryRunRequested()
+            }
+            Rectangle {
+                visible: shelf.paths.length > 0
+                implicitWidth: 26
+                implicitHeight: 24
+                radius: Math.max(2, shelf.rowRadius - 2)
+                color: shelfDragMouse.containsMouse ? AetherBridge.primarySubtle : Qt.rgba(0, 0, 0, 0)
+                border.width: 1
+                border.color: AetherBridge.outline
+                Text {
+                    anchors.centerIn: parent
+                    text: "\uf0b2"
+                    color: shelf.safeAccent
+                    font.pixelSize: 10
+                }
+                MouseArea {
+                    id: shelfDragMouse
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.OpenHandCursor
+                    property real startX: 0
+                    property real startY: 0
+                    property bool launched: false
+                    onPressed: function(mouse) {
+                        shelfDragMouse.startX = mouse.x
+                        shelfDragMouse.startY = mouse.y
+                        shelfDragMouse.launched = false
+                    }
+                    onPositionChanged: function(mouse) {
+                        if (!(mouse.buttons & Qt.LeftButton) || shelfDragMouse.launched) return
+                        if (Math.abs(mouse.x - shelfDragMouse.startX) >= 6 || Math.abs(mouse.y - shelfDragMouse.startY) >= 6) {
+                            shelfDragMouse.launched = true
+                            const pt = shelfDragMouse.mapToItem(shelf, mouse.x, mouse.y)
+                            shelf.requestExternalDrag(pt.x, pt.y, shelf.paths.slice(), Boolean(mouse.modifiers & Qt.ControlModifier))
+                        }
+                    }
+                }
             }
             AetherButton {
                 visible: shelf.paths.length > 0

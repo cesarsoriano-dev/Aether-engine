@@ -149,19 +149,50 @@ Item {
                 }
             }
 
-            Text {
+            RowLayout {
                 Layout.fillWidth: true
-                elide: Text.ElideLeft
-                text: dupLayer.busy
-                    ? AetherI18n.t("files_dup_scanning")
-                    : (dupLayer.result
-                        ? (String((dupLayer.result.groups || []).length) + " " + AetherI18n.t("files_dup_groups")
-                            + " · " + AetherI18n.t("files_dup_recoverable") + " " + dupLayer.formatBytes(dupLayer.result.recoverable_bytes)
-                            + (dupLayer.result.truncated ? " (+)" : ""))
-                        : dupLayer.rootDir)
-                color: AetherBridge.onSurfaceMuted
-                font.pixelSize: 10
-                font.features: ({ "tnum": 1 })
+                spacing: 6
+                Text {
+                    Layout.fillWidth: true
+                    elide: Text.ElideLeft
+                    text: dupLayer.busy
+                        ? AetherI18n.t("files_dup_scanning")
+                        : (dupLayer.result
+                            ? (String((dupLayer.result.groups || []).length) + " " + AetherI18n.t("files_dup_groups")
+                                + " · " + AetherI18n.t("files_dup_recoverable") + " " + dupLayer.formatBytes(dupLayer.result.recoverable_bytes)
+                                + (dupLayer.result.truncated ? " (+)" : ""))
+                            : dupLayer.rootDir)
+                    color: AetherBridge.onSurfaceMuted
+                    font.pixelSize: 10
+                    font.features: ({ "tnum": 1 })
+                }
+                AetherButton {
+                    visible: !dupLayer.busy && dupLayer.result && Array.isArray(dupLayer.result.groups) && dupLayer.result.groups.length > 0
+                    implicitHeight: 22; horizontalPadding: 6; fontSize: 9; variant: "ghost"
+                    text: "Min path"
+                    onClicked: {
+                        const next = []
+                        const groups = dupLayer.result.groups
+                        for (let g = 0; g < groups.length; g++) {
+                            const ps = groups[g] && Array.isArray(groups[g].paths) ? groups[g].paths.slice() : []
+                            if (ps.length < 2) continue
+                            let keepIdx = 0
+                            for (let i = 1; i < ps.length; i++) {
+                                if (String(ps[i]).length < String(ps[keepIdx]).length) keepIdx = i
+                            }
+                            for (let i = 0; i < ps.length; i++) {
+                                if (i !== keepIdx) next.push(String(ps[i]))
+                            }
+                        }
+                        dupLayer.selectedPaths = next
+                    }
+                }
+                AetherButton {
+                    visible: !dupLayer.busy && dupLayer.selectedPaths.length > 0
+                    implicitHeight: 22; horizontalPadding: 6; fontSize: 9; variant: "ghost"
+                    text: "0"
+                    onClicked: dupLayer.selectedPaths = []
+                }
             }
 
             Rectangle {

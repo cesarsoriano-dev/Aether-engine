@@ -9,6 +9,7 @@ Item {
     id: confirmLayer
 
     property var targetPaths: []
+    property string totalSizeLabel: ""
     property int cardRadius: AetherBridge.isPixelArtTheme ? 4 : Math.max(10, AetherBridge.effectiveRounding)
 
     signal cancelled()
@@ -65,7 +66,9 @@ Item {
                 Layout.fillWidth: true
                 wrapMode: Text.WordWrap
                 text: AetherI18n.t("files_confirm_delete_body")
-                    + " (" + String(confirmLayer.targetPaths.length) + ")"
+                    + " (" + String(confirmLayer.targetPaths.length)
+                    + (confirmLayer.totalSizeLabel.length > 0 ? (" · " + confirmLayer.totalSizeLabel) : "")
+                    + ")"
                 color: AetherBridge.onSurfaceMuted
                 font.pixelSize: 11
             }

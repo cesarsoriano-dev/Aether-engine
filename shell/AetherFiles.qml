@@ -26,6 +26,11 @@ FloatingWindow {
     property string filterQuery: ""
     property string sortBy: "name"
     property bool descending: false
+    property bool dirsFirst: true
+    property int gridCellWidth: 132
+    property int gridCellHeight: 122
+    property var closedTabs: []
+    property string typeAheadQuery: ""
     property int pageLimit: 120
     property var selectedPaths: []
     property int anchorIndex: -1
@@ -863,8 +868,43 @@ FloatingWindow {
             filesWindow.filterQuery,
             offsetVal || 0,
             filesWindow.pageLimit,
-            filesWindow.windowId
+            filesWindow.windowId,
+            filesWindow.dirsFirst
         )
+    }
+
+    readonly property var currentSubdirs: {
+        const out = []
+        const list = Array.isArray(filesWindow.entries) ? filesWindow.entries : []
+        for (let i = 0; i < list.length; i++) {
+            if (list[i] && list[i].kind === "directory" && list[i].name) {
+                out.push(String(list[i].name))
+            }
+        }
+        return out
+    }
+
+    function zoomGrid(delta) {
+        const nextW = Math.max(96, Math.min(220, filesWindow.gridCellWidth + delta))
+        filesWindow.gridCellWidth = nextW
+        filesWindow.gridCellHeight = Math.round(nextW * 0.92)
+    }
+
+    function handleTypeAhead(ch) {
+        if (!ch || ch.length !== 1) return false
+        const list = filesWindow.activePaneEntries()
+        if (!Array.isArray(list) || list.length === 0) return false
+        filesWindow.typeAheadQuery = (filesWindow.typeAheadQuery + ch).toLowerCase()
+        typeAheadResetTimer.restart()
+        for (let i = 0; i < list.length; i++) {
+            const name = list[i] && list[i].name ? String(list[i].name).toLowerCase() : ""
+            if (name.indexOf(filesWindow.typeAheadQuery) === 0) {
+                const p = String(list[i].path || "")
+                filesWindow.setActiveCursorState(i, i, p.length > 0 ? [p] : [])
+                return true
+            }
+        }
+        return false
     }
 
     function pushHistory(targetPath) {
@@ -984,11 +1024,27 @@ FloatingWindow {
     function closeTabAt(idx) {
         if (filesWindow.tabs.length <= 1 || idx < 0 || idx >= filesWindow.tabs.length) return
         const copy = filesWindow.tabs.slice()
-        copy.splice(idx, 1)
+        const closed = copy.splice(idx, 1)[0]
+        if (closed && closed.path) {
+            const hist = filesWindow.closedTabs.slice()
+            hist.push(String(closed.path))
+            if (hist.length > 20) hist.shift()
+            filesWindow.closedTabs = hist
+        }
         filesWindow.tabs = copy
         const nextIdx = Math.max(0, Math.min(copy.length - 1, filesWindow.activeTabIndex >= idx ? filesWindow.activeTabIndex - 1 : filesWindow.activeTabIndex))
         filesWindow.activeTabIndex = nextIdx
         filesWindow.switchToTab(nextIdx)
+    }
+
+    function reopenLastClosedTab() {
+        if (filesWindow.closedTabs.length === 0) return
+        const hist = filesWindow.closedTabs.slice()
+        const path = String(hist.pop() || "")
+        filesWindow.closedTabs = hist
+        if (path.length > 0) {
+            filesWindow.addNewTab(path)
+        }
     }
 
     function toggleDualPane() {
@@ -1250,6 +1306,8 @@ FloatingWindow {
             filesWindow.sortBy = "size"
         } else if (filesWindow.sortBy === "size") {
             filesWindow.sortBy = "modified"
+        } else if (filesWindow.sortBy === "modified") {
+            filesWindow.sortBy = "type"
         } else {
             filesWindow.sortBy = "name"
         }
@@ -1719,8 +1777,26 @@ FloatingWindow {
                 event.accepted = true
                 return
             }
+            if (event.key === Qt.Key_T && ctrl && shift && !filesWindow.anyInputFocused) {
+                filesWindow.reopenLastClosedTab()
+                event.accepted = true
+                return
+            }
             if (event.key === Qt.Key_T && ctrl && !shift && !filesWindow.anyInputFocused) {
                 filesWindow.addNewTab(filesWindow.currentPath)
+                event.accepted = true
+                return
+            }
+            if (ctrl && !shift && !alt && !filesWindow.anyInputFocused && event.key >= Qt.Key_1 && event.key <= Qt.Key_9) {
+                const tabIdx = event.key - Qt.Key_1
+                if (tabIdx < filesWindow.tabs.length) {
+                    filesWindow.switchToTab(tabIdx)
+                }
+                event.accepted = true
+                return
+            }
+            if (event.key === Qt.Key_Tab && !ctrl && !shift && !alt && filesWindow.dualPane && !filesWindow.anyInputFocused) {
+                filesWindow.activePane = filesWindow.activePane === 0 ? 1 : 0
                 event.accepted = true
                 return
             }
@@ -1825,8 +1901,29 @@ FloatingWindow {
                 event.accepted = true
                 return
             }
+            if (event.key === Qt.Key_Z && ctrl && shift && !filesWindow.anyInputFocused) {
+                AetherBridge.requestFilesRedo()
+                event.accepted = true
+                return
+            }
             if (event.key === Qt.Key_Z && ctrl && !filesWindow.anyInputFocused) {
                 AetherBridge.requestFilesUndo()
+                event.accepted = true
+                return
+            }
+            if ((event.key === Qt.Key_Plus || event.key === Qt.Key_Equal) && ctrl && filesWindow.gridView && !filesWindow.anyInputFocused) {
+                filesWindow.zoomGrid(16)
+                event.accepted = true
+                return
+            }
+            if (event.key === Qt.Key_Minus && ctrl && filesWindow.gridView && !filesWindow.anyInputFocused) {
+                filesWindow.zoomGrid(-16)
+                event.accepted = true
+                return
+            }
+            if (event.key === Qt.Key_0 && ctrl && filesWindow.gridView && !filesWindow.anyInputFocused) {
+                filesWindow.gridCellWidth = 132
+                filesWindow.gridCellHeight = 122
                 event.accepted = true
                 return
             }
@@ -1902,13 +1999,25 @@ FloatingWindow {
             } else if (event.key === Qt.Key_End) {
                 filesWindow.moveActiveCursor(99999, shift)
                 event.accepted = true
+            } else if (!ctrl && !alt && event.text && event.text.length === 1 && /^[a-zA-Z0-9._\- ]$/.test(event.text)) {
+                if (filesWindow.handleTypeAhead(event.text)) {
+                    event.accepted = true
+                }
             }
         }
 
         MouseArea {
             anchors.fill: parent
             acceptedButtons: Qt.AllButtons
-            onClicked: filesWindow.focusKeyboardRoot()
+            onClicked: function(mouse) {
+                if (mouse.button === Qt.BackButton) {
+                    filesWindow.goBack()
+                } else if (mouse.button === Qt.ForwardButton) {
+                    filesWindow.goForward()
+                } else {
+                    filesWindow.focusKeyboardRoot()
+                }
+            }
         }
 
         AetherGlassCard {
@@ -2095,7 +2204,7 @@ FloatingWindow {
                                     fontSize: 9
                                     variant: "ghost"
                                     icon: "\uf052"
-                                    onClicked: AetherBridge.requestFilesUnmountDevice(String(devRow.modelData.device_path))
+                                    onClicked: AetherBridge.requestFilesUnmountDevice(String(devRow.modelData.device_path), Boolean(devRow.modelData.removable))
                                 }
                             }
                         }
@@ -2122,6 +2231,12 @@ FloatingWindow {
                         rowRadius: filesWindow.rowRadius
                         onTabSelected: function(idx) { filesWindow.switchToTab(idx); filesWindow.focusKeyboardRoot() }
                         onTabClosed: function(idx) { filesWindow.closeTabAt(idx); filesWindow.focusKeyboardRoot() }
+                        onFilesDroppedOnTab: function(idx, paths, copyMode, isInternal) {
+                            const t = filesWindow.tabs[idx]
+                            if (t && t.path) {
+                                filesWindow.executeDroppedFiles(String(t.path), paths, copyMode, isInternal)
+                            }
+                        }
                         onNewTabRequested: { filesWindow.addNewTab(filesWindow.currentPath); filesWindow.focusKeyboardRoot() }
                         onToggleDualPaneRequested: { filesWindow.toggleDualPane(); filesWindow.focusKeyboardRoot() }
                         onToggleShelfRequested: { filesWindow.shelfOpen = !filesWindow.shelfOpen; filesWindow.focusKeyboardRoot() }
@@ -2170,6 +2285,8 @@ FloatingWindow {
                             LayoutMirroring.enabled: false
                             LayoutMirroring.childrenInherit: true
                             currentPath: filesWindow.currentPath
+                            homePath: filesWindow.homePath
+                            knownSubdirs: filesWindow.currentSubdirs
                             readOnlyMode: filesWindow.showTrash
                             readOnlyLabel: AetherI18n.t("files_trash")
                             dragActive: filesWindow.itemDragActive && filesWindow.itemDragMoved
@@ -2234,7 +2351,9 @@ FloatingWindow {
                                 ? AetherI18n.t("files_sort_size")
                                 : (filesWindow.sortBy === "modified"
                                     ? AetherI18n.t("files_sort_modified")
-                                    : AetherI18n.t("files_sort_name"))
+                                    : (filesWindow.sortBy === "type"
+                                        ? "Type"
+                                        : AetherI18n.t("files_sort_name")))
                             onClicked: filesWindow.cycleSort()
                         }
                         AetherButton {
@@ -2813,6 +2932,7 @@ FloatingWindow {
                             anchors.fill: parent
                             anchors.margins: 6
                             spacing: 4
+                            reuseItems: true
                             model: filesWindow.entries
                             currentIndex: filesWindow.cursorIndex
 
@@ -3027,8 +3147,9 @@ FloatingWindow {
                             interactive: !filesWindow.lassoActive && !filesWindow.itemDragActive
                             anchors.fill: parent
                             anchors.margins: 8
-                            cellWidth: 132
-                            cellHeight: 122
+                            cellWidth: filesWindow.gridCellWidth
+                            cellHeight: filesWindow.gridCellHeight
+                            reuseItems: true
                             clip: true
                             model: filesWindow.entries
 
@@ -3422,6 +3543,10 @@ FloatingWindow {
                                 safeAccent: filesWindow.safeAccent
                                 rowRadius: filesWindow.rowRadius
                                 onRemovePath: function(p) { filesWindow.removeShelfPath(p) }
+                                onRequestExternalDrag: function(px, py, paths, copyMode) {
+                                    const pt = shelfDrawerLoader.mapToItem(rootCard, px, py)
+                                    filesWindow.startNativeExternalDrag(pt.x, pt.y, paths, copyMode)
+                                }
                                 onDryRunRequested: filesWindow.openDryRun(filesWindow.shelfPaths, filesWindow.activePanePath(), false)
                                 onCopyHereRequested: AetherBridge.requestFilesEnqueueTransfer(filesWindow.shelfPaths, filesWindow.activePanePath(), false)
                                 onMoveHereRequested: {
@@ -3509,7 +3634,10 @@ FloatingWindow {
                                         + " · " + filesWindow.formatSize(filesWindow.selectedTotalBytes)
                                         + " · " + String(tot) + " " + AetherI18n.t("files_items_label")
                                 }
-                                return String(filesWindow.entries.length) + " / " + String(filesWindow.totalEntries) + " " + AetherI18n.t("files_items_label")
+                                const freePart = (!filesWindow.showTrash && filesWindow.primarySnapshot && filesWindow.primarySnapshot.volume_avail_bytes !== undefined)
+                                    ? (" · " + filesWindow.formatSize(filesWindow.primarySnapshot.volume_avail_bytes) + " free")
+                                    : ""
+                                return String(filesWindow.entries.length) + " / " + String(filesWindow.totalEntries) + " " + AetherI18n.t("files_items_label") + freePart
                             }
                             color: AetherBridge.onSurfaceMuted
                             font.pixelSize: 10
@@ -3653,6 +3781,7 @@ FloatingWindow {
                 sourceComponent: Component {
                     FilesConfirmDeleteDialog {
                         targetPaths: filesWindow.pendingDeletePaths
+                        totalSizeLabel: filesWindow.selectedTotalBytes > 0 ? filesWindow.formatSize(filesWindow.selectedTotalBytes) : ""
                         onCancelled: {
                             filesWindow.pendingDeletePaths = []
                             filesWindow.focusKeyboardRoot()
@@ -3710,8 +3839,8 @@ FloatingWindow {
                             AetherBridge.clearFilesHashResult()
                             filesWindow.focusKeyboardRoot()
                         }
-                        onApplyPermissions: function(path, modeOctal) {
-                            AetherBridge.requestFilesSetPermissions(path, modeOctal)
+                        onApplyPermissions: function(path, modeOctal, recursive) {
+                            AetherBridge.requestFilesSetPermissions(path, modeOctal, recursive)
                         }
                         onComputeHashRequested: function(path) {
                             AetherBridge.requestFilesComputeHash(path)
@@ -3827,6 +3956,14 @@ FloatingWindow {
                         }
                     }
                 }
+            }
+
+            Timer {
+                id: typeAheadResetTimer
+                interval: 700
+                repeat: false
+                running: false
+                onTriggered: filesWindow.typeAheadQuery = ""
             }
 
             Timer {

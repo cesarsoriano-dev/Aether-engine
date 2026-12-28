@@ -596,7 +596,7 @@ Singleton {
     function closeFilesWindow(windowId) { overlayStore.closeFilesWindow(windowId) }
     function setWindowFilesWatches(windowId, pathsList) { overlayStore.setWindowFilesWatches(windowId, pathsList) }
     function requestCloseFiles() { overlayStore.requestCloseFiles() }
-    function requestListFilesDir(pathStr, showHidden, sortBy, descending, filterQuery, offset, limit, windowId) { overlayStore.requestListFilesDir(pathStr, showHidden, sortBy, descending, filterQuery, offset, limit, windowId) }
+    function requestListFilesDir(pathStr, showHidden, sortBy, descending, filterQuery, offset, limit, windowId, dirsFirst) { overlayStore.requestListFilesDir(pathStr, showHidden, sortBy, descending, filterQuery, offset, limit, windowId, dirsFirst) }
     function requestFilesClipboardSet(pathsList, cut) { overlayStore.requestFilesClipboardSet(pathsList, cut) }
     function requestFilesClipboardPaste(destDir) { overlayStore.requestFilesClipboardPaste(destDir) }
     function requestFilesDuplicate(pathsList) { overlayStore.requestFilesDuplicate(pathsList) }
@@ -621,10 +621,10 @@ Singleton {
     function requestFilesExtractArchive(pathStr, destDir) { overlayStore.requestFilesExtractArchive(pathStr, destDir) }
     function requestFilesGetProperties(pathStr) { overlayStore.requestFilesGetProperties(pathStr) }
     function clearFilesProperties() { overlayStore.clearFilesProperties() }
-    function requestFilesSetPermissions(pathStr, modeOctal) { overlayStore.requestFilesSetPermissions(pathStr, modeOctal) }
+    function requestFilesSetPermissions(pathStr, modeOctal, recursive) { overlayStore.requestFilesSetPermissions(pathStr, modeOctal, recursive) }
     function requestFilesListMounts() { overlayStore.requestFilesListMounts() }
     function requestFilesMountDevice(devOrUuid) { overlayStore.requestFilesMountDevice(devOrUuid) }
-    function requestFilesUnmountDevice(target) { overlayStore.requestFilesUnmountDevice(target) }
+    function requestFilesUnmountDevice(target, eject) { overlayStore.requestFilesUnmountDevice(target, eject) }
     function requestSetFilesWatch(pathStr) { overlayStore.requestSetFilesWatch(pathStr) }
     function requestSetFilesWatches(pathsList) { overlayStore.requestSetFilesWatches(pathsList) }
     function requestFilesSearchStart(params) { return overlayStore.requestFilesSearchStart(params) }
