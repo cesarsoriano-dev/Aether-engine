@@ -42,12 +42,16 @@ pub(super) async fn handle_set_bar_material_mode(
     ctx: &ServerContext,
     mode: BarMaterialMode,
 ) -> Option<IpcEvent> {
-    let mut guard = ctx.state.lock().await;
-    map_mutation_error(
-        guard.set_bar_material_mode(mode),
-        guard.state_revision(),
-        "set_bar_material_mode_failed",
-    )
+    let reply = {
+        let mut guard = ctx.state.lock().await;
+        map_mutation_error(
+            guard.set_bar_material_mode(mode),
+            guard.state_revision(),
+            "set_bar_material_mode_failed",
+        )
+    };
+    super::sync_niri_theme_fragment(&ctx.state, ctx.compositor.as_ref()).await;
+    reply
 }
 
 pub(super) async fn handle_set_bar_surface_config(

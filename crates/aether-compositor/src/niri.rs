@@ -1,6 +1,7 @@
 use std::env;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use aether_protocol::{KeyboardLayout, MonitorName, PointerAccelProfile, WindowId};
 use serde_json::{Value, json};
@@ -21,6 +22,7 @@ pub struct NiriBackend {
     socket_path: PathBuf,
     kdl_path: Option<PathBuf>,
     kdl_state: Mutex<NiriKdlState>,
+    blur_enabled: AtomicBool,
     event_reader: Option<BufReader<UnixStream>>,
 }
 
@@ -34,6 +36,7 @@ impl NiriBackend {
             socket_path: PathBuf::from(raw),
             kdl_path: default_niri_kdl_path(),
             kdl_state: Mutex::new(NiriKdlState::new()),
+            blur_enabled: AtomicBool::new(false),
             event_reader: None,
         })
     }
@@ -44,6 +47,7 @@ impl NiriBackend {
             socket_path,
             kdl_path: None,
             kdl_state: Mutex::new(NiriKdlState::new()),
+            blur_enabled: AtomicBool::new(false),
             event_reader: None,
         }
     }
@@ -54,6 +58,7 @@ impl NiriBackend {
             socket_path,
             kdl_path: Some(kdl_path),
             kdl_state: Mutex::new(NiriKdlState::new()),
+            blur_enabled: AtomicBool::new(false),
             event_reader: None,
         }
     }
@@ -70,6 +75,10 @@ impl NiriBackend {
             .unwrap_or_else(std::sync::PoisonError::into_inner);
         let mut mutated = false;
         for action in batch.actions() {
+            if let CompositorAction::ApplyEffects(effects) = action {
+                self.blur_enabled
+                    .store(effects.blur_enabled, Ordering::Relaxed);
+            }
             if guard.apply_action(action) {
                 mutated = true;
             }
@@ -226,8 +235,13 @@ impl CompositorBackend for NiriBackend {
             socket_path: self.socket_path.clone(),
             kdl_path: self.kdl_path.clone(),
             kdl_state: Mutex::new(NiriKdlState::new()),
+            blur_enabled: AtomicBool::new(self.blur_enabled.load(Ordering::Relaxed)),
             event_reader: None,
         }))
+    }
+
+    fn query_blur_capability<'a>(&'a self) -> BackendFuture<'a, (bool, bool)> {
+        Box::pin(async move { Ok((true, self.blur_enabled.load(Ordering::Relaxed))) })
     }
 
     fn next_event<'a>(&'a mut self) -> BackendFuture<'a, Option<CompositorEvent>> {
@@ -484,7 +498,7 @@ fn queue_reload(
         return Ok(());
     }
     *reload_queued = true;
-    push_json_line(requests, &json!({ "Action": "LoadConfigFile" }))
+    push_json_line(requests, &json!({ "Action": { "LoadConfigFile": {} } }))
 }
 
 fn push_json_line(requests: &mut Vec<String>, value: &Value) -> Result<(), CompositorError> {
@@ -520,4 +534,64 @@ fn parse_niri_window_opened(opened: &Value) -> Result<Option<CompositorEvent>, C
         class,
         title,
     }))
+}
+
+#[cfg(test)]
+mod tests {
+    use std::fs;
+    use std::time::{SystemTime, UNIX_EPOCH};
+
+    use aether_protocol::EffectsConfig;
+
+    use super::*;
+
+    fn unique_dir(label: &str) -> Result<PathBuf, CompositorError> {
+        let nanos = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map(|duration| duration.as_nanos())
+            .unwrap_or_default();
+        Ok(env::temp_dir().join(format!(
+            "aether-niri-{label}-{}-{nanos}",
+            std::process::id()
+        )))
+    }
+
+    #[tokio::test]
+    async fn creates_new_kdl_fragment_atomically_and_reports_blur() -> Result<(), CompositorError> {
+        let dir = unique_dir("kdl")?;
+        let kdl_path = dir.join("state").join("aether").join("niri_aether.kdl");
+        let backend =
+            NiriBackend::with_kdl_path(PathBuf::from("/nonexistent/niri.sock"), kdl_path.clone());
+        let mut batch = CompositorBatch::new();
+        batch.push(CompositorAction::ApplyEffects(EffectsConfig {
+            blur_enabled: true,
+            blur_size: 8,
+            blur_passes: 3,
+            wallpaper_transition: None,
+            screen_shader: None,
+        }));
+        backend.persist_kdl_for_batch(&batch)?;
+        assert!(kdl_path.is_file());
+        let entries = fs::read_dir(kdl_path.parent().unwrap_or_else(|| Path::new(".")))
+            .map_err(|source| CompositorError::SocketIo {
+                path: dir.clone(),
+                source,
+            })?
+            .filter_map(Result::ok)
+            .collect::<Vec<_>>();
+        assert_eq!(entries.len(), 1);
+        assert_eq!(backend.query_blur_capability().await?, (true, true));
+        batch = CompositorBatch::new();
+        batch.push(CompositorAction::ApplyEffects(EffectsConfig {
+            blur_enabled: false,
+            blur_size: 8,
+            blur_passes: 3,
+            wallpaper_transition: None,
+            screen_shader: None,
+        }));
+        backend.persist_kdl_for_batch(&batch)?;
+        assert_eq!(backend.query_blur_capability().await?, (true, false));
+        let _ = fs::remove_dir_all(&dir);
+        Ok(())
+    }
 }

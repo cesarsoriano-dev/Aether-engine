@@ -180,6 +180,22 @@ pub fn resolve_default_socket_path() -> Result<PathBuf, DaemonError> {
         .join(DEFAULT_SOCKET_FILENAME))
 }
 
+pub(super) async fn sync_niri_theme_fragment(
+    state: &Arc<Mutex<DaemonState>>,
+    compositor: Option<&Arc<dyn CompositorBackend>>,
+) {
+    let Some(backend) = compositor else {
+        return;
+    };
+    if backend.name() != "niri" {
+        return;
+    }
+    let batch = state.lock().await.compositor_theme_batch();
+    if let Err(err) = backend.dispatch_batch(&batch).await {
+        warn!(error = %err, "failed to sync Niri KDL fragment");
+    }
+}
+
 pub async fn run_server(
     config: DaemonConfig,
     mut shutdown: watch::Receiver<bool>,
@@ -217,6 +233,7 @@ pub async fn run_server(
         hydrate_initial_workspaces(&state, backend).await;
         if live_reloads_enabled {
             register_compositor_shell_rules(backend).await;
+            sync_niri_theme_fragment(&state, compositor.as_ref()).await;
         }
         if let Some(listener_backend) = backend.clone_event_listener() {
             spawn_compositor_event_loop(

@@ -734,6 +734,7 @@ pub(super) async fn handle_apply_theme(ctx: &ServerContext, theme_id: ThemeId) -
         Ok(_) => {
             spawn_thumbnail_warmup(Arc::clone(&ctx.state), themes_root, xdg.clone(), theme_id);
             if ctx.live_reloads_enabled {
+                super::sync_niri_theme_fragment(&ctx.state, ctx.compositor.as_ref()).await;
                 let (cursor_theme, cursor_size, accent_hex) = {
                     let guard = ctx.state.lock().await;
                     let (ct, cs) = guard.effective_cursor_target();

@@ -530,28 +530,32 @@ pub(super) async fn handle_set_glass_mode_override(
 ) -> Option<IpcEvent> {
     let (compositor_supports_blur, blur_enabled) = probe_compositor_blur(ctx).await;
     let software_renderer = detect_software_renderer_env();
-    let mut guard = ctx.state.lock().await;
-    let eco_mode = guard.is_eco_mode();
-    let lang = current_lang(Some(guard.ui_language()));
-    let inputs = GlassCapabilityInputs {
-        compositor_supports_blur,
-        blur_enabled,
-        software_renderer,
-        eco_mode,
-        user_override: mode,
+    let ev = {
+        let mut guard = ctx.state.lock().await;
+        let eco_mode = guard.is_eco_mode();
+        let lang = current_lang(Some(guard.ui_language()));
+        let inputs = GlassCapabilityInputs {
+            compositor_supports_blur,
+            blur_enabled,
+            software_renderer,
+            eco_mode,
+            user_override: mode,
+        };
+        let effective = resolve_glass_mode(inputs);
+        let rev = match guard.set_glass_mode(mode, effective) {
+            Ok(r) => r,
+            Err(_) => guard.state_revision(),
+        };
+        let status = build_glass_status(
+            inputs,
+            effective,
+            "ok",
+            cli_text(lang, CliMessage::GlassUpdated).to_owned(),
+        );
+        let ev = IpcEvent::new(rev, IpcEventPayload::GlassModeChanged { status });
+        guard.broadcast(&ev);
+        ev
     };
-    let effective = resolve_glass_mode(inputs);
-    let rev = match guard.set_glass_mode(mode, effective) {
-        Ok(r) => r,
-        Err(_) => guard.state_revision(),
-    };
-    let status = build_glass_status(
-        inputs,
-        effective,
-        "ok",
-        cli_text(lang, CliMessage::GlassUpdated).to_owned(),
-    );
-    let ev = IpcEvent::new(rev, IpcEventPayload::GlassModeChanged { status });
-    guard.broadcast(&ev);
+    super::sync_niri_theme_fragment(&ctx.state, ctx.compositor.as_ref()).await;
     Some(ev)
 }

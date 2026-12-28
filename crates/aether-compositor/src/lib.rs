@@ -173,7 +173,10 @@ mod tests {
         )?));
 
         let lines = format_niri_actions(&batch)?;
-        assert_eq!(lines, vec!["{\"Action\":\"LoadConfigFile\"}\n".to_owned()]);
+        assert_eq!(
+            lines,
+            vec!["{\"Action\":{\"LoadConfigFile\":{}}}\n".to_owned()]
+        );
         Ok(())
     }
 
@@ -250,10 +253,21 @@ mod tests {
         assert_eq!(
             lines,
             vec![
-                "{\"Action\":\"LoadConfigFile\"}\n".to_owned(),
+                "{\"Action\":{\"LoadConfigFile\":{}}}\n".to_owned(),
                 "{\"Action\":{\"MoveWindowToTiling\":{\"id\":77}}}\n".to_owned(),
             ]
         );
+        Ok(())
+    }
+
+    #[test]
+    fn niri_ignores_hyprland_only_effects_without_error() -> Result<(), CompositorError> {
+        let rule = SurgicalWindowRule::for_window(WindowId::new("42")?)
+            .with_blur(FeatureToggle::Enabled)
+            .with_tearing(FeatureToggle::Enabled);
+        let mut batch = CompositorBatch::new();
+        batch.push(CompositorAction::ApplySurgicalRule(rule));
+        assert!(format_niri_actions(&batch)?.is_empty());
         Ok(())
     }
 

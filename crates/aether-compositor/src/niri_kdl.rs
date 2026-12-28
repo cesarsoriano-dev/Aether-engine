@@ -6,13 +6,76 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use aether_protocol::{GeometryConfig, HexColor, KeyboardLayout, PointerAccelProfile};
+use aether_protocol::{
+    EffectsConfig, GeometryConfig, HexColor, KeyboardLayout, PointerAccelProfile,
+};
 
 use crate::backend::{CompositorAction, FeatureToggle, SurgicalWindowRule};
 use crate::error::CompositorError;
 
 const KDL_FILENAME: &str = "niri_aether.kdl";
+const DEFAULT_ACCENT: &str = "#4c9a6e";
+const DEFAULT_INACTIVE_ALPHA: &str = "aa";
+const DEFAULT_COLUMN_PROPORTION: &str = "0.5";
+const PRESET_PROPORTIONS: [&str; 4] = ["0.33333", "0.5", "0.66667", "1.0"];
+const SHADOW_SOFTNESS: u16 = 30;
+const SHADOW_SPREAD: u16 = 5;
+const SHADOW_OFFSET_Y: i32 = 5;
+const SHADOW_COLOR: &str = "#00000070";
+const TAB_INDICATOR_WIDTH: u16 = 4;
+const TAB_INDICATOR_GAP: u16 = 4;
+const SETTINGS_HUB_WIDTH: &str = "0.55";
+const SETTINGS_HUB_HEIGHT: &str = "0.65";
+const FILES_WIDTH: &str = "0.62";
+const FILES_HEIGHT: &str = "0.72";
+const STUDIO_WIDTH: &str = "0.36";
+const STUDIO_HEIGHT: &str = "0.78";
+const MONITOR_WIDTH: &str = "0.29";
+const MONITOR_HEIGHT: &str = "0.42";
+const INSPECTOR_WIDTH: &str = "0.27";
+const INSPECTOR_HEIGHT: &str = "0.36";
+const CALCULATOR_WIDTH: &str = "0.24";
+const CALCULATOR_HEIGHT: &str = "0.55";
+const PULSE_WIDTH: &str = "0.32";
+const PULSE_HEIGHT: &str = "0.55";
+const DIALOG_WIDTH: &str = "0.36";
+const DIALOG_HEIGHT: &str = "0.42";
+const PICKER_WIDTH: &str = "0.5";
+const PICKER_HEIGHT: &str = "0.55";
+const DEFAULT_NIRI_GEOMETRY: GeometryConfig = GeometryConfig {
+    rounding: 16,
+    border_size: 2,
+    gaps_in: 6,
+    gaps_out: 12,
+};
 static KDL_TMP_COUNTER: AtomicU64 = AtomicU64::new(0);
+
+const SETTINGS_HUB_TITLE: &str = r"^Aether Settings Hub$";
+const AETHER_FILES_TITLE: &str = r"^AetherFiles( — .*)?$";
+const THEME_STUDIO_TITLE: &str = r"^Aether Theme Studio$";
+const MONITOR_MANAGER_TITLE: &str = r"^Aether Monitor Manager$";
+const DEV_INSPECTOR_TITLE: &str = r"^Aether Dev Inspector$";
+const SCREENSHOT_PIN_TITLE: &str = r"^Aether Screenshot Pin$";
+const CALCULATOR_APPS: &str = r"^(gnome-calculator|org\.gnome\.Calculator|org\.kde\.kcalc|kcalc|qalculate-gtk|qalculate-qt|galculator|mate-calc|xfce4-calculator)$";
+const PULSE_APPS: &str = r"^(pavucontrol|pavucontrol-qt|org\.pulseaudio\.pavucontrol)$";
+const SYSTEM_DIALOG_APPS: &str = r"^(zenity|yad|kdialog|hyprpolkitagent|org\.kde\.polkit-kde-authentication-agent-1|nm-connection-editor|blueman-manager|nwg-displays|qt5ct|qt6ct)$";
+const XDG_PORTAL_APPS: &str =
+    r"^(xdg-desktop-portal-gtk|xdg-desktop-portal-kde|org\.gnome\.file-roller|file-roller|ark)$";
+const FILE_PICKER_TITLES: &str = r"^(Open File|Save File|Save As|Choose Files|Choose Folder|Open Folder|Save Folder|Select a File|Select Folder|Select File|Confirm to replace files|File Operation Progress).*$";
+const AETHER_LAYER_NAMESPACES: &str = r"^(aether:bar|aether:dock|aether:widgets|aether:notifications|aether:launcher|aether:hub|aether:popover|aether:widget-popover|aether:osd|aether:clipboard|aether:welcome|aether:screenshot-bar|aether:picker)$";
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum BlurMode {
+    Enabled,
+    Disabled,
+}
+
+struct FloatingWindowRuleSpec<'a> {
+    attribute: &'a str,
+    pattern: &'a str,
+    width: Option<&'a str>,
+    height: Option<&'a str>,
+}
 
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct NiriKdlState {
@@ -20,6 +83,7 @@ pub struct NiriKdlState {
     pub active_border_color: Option<HexColor>,
     pub keyboard_layout: Option<KeyboardLayout>,
     pub pointer_accel: Option<PointerAccelProfile>,
+    pub effects: Option<EffectsConfig>,
     pub surgical_rules: BTreeMap<String, SurgicalWindowRule>,
 }
 
@@ -31,6 +95,7 @@ impl NiriKdlState {
             active_border_color: None,
             keyboard_layout: None,
             pointer_accel: None,
+            effects: None,
             surgical_rules: BTreeMap::new(),
         }
     }
@@ -38,25 +103,49 @@ impl NiriKdlState {
     pub fn apply_action(&mut self, action: &CompositorAction) -> bool {
         match action {
             CompositorAction::ApplyGeometry(geometry) => {
-                self.geometry = Some(geometry.clone());
-                true
+                if self.geometry.as_ref() == Some(geometry) {
+                    false
+                } else {
+                    self.geometry = Some(geometry.clone());
+                    true
+                }
+            }
+            CompositorAction::ApplyEffects(effects) => {
+                if self.effects.as_ref() == Some(effects) {
+                    false
+                } else {
+                    self.effects = Some(effects.clone());
+                    true
+                }
             }
             CompositorAction::SetActiveBorderColor(color) => {
-                self.active_border_color = Some(color.clone());
-                true
+                if self.active_border_color.as_ref() == Some(color) {
+                    false
+                } else {
+                    self.active_border_color = Some(color.clone());
+                    true
+                }
             }
             CompositorAction::SetKeyboardLayout(layout) => {
-                self.keyboard_layout = Some(layout.clone());
-                true
+                if self.keyboard_layout.as_ref() == Some(layout) {
+                    false
+                } else {
+                    self.keyboard_layout = Some(layout.clone());
+                    true
+                }
             }
             CompositorAction::SetPointerAccel(profile) => {
-                self.pointer_accel = Some(*profile);
-                true
+                if self.pointer_accel == Some(*profile) {
+                    false
+                } else {
+                    self.pointer_accel = Some(*profile);
+                    true
+                }
             }
             CompositorAction::ApplySurgicalRule(rule) => self.record_surgical_rule(rule),
-            CompositorAction::ApplyEffects(_)
-            | CompositorAction::SwitchWorkspace(_)
-            | CompositorAction::MoveWindowToWorkspace(_) => false,
+            CompositorAction::SwitchWorkspace(_) | CompositorAction::MoveWindowToWorkspace(_) => {
+                false
+            }
         }
     }
 
@@ -66,6 +155,9 @@ impl NiriKdlState {
             || (rule.floating_centered.is_some()
                 && rule.window_id.as_str().parse::<u64>().is_err());
         if !needs_kdl {
+            return false;
+        }
+        if self.surgical_rules.get(rule.window_id.as_str()) == Some(rule) {
             return false;
         }
         self.surgical_rules
@@ -103,8 +195,10 @@ pub fn render_niri_kdl(state: &NiriKdlState) -> String {
     append_input_block(&mut out, state);
     append_layout_block(&mut out, state);
     append_global_rounding_rule(&mut out, state);
-    append_settings_hub_window_rule(&mut out);
+    append_aether_window_rules(&mut out, state);
+    append_utility_window_rules(&mut out, state);
     append_surgical_window_rules(&mut out, state);
+    append_layer_effects(&mut out, state);
     out
 }
 
@@ -195,68 +289,263 @@ fn append_input_block(out: &mut String, state: &NiriKdlState) {
 }
 
 fn append_layout_block(out: &mut String, state: &NiriKdlState) {
-    if state.geometry.is_none() && state.active_border_color.is_none() {
-        return;
-    }
+    let geometry = state.geometry.as_ref().unwrap_or(&DEFAULT_NIRI_GEOMETRY);
+    let accent = active_accent_hex(state);
+    let inactive = muted_accent_hex(accent);
+    let escaped_accent = escape_kdl_string(accent);
+    let escaped_inactive = escape_kdl_string(&inactive);
+
     out.push_str("layout {\n");
-    if let Some(geometry) = &state.geometry {
-        let _ = writeln!(out, "    gaps {}", geometry.gaps_in);
-        let _ = writeln!(out, "    struts {{");
-        let _ = writeln!(out, "        left {}", geometry.gaps_out);
-        let _ = writeln!(out, "        right {}", geometry.gaps_out);
-        let _ = writeln!(out, "        top {}", geometry.gaps_out);
-        let _ = writeln!(out, "        bottom {}", geometry.gaps_out);
-        let _ = writeln!(out, "    }}");
-    }
-    if state.geometry.is_some() || state.active_border_color.is_some() {
-        out.push_str("    border {\n");
-        if let Some(geometry) = &state.geometry {
-            if geometry.border_size == 0 {
-                out.push_str("        off\n");
-            } else {
-                let _ = writeln!(out, "        width {}", geometry.border_size);
-            }
-        }
-        if let Some(color) = &state.active_border_color {
-            let escaped = escape_kdl_string(color.as_str());
-            let _ = writeln!(out, "        active-color \"{escaped}\"");
-        }
+    let _ = writeln!(out, "    gaps {}", geometry.gaps_in);
+    out.push_str("    struts {\n");
+    let _ = writeln!(out, "        left {}", geometry.gaps_out);
+    let _ = writeln!(out, "        right {}", geometry.gaps_out);
+    let _ = writeln!(out, "        top {}", geometry.gaps_out);
+    let _ = writeln!(out, "        bottom {}", geometry.gaps_out);
+    out.push_str("    }\n");
+    out.push_str("    default-column-width {\n");
+    let _ = writeln!(out, "        proportion {DEFAULT_COLUMN_PROPORTION}");
+    out.push_str("    }\n");
+    append_preset_block(out, "preset-column-widths");
+    append_preset_block(out, "preset-window-heights");
+    out.push_str("    center-focused-column \"on-overflow\"\n");
+    if geometry.border_size == 0 {
+        out.push_str("    border {\n        off\n    }\n");
+        out.push_str("    focus-ring {\n        off\n    }\n");
+    } else {
+        let width = geometry.border_size;
+        let _ = writeln!(out, "    border {{");
+        let _ = writeln!(out, "        width {width}");
+        let _ = writeln!(out, "        active-color \"{escaped_accent}\"");
+        let _ = writeln!(out, "        inactive-color \"{escaped_inactive}\"");
+        out.push_str("    }\n");
+        let _ = writeln!(out, "    focus-ring {{");
+        let _ = writeln!(out, "        width {width}");
+        let _ = writeln!(out, "        active-color \"{escaped_accent}\"");
+        let _ = writeln!(out, "        inactive-color \"{escaped_inactive}\"");
         out.push_str("    }\n");
     }
-    if let Some(color) = &state.active_border_color {
-        let escaped = escape_kdl_string(color.as_str());
-        out.push_str("    focus-ring {\n");
-        let _ = writeln!(out, "        active-color \"{escaped}\"");
-        out.push_str("    }\n");
+    match blur_mode(state) {
+        BlurMode::Enabled => {
+            out.push_str("    shadow {\n");
+            out.push_str("        on\n");
+            let _ = writeln!(out, "        softness {SHADOW_SOFTNESS}");
+            let _ = writeln!(out, "        spread {SHADOW_SPREAD}");
+            let _ = writeln!(out, "        offset x=0 y={SHADOW_OFFSET_Y}");
+            let _ = writeln!(out, "        color \"{SHADOW_COLOR}\"");
+            out.push_str("    }\n");
+            out.push_str("    insert-hint {\n");
+            let _ = writeln!(out, "        color \"{escaped_accent}\"");
+            out.push_str("    }\n");
+        }
+        BlurMode::Disabled => {
+            out.push_str("    shadow {\n        off\n    }\n");
+            out.push_str("    insert-hint {\n        off\n    }\n");
+        }
     }
+    out.push_str("    tab-indicator {\n");
+    out.push_str("        hide-when-single-tab\n");
+    out.push_str("        place-within-column\n");
+    let _ = writeln!(out, "        width {TAB_INDICATOR_WIDTH}");
+    let _ = writeln!(out, "        gap {TAB_INDICATOR_GAP}");
+    let _ = writeln!(out, "        active-color \"{escaped_accent}\"");
+    let _ = writeln!(out, "        inactive-color \"{escaped_inactive}\"");
+    out.push_str("    }\n");
     out.push_str("}\n");
 }
 
+fn append_preset_block(out: &mut String, name: &str) {
+    let _ = writeln!(out, "    {name} {{");
+    for proportion in PRESET_PROPORTIONS {
+        let _ = writeln!(out, "        proportion {proportion}");
+    }
+    out.push_str("    }\n");
+}
+
 fn append_global_rounding_rule(out: &mut String, state: &NiriKdlState) {
-    let Some(geometry) = &state.geometry else {
-        return;
-    };
+    let geometry = state.geometry.as_ref().unwrap_or(&DEFAULT_NIRI_GEOMETRY);
     out.push_str("window-rule {\n");
     let _ = writeln!(out, "    geometry-corner-radius {}", geometry.rounding);
     out.push_str("    clip-to-geometry true\n");
     out.push_str("}\n");
 }
 
-fn append_settings_hub_window_rule(out: &mut String) {
+fn append_aether_window_rules(out: &mut String, state: &NiriKdlState) {
+    let geometry = state.geometry.as_ref().unwrap_or(&DEFAULT_NIRI_GEOMETRY);
+    let blur = blur_mode(state);
+    append_floating_window_rule(
+        out,
+        geometry,
+        blur,
+        FloatingWindowRuleSpec {
+            attribute: "title",
+            pattern: SETTINGS_HUB_TITLE,
+            width: Some(SETTINGS_HUB_WIDTH),
+            height: Some(SETTINGS_HUB_HEIGHT),
+        },
+    );
+    append_floating_window_rule(
+        out,
+        geometry,
+        blur,
+        FloatingWindowRuleSpec {
+            attribute: "title",
+            pattern: AETHER_FILES_TITLE,
+            width: Some(FILES_WIDTH),
+            height: Some(FILES_HEIGHT),
+        },
+    );
+    append_floating_window_rule(
+        out,
+        geometry,
+        blur,
+        FloatingWindowRuleSpec {
+            attribute: "title",
+            pattern: THEME_STUDIO_TITLE,
+            width: Some(STUDIO_WIDTH),
+            height: Some(STUDIO_HEIGHT),
+        },
+    );
+    append_floating_window_rule(
+        out,
+        geometry,
+        blur,
+        FloatingWindowRuleSpec {
+            attribute: "title",
+            pattern: MONITOR_MANAGER_TITLE,
+            width: Some(MONITOR_WIDTH),
+            height: Some(MONITOR_HEIGHT),
+        },
+    );
+    append_floating_window_rule(
+        out,
+        geometry,
+        blur,
+        FloatingWindowRuleSpec {
+            attribute: "title",
+            pattern: DEV_INSPECTOR_TITLE,
+            width: Some(INSPECTOR_WIDTH),
+            height: Some(INSPECTOR_HEIGHT),
+        },
+    );
+    append_pinned_window_rule(out, geometry, blur, SCREENSHOT_PIN_TITLE);
+}
+
+fn append_utility_window_rules(out: &mut String, state: &NiriKdlState) {
+    let geometry = state.geometry.as_ref().unwrap_or(&DEFAULT_NIRI_GEOMETRY);
+    let blur = blur_mode(state);
+    append_floating_window_rule(
+        out,
+        geometry,
+        blur,
+        FloatingWindowRuleSpec {
+            attribute: "app-id",
+            pattern: CALCULATOR_APPS,
+            width: Some(CALCULATOR_WIDTH),
+            height: Some(CALCULATOR_HEIGHT),
+        },
+    );
+    append_floating_window_rule(
+        out,
+        geometry,
+        blur,
+        FloatingWindowRuleSpec {
+            attribute: "app-id",
+            pattern: PULSE_APPS,
+            width: Some(PULSE_WIDTH),
+            height: Some(PULSE_HEIGHT),
+        },
+    );
+    append_floating_window_rule(
+        out,
+        geometry,
+        blur,
+        FloatingWindowRuleSpec {
+            attribute: "app-id",
+            pattern: SYSTEM_DIALOG_APPS,
+            width: Some(DIALOG_WIDTH),
+            height: Some(DIALOG_HEIGHT),
+        },
+    );
+    append_floating_window_rule(
+        out,
+        geometry,
+        blur,
+        FloatingWindowRuleSpec {
+            attribute: "app-id",
+            pattern: XDG_PORTAL_APPS,
+            width: Some(PICKER_WIDTH),
+            height: Some(PICKER_HEIGHT),
+        },
+    );
+    append_floating_window_rule(
+        out,
+        geometry,
+        blur,
+        FloatingWindowRuleSpec {
+            attribute: "title",
+            pattern: FILE_PICKER_TITLES,
+            width: Some(PICKER_WIDTH),
+            height: Some(PICKER_HEIGHT),
+        },
+    );
+}
+
+fn append_floating_window_rule(
+    out: &mut String,
+    geometry: &GeometryConfig,
+    blur: BlurMode,
+    spec: FloatingWindowRuleSpec<'_>,
+) {
     out.push_str("window-rule {\n");
-    out.push_str("    match title=r#\"^Aether Settings Hub$\"#\n");
+    let _ = writeln!(out, "    match {}=r#\"{}\"#", spec.attribute, spec.pattern);
     out.push_str("    open-floating true\n");
-    out.push_str("    border {\n");
-    out.push_str("        off\n");
-    out.push_str("    }\n");
+    if let Some(width) = spec.width {
+        out.push_str("    default-column-width {\n");
+        let _ = writeln!(out, "        proportion {width}");
+        out.push_str("    }\n");
+    }
+    if let Some(height) = spec.height {
+        out.push_str("    default-window-height {\n");
+        let _ = writeln!(out, "        proportion {height}");
+        out.push_str("    }\n");
+    }
+    let _ = writeln!(out, "    geometry-corner-radius {}", geometry.rounding);
+    out.push_str("    clip-to-geometry true\n");
+    append_background_effect(out, blur);
     out.push_str("}\n");
+}
+
+fn append_pinned_window_rule(
+    out: &mut String,
+    geometry: &GeometryConfig,
+    blur: BlurMode,
+    title_pattern: &str,
+) {
+    out.push_str("window-rule {\n");
+    let _ = writeln!(out, "    match title=r#\"{title_pattern}\"#");
+    out.push_str("    open-floating true\n");
+    out.push_str("    open-focused false\n");
+    let _ = writeln!(out, "    geometry-corner-radius {}", geometry.rounding);
+    out.push_str("    clip-to-geometry true\n");
+    append_background_effect(out, blur);
+    out.push_str("}\n");
+}
+
+fn append_background_effect(out: &mut String, blur: BlurMode) {
+    if matches!(blur, BlurMode::Enabled) {
+        out.push_str("    background-effect {\n");
+        out.push_str("        blur true\n");
+        out.push_str("        xray true\n");
+        out.push_str("    }\n");
+    }
 }
 
 fn append_surgical_window_rules(out: &mut String, state: &NiriKdlState) {
     for (window_key, rule) in &state.surgical_rules {
         let matcher = escape_kdl_string(&format!("^{}$", escape_regex_literal(window_key)));
         out.push_str("window-rule {\n");
-        let _ = writeln!(out, "    match app-id=r#\"{matcher}\"#");
+        let _ = writeln!(out, "    match app-id=\"{matcher}\"");
         if let Some(opacity) = rule.opacity_override {
             let clamped = opacity.clamp(0.0, 1.0);
             let _ = writeln!(out, "    opacity {clamped:.2}");
@@ -272,6 +561,48 @@ fn append_surgical_window_rules(out: &mut String, state: &NiriKdlState) {
             let _ = writeln!(out, "    open-floating {flag}");
         }
         out.push_str("}\n");
+    }
+}
+
+fn append_layer_effects(out: &mut String, state: &NiriKdlState) {
+    if !matches!(blur_mode(state), BlurMode::Enabled) {
+        return;
+    }
+    out.push_str("layer-rule {\n");
+    let _ = writeln!(out, "    match namespace=r#\"{AETHER_LAYER_NAMESPACES}\"#");
+    out.push_str("    background-effect {\n");
+    out.push_str("        blur true\n");
+    out.push_str("        xray true\n");
+    out.push_str("    }\n");
+    out.push_str("}\n");
+}
+
+fn blur_mode(state: &NiriKdlState) -> BlurMode {
+    match state.effects.as_ref() {
+        Some(effects) if !effects.blur_enabled => BlurMode::Disabled,
+        _ => BlurMode::Enabled,
+    }
+}
+
+fn active_accent_hex(state: &NiriKdlState) -> &str {
+    state
+        .active_border_color
+        .as_ref()
+        .map_or(DEFAULT_ACCENT, HexColor::as_str)
+}
+
+fn muted_accent_hex(active: &str) -> String {
+    let trimmed = active.trim().trim_start_matches('#');
+    let mut rgb = String::with_capacity(6);
+    for ch in trimmed.chars().take(6) {
+        if ch.is_ascii_hexdigit() {
+            rgb.push(ch);
+        }
+    }
+    if rgb.len() == 6 {
+        format!("#{rgb}{DEFAULT_INACTIVE_ALPHA}")
+    } else {
+        format!("{DEFAULT_ACCENT}{DEFAULT_INACTIVE_ALPHA}")
     }
 }
 
@@ -300,4 +631,88 @@ fn escape_regex_literal(input: &str) -> String {
         out.push(ch);
     }
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use aether_protocol::EffectsConfig;
+
+    use super::*;
+
+    fn blur_effects(enabled: bool) -> EffectsConfig {
+        EffectsConfig {
+            blur_enabled: enabled,
+            blur_size: 8,
+            blur_passes: 3,
+            wallpaper_transition: None,
+            screen_shader: None,
+        }
+    }
+
+    #[test]
+    fn renders_ergonomic_layout_and_floating_window_rules() -> Result<(), CompositorError> {
+        let mut state = NiriKdlState::new();
+        state.apply_action(&CompositorAction::ApplyGeometry(GeometryConfig {
+            rounding: 16,
+            border_size: 2,
+            gaps_in: 8,
+            gaps_out: 14,
+        }));
+        state.apply_action(&CompositorAction::SetActiveBorderColor(HexColor::new(
+            "#34d399",
+        )?));
+        let rendered = render_niri_kdl(&state);
+        assert!(rendered.contains("default-column-width {\n        proportion 0.5\n"));
+        assert!(rendered.contains("preset-column-widths {"));
+        assert!(rendered.contains("preset-window-heights {"));
+        assert!(rendered.contains("proportion 0.33333"));
+        assert!(rendered.contains("proportion 0.66667"));
+        assert!(rendered.contains("proportion 1.0"));
+        assert!(rendered.contains("center-focused-column \"on-overflow\""));
+        assert!(rendered.contains("shadow {\n        on"));
+        assert!(rendered.contains("insert-hint {\n        color \"#34d399\""));
+        assert!(rendered.contains("tab-indicator {"));
+        assert!(rendered.contains("match title=r#\"^Aether Settings Hub$\"#"));
+        assert!(rendered.contains("match title=r#\"^AetherFiles( — .*)?$\"#"));
+        assert!(rendered.contains("match title=r#\"^Aether Theme Studio$\"#"));
+        assert!(rendered.contains(
+            "match app-id=r#\"^(pavucontrol|pavucontrol-qt|org\\.pulseaudio\\.pavucontrol)$\"#"
+        ));
+        assert!(rendered.contains("match title=r#\"^Aether Screenshot Pin$\"#"));
+        assert!(rendered.contains("background-effect {"));
+        assert!(rendered.contains("match namespace=r#\"^("));
+        assert!(rendered.contains("active-color \"#34d399\""));
+        assert!(rendered.contains("inactive-color \"#34d399aa\""));
+        Ok(())
+    }
+
+    #[test]
+    fn disables_shadow_and_blur_when_effects_are_off() -> Result<(), CompositorError> {
+        let mut state = NiriKdlState::new();
+        assert!(state.apply_action(&CompositorAction::ApplyEffects(blur_effects(false))));
+        assert!(!state.apply_action(&CompositorAction::ApplyEffects(blur_effects(false))));
+        let rendered = render_niri_kdl(&state);
+        assert!(rendered.contains("shadow {\n        off"));
+        assert!(rendered.contains("insert-hint {\n        off"));
+        assert!(!rendered.contains("background-effect"));
+        Ok(())
+    }
+
+    #[test]
+    fn escapes_dynamic_window_rule_strings() {
+        let mut state = NiriKdlState::new();
+        if let Ok(window_id) = aether_protocol::WindowId::new("com.example.\"#x") {
+            let rule = SurgicalWindowRule::for_window(window_id)
+                .with_border_color(match HexColor::new("#ff5555") {
+                    Ok(color) => color,
+                    Err(_) => return,
+                })
+                .with_opacity(0.9);
+            state.apply_action(&CompositorAction::ApplySurgicalRule(rule));
+        }
+        let rendered = render_niri_kdl(&state);
+        assert!(rendered.contains(r##"match app-id="^com\\.example\\.\"#x$""##));
+        assert!(!rendered.contains("match app-id=r#\"^com"));
+        assert_eq!(escape_kdl_string("a\"#b\nc\\d"), "a\\\"#bc\\\\d");
+    }
 }

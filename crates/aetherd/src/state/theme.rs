@@ -1,13 +1,15 @@
 use std::path::{Path, PathBuf};
 
+use aether_compositor::{CompositorAction, CompositorBatch};
 use aether_core::{
     XdgPaths, classify_wallpaper_extension, classify_wallpaper_file, inspect_app_integrations,
     rollback_app_integration_target, select_next_wallpaper_variant, sync_app_integration_target,
     sync_app_integrations,
 };
 use aether_protocol::{
-    CursorSize, CursorThemeSource, DayPhase, GameModeState, IpcEvent, IpcEventPayload, MonitorName,
-    SafeRelativePath, ThemeId, WallpaperState, WallpaperTransition,
+    BarMaterialMode, CursorSize, CursorThemeSource, DayPhase, EffectiveGlassMode, EffectsConfig,
+    GameModeState, GlassModeOverride, IpcEvent, IpcEventPayload, MonitorName, SafeRelativePath,
+    ThemeId, WallpaperState, WallpaperTransition,
 };
 
 use crate::error::DaemonError;
@@ -17,12 +19,43 @@ use super::theme_assets::{
     refresh_theme_metadata, render_and_write_theme_templates, resolve_theme_asset_abs,
     sync_monitor_wallpapers_to_theme_default,
 };
+const FALLBACK_BLUR_SIZE: u8 = 8;
+const FALLBACK_BLUR_PASSES: u8 = 3;
 use super::{DaemonState, FALLBACK_MONITOR_NAME};
 
 impl DaemonState {
     #[must_use]
     pub fn accent_color_hex(&self) -> String {
         self.active.accent_color.as_str().to_owned()
+    }
+
+    #[must_use]
+    pub fn compositor_theme_batch(&self) -> CompositorBatch {
+        let mut effects = read_active_theme_manifest(&self.themes_root, &self.active.active_theme)
+            .map(|manifest| manifest.effects)
+            .unwrap_or(EffectsConfig {
+                blur_enabled: true,
+                blur_size: FALLBACK_BLUR_SIZE,
+                blur_passes: FALLBACK_BLUR_PASSES,
+                wallpaper_transition: None,
+                screen_shader: None,
+            });
+        let blur_disabled = self.active.eco_mode
+            || self.active.bar_material_mode == BarMaterialMode::Clean
+            || self.active.glass.override_mode == GlassModeOverride::Solid
+            || self.active.glass.effective_mode == EffectiveGlassMode::SolidApcaFallback;
+        if blur_disabled {
+            effects.blur_enabled = false;
+        }
+        let mut batch = CompositorBatch::new();
+        batch.push(CompositorAction::ApplyGeometry(
+            self.active.geometry.clone(),
+        ));
+        batch.push(CompositorAction::ApplyEffects(effects));
+        batch.push(CompositorAction::SetActiveBorderColor(
+            self.active.accent_color.clone(),
+        ));
+        batch
     }
 
     pub fn notify_thumbnails_warmed(&mut self, theme_id: &ThemeId) {
