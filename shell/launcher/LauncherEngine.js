@@ -829,7 +829,8 @@ function deduplicateDesktopEntries(rawEntries) {
     return out
 }
 
-var ENTRY_META_CACHE = typeof WeakMap === "function" ? new WeakMap() : null
+var ENTRY_META_CACHE = Object.create(null)
+var ENTRY_META_COUNT = 0
 
 function buildFavoriteSet(favs) {
     var set = {}
@@ -846,14 +847,13 @@ function getEntryMeta(entry) {
     if (!entry) {
         return null
     }
-    if (ENTRY_META_CACHE && typeof entry === "object") {
-        var cached = ENTRY_META_CACHE.get(entry)
-        if (cached) {
-            return cached
-        }
-    }
     var idStr = String(entry.id || "")
     var name = String(entry.name || "")
+    var cacheKey = idStr + "\0" + name
+    var cached = ENTRY_META_CACHE[cacheKey]
+    if (cached) {
+        return cached
+    }
     var tags = []
     var tagSet = {}
     var cats = entry.categories ? entry.categories : []
@@ -907,9 +907,12 @@ function getEntryMeta(entry) {
         categorySet: tagSet,
         primaryCategory: primary
     }
-    if (ENTRY_META_CACHE && typeof entry === "object") {
-        ENTRY_META_CACHE.set(entry, meta)
+    if (ENTRY_META_COUNT >= 1024) {
+        ENTRY_META_CACHE = Object.create(null)
+        ENTRY_META_COUNT = 0
     }
+    ENTRY_META_CACHE[cacheKey] = meta
+    ENTRY_META_COUNT += 1
     return meta
 }
 
