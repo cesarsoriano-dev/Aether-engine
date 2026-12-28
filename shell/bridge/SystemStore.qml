@@ -232,6 +232,9 @@ QtObject {
         return String(h).padStart(2, "0") + ":" + mm
     }
     property bool wifiLoading: false
+    property bool wifiScanning: false
+    property bool wifiPowerBusy: false
+    property string powerActionError: ""
     property string wifiConnectingSsid: ""
     property string wifiAuthErrorSsid: ""
     property string wifiAuthErrorMessage: ""
@@ -704,13 +707,29 @@ QtObject {
         store.emitCommand({ type: "bluetooth_remove", mac: clean })
     }
 
+    function clearPowerActionError() {
+        StateDiff.setScalar(store, "powerActionError", "")
+    }
+
     function requestNetworkState(rescan) {
-        StateDiff.setScalar(store, "wifiLoading", true)
-        store.emitCommand({ type: "get_network_state", rescan: Boolean(rescan) })
+        const wantRescan = Boolean(rescan)
+        if (wantRescan) {
+            StateDiff.setScalar(store, "wifiScanning", true)
+        } else if (!Array.isArray(store.wifiNetworks) || store.wifiNetworks.length === 0) {
+            StateDiff.setScalar(store, "wifiLoading", true)
+        }
+        store.emitCommand({ type: "get_network_state", rescan: wantRescan })
+    }
+
+    function requestCancelNetworkScan() {
+        StateDiff.setScalar(store, "wifiScanning", false)
+        StateDiff.setScalar(store, "wifiLoading", false)
+        store.emitCommand({ type: "cancel_network_scan" })
     }
 
     function requestToggleWifiPower(enabled) {
-        StateDiff.setScalar(store, "wifiLoading", true)
+        StateDiff.setScalar(store, "wifiPowerBusy", true)
+        StateDiff.setScalar(store, "wifiScanning", false)
         StateDiff.setScalar(store, "netError", "")
         store.emitCommand({ type: "toggle_wifi_power", enabled: Boolean(enabled) })
     }
@@ -1099,7 +1118,14 @@ QtObject {
 
     function handleEvent(payload) {
         if (payload.type === "eco_mode_changed") {
-            return { handled: true, mutations: StateDiff.setBool(store, "ecoMode", payload.enabled) }
+            let changed = StateDiff.setBool(store, "ecoMode", payload.enabled)
+            changed += StateDiff.setString(
+                store,
+                "performanceProfile",
+                payload.enabled ? "power_saver" : "balanced",
+                store.performanceProfile
+            )
+            return { handled: true, mutations: changed }
         }
         if (payload.type === "system_metrics_updated") {
             return { handled: true, mutations: store.applyMetrics(payload) }
@@ -1270,6 +1296,7 @@ QtObject {
             const st = payload.state
             let changed = StateDiff.setBool(store, "netAvailable", st.available)
             changed += StateDiff.setBool(store, "wifiEnabled", st.wifi_enabled)
+            changed += StateDiff.setBool(store, "wifiScanning", st.scanning)
             changed += StateDiff.setString(store, "wifiActiveSsid", st.active_ssid, "")
             changed += StateDiff.setString(store, "netActiveIface", st.active_iface, "")
             changed += StateDiff.setBool(store, "ethernetConnected", st.ethernet_connected)
@@ -1279,6 +1306,7 @@ QtObject {
             changed += StateDiff.setDeep(store, "tailscaleState", st.tailscale || ({ available: false, active: false }))
             changed += StateDiff.setString(store, "netError", st.error, "")
             changed += StateDiff.setScalar(store, "wifiLoading", false)
+            changed += StateDiff.setScalar(store, "wifiPowerBusy", false)
             return { handled: true, mutations: changed }
         }
         if (payload.type === "wifi_action_result") {
@@ -1432,6 +1460,14 @@ QtObject {
             if (code === "terminal_hook_status_failed" || code === "terminal_hook_update_failed") {
                 changed += StateDiff.setScalar(store, "terminalFetchHookBusy", false)
                 changed += StateDiff.setString(store, "terminalFetchHookError", payload.message || code, "")
+            }
+            if (code === "power_action_unavailable"
+                || code === "power_action_failed"
+                || code === "power_action_timeout"
+                || code === "logout_failed"
+                || code === "logout_spawn_failed"
+                || code === "logout_timeout") {
+                changed += StateDiff.setString(store, "powerActionError", payload.message || code, "")
             }
             return {
                 handled: true,

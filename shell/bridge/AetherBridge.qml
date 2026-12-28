@@ -289,6 +289,9 @@ Singleton {
     property alias effectiveTempUnit: systemStore.effectiveTempUnit
     property alias effectiveWeekStart: systemStore.effectiveWeekStart
     property alias wifiLoading: systemStore.wifiLoading
+    property alias wifiScanning: systemStore.wifiScanning
+    property alias wifiPowerBusy: systemStore.wifiPowerBusy
+    property alias powerActionError: systemStore.powerActionError
     property alias wifiConnectingSsid: systemStore.wifiConnectingSsid
     property alias wifiAuthErrorSsid: systemStore.wifiAuthErrorSsid
     property alias wifiAuthErrorMessage: systemStore.wifiAuthErrorMessage
@@ -505,7 +508,9 @@ Singleton {
     function requestBluetoothPair(mac) { systemStore.requestBluetoothPair(mac) }
     function requestBluetoothRemove(mac) { systemStore.requestBluetoothRemove(mac) }
     function requestNetworkState(rescan) { systemStore.requestNetworkState(rescan) }
+    function requestCancelNetworkScan() { systemStore.requestCancelNetworkScan() }
     function requestToggleWifiPower(enabled) { systemStore.requestToggleWifiPower(enabled) }
+    function clearPowerActionError() { systemStore.clearPowerActionError() }
     function requestWifiConnect(ssid, password) { systemStore.requestWifiConnect(ssid, password) }
     function requestWifiDisconnect(target) { systemStore.requestWifiDisconnect(target) }
     function clearWifiAuthError() { systemStore.clearWifiAuthError() }
@@ -556,7 +561,14 @@ Singleton {
     function openWidgetPopover(kind, data) { overlayStore.openWidgetPopover(kind, data) }
     function closeWidgetPopover() { overlayStore.closeWidgetPopover() }
     function requestLockSession() { overlayStore.requestLockSession() }
-    function requestLogoutSession() { overlayStore.requestLogoutSession() }
+    function requestLogoutSession() {
+        systemStore.clearPowerActionError()
+        overlayStore.requestLogoutSession()
+    }
+    function requestSystemPowerAction(action) {
+        systemStore.clearPowerActionError()
+        overlayStore.requestSystemPowerAction(action)
+    }
     function requestToggleSettingsHub() { overlayStore.requestToggleSettingsHub() }
     function requestOpenSettingsSection(sectionId) { overlayStore.requestOpenSettingsSection(sectionId) }
     function requestCloseSettingsHub() { overlayStore.requestCloseSettingsHub() }

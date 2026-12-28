@@ -4,7 +4,6 @@ import QtQuick
 import QtQuick.Layouts
 import QtQuick.Window
 import Quickshell
-import Quickshell.Io
 import Quickshell.Services.UPower
 import Quickshell.Wayland
 import "bridge"
@@ -16,7 +15,6 @@ PanelWindow {
     signal closeRequested()
 
     property bool entered: false
-    property bool suspendPending: false
 
     readonly property bool hasBattery: UPower.displayDevice.ready && UPower.displayDevice.isLaptopBattery
     readonly property int batteryPercent: Math.round(UPower.displayDevice.percentage * 100)
@@ -42,18 +40,12 @@ PanelWindow {
     }
 
     function dismissOverlay() {
-        suspendDelayTimer.stop()
-        sessionWindow.suspendPending = false
         sessionWindow.closeRequested()
     }
 
     function triggerSuspend() {
-        if (sessionWindow.suspendPending) {
-            return
-        }
-        sessionWindow.suspendPending = true
-        AetherBridge.requestLockSession()
-        suspendDelayTimer.restart()
+        AetherBridge.requestSystemPowerAction("suspend")
+        sessionWindow.dismissOverlay()
     }
 
     function triggerLock() {
@@ -66,9 +58,8 @@ PanelWindow {
         sessionWindow.dismissOverlay()
     }
 
-    function runSystemctl(verb) {
-        sessionActionProc.command = ["systemctl", verb]
-        sessionActionProc.running = true
+    function runPowerAction(action) {
+        AetherBridge.requestSystemPowerAction(action)
         sessionWindow.dismissOverlay()
     }
 
@@ -87,7 +78,6 @@ PanelWindow {
 
     Component.onCompleted: sessionWindow.entered = true
     Component.onDestruction: {
-        suspendDelayTimer.stop()
         const win = sessionRoot.Window.window
         if (win) {
             win.releaseResources()
@@ -98,24 +88,6 @@ PanelWindow {
         id: sessionClock
         precision: SystemClock.Minutes
         enabled: true
-    }
-
-    Process {
-        id: sessionActionProc
-        running: false
-        command: ["true"]
-    }
-
-    Timer {
-        id: suspendDelayTimer
-        interval: 250
-        repeat: false
-        running: false
-        onTriggered: {
-            sessionActionProc.command = ["systemctl", "suspend"]
-            sessionActionProc.running = true
-            sessionWindow.dismissOverlay()
-        }
     }
 
     Item {
@@ -139,10 +111,10 @@ PanelWindow {
                 sessionWindow.triggerLogout()
                 event.accepted = true
             } else if (event.key === Qt.Key_R) {
-                sessionWindow.runSystemctl("reboot")
+                sessionWindow.runPowerAction("reboot")
                 event.accepted = true
             } else if (event.key === Qt.Key_P) {
-                sessionWindow.runSystemctl("poweroff")
+                sessionWindow.runPowerAction("poweroff")
                 event.accepted = true
             }
         }
@@ -376,7 +348,7 @@ PanelWindow {
                     descText: AetherI18n.t("session_reboot_desc")
                     keyHint: "R"
                     danger: true
-                    onClicked: sessionWindow.runSystemctl("reboot")
+                    onClicked: sessionWindow.runPowerAction("reboot")
                 }
 
                 SessionActionCard {
@@ -385,7 +357,7 @@ PanelWindow {
                     descText: AetherI18n.t("session_poweroff_desc")
                     keyHint: "P"
                     danger: true
-                    onClicked: sessionWindow.runSystemctl("poweroff")
+                    onClicked: sessionWindow.runPowerAction("poweroff")
                 }
             }
 

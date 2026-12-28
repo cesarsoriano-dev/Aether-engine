@@ -9,13 +9,9 @@ import "../components"
 AetherPopoverHost {
     id: controlPopup
 
-    property var wifiNetworks: []
-    property bool wifiScanning: false
-    property var btDevices: []
-    property bool bluetoothPowered: false
     property bool focusAudioSection: false
     property real audioVolume: AetherBridge.audioMasterHydrated
-        ? Math.min(100, AetherBridge.audioMasterVolume)
+        ? Math.max(0, Math.min(100, AetherBridge.audioMasterVolume))
         : 65
     property real screenBrightness: 80
     property var expandedNotifGroups: ({})
@@ -24,6 +20,74 @@ AetherPopoverHost {
     property string notifRuleApp: ""
     property string notifRuleAction: "store_silently"
     readonly property bool notifSnoozeActive: Number(AetherBridge.notificationSnoozeUntilUnix || 0) > Math.floor(Date.now() / 1000)
+    readonly property var quickWifiNetworks: {
+        const list = AetherBridge.wifiNetworks
+        if (!Array.isArray(list) || list.length === 0) {
+            return []
+        }
+        const activeSsid = String(AetherBridge.wifiActiveSsid || "")
+        const bySsid = {}
+        const order = []
+        for (let i = 0; i < list.length; i++) {
+            const item = list[i]
+            if (!item) continue
+            const ssid = String(item.ssid || "")
+            if (ssid.length === 0) continue
+            const inUse = Boolean(item.in_use) || (activeSsid.length > 0 && ssid === activeSsid)
+            const sig = Number(item.signal || 0)
+            const existing = bySsid[ssid]
+            if (!existing || (inUse && !existing.in_use) || (inUse === existing.in_use && sig > existing.signal)) {
+                if (!existing) {
+                    order.push(ssid)
+                }
+                bySsid[ssid] = {
+                    ssid: ssid,
+                    signal: sig,
+                    in_use: inUse,
+                    saved: Boolean(item.saved) || inUse,
+                    secured: Boolean(item.secured)
+                }
+            }
+        }
+        const deduped = order.map(function (k) { return bySsid[k] })
+        deduped.sort(function (a, b) {
+            if (a.in_use !== b.in_use) return a.in_use ? -1 : 1
+            if (b.signal !== a.signal) return b.signal - a.signal
+            return a.ssid.toLowerCase().localeCompare(b.ssid.toLowerCase())
+        })
+        return deduped.slice(0, 5)
+    }
+    readonly property var pairedBtDevices: {
+        const list = AetherBridge.btDevices
+        if (!Array.isArray(list) || list.length === 0) {
+            return []
+        }
+        const paired = []
+        for (let i = 0; i < list.length; i++) {
+            const dev = list[i]
+            if (dev && dev.paired) {
+                paired.push(dev)
+            }
+        }
+        paired.sort(function (a, b) {
+            if (Boolean(a.connected) !== Boolean(b.connected)) {
+                return a.connected ? -1 : 1
+            }
+            return String(a.name || "").toLowerCase().localeCompare(String(b.name || "").toLowerCase())
+        })
+        return paired.slice(0, 5)
+    }
+
+    function localizedPerformanceProfile() {
+        const raw = String(AetherBridge.performanceProfile || "").trim().toLowerCase()
+        if (raw === "power_saver" || raw === "power-saver" || raw === "eco" || AetherBridge.ecoMode) {
+            return AetherI18n.t("profile_eco")
+        }
+        if (raw === "performance") {
+            return AetherI18n.t("profile_performance")
+        }
+        return AetherI18n.t("profile_balanced")
+    }
     readonly property var groupedNotifications: {
         const list = AetherBridge.notificationHistory
         if (!Array.isArray(list) || list.length === 0) {
@@ -64,11 +128,10 @@ AetherPopoverHost {
     cardPadding: 16
 
     function refreshWifiScan() {
-        if (wifiScanProc.running) {
+        if (AetherBridge.wifiScanning) {
             return
         }
-        controlPopup.wifiScanning = true
-        wifiScanProc.running = true
+        AetherBridge.requestNetworkState(true)
     }
 
     function formatNotifTime(tsUnix) {
@@ -85,109 +148,63 @@ AetherPopoverHost {
         if (AetherBridge.unreadNotifications > 0) {
             AetherBridge.requestMarkNotificationsRead()
         }
-        controlPopup.refreshWifiScan()
-        btDevicesProc.running = true
-        btPowerReadProc.running = true
+        AetherBridge.requestNetworkState(false)
+        AetherBridge.requestBluetoothState()
         AetherBridge.requestAudioMixerState()
-        audioReadProc.running = true
         brightnessReadProc.running = true
         AetherBridge.requestGetDdcDisplays()
     }
+
+    onCloseRequested: AetherBridge.requestCancelNetworkScan()
+
+    Component.onDestruction: AetherBridge.requestCancelNetworkScan()
 
     Connections {
         target: AetherBridge
         function onAudioMasterVolumeChanged() {
             controlPopup.audioVolume = Math.max(0, Math.min(100, AetherBridge.audioMasterVolume))
         }
+        function onAudioMasterHydratedChanged() {
+            if (AetherBridge.audioMasterHydrated) {
+                controlPopup.audioVolume = Math.max(0, Math.min(100, AetherBridge.audioMasterVolume))
+            }
+        }
     }
 
-    function connectWifi(ssid) {
-        wifiConnectProc.command = ["nmcli", "dev", "wifi", "connect", ssid]
-        wifiConnectProc.running = true
+    function handleWifiQuickClick(item) {
+        if (!item) {
+            return
+        }
+        const ssid = String(item.ssid || "")
+        if (ssid.length === 0) {
+            return
+        }
+        if (item.in_use) {
+            AetherBridge.requestWifiDisconnect(ssid)
+            return
+        }
+        if (item.saved || !item.secured) {
+            AetherBridge.requestWifiConnect(ssid, "")
+            return
+        }
+        if (controlPopup.parentBar && controlPopup.parentBar.togglePopover) {
+            controlPopup.parentBar.togglePopover("network")
+        }
     }
 
     function toggleBluetoothDevice(mac, currentlyConnected) {
-        const action = currentlyConnected ? "disconnect" : "connect"
-        btActionProc.command = ["bluetoothctl", action, mac]
-        btActionProc.running = true
+        if (currentlyConnected) {
+            AetherBridge.requestBluetoothDisconnect(mac)
+        } else {
+            AetherBridge.requestBluetoothConnect(mac)
+        }
     }
 
     function toggleBluetoothPower(enable) {
-        btActionProc.command = ["bluetoothctl", "power", enable ? "on" : "off"]
-        btActionProc.running = true
-        controlPopup.bluetoothPowered = enable
+        AetherBridge.requestToggleBluetoothPower(enable)
     }
 
-    Process {
-        id: wifiScanProc
-        running: false
-        command: ["nmcli", "-t", "-f", "IN-USE,SSID,SIGNAL", "dev", "wifi", "list"]
-        onExited: function (_exitCode, _exitStatus) {
-            controlPopup.wifiScanning = false
-        }
-        stdout: StdioCollector {
-            onStreamFinished: {
-                const lines = text.trim().split("\n")
-                const parsed = []
-                for (let i = 0; i < lines.length && parsed.length < 5; i++) {
-                    const parts = lines[i].split(":")
-                    if (parts.length >= 3 && parts[1].length > 0) {
-                        parsed.push({
-                            active: parts[0] === "*",
-                            ssid: parts[1],
-                            signal: parts[2]
-                        })
-                    }
-                }
-                controlPopup.wifiNetworks = parsed
-                controlPopup.wifiScanning = false
-            }
-        }
-    }
-
-    Process { id: wifiConnectProc; running: false; command: ["true"] }
-
-    Process {
-        id: btDevicesProc
-        running: false
-        command: ["bluetoothctl", "devices", "Paired"]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                const lines = text.trim().split("\n")
-                const parsed = []
-                for (let i = 0; i < lines.length && parsed.length < 5; i++) {
-                    const match = lines[i].match(/^Device\s+([0-9A-Fa-f:]+)\s+(.+)$/)
-                    if (match) {
-                        parsed.push({
-                            mac: match[1],
-                            name: match[2],
-                            connected: false
-                        })
-                    }
-                }
-                controlPopup.btDevices = parsed
-            }
-        }
-    }
-
-    Process { id: btActionProc; running: false; command: ["true"] }
-    Process { id: audioProc; running: false; command: ["true"] }
     Process { id: brightnessProc; running: false; command: ["true"] }
-
-    Process {
-        id: audioReadProc
-        running: false
-        command: ["wpctl", "get-volume", "@DEFAULT_AUDIO_SINK@"]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                const m = text.match(/Volume:\s*([0-9]+(?:\.[0-9]+)?)/)
-                if (m) {
-                    const pct = Math.max(0, Math.min(100, Math.round(parseFloat(m[1]) * 100)))
-                    controlPopup.audioVolume = pct
-                }
-            }
-        }
-    }
 
     Process {
         id: brightnessReadProc
@@ -200,17 +217,6 @@ AetherPopoverHost {
                     const pct = Math.max(10, Math.min(100, parseInt(m[1], 10)))
                     controlPopup.screenBrightness = pct
                 }
-            }
-        }
-    }
-
-    Process {
-        id: btPowerReadProc
-        running: false
-        command: ["bluetoothctl", "show"]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                controlPopup.bluetoothPowered = /Powered:\s*yes/i.test(text)
             }
         }
     }
@@ -332,7 +338,7 @@ AetherPopoverHost {
                 QuickTile {
                     iconGlyph: "\uf06c"
                     labelText: AetherI18n.t("eco_mode")
-                    statusText: AetherBridge.performanceProfile
+                    statusText: controlPopup.localizedPerformanceProfile()
                     active: AetherBridge.ecoMode
                     onClicked: AetherBridge.requestSetEcoMode(!AetherBridge.ecoMode)
                 }
@@ -462,20 +468,22 @@ AetherPopoverHost {
                                 id: ruleChip
                                 required property var modelData
                                 readonly property bool enabledRule: Boolean(AetherBridge.streamerPrivacy && AetherBridge.streamerPrivacy[ruleChip.modelData.key])
+                                readonly property bool enforcedRule: AetherBridge.streamerMode && ruleChip.enabledRule
                                 implicitWidth: ruleLabel.implicitWidth + 14
                                 implicitHeight: 22
                                 radius: 7
-                                color: ruleChip.enabledRule ? AetherBridge.primarySubtle : AetherBridge.surfaceContainer
+                                opacity: AetherBridge.streamerMode ? 1.0 : (ruleChip.enabledRule ? 0.56 : 0.40)
+                                color: ruleChip.enforcedRule ? AetherBridge.primarySubtle : AetherBridge.surfaceContainer
                                 border.width: 1
-                                border.color: ruleChip.enabledRule ? AetherBridge.safeAccent : AetherBridge.outline
+                                border.color: ruleChip.enforcedRule ? AetherBridge.safeAccent : AetherBridge.outline
 
                                 Text {
                                     id: ruleLabel
                                     anchors.centerIn: parent
                                     text: AetherI18n.t(ruleChip.modelData.label)
-                                    color: ruleChip.enabledRule ? AetherBridge.safeAccent : AetherBridge.onSurfaceMuted
+                                    color: ruleChip.enforcedRule ? AetherBridge.safeAccent : AetherBridge.onSurfaceMuted
                                     font.pixelSize: 9
-                                    font.bold: ruleChip.enabledRule
+                                    font.bold: ruleChip.enforcedRule
                                 }
 
                                 MouseArea {
@@ -585,10 +593,15 @@ AetherPopoverHost {
                     delegate: RowLayout {
                         id: ddcRow
                         required property var modelData
-                        readonly property int ddcIdx: Number(ddcRow.modelData.display_index || 1)
-                        property real ddcLevel: ddcRow.modelData.brightness !== null && ddcRow.modelData.brightness !== undefined
+                        readonly property int ddcIdx: ddcRow.modelData ? Number(ddcRow.modelData.display_index || 1) : 1
+                        property real ddcLevel: (ddcRow.modelData && ddcRow.modelData.brightness !== null && ddcRow.modelData.brightness !== undefined)
                             ? Number(ddcRow.modelData.brightness)
                             : 50
+                        onModelDataChanged: {
+                            if (ddcRow.modelData && ddcRow.modelData.brightness !== null && ddcRow.modelData.brightness !== undefined) {
+                                ddcRow.ddcLevel = Number(ddcRow.modelData.brightness)
+                            }
+                        }
 
                         Layout.fillWidth: true
                         spacing: 8
@@ -657,7 +670,7 @@ AetherPopoverHost {
                     variant: "ghost"
                     implicitHeight: 26
                     horizontalPadding: 8
-                    enabledState: !controlPopup.wifiScanning
+                    enabledState: AetherBridge.netAvailable && AetherBridge.wifiEnabled && !AetherBridge.wifiScanning
                     onClicked: controlPopup.refreshWifiScan()
                 }
             }
@@ -667,7 +680,7 @@ AetherPopoverHost {
                 spacing: 6
 
                 AetherGlassCard {
-                    visible: controlPopup.wifiScanning
+                    visible: AetherBridge.wifiScanning && controlPopup.quickWifiNetworks.length === 0
                     Layout.fillWidth: true
                     implicitHeight: 34
                     cardRadius: 10
@@ -687,7 +700,7 @@ AetherPopoverHost {
                 }
 
                 AetherGlassCard {
-                    visible: !controlPopup.wifiScanning && controlPopup.wifiNetworks.length === 0
+                    visible: !AetherBridge.wifiScanning && controlPopup.quickWifiNetworks.length === 0
                     Layout.fillWidth: true
                     implicitHeight: 34
                     cardRadius: 10
@@ -696,7 +709,7 @@ AetherPopoverHost {
                     AetherIconLabel {
                         anchors.verticalCenter: parent.verticalCenter
                         icon: "\uf1eb"
-                        text: AetherI18n.t("wifi_empty")
+                        text: AetherBridge.wifiEnabled ? AetherI18n.t("wifi_empty") : AetherI18n.t("net_wifi_off")
                         iconColor: AetherBridge.onSurfaceMuted
                         textColor: AetherBridge.onSurfaceMuted
                         iconSize: 11
@@ -707,7 +720,7 @@ AetherPopoverHost {
                 }
 
                 Repeater {
-                    model: controlPopup.wifiScanning ? [] : controlPopup.wifiNetworks
+                    model: AetherBridge.wifiEnabled ? controlPopup.quickWifiNetworks : []
 
                     AetherGlassCard {
                         id: wifiItem
@@ -716,9 +729,9 @@ AetherPopoverHost {
                         implicitHeight: 36
                         cardRadius: 10
                         interactive: true
-                        active: Boolean(wifiItem.modelData.active)
+                        active: Boolean(wifiItem.modelData && wifiItem.modelData.in_use)
                         padding: 8
-                        onClicked: controlPopup.connectWifi(String(wifiItem.modelData.ssid))
+                        onClicked: controlPopup.handleWifiQuickClick(wifiItem.modelData)
 
                         RowLayout {
                             anchors.fill: parent
@@ -726,9 +739,9 @@ AetherPopoverHost {
                             anchors.rightMargin: 4
 
                             AetherIconLabel {
-                                icon: wifiItem.modelData.active ? "\uf00c" : "\uf1eb"
-                                text: String(wifiItem.modelData.ssid)
-                                iconColor: wifiItem.modelData.active ? AetherBridge.safeAccent : AetherBridge.onSurfaceMuted
+                                icon: (wifiItem.modelData && wifiItem.modelData.in_use) ? "\uf00c" : "\uf1eb"
+                                text: wifiItem.modelData ? String(wifiItem.modelData.ssid || "") : ""
+                                iconColor: (wifiItem.modelData && wifiItem.modelData.in_use) ? AetherBridge.safeAccent : AetherBridge.onSurfaceMuted
                                 textColor: AetherBridge.onSurface
                                 iconSize: 11
                                 fontSize: 11
@@ -738,7 +751,7 @@ AetherPopoverHost {
                             }
 
                             Text {
-                                text: String(wifiItem.modelData.signal) + "%"
+                                text: (wifiItem.modelData ? String(wifiItem.modelData.signal || 0) : "0") + "%"
                                 color: AetherBridge.safeAccent
                                 font.pixelSize: 11
                                 font.weight: Font.DemiBold
@@ -766,7 +779,8 @@ AetherPopoverHost {
                 Item { Layout.fillWidth: true }
 
                 AetherSwitch {
-                    checked: controlPopup.bluetoothPowered
+                    enabledState: AetherBridge.btAvailable && !AetherBridge.btLoading
+                    checked: AetherBridge.btPowered
                     onToggled: function (checked) { controlPopup.toggleBluetoothPower(checked) }
                 }
             }
@@ -776,38 +790,51 @@ AetherPopoverHost {
                 spacing: 6
 
                 Text {
-                    visible: controlPopup.btDevices.length === 0
-                    text: AetherI18n.t("bt_empty")
+                    visible: !AetherBridge.btPowered || controlPopup.pairedBtDevices.length === 0
+                    text: AetherBridge.btPowered ? AetherI18n.t("bt_empty") : AetherI18n.t("bt_status_off")
                     color: AetherBridge.onSurfaceMuted
                     font.pixelSize: 11
                     Layout.leftMargin: 4
                 }
 
                 Repeater {
-                    model: controlPopup.btDevices
+                    model: AetherBridge.btPowered ? controlPopup.pairedBtDevices : []
 
                     AetherGlassCard {
                         id: btItem
                         required property var modelData
+                        readonly property string devMac: btItem.modelData ? String(btItem.modelData.mac || "") : ""
+                        readonly property bool devConnected: Boolean(btItem.modelData && btItem.modelData.connected)
                         Layout.fillWidth: true
                         implicitHeight: 34
                         cardRadius: 10
                         interactive: true
+                        active: btItem.devConnected
                         padding: 8
-                        onClicked: controlPopup.toggleBluetoothDevice(
-                            String(btItem.modelData.mac),
-                            Boolean(btItem.modelData.connected)
-                        )
+                        onClicked: controlPopup.toggleBluetoothDevice(btItem.devMac, btItem.devConnected)
 
-                        Text {
-                            anchors.verticalCenter: parent.verticalCenter
-                            anchors.left: parent.left
+                        RowLayout {
+                            anchors.fill: parent
                             anchors.leftMargin: 4
-                            anchors.right: parent.right
-                            text: String(btItem.modelData.name)
-                            color: AetherBridge.onSurface
-                            font.pixelSize: 11
-                            elide: Text.ElideRight
+                            anchors.rightMargin: 4
+                            spacing: 6
+
+                            Text {
+                                Layout.fillWidth: true
+                                text: btItem.modelData ? String(btItem.modelData.name || btItem.devMac) : ""
+                                color: AetherBridge.onSurface
+                                font.pixelSize: 11
+                                font.weight: btItem.devConnected ? Font.DemiBold : Font.Normal
+                                elide: Text.ElideRight
+                            }
+
+                            Text {
+                                visible: btItem.devConnected
+                                text: AetherI18n.t("bt_connected")
+                                color: AetherBridge.safeAccent
+                                font.pixelSize: 10
+                                font.bold: true
+                            }
                         }
                     }
                 }

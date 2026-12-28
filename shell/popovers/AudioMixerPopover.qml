@@ -183,11 +183,11 @@ AetherPopoverHost {
                     AetherGlassCard {
                         id: sinkCard
                         required property var modelData
-                        readonly property int devId: Number(sinkCard.modelData.id || 0)
-                        readonly property string devName: String(sinkCard.modelData.name || "")
-                        readonly property int devVol: Number(sinkCard.modelData.volume_percent || 0)
-                        readonly property bool devMuted: Boolean(sinkCard.modelData.muted)
-                        readonly property bool isDefault: Boolean(sinkCard.modelData.is_default)
+                        readonly property int devId: sinkCard.modelData ? Number(sinkCard.modelData.id || 0) : 0
+                        readonly property string devName: sinkCard.modelData ? String(sinkCard.modelData.name || "") : ""
+                        readonly property int devVol: sinkCard.modelData ? Number(sinkCard.modelData.volume_percent || 0) : 0
+                        readonly property bool devMuted: Boolean(sinkCard.modelData && sinkCard.modelData.muted)
+                        readonly property bool isDefault: Boolean(sinkCard.modelData && sinkCard.modelData.is_default)
 
                         Layout.fillWidth: true
                         implicitHeight: sinkCol.implicitHeight + 16
@@ -216,7 +216,9 @@ AetherPopoverHost {
 
                                 Text {
                                     Layout.fillWidth: true
-                                    text: String(sinkCard.modelData.description || sinkCard.devName)
+                                    text: sinkCard.modelData
+                                        ? String(sinkCard.modelData.description || sinkCard.devName)
+                                        : sinkCard.devName
                                     color: AetherBridge.onSurface
                                     font.pixelSize: 11
                                     font.weight: sinkCard.isDefault ? Font.Bold : Font.Normal
@@ -275,11 +277,11 @@ AetherPopoverHost {
                     AetherGlassCard {
                         id: srcCard
                         required property var modelData
-                        readonly property int devId: Number(srcCard.modelData.id || 0)
-                        readonly property string devName: String(srcCard.modelData.name || "")
-                        readonly property int devVol: Number(srcCard.modelData.volume_percent || 0)
-                        readonly property bool devMuted: Boolean(srcCard.modelData.muted)
-                        readonly property bool isDefault: Boolean(srcCard.modelData.is_default)
+                        readonly property int devId: srcCard.modelData ? Number(srcCard.modelData.id || 0) : 0
+                        readonly property string devName: srcCard.modelData ? String(srcCard.modelData.name || "") : ""
+                        readonly property int devVol: srcCard.modelData ? Number(srcCard.modelData.volume_percent || 0) : 0
+                        readonly property bool devMuted: Boolean(srcCard.modelData && srcCard.modelData.muted)
+                        readonly property bool isDefault: Boolean(srcCard.modelData && srcCard.modelData.is_default)
 
                         Layout.fillWidth: true
                         implicitHeight: srcCol.implicitHeight + 16
@@ -308,7 +310,9 @@ AetherPopoverHost {
 
                                 Text {
                                     Layout.fillWidth: true
-                                    text: String(srcCard.modelData.description || srcCard.devName)
+                                    text: srcCard.modelData
+                                        ? String(srcCard.modelData.description || srcCard.devName)
+                                        : srcCard.devName
                                     color: AetherBridge.onSurface
                                     font.pixelSize: 11
                                     font.weight: srcCard.isDefault ? Font.Bold : Font.Normal
@@ -442,11 +446,11 @@ AetherPopoverHost {
                     AetherGlassCard {
                         id: appCard
                         required property var modelData
-                        readonly property int streamId: Number(appCard.modelData.id || 0)
-                        readonly property int sinkId: Number(appCard.modelData.sink_id || 0)
-                        readonly property int streamVol: Number(appCard.modelData.volume_percent || 0)
-                        readonly property bool streamMuted: Boolean(appCard.modelData.muted)
-                        readonly property string mediaName: appCard.modelData.media_name ? String(appCard.modelData.media_name) : ""
+                        readonly property int streamId: appCard.modelData ? Number(appCard.modelData.id || 0) : 0
+                        readonly property int sinkId: appCard.modelData ? Number(appCard.modelData.sink_id || 0) : 0
+                        readonly property int streamVol: appCard.modelData ? Number(appCard.modelData.volume_percent || 0) : 0
+                        readonly property bool streamMuted: Boolean(appCard.modelData && appCard.modelData.muted)
+                        readonly property string mediaName: (appCard.modelData && appCard.modelData.media_name) ? String(appCard.modelData.media_name) : ""
 
                         Layout.fillWidth: true
                         implicitHeight: appCol.implicitHeight + 16
@@ -478,7 +482,7 @@ AetherPopoverHost {
 
                                     Text {
                                         Layout.fillWidth: true
-                                        text: String(appCard.modelData.app_name || "App")
+                                        text: appCard.modelData ? String(appCard.modelData.app_name || "App") : "App"
                                         color: AetherBridge.onSurface
                                         font.pixelSize: 11
                                         font.weight: Font.Bold

@@ -13,11 +13,14 @@ Item {
 
     implicitWidth: 44
     implicitHeight: 24
+    width: implicitWidth
+    height: implicitHeight
     opacity: sw.enabledState ? 1.0 : 0.45
 
     Rectangle {
         id: track
         anchors.fill: parent
+        readonly property real resolvedWidth: track.width > 0 ? track.width : sw.implicitWidth
         radius: height / 2
         color: sw.checked ? AetherBridge.safeAccent : AetherBridge.glassPillBg
         border.width: 1
@@ -38,7 +41,7 @@ Item {
             height: 18
             radius: 9
             y: 3
-            x: (sw.LayoutMirroring.enabled ? sw.checked : !sw.checked) ? 3 : (track.width - width - 3)
+            x: (sw.LayoutMirroring.enabled ? sw.checked : !sw.checked) ? 3 : (track.resolvedWidth - width - 3)
             color: sw.checked ? AetherBridge.safeAccentText : AetherBridge.onSurface
 
             Behavior on x {

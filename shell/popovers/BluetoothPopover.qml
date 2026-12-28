@@ -221,11 +221,13 @@ AetherPopoverHost {
                     AetherGlassCard {
                         id: devCard
                         required property var modelData
-                        readonly property string devMac: String(devCard.modelData.mac || "")
-                        readonly property string devName: String(devCard.modelData.name || devCard.devMac)
-                        readonly property bool isConnected: Boolean(devCard.modelData.connected)
-                        readonly property bool isPaired: Boolean(devCard.modelData.paired)
-                        readonly property bool hasBattery: devCard.modelData.battery_percent !== undefined
+                        readonly property string devMac: devCard.modelData ? String(devCard.modelData.mac || "") : ""
+                        readonly property string devName: devCard.modelData ? String(devCard.modelData.name || devCard.devMac) : ""
+                        readonly property bool isConnected: Boolean(devCard.modelData && devCard.modelData.connected)
+                        readonly property bool isPaired: Boolean(devCard.modelData && devCard.modelData.paired)
+                        readonly property bool hasBattery: devCard.modelData !== null
+                            && devCard.modelData !== undefined
+                            && devCard.modelData.battery_percent !== undefined
                             && devCard.modelData.battery_percent !== null
                         readonly property bool isBusy: AetherBridge.btBusyMac === devCard.devMac
                         readonly property bool hasError: AetherBridge.btDeviceErrorMac === devCard.devMac
@@ -372,7 +374,7 @@ AetherPopoverHost {
                 AetherGlassCard {
                     id: periphCard
                     required property var modelData
-                    readonly property bool isCharging: Boolean(periphCard.modelData.charging)
+                    readonly property bool isCharging: Boolean(periphCard.modelData && periphCard.modelData.charging)
                     Layout.fillWidth: true
                     implicitHeight: periphRow.implicitHeight + 14
                     cardRadius: 10

@@ -29,7 +29,7 @@ PanelWindow {
         ? AetherI18n.t("brightness_external")
         : (AetherBridge.osdKind === "brightness"
             ? AetherI18n.t("brightness")
-            : (osdWindow.isMuted ? "Silencio" : AetherI18n.t("volume")))
+            : (osdWindow.isMuted ? AetherI18n.t("audio_muted_badge") : AetherI18n.t("volume")))
 
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.namespace: "aether:osd"

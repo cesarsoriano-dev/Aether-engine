@@ -3,7 +3,6 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
-import Quickshell.Io
 import "../bridge"
 import "../components"
 
@@ -43,10 +42,9 @@ AetherPopoverHost {
         ? 4
         : Math.max(10, Math.min(14, AetherBridge.geometryRounding - 4))
 
-    function runSystemctl(verb) {
+    function runPowerAction(action) {
         powerPopup.pendingAction = ""
-        powerActionProc.command = ["systemctl", verb]
-        powerActionProc.running = true
+        AetherBridge.requestSystemPowerAction(action)
         powerPopup.closeRequested()
     }
 
@@ -60,12 +58,6 @@ AetherPopoverHost {
         powerPopup.pendingAction = ""
         AetherBridge.requestLockSession()
         powerPopup.closeRequested()
-    }
-
-    Process {
-        id: powerActionProc
-        running: false
-        command: ["true"]
     }
 
     ColumnLayout {
@@ -366,7 +358,7 @@ AetherPopoverHost {
                     anchors.fill: parent
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
-                    onClicked: powerPopup.runSystemctl("suspend")
+                    onClicked: powerPopup.runPowerAction("suspend")
                 }
             }
 
@@ -546,7 +538,42 @@ AetherPopoverHost {
                     fontSize: 11
                     implicitHeight: 26
                     horizontalPadding: 10
-                    onClicked: powerPopup.runSystemctl(powerPopup.pendingAction)
+                    onClicked: powerPopup.runPowerAction(powerPopup.pendingAction)
+                }
+            }
+        }
+
+        Rectangle {
+            visible: AetherBridge.powerActionError.length > 0
+            Layout.fillWidth: true
+            implicitHeight: powerErrRow.implicitHeight + 14
+            radius: powerPopup.tileRadius
+            color: Qt.rgba(AetherBridge.dangerColor.r, AetherBridge.dangerColor.g, AetherBridge.dangerColor.b, 0.12)
+            border.width: 1
+            border.color: Qt.rgba(AetherBridge.dangerColor.r, AetherBridge.dangerColor.g, AetherBridge.dangerColor.b, 0.55)
+
+            RowLayout {
+                id: powerErrRow
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.verticalCenter: parent.verticalCenter
+                anchors.leftMargin: 10
+                anchors.rightMargin: 8
+                spacing: 8
+
+                Text {
+                    text: "\uf071"
+                    color: AetherBridge.dangerColor
+                    font.pixelSize: 11
+                }
+
+                Text {
+                    Layout.fillWidth: true
+                    text: AetherBridge.powerActionError
+                    color: AetherBridge.onSurface
+                    font.pixelSize: 10
+                    wrapMode: Text.WordWrap
+                    maximumLineCount: 3
                 }
             }
         }

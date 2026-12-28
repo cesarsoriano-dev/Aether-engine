@@ -12,6 +12,28 @@ AetherPopoverHost {
     property string passwordDraft: ""
     property bool showPassword: false
     property bool qrExpanded: false
+    readonly property var availableWifiNetworks: {
+        const list = AetherBridge.wifiNetworks
+        if (!Array.isArray(list) || list.length === 0) {
+            return []
+        }
+        const activeSsid = String(AetherBridge.wifiActiveSsid || "")
+        const seen = {}
+        const filtered = []
+        for (let i = 0; i < list.length; i++) {
+            const item = list[i]
+            if (!item) continue
+            const ssid = String(item.ssid || "")
+            if (ssid.length === 0) continue
+            if (Boolean(item.in_use) || (activeSsid.length > 0 && ssid === activeSsid)) {
+                continue
+            }
+            if (seen[ssid]) continue
+            seen[ssid] = true
+            filtered.push(item)
+        }
+        return filtered
+    }
 
     horizontalAlign: "end"
     verticalAlign: "end"
@@ -69,10 +91,14 @@ AetherPopoverHost {
         AetherBridge.requestNetworkState(true)
     }
 
-    onCloseRequested: netPopup.clearInlinePassword()
+    onCloseRequested: {
+        netPopup.clearInlinePassword()
+        AetherBridge.requestCancelNetworkScan()
+    }
 
     Component.onDestruction: {
         netPopup.clearInlinePassword()
+        AetherBridge.requestCancelNetworkScan()
     }
 
     Connections {
@@ -146,7 +172,7 @@ AetherPopoverHost {
             }
 
             AetherSwitch {
-                enabledState: AetherBridge.netAvailable && !AetherBridge.wifiLoading
+                enabledState: AetherBridge.netAvailable && !AetherBridge.wifiPowerBusy
                 checked: AetherBridge.wifiEnabled
                 onToggled: function (checked) {
                     netPopup.clearInlinePassword()
@@ -490,8 +516,9 @@ AetherPopoverHost {
         Flickable {
             visible: AetherBridge.netAvailable && AetherBridge.wifiEnabled
             Layout.fillWidth: true
-            implicitHeight: Math.min(315, Math.max(56, wifiListCol.implicitHeight))
+            implicitHeight: Math.min(312, Math.max(56, wifiListCol.implicitHeight + 8))
             clip: true
+            bottomMargin: 8
             boundsBehavior: Flickable.StopAtBounds
             flickableDirection: Flickable.VerticalFlick
             contentWidth: width
@@ -503,7 +530,8 @@ AetherPopoverHost {
                 spacing: 6
 
                 AetherGlassCard {
-                    visible: AetherBridge.wifiNetworks.length === 0
+                    visible: netPopup.availableWifiNetworks.length === 0
+                        && (AetherBridge.wifiActiveSsid.length === 0 || AetherBridge.wifiScanning || AetherBridge.wifiLoading)
                     Layout.fillWidth: true
                     implicitHeight: 46
                     cardRadius: 10
@@ -511,23 +539,25 @@ AetherPopoverHost {
 
                     Text {
                         anchors.centerIn: parent
-                        text: AetherBridge.wifiLoading ? AetherI18n.t("wifi_scanning") : AetherI18n.t("wifi_empty")
+                        text: (AetherBridge.wifiScanning || AetherBridge.wifiLoading)
+                            ? AetherI18n.t("wifi_scanning")
+                            : AetherI18n.t("wifi_empty")
                         color: AetherBridge.onSurfaceMuted
                         font.pixelSize: 11
                     }
                 }
 
                 Repeater {
-                    model: AetherBridge.wifiNetworks
+                    model: netPopup.availableWifiNetworks
 
                     AetherGlassCard {
                         id: netCard
                         required property var modelData
-                        readonly property string ssid: String(netCard.modelData.ssid || "")
-                        readonly property bool inUse: Boolean(netCard.modelData.in_use)
-                        readonly property bool saved: Boolean(netCard.modelData.saved)
-                        readonly property bool secured: Boolean(netCard.modelData.secured)
-                        readonly property int signal: Number(netCard.modelData.signal || 0)
+                        readonly property string ssid: netCard.modelData ? String(netCard.modelData.ssid || "") : ""
+                        readonly property bool inUse: Boolean(netCard.modelData && netCard.modelData.in_use)
+                        readonly property bool saved: Boolean(netCard.modelData && netCard.modelData.saved)
+                        readonly property bool secured: Boolean(netCard.modelData && netCard.modelData.secured)
+                        readonly property int signal: netCard.modelData ? Number(netCard.modelData.signal || 0) : 0
                         readonly property bool isExpanded: netPopup.expandedSsid === netCard.ssid
                         readonly property bool isConnecting: AetherBridge.wifiConnectingSsid === netCard.ssid
                         readonly property bool hasRowError: AetherBridge.wifiAuthErrorSsid === netCard.ssid
@@ -559,25 +589,13 @@ AetherPopoverHost {
                                     Layout.fillWidth: true
                                     spacing: 1
 
-                                    RowLayout {
+                                    Text {
                                         Layout.fillWidth: true
-                                        spacing: 5
-
-                                        Text {
-                                            Layout.fillWidth: true
-                                            text: netCard.ssid
-                                            color: AetherBridge.onSurface
-                                            font.pixelSize: 12
-                                            font.weight: netCard.inUse ? Font.Bold : Font.DemiBold
-                                            elide: Text.ElideRight
-                                        }
-
-                                        Text {
-                                            visible: netCard.secured
-                                            text: "\uf023"
-                                            color: AetherBridge.onSurfaceMuted
-                                            font.pixelSize: 10
-                                        }
+                                        text: netCard.ssid
+                                        color: AetherBridge.onSurface
+                                        font.pixelSize: 12
+                                        font.weight: netCard.inUse ? Font.Bold : Font.DemiBold
+                                        elide: Text.ElideRight
                                     }
 
                                     Text {
@@ -590,9 +608,12 @@ AetherPopoverHost {
                                             } else if (netCard.saved) {
                                                 parts.push(AetherI18n.t("net_saved_badge"))
                                             }
-                                            if (netCard.secured && String(netCard.modelData.security || "").length > 0) {
-                                                parts.push(String(netCard.modelData.security))
-                                            } else if (!netCard.secured) {
+                                            if (netCard.secured) {
+                                                const secLabel = netCard.modelData && String(netCard.modelData.security || "").length > 0
+                                                    ? String(netCard.modelData.security)
+                                                    : "WPA"
+                                                parts.push("\uf023 " + secLabel)
+                                            } else {
                                                 parts.push(AetherI18n.t("net_open_badge"))
                                             }
                                             return parts.join(" · ")
@@ -763,9 +784,9 @@ AetherPopoverHost {
 
             AetherButton {
                 Layout.fillWidth: true
-                enabledState: AetherBridge.netAvailable && AetherBridge.wifiEnabled && !AetherBridge.wifiLoading
+                enabledState: AetherBridge.netAvailable && AetherBridge.wifiEnabled && !AetherBridge.wifiScanning && !AetherBridge.wifiPowerBusy
                 icon: "\uf021"
-                text: AetherBridge.wifiLoading ? AetherI18n.t("wifi_scanning") : AetherI18n.t("wifi_refresh")
+                text: AetherBridge.wifiScanning ? AetherI18n.t("wifi_scanning") : AetherI18n.t("wifi_refresh")
                 implicitHeight: 30
                 fontSize: 11
                 onClicked: AetherBridge.requestNetworkState(true)

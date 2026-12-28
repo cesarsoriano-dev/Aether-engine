@@ -1,4 +1,5 @@
 import QtQuick
+import Quickshell
 import "StateDiff.js" as StateDiff
 
 QtObject {
@@ -440,6 +441,21 @@ QtObject {
         if (store.isConnected()) {
             store.emitCommand({ type: "logout_session" })
         }
+    }
+
+    function requestSystemPowerAction(action) {
+        const raw = String(action || "").trim().toLowerCase()
+        const normalized = raw === "poweroff" ? "power_off" : raw
+        if (normalized !== "suspend" && normalized !== "reboot" && normalized !== "power_off") {
+            return
+        }
+        store.closeAllForLock()
+        if (store.isConnected()) {
+            store.emitCommand({ type: "system_power_action", action: normalized })
+            return
+        }
+        const verb = normalized === "power_off" ? "poweroff" : normalized
+        Quickshell.execDetached(["systemctl", verb])
     }
 
     function requestToggleSettingsHub() {

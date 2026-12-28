@@ -40,6 +40,14 @@ PanelWindow {
     readonly property bool hasBattery: UPower.displayDevice.ready && UPower.displayDevice.isLaptopBattery
     readonly property int batteryPercent: Math.round(UPower.displayDevice.percentage * 100)
     readonly property bool batteryCharging: UPower.displayDevice.state === UPowerDeviceState.Charging
+    readonly property string batteryGlyph: {
+        if (barWindow.batteryCharging) return "\uf0e7"
+        if (barWindow.batteryPercent <= 15) return "\uf244"
+        if (barWindow.batteryPercent <= 35) return "\uf243"
+        if (barWindow.batteryPercent <= 60) return "\uf242"
+        if (barWindow.batteryPercent <= 85) return "\uf241"
+        return "\uf240"
+    }
 
     readonly property var workspaceRange: {
         let maxWs = Math.max(5, AetherBridge.activeWorkspace)
@@ -92,9 +100,18 @@ PanelWindow {
         }
     }
 
+    function stopNetScanIfNeeded() {
+        if (AetherBridge.wifiScanning) {
+            AetherBridge.requestCancelNetworkScan()
+        }
+    }
+
     function togglePopover(name) {
         if (barWindow.activePopover === "bluetooth" && name !== "bluetooth") {
             barWindow.stopBtScanIfNeeded()
+        }
+        if ((barWindow.activePopover === "network" || barWindow.activePopover === "control") && name !== barWindow.activePopover) {
+            barWindow.stopNetScanIfNeeded()
         }
         if (barWindow.activePopover === "audio" && name !== "audio") {
             AetherBridge.requestAudioMixerWatch(false)
@@ -102,6 +119,9 @@ PanelWindow {
         if (barWindow.activePopover === name) {
             if (name === "bluetooth") {
                 barWindow.stopBtScanIfNeeded()
+            }
+            if (name === "network" || name === "control") {
+                barWindow.stopNetScanIfNeeded()
             }
             if (name === "audio") {
                 AetherBridge.requestAudioMixerWatch(false)
@@ -127,6 +147,7 @@ PanelWindow {
 
     function closeAllPopovers() {
         barWindow.stopBtScanIfNeeded()
+        barWindow.stopNetScanIfNeeded()
         if (barWindow.activePopover === "audio") {
             AetherBridge.requestAudioMixerWatch(false)
         }
@@ -1341,7 +1362,7 @@ PanelWindow {
                         AetherIconLabel {
                             id: batteryLabel
                             anchors.centerIn: parent
-                            icon: barWindow.batteryCharging ? "\uf0e7" : "\uf240"
+                            icon: barWindow.batteryGlyph
                             text: barWindow.batteryPercent + "%"
                             iconColor: barWindow.batteryCharging
                                 ? AetherBridge.safeAccent
@@ -1454,10 +1475,16 @@ PanelWindow {
                             }
 
                             MouseArea {
+                                id: settingsGearMouse
                                 anchors.fill: parent
+                                hoverEnabled: true
                                 cursorShape: Qt.PointingHandCursor
                                 onClicked: { barWindow.closeAllPopovers(); AetherBridge.requestToggleSettingsHub() }
                             }
+
+                            Controls.ToolTip.visible: settingsGearMouse.containsMouse
+                            Controls.ToolTip.delay: 350
+                            Controls.ToolTip.text: AetherI18n.t("hub_title")
                         }
 
                         Rectangle {
@@ -1481,10 +1508,16 @@ PanelWindow {
                             }
 
                             MouseArea {
+                                id: controlCenterMouse
                                 anchors.fill: parent
+                                hoverEnabled: true
                                 cursorShape: Qt.PointingHandCursor
                                 onClicked: barWindow.togglePopover("control")
                             }
+
+                            Controls.ToolTip.visible: controlCenterMouse.containsMouse
+                            Controls.ToolTip.delay: 350
+                            Controls.ToolTip.text: AetherI18n.t("control_center")
                         }
 
                         Rectangle {
@@ -1498,15 +1531,21 @@ PanelWindow {
                             Text {
                                 anchors.centerIn: parent
                                 text: "\uf011"
-                                color: barWindow.activePopover === "power" ? "#ffffff" : AetherBridge.onSurface
+                                color: barWindow.activePopover === "power" ? AetherBridge.safeAccentText : AetherBridge.onSurface
                                 font.pixelSize: 11
                             }
 
                             MouseArea {
+                                id: powerBtnMouse
                                 anchors.fill: parent
+                                hoverEnabled: true
                                 cursorShape: Qt.PointingHandCursor
                                 onClicked: barWindow.togglePopover("power")
                             }
+
+                            Controls.ToolTip.visible: powerBtnMouse.containsMouse
+                            Controls.ToolTip.delay: 350
+                            Controls.ToolTip.text: AetherI18n.t("session_title")
                         }
                     }
                 }
@@ -2051,7 +2090,7 @@ PanelWindow {
                         Text {
                             anchors.centerIn: parent
                             text: "\uf011"
-                            color: barWindow.activePopover === "power" ? "#ffffff" : AetherBridge.onSurface
+                            color: barWindow.activePopover === "power" ? AetherBridge.safeAccentText : AetherBridge.onSurface
                             font.pixelSize: 12
                         }
                         MouseArea {
