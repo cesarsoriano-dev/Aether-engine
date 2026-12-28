@@ -730,6 +730,42 @@ mod tests {
         Ok(())
     }
 
+    #[test]
+    fn compositor_active_window_toggles_monitor_occlusion_pause()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let dir = tempfile::tempdir()?;
+        let xdg = XdgPaths::from_roots(dir.path().join("state"), dir.path().join("cache"));
+        let mut state = crate::state::DaemonState::load_or_default(
+            xdg,
+            dir.path().join("themes"),
+            dir.path().join("config"),
+        )?;
+        let dp1 = aether_protocol::MonitorName::new("DP-1")?;
+        let wp = aether_protocol::SafeRelativePath::new("wallpapers/test.webp")?;
+        let _ = state.set_wallpaper(dp1.clone(), wp, None)?;
+        state.apply_compositor_event(aether_compositor::CompositorEvent::ActiveWindowChanged {
+            class: Some("firefox".to_owned()),
+            title: "Firefox".to_owned(),
+        });
+        let paused_while_open = matches!(
+            state.snapshot_event().payload,
+            aether_protocol::IpcEventPayload::FullStateSnapshot { ref state }
+                if state.wallpapers.get(&dp1).is_some_and(|w| w.paused)
+        );
+        assert!(paused_while_open);
+        state.apply_compositor_event(aether_compositor::CompositorEvent::ActiveWindowChanged {
+            class: None,
+            title: String::new(),
+        });
+        let resumed_when_empty = matches!(
+            state.snapshot_event().payload,
+            aether_protocol::IpcEventPayload::FullStateSnapshot { ref state }
+                if state.wallpapers.get(&dp1).is_some_and(|w| !w.paused)
+        );
+        assert!(resumed_when_empty);
+        Ok(())
+    }
+
     fn write_pet_theme_manifest(
         themes_root: &std::path::Path,
         id: &str,

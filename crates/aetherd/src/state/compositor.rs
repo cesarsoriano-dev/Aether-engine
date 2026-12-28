@@ -3,7 +3,7 @@ use aether_core::{GameModeSignal, WindowGameClass, classify_window_game};
 use aether_protocol::{GameModeState, IpcEvent, IpcEventPayload, PerformanceProfile};
 
 use crate::error::DaemonError;
-use crate::pause_engine::PowerProfile;
+use crate::pause_engine::{MonitorActivityState, PowerProfile};
 
 use super::DaemonState;
 use super::theme_assets::{recompute_resolved_bar_material, recompute_resolved_bar_surface};
@@ -14,6 +14,37 @@ impl DaemonState {
         self.active.occupied_workspaces = snapshot.occupied_workspaces;
         self.ensure_active_workspace_occupied();
         self.active.active_window_class = snapshot.active_window_class;
+        self.sync_monitor_occlusion(false);
+    }
+
+    fn sync_monitor_occlusion(&mut self, broadcast: bool) {
+        let activity = if self.active.game_mode == GameModeState::Active {
+            MonitorActivityState::FullscreenOrGame
+        } else if self
+            .active
+            .active_window_class
+            .as_deref()
+            .is_some_and(|c| !c.trim().is_empty())
+        {
+            MonitorActivityState::OpaqueOccluded
+        } else {
+            MonitorActivityState::VisibleDesktop
+        };
+        for monitor in self.active.wallpapers.keys() {
+            let _ = self.pause_engine.register_monitor(monitor.clone());
+        }
+        let transitions = self.pause_engine.set_all_monitors_activity(activity);
+        if transitions.is_empty() {
+            return;
+        }
+        self.apply_wallpaper_transitions(&transitions);
+        if broadcast {
+            let rev = self.active.state_revision.saturating_add(1);
+            self.active.state_revision = rev;
+            for transition in transitions {
+                self.broadcast(&transition.into_ipc_event(rev));
+            }
+        }
     }
 
     pub fn apply_compositor_event(&mut self, event: CompositorEvent) {
@@ -65,6 +96,7 @@ impl DaemonState {
                     self.active.game_mode = next_game_mode;
                     self.broadcast_game_mode_side_effects();
                 }
+                self.sync_monitor_occlusion(true);
                 changed = true;
             }
             _ => {}

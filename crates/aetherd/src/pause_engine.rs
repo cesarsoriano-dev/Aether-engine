@@ -88,6 +88,17 @@ impl SmartPauseEngine {
         self.evaluate_monitor(&monitor)
     }
 
+    pub fn set_all_monitors_activity(
+        &mut self,
+        activity: MonitorActivityState,
+    ) -> Vec<PauseTransition> {
+        let names: Vec<MonitorName> = self.monitors.keys().cloned().collect();
+        for monitor in names {
+            self.monitors.insert(monitor, activity);
+        }
+        self.evaluate_all_monitors()
+    }
+
     pub fn set_power_profile(&mut self, profile: PowerProfile) -> Vec<PauseTransition> {
         self.power_profile = profile;
         self.evaluate_all_monitors()

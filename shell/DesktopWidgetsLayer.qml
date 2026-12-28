@@ -1,7 +1,6 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
-import QtQuick.Effects
 import QtQuick.Layouts
 import QtQuick.Shapes
 import QtQuick.Window
@@ -18,7 +17,9 @@ PanelWindow {
 
     required property var targetScreen
     readonly property string monitorName: targetScreen ? targetScreen.name : ""
-    readonly property bool desktopCovered: AetherBridge.isMonitorPaused(monitorName)
+    readonly property bool hasActiveAppWindow: AetherBridge.activeWindowClass.length > 0
+    readonly property bool desktopCovered: !AetherBridge.widgetEditModeActive
+        && (AetherBridge.isMonitorPaused(monitorName) || widgetsWindow.hasActiveAppWindow)
     readonly property bool isPrimaryMonitor: {
         const screens = Quickshell.screens
         if (!screens || screens.length === 0 || !screens[0]) {
@@ -1268,7 +1269,7 @@ PanelWindow {
                                 }
 
                                 Behavior on height {
-                                    enabled: AetherBridge.audioSpectrumActive && AetherBridge.effectiveMotionMs > 0
+                                    enabled: AetherBridge.audioSpectrumActive && !widgetsWindow.desktopCovered && AetherBridge.effectiveMotionMs > 0
                                     NumberAnimation { duration: 68; easing.type: Easing.OutQuad }
                                 }
                             }
@@ -1916,6 +1917,7 @@ PanelWindow {
 
         Shape {
             id: petRadialAura
+            visible: !widgetsWindow.desktopCovered && AetherBridge.resolvedGlowLevel !== "none"
             width: Math.round(petContainer.width * 1.24)
             height: Math.round(petContainer.height * 0.62)
             anchors.horizontalCenter: parent.horizontalCenter
@@ -1963,14 +1965,6 @@ PanelWindow {
             anchors.fill: parent
             anchors.topMargin: Math.round(petContainer.reactionOffsetY)
             anchors.bottomMargin: -Math.round(petContainer.reactionOffsetY)
-            layer.enabled: petContainer.visible && !widgetsWindow.desktopCovered && AetherBridge.resolvedGlowLevel !== "none"
-            layer.effect: MultiEffect {
-                shadowEnabled: true
-                shadowColor: Qt.rgba(AetherBridge.primary.r, AetherBridge.primary.g, AetherBridge.primary.b, 0.55)
-                shadowBlur: 0.45
-                shadowHorizontalOffset: 0
-                shadowVerticalOffset: 0
-            }
 
             AnimatedImage {
                 id: petAnimatedImage
@@ -1978,7 +1972,7 @@ PanelWindow {
                 visible: widgetsWindow.resolvedPetUrl.length > 0 && status !== Image.Error
                 playing: widgetsWindow.shouldAnimatePet && petContainer.visible && status === Image.Ready && String(source).length > 0
                 asynchronous: true
-                cache: false
+                cache: true
                 smooth: true
                 sourceSize.width: Math.max(1, Math.ceil(widgetsWindow.petBasePx * widgetsWindow.pixelRatio))
                 sourceSize.height: Math.max(1, Math.ceil(widgetsWindow.petBasePx * widgetsWindow.pixelRatio))
