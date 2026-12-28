@@ -259,4 +259,3 @@ Para validar la integridad de las plantillas de este propio kit de forma offline
 - Packs curados, cuotas y firma Ed25519: [`docs/book/src/themes-and-packs.md`](../book/src/themes-and-packs.md)
 - Motor de efectos de superficie GPU (`bar_material` y `bar_surface`): [`docs/bar-effects.md`](../bar-effects.md) y [`docs/book/src/surface-effects.md`](../book/src/surface-effects.md)
 - Referencia rápida de CLI (`aetherctl`): [`docs/book/src/cli-reference.md`](../book/src/cli-reference.md)
-- Roadmap maestro de Aether Engine: [`docs/roadmap.md`](../roadmap.md)

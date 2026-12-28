@@ -33,8 +33,6 @@ Ejecución local reproducible:
 aetherctl bench --offline --report markdown --shell-dir shell --check-budgets
 ```
 
-## 4. Documentación viva del proyecto
+## 4. Referencias técnicas
 
-- Plan Maestro y estado real de las 100 mejoras: [`docs/roadmap.md`](../../roadmap.md).
-- Backlog técnico operativo: [`docs/backlog.md`](../../backlog.md).
 - Motor de efectos de superficie GPU: [`docs/bar-effects.md`](../../bar-effects.md).
