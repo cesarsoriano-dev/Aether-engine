@@ -381,6 +381,7 @@
     "files_conflict_source": "Source",
     "files_conflict_title": "File conflict",
     "files_copy": "Copy",
+    "files_copy_as": "Copy as",
     "files_copy_name": "Copy name",
     "files_copy_notice": "Copied to clipboard",
     "files_copy_path": "Copy path",

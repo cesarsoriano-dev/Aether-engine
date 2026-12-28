@@ -381,6 +381,7 @@
     "files_conflict_source": "源文件",
     "files_conflict_title": "文件冲突",
     "files_copy": "复制",
+    "files_copy_as": "复制为",
     "files_copy_name": "复制名称",
     "files_copy_notice": "已复制到剪贴板",
     "files_copy_path": "复制路径",

@@ -381,6 +381,7 @@
     "files_conflict_source": "원본",
     "files_conflict_title": "파일 충돌",
     "files_copy": "복사",
+    "files_copy_as": "다른 형식으로 복사",
     "files_copy_name": "이름 복사",
     "files_copy_notice": "클립보드에 복사됨",
     "files_copy_path": "경로 복사",

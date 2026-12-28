@@ -381,6 +381,7 @@
     "files_conflict_source": "Origem",
     "files_conflict_title": "Conflito de arquivo",
     "files_copy": "Copiar",
+    "files_copy_as": "Copiar como",
     "files_copy_name": "Copiar nome",
     "files_copy_notice": "Copiado para a área de transferência",
     "files_copy_path": "Copiar caminho",

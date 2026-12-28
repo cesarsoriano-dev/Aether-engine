@@ -381,6 +381,7 @@
     "files_conflict_source": "コピー元",
     "files_conflict_title": "ファイルの競合",
     "files_copy": "コピー",
+    "files_copy_as": "形式でコピー",
     "files_copy_name": "名前をコピー",
     "files_copy_notice": "クリップボードにコピーしました",
     "files_copy_path": "パスをコピー",

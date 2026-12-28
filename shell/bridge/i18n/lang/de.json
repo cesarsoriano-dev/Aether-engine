@@ -381,6 +381,7 @@
     "files_conflict_source": "Quelle",
     "files_conflict_title": "Dateikonflikt",
     "files_copy": "Kopieren",
+    "files_copy_as": "Kopieren als",
     "files_copy_name": "Namen kopieren",
     "files_copy_notice": "In die Zwischenablage kopiert",
     "files_copy_path": "Pfad kopieren",

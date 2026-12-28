@@ -381,6 +381,7 @@
     "files_conflict_source": "Kaynak",
     "files_conflict_title": "Dosya çakışması",
     "files_copy": "Kopyala",
+    "files_copy_as": "Farklı kopyala",
     "files_copy_name": "Adı kopyala",
     "files_copy_notice": "Panoya kopyalandı",
     "files_copy_path": "Yolu kopyala",

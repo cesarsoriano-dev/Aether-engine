@@ -381,6 +381,7 @@
     "files_conflict_source": "Источник",
     "files_conflict_title": "Конфликт файлов",
     "files_copy": "Копировать",
+    "files_copy_as": "Копировать как",
     "files_copy_name": "Копировать имя",
     "files_copy_notice": "Скопировано в буфер обмена",
     "files_copy_path": "Копировать путь",

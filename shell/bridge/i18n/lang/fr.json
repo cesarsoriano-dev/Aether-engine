@@ -381,6 +381,7 @@
     "files_conflict_source": "Source",
     "files_conflict_title": "Conflit de fichier",
     "files_copy": "Copier",
+    "files_copy_as": "Copier en tant que",
     "files_copy_name": "Copier le nom",
     "files_copy_notice": "Copié dans le presse-papiers",
     "files_copy_path": "Copier le chemin",
