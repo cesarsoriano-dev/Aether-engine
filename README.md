@@ -29,11 +29,11 @@
 
   <p>
     <a href="#53-native-themes-built-in">53 Native Themes</a> ·
+    <a href="#signature-identity-pets-cursors--freedom-of-choice">Signature Craft</a> ·
     <a href="#live-previews">Live Previews</a> ·
     <a href="#what-makes-it-different">Features</a> ·
     <a href="#architecture--compositor-support">Architecture</a> ·
-    <a href="#installation">Install</a> ·
-    <a href="#create-your-own-theme">Create a Theme</a>
+    <a href="#installation">Install</a>
   </p>
 </div>
 
@@ -154,6 +154,27 @@ Stop hunting for matching wallpapers, cursors, icon packs, and color schemes acr
 | 53 | **Velvet Rose** | `velvet-rose` | Dark | Deep burgundy velvet &amp; romantic rose glow |
 
 </details>
+
+<p align="center">
+  <img src="docs/assets/divider.png" width="100%" alt="">
+</p>
+
+## Signature Identity: Pets, Cursors &amp; Freedom of Choice
+
+Most desktop setups stop at changing your wallpaper and bar color. **Aether Engine gives every theme its own living personality—while always respecting your favorite tools.**
+
+<div align="center">
+  <img src="docs/assets/demos/demo-terminal-files.webp" alt="Aether Engine terminal with animated mascot and native AetherFiles synced to Obsidian Eden" width="840">
+  <br>
+  <sub><em><strong>Obsidian Eden</strong> in action: custom crystal cursor, desktop fox pet, animated terminal mascot (<strong>AetherFetch v2</strong>), and native <strong>AetherFiles</strong> seamlessly fused to the active theme.</em></sub>
+</div>
+
+<br>
+
+- **🐾 Animated Companions on Your Desktop *and* in Your Terminal** — Every theme ships with its own companion pet that patrols your desktop (pausing automatically at `0 FPS` in fullscreen, Eco, or GameMode) **plus** an animated terminal mascot inside **`AetherFetch v2`** (Kitty / Sixel / Unicode half-block) as an unmistakable Aether Engine trademark.
+- **🖱️ A Dedicated Cursor for Every Single Theme** — No mismatched default arrow ruining your vibe. Each theme pairs with its own calibrated **Hyprcursor** pack (with automatic **XCursor** fallback) that swaps instantly alongside your palette, wallpaper, and bar shader.
+- **🗂️ 100% Respect for Your File Manager Choice** — Aether Engine includes **AetherFiles** out of the box—fast, native Qt6/QML, dual-pane, 50-step Undo/Redo, XDG Trash, and safe `Drag.Automatic` drag-and-drop—**styled automatically to melt into your active theme**. Already love Thunar, Dolphin, Nautilus, Nemo, or Yazi? Set your preferred file manager once and Aether Engine respects it completely—zero lock-in, ever.
+- **🎨 Total Cohesion, Zero Effort** — Open a terminal, browse files, hover a button, switch workspaces, or lock your screen: every surface, border, icon, cursor, mascot, and subtle UI sound moves together as one cohesive world.
 
 <p align="center">
   <img src="docs/assets/divider.png" width="100%" alt="">
