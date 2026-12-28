@@ -5,8 +5,10 @@
     <img alt="Aether Engine" src="docs/assets/banner-dark.jpg" width="880">
   </picture>
 
+  <h3>One Rust daemon. 53 native themes. <code>0.0</code> idle wakeups/s.</h3>
   <p>
-    <strong>A cohesive, Zero-Idle Linux desktop engine built with Rust 2024, Qt6/QML (Quickshell), and GLSL 440.</strong>
+    <strong>A cohesive, Zero-Idle Linux desktop engine built with Rust 2024, Qt6/QML (Quickshell), and GLSL 440.</strong><br>
+    Switch entire desktop worlds—wallpapers, OKLCH palettes, bar shaders, cursors, icons, pets &amp; UI sounds—in milliseconds.
   </p>
 
   <p>
@@ -20,13 +22,23 @@
     <img src="https://img.shields.io/badge/Idle-0.0%20wakeups%2Fs-00C853?style=flat-square" alt="Zero-Idle">
     <img src="https://img.shields.io/badge/unsafe__code-forbid-0284C7?style=flat-square" alt="No Unsafe">
     <img src="https://img.shields.io/badge/tests-754%2F754%20passing-10B981?style=flat-square" alt="Tests Passing">
-    <img src="https://img.shields.io/badge/themes-53%20curated-8B5CF6?style=flat-square" alt="53 Themes">
+    <img src="https://img.shields.io/badge/themes-53%20native-8B5CF6?style=flat-square" alt="53 Native Themes">
     <img src="https://img.shields.io/badge/i18n-15%20languages%20%2B%20RTL-EC4899?style=flat-square" alt="15 Languages + RTL">
     <img src="https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-3B82F6?style=flat-square" alt="License">
+  </p>
+
+  <p>
+    <a href="#53-native-themes-built-in">53 Native Themes</a> ·
+    <a href="#live-previews">Live Previews</a> ·
+    <a href="#what-makes-it-different">Features</a> ·
+    <a href="#architecture--compositor-support">Architecture</a> ·
+    <a href="#installation">Install</a> ·
+    <a href="#create-your-own-theme">Create a Theme</a>
   </p>
 </div>
 
 <br>
+
 <div align="center">
   <img src="docs/assets/demos/demo-hero.webp" alt="Aether Engine Live Desktop Showcase" width="880">
   <br>
@@ -39,13 +51,13 @@
 
 ## Why Aether Engine Exists
 
-If you have ever built a modern Wayland desktop on Linux, you know the routine: glue together a bar here, a launcher there, a notification daemon, a wallpaper tool, a fragile script to tint your terminal, and a lockscreen you quietly hope never freezes. It looks awesome in screenshots—right up until your laptop fan spins up while reading a PDF, or a routine update breaks three scripts at once.
+Building a modern Wayland desktop usually means duct-taping six unrelated tools together: a bar here, a launcher there, a notification daemon, a wallpaper script, fragile terminal color hooks, and a lockscreen you hope never hangs. It looks great in a screenshot—until your laptop fan spins up while reading a PDF, or one update breaks half your rice.
 
-**Aether Engine** takes a different path. Instead of another loose pile of dotfiles, it is a **single, event-driven desktop platform**:
+**Aether Engine** replaces that fragile glue with a **single, event-driven desktop platform**:
 
-- One lightweight Rust daemon (**`aetherd`**) owns the state, validates themes, derives readable colors, and speaks natively to your compositor.
-- One reactive Qt6/QML shell (**`Quickshell`**) redraws only what actually changes—and goes dead silent the moment you stop interacting with it.
-- One CLI (**`aetherctl`**) gives you, your keybinds, and your scripts full control over the exact same hardened Unix socket.
+- One lightweight Rust daemon (**`aetherd`**) owns state, validates themes, derives contrast-safe colors, and talks natively to your compositor.
+- One reactive Qt6/QML shell (**`Quickshell`**) redraws only what actually changes—and goes dead silent the moment you stop touching it.
+- One CLI (**`aetherctl`**) gives you, your keybinds, and your scripts full control over the same hardened Unix socket.
 
 <br>
 
@@ -61,14 +73,87 @@ If you have ever built a modern Wayland desktop on Linux, you know the routine: 
   <img src="docs/assets/divider.png" width="100%" alt="">
 </p>
 
-## What Makes It Different
+## 53 Native Themes Built In
 
-- **True Zero-Idle Discipline (`0.0 wakeups/s`)** — Statically audited across all `131` QML files: **0 `FrameAnimation` loops** and **0 unconditional timers**. Heavy overlays (*Settings Hub, Launcher, Palette, Files*) mount lazily via asynchronous `Loader` and release memory when closed. Solar light/dark automation sleeps until the exact astronomical sunrise or sunset with `tokio::time::sleep_until`.
-- **Perceptual Color Engine (`OKLCH` + `APCA`)** — No muddy sRGB grays mid-transition. Palettes are derived in OKLCH and verified with APCA contrast thresholds (`|Lc| ≥ 75` base text, `≥ 60` syntax tokens, `≥ 90` high contrast), including color-vision accessibility profiles (*Deuteranopia, Protanopia, Tritanopia*).
-- **3 Parametric GLSL 440 Shaders = 27 Bar & Dock Materials** — Precompiled to `.frag.qsb` for Qt6 RHI: frosted glass, prism, kintsugi, aurora, ocean caustics, rain glass, CRT, pixel dither, and more—automatically degrading to clean glass when Eco or GameMode kicks in.
-- **8 Launcher Personalities (`Super + A`) & Universal Palette (`Super + K`)** — Switch instantly between *Classic, Spotlight, Categories, Dock, SmartList, Carousel, Compact,* and *Modular* layouts. The command palette bundles a safe recursive math parser (zero `eval()`), live HEX/RGB/HSL/OKLCH converter, local `tr:` technical dictionary, and `@` window/workspace/theme jumping.
-- **A Built-In Daily Suite** — Native dual-pane file manager (**AetherFiles**) with 50-step Undo/Redo, XDG Trash, archive safety quotas, and native `Drag.Automatic` `text/uri-list` drag-and-drop; pure-Rust **44.1 kHz PCM** UI sound profiles & Zen Focus (brown noise/rain + Pomodoro, zero bundled WAV bloat); GPU screen recorder (`NVENC`/`VAAPI`); **AetherFetch v2** (Kitty / Sixel / Unicode half-block); hardware **DDC/CI** brightness; tablet profiles; and **15 languages** (`1,053` keys each) with full Arabic **RTL** mirroring.
-- **Defense-in-Depth Security** — `unsafe_code = "forbid"` across `111,381` lines of Rust, `0` `unwrap()`/`expect()`/`panic!` in production, `SO_PEERCRED` UID-verified Unix socket (`64 KiB` NDJSON cap), `Zeroizing` / `RedactedSecret` memory hygiene, 2-step PAM + PTY password changes (`120 s` single-use token), **Ed25519** signed theme bundles, and an isolated supervised lockscreen with `< 500 ms` fail-safe fallback (`0.030 ms` simulated).
+Stop hunting for matching wallpapers, cursors, icon packs, and color schemes across five websites. **Aether Engine ships with 53 curated native themes (`34 Dark` · `19 Light`)**—every single one switches your **static &amp; live VP9 wallpapers, OKLCH/APCA UI palette, GLSL 440 bar shader, dual Hyprcursor/XCursor pack, 64 forged SVG icons, animated desktop pet, terminal fetch sprite, and procedural PCM sound profile** in one click or one command (`aetherctl theme apply <id>`).
+
+<div align="center">
+  <img src="docs/assets/themes-showcase.jpg" alt="Aether Engine 53 Native Themes Showcase" width="900">
+</div>
+
+<br>
+
+| Collection | Palette | Count | Aesthetic &amp; Signature Mood | Featured Themes |
+| :--- | :---: | :---: | :--- | :--- |
+| **Nature, Botanical &amp; Atmospheric** | ![Nature](https://img.shields.io/badge/Nature-10B981?style=flat-square) | **14** | Deep forests, alpine peaks, auroras, sunlit meadows &amp; ocean depths | `evergreen`, `sunflower-haven`, `inti-andes`, `polar-aurora`, `glacial`, `aquascape`, `abyssal-dive`, `biolum-mycelium` |
+| **Light, Paper &amp; Cozy Editorial** | ![Light](https://img.shields.io/badge/Light%20%26%20Cozy-F59E0B?style=flat-square) | **11** | High-contrast paper, matcha ceramic, pastel clouds, Bauhaus &amp; warm terracotta | `matcha-latte`, `e-ink-paper`, `bauhaus-swiss`, `sakura-cherry`, `terracotta-dune`, `cottage-berry`, `strawberry-milk`, `peach-cloud` |
+| **Dark Editorial, Myth &amp; Craft** | ![Craft](https://img.shields.io/badge/Craft%20%26%20Myth-8B5CF6?style=flat-square) | **10** | Gold-veined kintsugi, stained glass, brass clockwork, noir art deco &amp; classical heritage | `kintsugi-lacquer`, `stained-cathedral`, `dark-academia`, `clockwork-brass`, `noir-artdeco`, `sparta`, `hellas-polychroma`, `espresso-craft` |
+| **Pixel Art &amp; Retro Gaming** | ![Pixel](https://img.shields.io/badge/Pixel%20%26%20Retro-EC4899?style=flat-square) | **7** | Crisp nearest-neighbor pixel worlds, CRT phosphor, handheld DMG sage &amp; lo-fi rain | `pixel-dungeon`, `pixel-lofi`, `pixel-valley`, `pixel-arcade`, `gameboy-sage`, `cyber-bit`, `crt-phosphor` |
+| **Cosmic, Sci-Fi &amp; Dev** | ![Cosmic](https://img.shields.io/badge/Cosmic%20%26%20Dev-0284C7?style=flat-square) | **6** | Black-hole accretion disks, CAD blueprints, kernel minimal &amp; neon synthwave | `event-horizon`, `deep-cosmos`, `chrono-eclipse`, `synthwave-84`, `blueprint-cad`, `kernel-dev` |
+| **Prismatic, Pop &amp; Surreal Art** | ![Prism](https://img.shields.io/badge/Prismatic%20Art-06B6D4?style=flat-square) | **5** | Iridescent bismuth crystals, chromatic prisms, pop halftone &amp; hypnotic mandalas | `bismuth-paradox`, `prog-prism`, `chroma-flow`, `acid-mandala`, `psychedelic-gears`, `pop-halftone` *(light)* |
+
+<details>
+<summary><strong>Browse the complete directory of all 53 native themes (34 Dark · 19 Light)</strong></summary>
+
+<br>
+
+| # | Theme | ID | Mode | Aesthetic / Mood |
+| :---: | :--- | :--- | :---: | :--- |
+| 1 | **Abyssal Dive** | `abyssal-dive` | Dark | Deep-sea bioluminescence &amp; abyssal teal |
+| 2 | **Acid Mandala** | `acid-mandala` | Dark | Psychedelic geometric neon &amp; chameleon |
+| 3 | **Analog Dread** | `analog-dread` | Dark | Moody VHS / analog horror atmosphere |
+| 4 | **Aquascape** | `aquascape` | Dark | Tranquil aquatic flora &amp; emerald water |
+| 5 | **Bauhaus Swiss** | `bauhaus-swiss` | Light | Bold modernist grid &amp; Swiss primary accents |
+| 6 | **Biolum Mycelium** | `biolum-mycelium` | Dark | Glowing nocturnal fungi &amp; axolotl cave |
+| 7 | **Bismuth Paradox** | `bismuth-paradox` | Dark | Iridescent crystal geometry (`prism_spectrum`) |
+| 8 | **Blueprint CAD** | `blueprint-cad` | Dark | Technical drafting grid &amp; engineering cyan |
+| 9 | **Chroma Flow** | `chroma-flow` | Dark | Fluid iridescent gradients &amp; spectral light |
+| 10 | **Chrono Eclipse** | `chrono-eclipse` | Dark | Total solar eclipse corona &amp; obsidian sky |
+| 11 | **Clockwork Brass** | `clockwork-brass` | Dark | Steampunk gears, warm brass &amp; amber glow |
+| 12 | **Cottage Berry** | `cottage-berry` | Light | Cozy pastoral berry tones &amp; warm cream |
+| 13 | **CRT Phosphor** | `crt-phosphor` | Dark | Classic green phosphor terminal scanlines |
+| 14 | **Cyber Bit** | `cyber-bit` | Dark | Cyberpunk pixel metropolis &amp; neon monorail |
+| 15 | **Dark Academia** | `dark-academia` | Dark | Candlelit library, leather &amp; mahogany |
+| 16 | **Deep Cosmos** | `deep-cosmos` | Dark | Starfield nebulae &amp; astronaut exploration |
+| 17 | **E-Ink Paper** | `e-ink-paper` | Light | Distraction-free monochrome e-reader paper |
+| 18 | **Espresso Craft** | `espresso-craft` | Dark | Warm roasted coffee, walnut &amp; crema |
+| 19 | **Event Horizon** | `event-horizon` | Dark | Relativistic black hole &amp; molten gold arc |
+| 20 | **Evergreen** | `evergreen` | Dark | Misty Nordic pine forest &amp; moss emerald |
+| 21 | **Frutiger Aqua** | `frutiger-aqua` | Light | Glossy 2000s aqua glass, bubbles &amp; sky |
+| 22 | **Gameboy Sage** | `gameboy-sage` | Light | Classic handheld olive-sage monochrome |
+| 23 | **Glacial** | `glacial` | Light | Crisp arctic ice shelves &amp; frost blue |
+| 24 | **Hellas Polychroma** | `hellas-polychroma` | Dark | Polychrome classical marble (`prism_spectrum`) |
+| 25 | **Inti Andes** | `inti-andes` | Dark | High Andean peaks, gold contours &amp; condor |
+| 26 | **Kernel Dev** | `kernel-dev` | Dark | Minimalist low-glare systems engineering |
+| 27 | **Kintsugi Lacquer** | `kintsugi-lacquer` | Dark | Black Japanese lacquer &amp; molten gold veins |
+| 28 | **Lavender Mist** | `lavender-mist` | Light | Soft morning fog &amp; botanical lavender |
+| 29 | **Lilac Dream** | `lilac-dream` | Light | Airy pastel lilac &amp; dreamy daylight |
+| 30 | **Matcha Latte** | `matcha-latte` | Light | Warm linen, Japanese matcha tea &amp; Shiba |
+| 31 | **Moonlight Pearl** | `moonlight-pearl` | Light | Luminous pearl white &amp; cool silver mist |
+| 32 | **Noir Art Deco** | `noir-artdeco` | Dark | 1920s gold geometric luxury &amp; deep charcoal |
+| 33 | **Obsidian Eden** | `obsidian-eden` | Dark | Volcanic black stone &amp; lush dark foliage |
+| 34 | **Paleo Amber** | `paleo-amber` | Dark | Fossilized amber resin &amp; warm prehistoric dusk |
+| 35 | **Peach Cloud** | `peach-cloud` | Light | Sunset peach pastel &amp; soft airy surfaces |
+| 36 | **Pixel Arcade** | `pixel-arcade` | Dark | Vibrant 16-bit neon arcade cabinet glow |
+| 37 | **Pixel Dungeon** | `pixel-dungeon` | Dark | Retro alchemy cauldron &amp; pixel wizardry |
+| 38 | **Pixel Lo-Fi** | `pixel-lofi` | Dark | Rainy midnight train, vinyl &amp; lo-fi cat |
+| 39 | **Pixel Valley** | `pixel-valley` | Light | Sunny pixel-art countryside &amp; windmill |
+| 40 | **Polar Aurora** | `polar-aurora` | Dark | Northern lights sky &amp; arctic fox snowscape |
+| 41 | **Pop Halftone** | `pop-halftone` | Light | Bold comic pop-art dots &amp; editorial punch |
+| 42 | **Prog Prism** | `prog-prism` | Dark | Iconic optical light refraction &amp; spectrum |
+| 43 | **Psychedelic Gears** | `psychedelic-gears` | Dark | Surreal kaleidoscopic clockwork (`prism_spectrum`) |
+| 44 | **Sakura Cherry** | `sakura-cherry` | Light | Spring cherry blossoms, shrine &amp; kitsune |
+| 45 | **Solarpunk Bloom** | `solarpunk-bloom` | Light | Sunlit botanical eco-architecture &amp; gold |
+| 46 | **Sparta** | `sparta` | Dark | Crimson bronze &amp; ancient Spartan steel |
+| 47 | **Stained Cathedral** | `stained-cathedral` | Dark | Gothic rose-window stained glass &amp; violet |
+| 48 | **Strawberry Milk** | `strawberry-milk` | Light | Sweet strawberry cream pastel aesthetic |
+| 49 | **Sunflower Haven** | `sunflower-haven` | Light | Golden sunflower meadow &amp; hummingbird |
+| 50 | **Synthwave 84** | `synthwave-84` | Dark | Retro-futuristic grid, magenta sun &amp; chrome |
+| 51 | **Terracotta Dune** | `terracotta-dune` | Light | Warm Mediterranean clay, linen &amp; fennec |
+| 52 | **Ukiyo Ink** | `ukiyo-ink` | Light | Woodblock Great Wave, Fuji &amp; washi paper |
+| 53 | **Velvet Rose** | `velvet-rose` | Dark | Deep burgundy velvet &amp; romantic rose glow |
+
+</details>
 
 <p align="center">
   <img src="docs/assets/divider.png" width="100%" alt="">
@@ -86,7 +171,20 @@ If you have ever built a modern Wayland desktop on Linux, you know the routine: 
   <img src="docs/assets/divider.png" width="100%" alt="">
 </p>
 
-## Architecture & Compositor Support
+## What Makes It Different
+
+- **True Zero-Idle Discipline (`0.0 wakeups/s`)** — Statically audited across all `131` QML files: **0 `FrameAnimation` loops** and **0 unconditional timers**. Heavy overlays (*Settings Hub, Launcher, Palette, Files*) mount lazily via asynchronous `Loader` and release memory on close. Solar light/dark automation sleeps until the exact astronomical sunrise or sunset via `tokio::time::sleep_until`.
+- **Perceptual Color Engine (`OKLCH` + `APCA`)** — No muddy sRGB grays mid-transition. Palettes are derived in OKLCH and verified with APCA contrast thresholds (`|Lc| ≥ 75` base text, `≥ 60` syntax tokens, `≥ 90` high contrast), including color-vision accessibility profiles (*Deuteranopia, Protanopia, Tritanopia*).
+- **3 Parametric GLSL 440 Shaders = 27 Bar &amp; Dock Materials** — Precompiled to `.frag.qsb` for Qt6 RHI: frosted glass, prism, kintsugi, aurora, ocean caustics, rain glass, CRT, pixel dither, and more—automatically degrading to clean glass in Eco or GameMode.
+- **8 Launcher Personalities (`Super + A`) &amp; Universal Palette (`Super + K`)** — Switch instantly between *Classic, Spotlight, Categories, Dock, SmartList, Carousel, Compact,* and *Modular* layouts. The palette bundles a safe recursive math parser (zero `eval()`), live HEX/RGB/HSL/OKLCH converter, local `tr:` technical dictionary, and `@` window/workspace/theme jumping.
+- **Built-In Daily Suite** — Native dual-pane file manager (**AetherFiles**) with 50-step Undo/Redo, XDG Trash, archive safety quotas, and native `Drag.Automatic` `text/uri-list` drag-and-drop; pure-Rust **44.1 kHz PCM** UI sound profiles &amp; Zen Focus (brown noise/rain + Pomodoro, zero WAV bloat); GPU screen recorder (`NVENC`/`VAAPI`); **AetherFetch v2** (Kitty / Sixel / Unicode half-block); hardware **DDC/CI** brightness; tablet profiles; and **15 languages** (`1,053` keys each) with full Arabic **RTL** mirroring.
+- **Defense-in-Depth Security** — `unsafe_code = "forbid"` across `111,381` lines of Rust, `0` `unwrap()`/`expect()`/`panic!` in production, `SO_PEERCRED` UID-verified Unix socket (`64 KiB` NDJSON cap), `Zeroizing` / `RedactedSecret` memory hygiene, 2-step PAM + PTY password changes (`120 s` single-use token), **Ed25519** signed theme bundles, and an isolated supervised lockscreen with `< 500 ms` fail-safe fallback (`0.030 ms` simulated).
+
+<p align="center">
+  <img src="docs/assets/divider.png" width="100%" alt="">
+</p>
+
+## Architecture &amp; Compositor Support
 
 ```mermaid
 flowchart LR
@@ -130,7 +228,7 @@ flowchart LR
 | **Hyprland** | Wayland | **Supported (Primary)** | Native Lua/IPC sockets, batch dispatch, Quickshell layer-shell |
 | **Niri** | Wayland | **Supported** | `$NIRI_SOCKET` IPC + isolated `niri_aether.kdl` include |
 | **Sway / SwayFX** | Wayland | **Supported** | Shared `i3-ipc` binary protocol |
-| **i3** | X11 | **Backend Ready** | `I3Backend` implemented & tested in `aether-compositor`; auto-detection wiring in `aetherd` is pending |
+| **i3** | X11 | **Backend Ready** | `I3Backend` implemented &amp; tested in `aether-compositor`; auto-detection wiring in `aetherd` is pending |
 
 <details>
 <summary><strong>Explore the 5 Rust crates &amp; verified audit metrics</strong></summary>
@@ -157,7 +255,8 @@ flowchart LR
 
 ## Installation
 
-Aether Engine is designed to be **non-destructive and reversible**. It never invokes `sudo`, backs up any existing config it touches with `.aether.bak`, and lets you restore generated state at any time with `aetherctl restore`.
+> [!TIP]
+> **100% non-destructive &amp; reversible:** Aether Engine never runs `sudo`, backs up every existing config it touches as `.aether.bak`, and lets you roll back anytime with `aetherctl restore`.
 
 ### 1. Prerequisites
 
@@ -166,7 +265,7 @@ Aether Engine is designed to be **non-destructive and reversible**. It never inv
 - **Wayland compositor:** Hyprland, Niri, or Sway/SwayFX
 - **Optional runtime tools:** `wpctl`, `brightnessctl`, `cava`, `grim`, `slurp`, `wl-copy`, `ddcutil`, `hyprcursor-util`
 
-### 2. Clone & User-Space Setup (Recommended)
+### 2. Clone &amp; User-Space Setup (Recommended)
 
 ```bash
 git clone https://github.com/cesarsoriano-dev/Aether-engine.git
@@ -189,13 +288,13 @@ cargo build --release --workspace
 install -Dm755 target/release/aetherd target/release/aetherctl ~/.local/bin/
 ```
 
-### 3. Verify & Launch
+### 3. Verify &amp; Launch
 
 ```bash
 # Check daemon, Qt6/Quickshell, and compositor health (add --fix --dry-run to preview repairs)
 aetherctl doctor
 
-# Apply a theme and test AetherFetch v2 in your terminal
+# Pick from 53 native themes or apply one directly
 aetherctl theme apply evergreen && aetherctl fetch
 
 # Run the offline Zero-Idle & performance benchmark suite
@@ -263,11 +362,11 @@ aetherctl theme apply my-theme
   <img src="docs/assets/divider.png" width="100%" alt="">
 </p>
 
-## Documentation & Contributing
+## Documentation &amp; Contributing
 
 - **Documentation (`mdBook`):** [`docs/book/src/SUMMARY.md`](./docs/book/src/SUMMARY.md)
 - **Theme Creator Kit:** [English](./docs/creator-kit/README.md) · [Español](./docs/creator-kit/README.es.md)
-- **Deep Dives:** [Bar Effects](./docs/bar-effects.md) · [Launcher Personalities](./docs/launcher-personalities.md) · [Window & Multitasking](./docs/window-multitasking.md) · [Widget IPC SDK](./docs/aether-ipc-sdk.md) · [Benchmarks](./docs/benchmarks.md) · [Packaging](./docs/packaging.md)
+- **Deep Dives:** [Bar Effects](./docs/bar-effects.md) · [Launcher Personalities](./docs/launcher-personalities.md) · [Window &amp; Multitasking](./docs/window-multitasking.md) · [Widget IPC SDK](./docs/aether-ipc-sdk.md) · [Benchmarks](./docs/benchmarks.md) · [Packaging](./docs/packaging.md)
 - **Before opening a PR, please run:**
   ```bash
   cargo fmt --check
@@ -280,5 +379,5 @@ aetherctl theme apply my-theme
 <div align="center">
   <img src="docs/assets/icon.png" width="56" alt="Aether Engine Icon">
   <p><strong>Built with obsession for craft, silence, and speed.</strong></p>
-  <p><sub>Dual-licensed under MIT OR Apache-2.0 · If Aether Engine inspired your desktop, consider leaving a ⭐ on GitHub.</sub></p>
+  <p><sub>Dual-licensed under MIT OR Apache-2.0 · If Aether Engine upgraded your Linux desktop, leave a ⭐ on GitHub!</sub></p>
 </div>
