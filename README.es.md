@@ -1,112 +1,275 @@
 <div align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/banner-dark.jpg">
+    <source media="(prefers-color-scheme: light)" srcset="docs/assets/banner-light.png">
+    <img alt="Aether Engine" src="docs/assets/banner-dark.jpg" width="880">
+  </picture>
 
-# Aether Engine
+  <p>
+    <strong>Un motor de escritorio Linux cohesivo y Zero-Idle, construido con Rust 2024, Qt6/QML (Quickshell) y GLSL 440.</strong>
+  </p>
 
-**Motor de escritorio Linux Zero-Idle y multi-compositor construido con Rust 2024, Qt6/QML (Quickshell) y GLSL 440.**
+  <p>
+    <a href="README.md">English</a> ·
+    <a href="README.es.md"><strong>Español</strong></a>
+  </p>
 
-[English](./README.md) · **Español**
-
-[![Rust](https://img.shields.io/badge/Rust-2024%20(1.85%2B)-orange?logo=rust)](./Cargo.toml)
-[![Safety](https://img.shields.io/badge/unsafe__code-forbid-2B6E52)](./Cargo.toml)
-[![License](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue)](./Cargo.toml)
-[![Tests](https://img.shields.io/badge/nextest-754%2F754%20passed-2B6E52)](#verificación-y-benchmarks)
-
+  <p>
+    <img src="https://img.shields.io/badge/Rust-2024%20Edition-orange?style=flat-square&logo=rust" alt="Rust 2024">
+    <img src="https://img.shields.io/badge/UI-Qt6%2FQML%20(Quickshell)-41CD52?style=flat-square&logo=qt" alt="Qt6/QML">
+    <img src="https://img.shields.io/badge/Idle-0.0%20wakeups%2Fs-00C853?style=flat-square" alt="Zero-Idle">
+    <img src="https://img.shields.io/badge/unsafe__code-forbid-0284C7?style=flat-square" alt="Sin Unsafe">
+    <img src="https://img.shields.io/badge/tests-754%2F754%20passing-10B981?style=flat-square" alt="Tests en verde">
+    <img src="https://img.shields.io/badge/themes-53%20curated-8B5CF6?style=flat-square" alt="53 Temas">
+    <img src="https://img.shields.io/badge/i18n-15%20languages%20%2B%20RTL-EC4899?style=flat-square" alt="15 Idiomas + RTL">
+    <img src="https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-3B82F6?style=flat-square" alt="Licencia">
+  </p>
 </div>
 
----
+<!-- SHOWCASE PRINCIPAL: Cuando tengas tu clip .mp4 de 10-15s o captura 16:9 dark/light, descomenta y reemplaza la URL.
+<br>
+<div align="center">
+  <img src="https://github.com/user-attachments/assets/REPLACE_WITH_HERO_SHOWCASE" alt="Aether Engine Desktop Showcase" width="900">
+  <br>
+  <sub><em>Cambio de tema en vivo con transiciones perceptuales OKLCH, shaders GLSL 440 en la barra y sincronización instantánea de cursor y apps.</em></sub>
+</div>
+-->
 
-**Aether Engine** reemplaza el típico conjunto frágil de scripts sueltos por un único demonio cohesivo (`aetherd`), una interfaz gráfica reactiva en Qt6/QML (`shell/`), un controlador CLI (`aetherctl`) y un formato declarativo de temas firmado criptográficamente.
+<p align="center">
+  <img src="docs/assets/divider.png" width="100%" alt="">
+</p>
 
-Todo gira alrededor de una regla innegociable: **Zero-Idle**. Cero bucles `FrameAnimation`, cero temporizadores incondicionales en segundo plano, overlays cargados bajo demanda que liberan memoria al cerrarse y transiciones perceptuales **OKLCH / APCA** que garantizan buena lectura tanto en temas oscuros como claros.
+## Por qué existe Aether Engine
 
-## Puntos destacados
+Si alguna vez has armado un escritorio Wayland moderno en Linux, ya conoces la historia: pegar una barra por aquí, un lanzador por allá, un demonio de notificaciones, otra herramienta para el fondo, un script frágil para teñir la terminal y una pantalla de bloqueo que cruzas los dedos para que no se congele. En las capturas se ve increíble… hasta que el ventilador del portátil despega mientras lees un PDF, o una actualización rompe tres scripts a la vez.
 
-- **Arquitectura multi-compositor:** trait unificado `CompositorBackend` compatible con **Hyprland** (IPC Lua), **Niri** (KDL) y **Sway / SwayFX** (`i3-ipc`). Incluye un backend **i3 (X11)** y utilidades EWMH probados con tests unitarios (la autodetección de `I3Backend` en `aetherd` está pendiente de conectar).
-- **Shell Qt6/QML Zero-Idle:** barra `Top`/`Left`/`Right` (3 estilos, nunca inferior), dock flotante, centro de notificaciones, 8 personalidades de lanzador, paleta de comandos (`Super+K`), portapapeles con pines y auto-expiración de secretos, gestor de archivos nativo (**AetherFiles**) con doble panel, papelera XDG, cuotas seguras en archivos comprimidos y arrastrar/soltar nativo `Drag.Automatic` (`text/uri-list`).
-- **27 efectos GPU de superficie + 6 shaders de transición:** condensados en 3 shaders paramétricos GLSL 440 (`surface_craft`, `surface_elemental`, `surface_optical`) y 6 transiciones `.frag.qsb` precompiladas, con degradación automática a `glass_clean` en modo Eco/Juego.
-- **Color perceptual y seguridad de supply-chain:** derivación automática de paletas **OKLCH** y contraste **APCA** (`|Lc| >= 75` texto base, `>= 60` sintaxis, `>= 90` alto contraste), caché multimedia **BLAKE3** LRU, paquetes firmados con **Ed25519** (cuota `50 MiB / 50 archivos`, cero symlinks), IPC por socket Unix validado con `SO_PEERCRED` (frames NDJSON `≤ 64 KiB`), manejo de secretos con `Zeroizing` / `RedactedSecret` y pantalla de bloqueo supervisada con failover `< 500 ms`.
-- **Extras en Rust puro:** sonidos procedurales **PCM 44.1 kHz** y ambientes Zen, **AetherFetch v2** (Kitty / Sixel / half-block Unicode), brillo externo **DDC/CI**, perfiles **OpenTabletDriver / xsetwacom**, **PetXP** y curvas Bézier cúbicas / resortes analíticos en **ThemeStudio v3**.
-- **i18n global con soporte RTL:** 15 idiomas (`ar`, `de`, `en`, `es-419`, `es-ES`, `fr`, `it`, `ja`, `ko`, `pl`, `pt`, `qu`, `ru`, `tr`, `zh-CN`) cargados bajo demanda con paridad alfabética exacta de **1,053 / 1,053** claves y espejado RTL en árabe.
-- **Catálogo de temas:** 53 directorios bajo `themes/` (incluyendo temas Pixel Art con escalado *nearest-neighbor*).
+**Aether Engine** propone otro camino. En lugar de una pila suelta de *dotfiles*, es una **plataforma de escritorio unificada y guiada por eventos**:
 
-> **Nota de transparencia:** `crates/aether-core/src/wasm_sandbox.rs` y `crates/aether-core/src/local_api.rs` proporcionan actualmente contratos y políticas probadas en dominio puro (todavía no hay runtime `wasmtime` ni servidor HTTP/WS enlazado en `aetherd`).
+- Un demonio ligero en Rust (**`aetherd`**) es dueño del estado, valida los temas, calcula colores legibles y habla directamente con tu compositor.
+- Un shell reactivo en Qt6/QML (**`Quickshell`**) redibuja únicamente lo que cambia —y se queda en absoluto silencio cuando no interactúas con él.
+- Un CLI (**`aetherctl`**) te da a ti, a tus atajos y a tus scripts control total sobre el mismo socket Unix endurecido.
 
-## Arquitectura
+<br>
 
-| Crate / Carpeta | Función |
-| :--- | :--- |
-| `crates/aether-protocol` | Protocolo IPC NDJSON (`MAX_IPC_FRAME_BYTES = 64 KiB`), esquemas de ajustes, SDK de widgets (`aether-ipc`) y `RedactedSecret`. |
-| `crates/aether-core` | Dominio puro: matemática OKLCH/APCA, caché BLAKE3 LRU, firmas Ed25519, seguridad de archivos comprimidos, audio PCM y `AetherFetch`. |
-| `crates/aether-compositor` | Implementaciones de `CompositorBackend` para Hyprland, Niri, Sway/SwayFX e i3 (X11). |
-| `crates/aetherd` | Demonio asíncrono Tokio, servidor socket Unix con `SO_PEERCRED`, D-Bus (`zbus`), cambio de contraseña vía PTY, `SmartPauseEngine` y supervisor de lockscreen. |
-| `crates/aetherctl` | CLI para compilar/firmar/auditar temas, benchmarks, `doctor --fix`, instalador selectivo TUI y control del escritorio. |
-| `shell/` | UI Qt6/QML en Quickshell con sub-stores reactivos (`ThemeStore`, `WidgetsStore`, `SystemStore`, `OverlayStore`), `StateDiff.js`, shaders GLSL 440 y 15 archivos JSON de i18n. |
-| `themes/` | 53 manifiestos Schema v2 y metadatos de temas. |
-| `packaging/` y `systemd/` | Instalador en espacio de usuario (`aether-setup.sh`), recetas Arch/Fedora/openSUSE/NixOS, unidades `systemd --user` y plantillas de atajos. |
+<div align="center">
+  <img src="docs/assets/benchmarks-bento.jpg" alt="Benchmarks verificados de Aether Engine" width="900">
+</div>
 
-## Inicio rápido
+<p align="center">
+  <img src="docs/assets/divider.png" width="100%" alt="">
+</p>
+
+## Qué lo hace diferente
+
+- **Disciplina Zero-Idle real (`0.0 wakeups/s`)** — Auditado estáticamente en los `131` archivos QML: **0 bucles `FrameAnimation`** y **0 temporizadores incondicionales**. Los overlays pesados (*Settings Hub, Launcher, Palette, Files*) se montan con `Loader` asíncrono y liberan memoria al cerrarse. La automatización solar claro/oscuro duerme hasta el amanecer o atardecer astronómico exacto mediante `tokio::time::sleep_until`.
+- **Motor perceptual de color (`OKLCH` + `APCA`)** — Sin grises apagados de sRGB durante las transiciones. Las paletas se derivan en OKLCH y se validan con contraste APCA (`|Lc| ≥ 75` texto base, `≥ 60` sintaxis, `≥ 90` alto contraste), incluyendo perfiles de accesibilidad visual (*Deuteranopía, Protanopía, Tritanopía*).
+- **3 shaders paramétricos GLSL 440 = 27 materiales de barra y dock** — Precompilados a `.frag.qsb` para Qt6 RHI: vidrio esmerilado, prisma, *kintsugi*, aurora, cáusticas de océano, lluvia, CRT, *pixel dither* y más —degradándose automáticamente a vidrio limpio en modo Eco o GameMode.
+- **8 personalidades de Launcher (`Super + A`) y paleta universal (`Super + K`)** — Alterna al instante entre *Classic, Spotlight, Categories, Dock, SmartList, Carousel, Compact* y *Modular*. La paleta incluye calculadora recursiva segura (sin `eval()`), conversor HEX/RGB/HSL/OKLCH en vivo, diccionario técnico local `tr:` y salto rápido `@` a ventanas, escritorios y temas.
+- **Suite diaria integrada** — Gestor de archivos nativo de doble panel (**AetherFiles**) con Undo/Redo de 50 pasos, papelera XDG, cuotas seguras en archivos comprimidos y arrastrar/soltar nativo `Drag.Automatic` (`text/uri-list`); sonidos **PCM 44.1 kHz** en Rust puro y modo Zen Focus (ruido marrón/lluvia + Pomodoro, sin archivos WAV pesados); grabador GPU (`NVENC`/`VAAPI`); **AetherFetch v2** (Kitty / Sixel / half-block Unicode); brillo externo **DDC/CI**; perfiles de tabletas gráficas; y **15 idiomas** (`1,053` claves cada uno) con espejado **RTL** completo para árabe.
+- **Seguridad en profundidad** — `unsafe_code = "forbid"` en `111,381` líneas de Rust, `0` `unwrap()`/`expect()`/`panic!` en producción, socket Unix verificado por UID con `SO_PEERCRED` (límite `64 KiB` NDJSON), secretos en `Zeroizing` / `RedactedSecret`, cambio de contraseña en 2 pasos PAM + PTY (token de un solo uso de `120 s`), paquetes firmados con **Ed25519** y lockscreen aislado supervisado con fail-safe `< 500 ms` (`0.030 ms` simulado).
+
+<!-- GALERÍA: Descomenta y reemplaza estas 4 URLs con tus capturas reales cuando quieras.
+<p align="center">
+  <img src="docs/assets/divider.png" width="100%" alt="">
+</p>
+
+## Galería
+
+| Shaders de Barra y Widgets | Launcher (8 Personalidades) |
+| :---: | :---: |
+| <img src="https://github.com/user-attachments/assets/REPLACE_BAR_WIDGETS" width="430" alt="Shaders de barra y widgets"> | <img src="https://github.com/user-attachments/assets/REPLACE_LAUNCHER" width="430" alt="Personalidades del Launcher"> |
+| **AetherFiles (Doble Panel y DnD Nativo)** | **AetherFetch v2 y Mascotas** |
+| <img src="https://github.com/user-attachments/assets/REPLACE_FILES" width="430" alt="AetherFiles"> | <img src="https://github.com/user-attachments/assets/REPLACE_FETCH_PETS" width="430" alt="AetherFetch v2 y Mascotas"> |
+-->
+
+<p align="center">
+  <img src="docs/assets/divider.png" width="100%" alt="">
+</p>
+
+## Arquitectura y soporte de compositores
+
+```mermaid
+flowchart LR
+  CLI["aetherctl (CLI)"]
+  SDK["aether-ipc SDK"]
+  UI["Quickshell (Qt6/QML)\n4 sub-stores + StateDiff.js"]
+
+  SOCK(("Socket Unix\n0600 · SO_PEERCRED\nNDJSON ≤ 64 KiB"))
+
+  DAEMON["aetherd (Tokio)\nestado · zbus · PTY\nSmartPauseEngine"]
+  CORE["aether-core (puro)\nOKLCH/APCA · BLAKE3\nEd25519 · audio PCM"]
+  COMP["aether-compositor\nCompositorBackend"]
+
+  HYPR["Hyprland (Lua / IPC)"]
+  NIRI["Niri (KDL / socket)"]
+  SWAY["Sway / SwayFX (i3-ipc)"]
+  I3["i3 X11 (backend listo)"]
+
+  CLI <--> SOCK
+  SDK <--> SOCK
+  UI <--> SOCK
+  SOCK <--> DAEMON
+  DAEMON --> CORE
+  DAEMON --> COMP
+  COMP --> HYPR
+  COMP --> NIRI
+  COMP --> SWAY
+  COMP -.-> I3
+```
+
+| Compositor | Servidor | Estado | Integración |
+| :--- | :--- | :--- | :--- |
+| **Hyprland** | Wayland | **Soportado (Principal)** | Sockets Lua/IPC nativos, despacho por lotes y `layer-shell` de Quickshell |
+| **Niri** | Wayland | **Soportado** | IPC `$NIRI_SOCKET` + fragmento aislado `niri_aether.kdl` |
+| **Sway / SwayFX** | Wayland | **Soportado** | Protocolo binario `i3-ipc` compartido |
+| **i3** | X11 | **Backend listo** | `I3Backend` implementado y probado en `aether-compositor`; autodetección en `aetherd` pendiente |
+
+<details>
+<summary><strong>Explorar los 5 crates de Rust y métricas verificadas de auditoría</strong></summary>
+
+<br>
+
+| Crate / Área | Archivos | Líneas | Responsabilidad |
+| :--- | :---: | :---: | :--- |
+| `crates/aether-protocol` | 37 | 10,704 | Contratos IPC NDJSON, esquema `manifest.json` v2, ajustes, SDK `aether-ipc` |
+| `crates/aether-core` | 91 | 46,776 | Dominio puro: color OKLCH/APCA, caché BLAKE3 LRU, Ed25519, audio PCM, archivos |
+| `crates/aether-compositor` | 11 | 6,559 | Trait `CompositorBackend` para Hyprland, Niri, Sway/SwayFX e i3 |
+| `crates/aetherd` | 89 | 33,652 | Demonio asíncrono Tokio, gestor de estado, D-Bus (`zbus`), PTY, supervisor de lockscreen |
+| `crates/aetherctl` | 40 | 13,690 | CLI, validador/empaquetador de temas, suite de benchmarks offline, `doctor --fix`, TUI |
+| `shell/` (QML + JS + GLSL) | 151 | 64,612 | UI Quickshell, 4 sub-stores reactivos + `StateDiff.js`, 9 shaders GLSL 440 |
+
+> **Nota de honestidad:** `crates/aether-core/src/wasm_sandbox.rs` (sandbox de plugins) y `crates/aether-core/src/local_api.rs` (API REST/WS local) están implementados y probados como contratos puros de dominio; todavía no hay runtime `wasmtime` ni servidor HTTP/WS enlazado en `aetherd`.
+
+</details>
+
+<p align="center">
+  <img src="docs/assets/divider.png" width="100%" alt="">
+</p>
+
+## Instalación
+
+Aether Engine está diseñado para ser **no destructivo y reversible**. Nunca ejecuta `sudo`, respalda con `.aether.bak` cualquier configuración existente que toque y te permite restaurar el estado generado en cualquier momento con `aetherctl restore`.
+
+### 1. Requisitos previos
+
+- **Rust** `1.85+` (Edición 2024)
+- **Qt 6** + **Quickshell** (`quickshell`, `qsb`)
+- **Compositor Wayland:** Hyprland, Niri o Sway/SwayFX
+- **Herramientas opcionales:** `wpctl`, `brightnessctl`, `cava`, `grim`, `slurp`, `wl-copy`, `ddcutil`, `hyprcursor-util`
+
+### 2. Clonar e instalar en espacio de usuario (Recomendado)
 
 ```bash
 git clone https://github.com/cesarsoriano-dev/Aether-engine.git
 cd Aether-engine
 
-# 1. Revisar entorno y dependencias (solo lectura, sin sudo)
+# 1. Revisar distro, dependencias y estado Wayland (solo lectura)
 ./packaging/aether-setup.sh --check
 
-# 2. Previsualizar pasos de instalación en espacio de usuario
+# 2. Previsualizar cada paso de compilación, copia, respaldo y systemd
 ./packaging/aether-setup.sh --dry-run
 
-# 3. Instalar en ~/.local (genera respaldos .aether.bak de archivos existentes)
+# 3. Compilar e instalar en ~/.local (crea respaldos .aether.bak automáticamente)
 ./packaging/aether-setup.sh --apply
 ```
 
-Compilación manual desde fuentes (requiere Rust `1.85+` y Quickshell / Qt6):
+O compila e instala los binarios manualmente:
 
 ```bash
 cargo build --release --workspace
 install -Dm755 target/release/aetherd target/release/aetherctl ~/.local/bin/
 ```
 
-Para la guía completa de instalación, Flake NixOS y empaquetado, consulta [`docs/book/src/installation.md`](./docs/book/src/installation.md) y [`docs/packaging.md`](./docs/packaging.md).
-
-## Comandos frecuentes
+### 3. Verificar y arrancar
 
 ```bash
-aetherctl status                          # Inspeccionar estado vivo del demonio (JSON)
-aetherctl theme apply <theme-id>          # Cambiar de tema en vivo con transición OKLCH
-aetherctl theme validate themes/<id>/manifest.json
-aetherctl theme audit themes/<id>         # Schema v2, cuotas, 0 symlinks, APCA y shaders
-aetherctl theme select                    # Instalador selectivo interactivo (TUI)
-aetherctl doctor --fix --dry-run          # Diagnosticar y previsualizar reparaciones atómicas
-aetherctl files open                      # Abrir ventana nativa de AetherFiles
-aetherctl settings toggle                 # Abrir/cerrar Aether Settings Hub
+# Verificar salud del demonio, Qt6/Quickshell y compositor (añade --fix --dry-run para previsualizar)
+aetherctl doctor
+
+# Aplicar un tema y probar AetherFetch v2 en tu terminal
+aetherctl theme apply evergreen && aetherctl fetch
+
+# Ejecutar la suite offline de benchmarks y Zero-Idle
 aetherctl bench --offline --report json --shell-dir shell --check-budgets
 ```
 
-## Verificación y benchmarks
+<details>
+<summary><strong>Flake NixOS, empaquetado Arch/Fedora/openSUSE y rollback seguro</strong></summary>
 
-Verificado sobre `main` (Rust 2024, `unsafe_code = "forbid"`, cero `unwrap()`/`expect()`/`panic!` en producción):
+<br>
 
-| Verificación | Resultado | Presupuesto |
-| :--- | :--- | :--- |
-| `cargo fmt --check` | **PASS** | 0 diffs |
-| `cargo clippy --workspace --all-targets -- -D warnings` | **PASS** | 0 warnings |
-| `cargo nextest run --workspace --no-fail-fast` | **754 / 754 pasaron** (`0.987 s`) | 100 % verde |
-| Auditoría estática Zero-Idle (`131` QML) | **0 `FrameAnimation`, 0 timers incondicionales, `0.0 wakeups/s`** | `0.0 wakeups/s` |
-| Decodificación fría 4K + derivación OKLCH | **`11.014 ms`** | `≤ 80.0 ms` |
-| Hit caché caliente BLAKE3 | **`0.00507 ms` (`5.07 µs`)** | `≤ 15.0 ms` |
-| Failover simulado de lockscreen | **`0.030 ms` (`30.06 µs`)** | `≤ 500.0 ms` |
+- **NixOS / Home Manager:** Incluye `flake.nix` en raíz y `packaging/nixos/home-manager-module.nix`.
+- **Arch / Fedora / openSUSE:** Plantillas bajo `packaging/arch/PKGBUILD`, `packaging/fedora/aether-engine.spec` y `packaging/opensuse/aether-engine.spec`.
+- **Rollback seguro:**
+  ```bash
+  # Restaurar atómicamente el estado generado desde un snapshot previo
+  aetherctl restore
 
-## Documentación
+  # Revertir una integración de app específica (conserva tu .aether.bak original)
+  aetherctl apps rollback <target>
+  ```
 
-- **Libro (`mdBook`):** [`docs/book/src/SUMMARY.md`](./docs/book/src/SUMMARY.md)
-- **Kit para creadores de temas (Figma / Krita / Aseprite):** [English](./docs/creator-kit/README.md) · [Español](./docs/creator-kit/README.es.md)
-- **Efectos GPU de barra y superficies:** [`docs/bar-effects.md`](./docs/bar-effects.md)
-- **Personalidades del Launcher:** [`docs/launcher-personalities.md`](./docs/launcher-personalities.md)
-- **Ventanas y multitarea:** [`docs/window-multitasking.md`](./docs/window-multitasking.md)
-- **SDK IPC de widgets (`aether-ipc`):** [`docs/aether-ipc-sdk.md`](./docs/aether-ipc-sdk.md)
-- **Benchmarks:** [`docs/benchmarks.md`](./docs/benchmarks.md)
+</details>
 
-## Licencia
+<p align="center">
+  <img src="docs/assets/divider.png" width="100%" alt="">
+</p>
 
-Licencia dual **MIT OR Apache-2.0** (ver [`Cargo.toml`](./Cargo.toml)).
+## Crea tu propio tema (con la herramienta que quieras)
+
+**No necesitas saber Rust**, y **jamás quedas atado a una app específica**. Pinta en **Krita**, diseña en **Figma** o **Photoshop**, renderiza en **Blender**, dibuja pixel art en **Aseprite** o arma vectores en **Inkscape**: a Aether Engine solo le importan los archivos finales dentro de tu carpeta de tema.
+
+```text
+themes/mi-tema/
+├── manifest.json          # Obligatorio: ID en kebab-case, semillas de paleta, shader y metadatos (Schema v2)
+├── preview.webp           # Obligatorio: portada 1600×900
+├── wallpapers/            # Obligatorio: fondos estáticos 2560×1440 / 4K (.webp / .jpg)
+├── animated/              # Opcional: loops animados (1080p30 VP9 .webm)
+├── cursor/                # Opcional: Hyprcursor (.hlc) + fallback XCursor
+├── fetch/                 # Opcional: mascota de terminal (400×400 .webp transparente)
+├── pets/                  # Opcional: mascota animada de escritorio (≤ 384×512 .webp transparente)
+└── icons/                 # Opcional: plantilla folder.svg.tpl (genera 64 iconos SVG)
+```
+
+### Las únicas 4 reglas a tener en cuenta
+
+1. **Cuotas (anti Zip-Bomb):** mantén tu tema bajo **50 MiB descomprimidos** y **50 archivos**, con **cero symlinks**.
+2. **Colores legibles:** el texto base debe pasar **APCA `|Lc| ≥ 75`** (`≥ 60` en sintaxis); `aetherctl` lo valida automáticamente por ti.
+3. **Exportación limpia:** exporta fondos estáticos en `2560×1440` o `3840×2160`, y usa escalado *nearest-neighbor* (`-filter Point` / `:flags=neighbor`) si tu tema es pixel art.
+4. **Plantillas opcionales:** si quieres guías de zonas seguras para barra, dock, widgets o hotspots de cursor, toma los SVG y `manifest.template.json` en [`docs/creator-kit/`](./docs/creator-kit/README.es.md).
+
+```bash
+# 1. Validar esquema, cuotas y contraste APCA
+aetherctl validate themes/mi-tema/manifest.json
+aetherctl theme audit themes/mi-tema
+
+# 2. Empaquetar en .aether.tar.zst (+ SHA-256)
+aetherctl theme build themes/mi-tema
+
+# 3. Probarlo en vivo en tu escritorio
+aetherctl theme apply mi-tema
+```
+
+<p align="center">
+  <img src="docs/assets/divider.png" width="100%" alt="">
+</p>
+
+## Documentación y contribución
+
+- **Documentación (`mdBook`):** [`docs/book/src/SUMMARY.md`](./docs/book/src/SUMMARY.md)
+- **Kit para creadores de temas:** [English](./docs/creator-kit/README.md) · [Español](./docs/creator-kit/README.es.md)
+- **Guías técnicas:** [Efectos de barra](./docs/bar-effects.md) · [Personalidades del Launcher](./docs/launcher-personalities.md) · [Ventanas y multitarea](./docs/window-multitasking.md) · [SDK IPC (`aether-ipc`)](./docs/aether-ipc-sdk.md) · [Benchmarks](./docs/benchmarks.md) · [Empaquetado](./docs/packaging.md)
+- **Antes de abrir un PR, ejecuta:**
+  ```bash
+  cargo fmt --check
+  cargo clippy --workspace --all-targets -- -D warnings
+  cargo nextest run --workspace --no-fail-fast
+  ```
+
+<br>
+
+<div align="center">
+  <img src="docs/assets/icon.png" width="56" alt="Icono de Aether Engine">
+  <p><strong>Construido con obsesión por el detalle, el silencio y la velocidad.</strong></p>
+  <p><sub>Licencia dual MIT OR Apache-2.0 · Si Aether Engine inspiró tu escritorio, considera dejar una ⭐ en GitHub.</sub></p>
+</div>
