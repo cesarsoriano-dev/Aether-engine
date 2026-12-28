@@ -341,10 +341,14 @@ pub fn render_compositor_tokens_lua(state: &ActiveState) -> String {
              float = true,\n\
              center = true,\n\
          }})\n",
-        tool_title = AETHER_TOOL_TITLE_REGEX,
-        dialog_class = UTILITY_DIALOG_CLASS_REGEX,
-        picker_title = FILE_PICKER_TITLE_REGEX,
+        tool_title = escape_lua_string(AETHER_TOOL_TITLE_REGEX),
+        dialog_class = escape_lua_string(UTILITY_DIALOG_CLASS_REGEX),
+        picker_title = escape_lua_string(FILE_PICKER_TITLE_REGEX),
     )
+}
+
+fn escape_lua_string(raw: &str) -> String {
+    raw.replace('\\', "\\\\").replace('"', "\\\"")
 }
 
 #[must_use]
@@ -1158,6 +1162,8 @@ mod monitor_manager_tests {
         assert!(lua.contains("AetherFiles"));
         assert!(lua.contains("pavucontrol"));
         assert!(lua.contains("gnome-calculator"));
+        assert!(lua.contains(r"|org\\.kde\\.polkit-kde-authentication-agent-1|"));
+        assert!(!lua.contains(r"|org\.kde\.polkit-kde-authentication-agent-1|"));
         assert!(lua.contains("name = \"aether_screenshot_no_anim\""));
         assert!(lua.contains("no_anim = true"));
         assert!(lua.contains("title = \"^Aether Settings Hub$\""));

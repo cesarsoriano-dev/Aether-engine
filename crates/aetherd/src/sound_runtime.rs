@@ -241,15 +241,37 @@ fn find_executable(path_str: &str, name: &str) -> Option<PathBuf> {
 
 fn spawn_one_shot_player(player: &SoundPlayerBackend, wav_path: &Path) {
     let binary = match player {
-        SoundPlayerBackend::PwPlay(path) | SoundPlayerBackend::Paplay(path) => path,
+        SoundPlayerBackend::PwPlay(path) | SoundPlayerBackend::Paplay(path) => path.clone(),
     };
+    let wav = wav_path.to_path_buf();
 
-    let _ = Command::new(binary)
-        .arg(wav_path)
+    if let Ok(handle) = tokio::runtime::Handle::try_current() {
+        handle.spawn(async move {
+            let mut cmd = tokio::process::Command::new(&binary);
+            cmd.arg(&wav)
+                .stdin(Stdio::null())
+                .stdout(Stdio::null())
+                .stderr(Stdio::null());
+            if let Ok(mut child) = cmd.spawn() {
+                let _ = child.wait().await;
+            }
+        });
+        return;
+    }
+
+    if let Ok(mut child) = Command::new(&binary)
+        .arg(&wav)
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null())
-        .spawn();
+        .spawn()
+    {
+        let _ = std::thread::Builder::new()
+            .name("aether-sound-reaper".to_string())
+            .spawn(move || {
+                let _ = child.wait();
+            });
+    }
 }
 
 #[cfg(test)]
