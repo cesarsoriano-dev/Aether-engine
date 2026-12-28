@@ -100,7 +100,6 @@ Item {
         }
         viewLoader.active = false
         viewLoader.source = ""
-        gc()
     }
 
     function launchApp(entry) {

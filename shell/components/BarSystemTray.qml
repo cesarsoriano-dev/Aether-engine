@@ -156,7 +156,7 @@ Rectangle {
                     MultiEffect {
                         anchors.fill: trayIcon
                         visible: iconBg.tintForLightTheme
-                        source: trayIcon
+                        source: iconBg.tintForLightTheme ? trayIcon : null
                         colorization: 0.92
                         colorizationColor: AetherBridge.onSurface
                     }

@@ -188,7 +188,6 @@ PanelWindow {
         if (win) {
             win.releaseResources()
         }
-        gc()
     }
 
     function requestDismiss() {

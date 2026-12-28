@@ -6,6 +6,8 @@ Item {
 
     readonly property bool toolOpen: toolLoader.active
 
+    signal toolClosed()
+
     function openTool(toolUrl) {
         if (toolLoader.active) {
             host.closeTool()
@@ -21,7 +23,7 @@ Item {
         }
         toolLoader.active = false
         toolLoader.source = ""
-        gc()
+        host.toolClosed()
     }
 
     Loader {

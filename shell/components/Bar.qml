@@ -1197,6 +1197,8 @@ PanelWindow {
                                     asynchronous: true
                                     cache: false
                                     fillMode: Image.PreserveAspectCrop
+                                    sourceSize.width: Math.max(1, Math.ceil(width * 2))
+                                    sourceSize.height: Math.max(1, Math.ceil(height * 2))
                                     source: (mprisHover.hovered && barWindow.activePlayer && barWindow.activePlayer.trackArtUrl)
                                         ? String(barWindow.activePlayer.trackArtUrl)
                                         : ""

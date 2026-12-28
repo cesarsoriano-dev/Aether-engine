@@ -8,6 +8,18 @@ import "components"
 ShellRoot {
     id: shellRoot
 
+    function scheduleDeferredGc() {
+        deferredGcTimer.restart()
+    }
+
+    Timer {
+        id: deferredGcTimer
+        interval: 400
+        repeat: false
+        running: false
+        onTriggered: gc()
+    }
+
     Variants {
         model: Quickshell.screens
 
@@ -55,6 +67,11 @@ ShellRoot {
         id: launcherLoader
         active: AetherBridge.launcherVisible
         asynchronous: true
+        onActiveChanged: {
+            if (!active) {
+                shellRoot.scheduleDeferredGc()
+            }
+        }
         sourceComponent: AetherLauncher {
             onCloseRequested: AetherBridge.requestCloseLauncher()
         }
@@ -66,7 +83,7 @@ ShellRoot {
         asynchronous: true
         onActiveChanged: {
             if (!active) {
-                gc()
+                shellRoot.scheduleDeferredGc()
             }
         }
         sourceComponent: AetherPalette {
@@ -99,6 +116,11 @@ ShellRoot {
         id: fastPickerLoader
         active: AetherBridge.wallpaperPickerVisible
         asynchronous: true
+        onActiveChanged: {
+            if (!active) {
+                shellRoot.scheduleDeferredGc()
+            }
+        }
         sourceComponent: FastPicker {
             onCloseRequested: AetherBridge.requestCloseWallpaperPicker()
         }
@@ -140,6 +162,11 @@ ShellRoot {
         id: widgetGalleryLoader
         active: AetherBridge.widgetGalleryVisible
         asynchronous: true
+        onActiveChanged: {
+            if (!active) {
+                shellRoot.scheduleDeferredGc()
+            }
+        }
         sourceComponent: WidgetGalleryModal {
             onCloseRequested: AetherBridge.requestCloseWidgetGallery()
         }
@@ -160,7 +187,7 @@ ShellRoot {
         asynchronous: true
         onActiveChanged: {
             if (!active) {
-                gc()
+                shellRoot.scheduleDeferredGc()
             }
         }
         sourceComponent: AetherSettingsHub {
@@ -186,7 +213,7 @@ ShellRoot {
         onActiveChanged: {
             if (!active) {
                 AetherBridge.clearWelcomeCapabilities()
-                gc()
+                shellRoot.scheduleDeferredGc()
             }
         }
         sourceComponent: AetherWelcome {
@@ -217,7 +244,7 @@ ShellRoot {
         onActiveChanged: {
             if (!active) {
                 AetherBridge.clearStoreCatalog()
-                gc()
+                shellRoot.scheduleDeferredGc()
             }
         }
         sourceComponent: AetherStore {
@@ -227,5 +254,6 @@ ShellRoot {
 
     LazyToolHost {
         id: lazyToolHost
+        onToolClosed: shellRoot.scheduleDeferredGc()
     }
 }

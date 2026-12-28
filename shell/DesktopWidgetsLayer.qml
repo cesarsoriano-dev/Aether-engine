@@ -819,6 +819,8 @@ PanelWindow {
                             fillMode: Image.PreserveAspectCrop
                             asynchronous: true
                             cache: false
+                            sourceSize.width: Math.max(1, Math.ceil(width * Math.max(1.0, Screen.devicePixelRatio || 1.0)))
+                            sourceSize.height: Math.max(1, Math.ceil(height * Math.max(1.0, Screen.devicePixelRatio || 1.0)))
                         }
 
                         Text {

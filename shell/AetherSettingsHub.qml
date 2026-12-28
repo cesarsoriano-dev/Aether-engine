@@ -79,7 +79,6 @@ FloatingWindow {
         if (win) {
             win.releaseResources()
         }
-        gc()
     }
 
     function closeHub() {

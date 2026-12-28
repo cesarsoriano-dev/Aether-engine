@@ -248,6 +248,7 @@ PanelWindow {
         property real dpr: Math.max(1.0, Screen.devicePixelRatio || 1.0)
         property int decodeWidth: Math.max(1, Math.ceil(width * dpr))
         property int decodeHeight: Math.max(1, Math.ceil(height * dpr))
+        readonly property bool geometryReady: width > 0 && height > 0
         readonly property bool isVideoUrl: /\.(webm|mp4|mkv|mov)$/i.test(sourceUrl)
         readonly property bool isVideoKind: wallpaperKind === "video" || isVideoUrl
         readonly property bool isAnimKind: !isVideoKind && (wallpaperKind === "animated_webp" || wallpaperKind === "animated_gif")
@@ -284,12 +285,12 @@ PanelWindow {
             id: staticImg
             anchors.fill: parent
             visible: !bufferRoot.previewSurface && bufferRoot.isStaticKind && bufferRoot.sourceUrl.length > 0
-            source: (bufferRoot.isStaticKind && !bufferRoot.previewSurface) ? bufferRoot.sourceUrl : ""
+            source: (bufferRoot.geometryReady && bufferRoot.isStaticKind && !bufferRoot.previewSurface) ? bufferRoot.sourceUrl : ""
             fillMode: Image.PreserveAspectCrop
             asynchronous: true
             cache: false
             smooth: !bufferRoot.isPixelArt
-            mipmap: !bufferRoot.isPixelArt
+            mipmap: false
             sourceSize.width: bufferRoot.decodeWidth
             sourceSize.height: bufferRoot.decodeHeight
             onStatusChanged: {
@@ -303,7 +304,7 @@ PanelWindow {
             id: animImg
             anchors.fill: parent
             visible: !bufferRoot.previewSurface && bufferRoot.isAnimKind && bufferRoot.sourceUrl.length > 0
-            source: (bufferRoot.isAnimKind && !bufferRoot.previewSurface) ? bufferRoot.sourceUrl : ""
+            source: (bufferRoot.geometryReady && bufferRoot.isAnimKind && !bufferRoot.previewSurface) ? bufferRoot.sourceUrl : ""
             fillMode: Image.PreserveAspectCrop
             asynchronous: true
             cache: false
@@ -322,7 +323,7 @@ PanelWindow {
         Loader {
             id: videoLoader
             anchors.fill: parent
-            active: !bufferRoot.previewSurface && bufferRoot.isVideoKind && bufferRoot.sourceUrl.length > 0
+            active: bufferRoot.geometryReady && !bufferRoot.previewSurface && bufferRoot.isVideoKind && bufferRoot.sourceUrl.length > 0
             sourceComponent: Item {
                 id: videoItem
                 anchors.fill: parent
@@ -345,7 +346,7 @@ PanelWindow {
                     asynchronous: true
                     cache: false
                     smooth: !bufferRoot.isPixelArt
-                    mipmap: !bufferRoot.isPixelArt
+                    mipmap: false
                     sourceSize.width: bufferRoot.decodeWidth
                     sourceSize.height: bufferRoot.decodeHeight
                 }
