@@ -612,7 +612,6 @@ impl DaemonState {
     }
 
     pub fn open_files_window(&mut self, path: Option<String>) -> IpcEvent {
-        self.active.files_overlay = OverlayVisibility::Visible;
         self.hide_launcher_if_visible();
         self.hide_command_palette_if_visible();
         self.hide_clipboard_if_visible();
@@ -1058,6 +1057,32 @@ mod onboarding_tests {
             reloaded.active.dev_hud_repo_path.as_deref(),
             Some("/tmp/repo")
         );
+        Ok(())
+    }
+
+    #[test]
+    fn open_files_window_emits_request_without_latching_files_overlay()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let dir = tempdir()?;
+        let xdg = XdgPaths::from_roots(dir.path().join("state"), dir.path().join("cache"));
+        let themes = dir.path().join("themes");
+        let cfg = dir.path().join("config");
+
+        let mut state = DaemonState::load_or_default(xdg, themes, cfg)?;
+        assert_eq!(state.files_overlay_state(), OverlayVisibility::Hidden);
+
+        let opened = state.open_files_window(Some("/tmp".to_owned()));
+        assert!(matches!(
+            opened.payload,
+            IpcEventPayload::FilesWindowRequested {
+                path: Some(ref p)
+            } if p == "/tmp"
+        ));
+        assert_eq!(state.files_overlay_state(), OverlayVisibility::Hidden);
+
+        let _ = state.toggle_settings_hub();
+        assert_eq!(state.settings_hub_state(), SettingsHubState::Visible);
+        assert_eq!(state.files_overlay_state(), OverlayVisibility::Hidden);
         Ok(())
     }
 }

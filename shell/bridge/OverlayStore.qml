@@ -1603,17 +1603,6 @@ QtObject {
         if (state.command_palette) {
             changed += StateDiff.setBool(store, "commandPaletteVisible", state.command_palette === "visible")
         }
-        if (state.files_overlay) {
-            const wantOpen = state.files_overlay === "visible"
-            if (wantOpen && store.filesWindows.length === 0) {
-                store.openFilesWindow("")
-                changed += 1
-            } else if (!wantOpen && store.filesWindows.length > 0) {
-                store.filesWindows = []
-                store.filesWindowWatches = ({})
-                changed += StateDiff.setBool(store, "filesVisible", false)
-            }
-        }
         if (state.clipboard) {
             changed += StateDiff.setBool(store, "clipboardVisible", state.clipboard === "visible")
         }
