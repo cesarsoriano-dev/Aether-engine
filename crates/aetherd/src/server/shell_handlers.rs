@@ -468,19 +468,23 @@ pub(super) async fn handle_set_caffeine_mode(
     )
 }
 
+const MAX_WORKSPACE_ID: u32 = 99;
+
 pub(super) async fn handle_switch_workspace(ctx: &ServerContext, id: u32) -> Option<IpcEvent> {
-    if id == 0 {
+    if id == 0 || id > MAX_WORKSPACE_ID {
         let rev = ctx.state.lock().await.state_revision();
         return Some(error_event(
             rev,
             "invalid_workspace",
-            "workspace id must be >= 1".to_owned(),
+            format!("workspace id must be within 1..={MAX_WORKSPACE_ID}"),
         ));
     }
     if let Some(backend) = ctx.compositor.as_ref()
         && let Err(err) = backend.switch_workspace(id).await
     {
         warn!(error = %err, workspace = id, "compositor switch_workspace failed");
+        let rev = ctx.state.lock().await.state_revision();
+        return Some(error_event(rev, "switch_workspace_failed", err.to_string()));
     }
     let _ = ctx.state.lock().await.record_workspace_switch(id);
     None
@@ -490,18 +494,24 @@ pub(super) async fn handle_move_window_to_workspace(
     ctx: &ServerContext,
     id: u32,
 ) -> Option<IpcEvent> {
-    if id == 0 {
+    if id == 0 || id > MAX_WORKSPACE_ID {
         let rev = ctx.state.lock().await.state_revision();
         return Some(error_event(
             rev,
             "invalid_workspace",
-            "workspace id must be >= 1".to_owned(),
+            format!("workspace id must be within 1..={MAX_WORKSPACE_ID}"),
         ));
     }
     if let Some(backend) = ctx.compositor.as_ref()
         && let Err(err) = backend.move_window_to_workspace(id).await
     {
         warn!(error = %err, workspace = id, "compositor move_window_to_workspace failed");
+        let rev = ctx.state.lock().await.state_revision();
+        return Some(error_event(
+            rev,
+            "move_window_to_workspace_failed",
+            err.to_string(),
+        ));
     }
     let _ = ctx.state.lock().await.record_workspace_move(id);
     None

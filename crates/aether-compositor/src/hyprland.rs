@@ -164,6 +164,10 @@ impl CompositorBackend for HyprlandBackend {
 
     fn switch_workspace<'a>(&'a self, id: u32) -> BackendFuture<'a, ()> {
         Box::pin(async move {
+            let lua_payload = format_hyprland_switch_workspace_lua(id);
+            if self.send_command_payload(&lua_payload).await.is_ok() {
+                return Ok(());
+            }
             let mut batch = CompositorBatch::new();
             batch.push(CompositorAction::SwitchWorkspace(id));
             let payload = format_hyprland_batch(&batch);
@@ -173,6 +177,10 @@ impl CompositorBackend for HyprlandBackend {
 
     fn move_window_to_workspace<'a>(&'a self, id: u32) -> BackendFuture<'a, ()> {
         Box::pin(async move {
+            let lua_payload = format_hyprland_move_window_to_workspace_lua(id);
+            if self.send_command_payload(&lua_payload).await.is_ok() {
+                return Ok(());
+            }
             let mut batch = CompositorBatch::new();
             batch.push(CompositorAction::MoveWindowToWorkspace(id));
             let payload = format_hyprland_batch(&batch);
@@ -1133,6 +1141,14 @@ pub fn format_hyprland_monitor_legacy(output: &MonitorProfileOutputRule) -> Stri
     rule
 }
 
+fn format_hyprland_switch_workspace_lua(id: u32) -> String {
+    format!("eval hl.dispatch(hl.dsp.focus({{ workspace = {id} }}))")
+}
+
+fn format_hyprland_move_window_to_workspace_lua(id: u32) -> String {
+    format!("eval hl.dispatch(hl.dsp.window.move({{ workspace = {id} }}))")
+}
+
 #[cfg(test)]
 mod submap_event_tests {
     use super::*;
@@ -1210,5 +1226,17 @@ mod submap_event_tests {
                 .contains("keyword monitor HDMI-A-1,2560x1440@60.0,1920x0,1.25,mirror,eDP-1,vrr,2")
         );
         Ok(())
+    }
+
+    #[test]
+    fn formats_lua_workspace_dispatch_commands() {
+        assert_eq!(
+            format_hyprland_switch_workspace_lua(11),
+            "eval hl.dispatch(hl.dsp.focus({ workspace = 11 }))"
+        );
+        assert_eq!(
+            format_hyprland_move_window_to_workspace_lua(20),
+            "eval hl.dispatch(hl.dsp.window.move({ workspace = 20 }))"
+        );
     }
 }

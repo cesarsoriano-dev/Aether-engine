@@ -557,6 +557,71 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn switch_workspace_validates_bounds_and_supports_numpad_range() -> Result<(), DaemonError>
+    {
+        let (_dir, socket_path, _xdg, shutdown_tx) = spawn_test_daemon().await?;
+        let zero_evt = send_request(
+            &socket_path,
+            &IpcRequest::new(IpcCommand::SwitchWorkspace { id: 0 }),
+        )
+        .await?;
+        assert!(matches!(
+            zero_evt.payload,
+            IpcEventPayload::Error { ref code, .. } if code == "invalid_workspace"
+        ));
+
+        let high_evt = send_request(
+            &socket_path,
+            &IpcRequest::new(IpcCommand::SwitchWorkspace { id: 100 }),
+        )
+        .await?;
+        assert!(matches!(
+            high_evt.payload,
+            IpcEventPayload::Error { ref code, .. } if code == "invalid_workspace"
+        ));
+
+        let move_high_evt = send_request(
+            &socket_path,
+            &IpcRequest::new(IpcCommand::MoveWindowToWorkspace { id: 100 }),
+        )
+        .await?;
+        assert!(matches!(
+            move_high_evt.payload,
+            IpcEventPayload::Error { ref code, .. } if code == "invalid_workspace"
+        ));
+
+        let ws11_evt = send_request(
+            &socket_path,
+            &IpcRequest::new(IpcCommand::SwitchWorkspace { id: 11 }),
+        )
+        .await?;
+        let ws20_evt = send_request(
+            &socket_path,
+            &IpcRequest::new(IpcCommand::MoveWindowToWorkspace { id: 20 }),
+        )
+        .await?;
+        let _ = shutdown_tx.send(true);
+
+        assert!(matches!(
+            ws11_evt.payload,
+            IpcEventPayload::WorkspaceStateChanged {
+                active_workspace: 11,
+                ref occupied_workspaces,
+                ..
+            } if occupied_workspaces.contains(&11)
+        ));
+        assert!(matches!(
+            ws20_evt.payload,
+            IpcEventPayload::WorkspaceStateChanged {
+                active_workspace: 11,
+                ref occupied_workspaces,
+                ..
+            } if occupied_workspaces.contains(&20)
+        ));
+        Ok(())
+    }
+
+    #[tokio::test]
     async fn set_ui_language_persists_and_broadcasts_change() -> Result<(), DaemonError> {
         let (_dir, socket_path, xdg, shutdown_tx) = spawn_test_daemon().await?;
         let event = send_request(

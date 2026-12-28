@@ -50,17 +50,25 @@ PanelWindow {
     }
 
     readonly property var workspaceRange: {
-        let maxWs = Math.max(5, AetherBridge.activeWorkspace)
-        if (Array.isArray(AetherBridge.occupiedWorkspaces)) {
-            for (let i = 0; i < AetherBridge.occupiedWorkspaces.length; i++) {
-                maxWs = Math.max(maxWs, Number(AetherBridge.occupiedWorkspaces[i] || 1))
+        const seen = ({})
+        const list = [1, 2, 3, 4, 5]
+        for (let i = 0; i < list.length; i++) {
+            seen[list[i]] = true
+        }
+        const addIfExtra = function (raw) {
+            const id = Math.floor(Number(raw))
+            if (Number.isFinite(id) && id > 5 && id <= 99 && !seen[id]) {
+                seen[id] = true
+                list.push(id)
             }
         }
-        maxWs = Math.min(9, maxWs)
-        const list = []
-        for (let ws = 1; ws <= maxWs; ws++) {
-            list.push(ws)
+        addIfExtra(AetherBridge.activeWorkspace)
+        if (Array.isArray(AetherBridge.occupiedWorkspaces)) {
+            for (let i = 0; i < AetherBridge.occupiedWorkspaces.length; i++) {
+                addIfExtra(AetherBridge.occupiedWorkspaces[i])
+            }
         }
+        list.sort(function (a, b) { return a - b })
         return list
     }
 
@@ -619,7 +627,7 @@ PanelWindow {
     }
 
     function stepWorkspace(delta) {
-        const next = Math.max(1, Math.min(9, AetherBridge.activeWorkspace + delta))
+        const next = Math.max(1, Math.min(99, AetherBridge.activeWorkspace + delta))
         if (next !== AetherBridge.activeWorkspace) {
             AetherBridge.requestSwitchWorkspace(next)
         }
@@ -733,22 +741,30 @@ PanelWindow {
                             required property int modelData
                             readonly property bool isActive: minWsPill.modelData === AetherBridge.activeWorkspace
                             readonly property bool isOccupied: AetherBridge.isWorkspaceOccupied(minWsPill.modelData)
-                            implicitWidth: minWsPill.isActive ? 24 : 18
+                            implicitWidth: Math.max(minWsPill.isActive ? 24 : 18, minWsText.implicitWidth + (minWsPill.isActive ? 12 : 8))
                             implicitHeight: 18
                             radius: 9
                             color: minWsPill.isActive
                                 ? AetherBridge.safeAccent
-                                : (minWsPill.isOccupied ? AetherBridge.primarySubtle : "transparent")
+                                : ((minWsPill.isOccupied || minWsMouse.containsMouse) ? AetherBridge.primarySubtle : "transparent")
+                            border.width: !minWsPill.isActive && (minWsMouse.containsMouse || minWsPill.isOccupied) ? 1 : 0
+                            border.color: minWsMouse.containsMouse ? AetherBridge.outlineHover : AetherBridge.outline
                             Behavior on implicitWidth { NumberAnimation { duration: AetherBridge.effectiveMotionMs; easing.type: Easing.OutCubic } }
+                            Behavior on color { ColorAnimation { duration: AetherBridge.effectiveMotionMs } }
                             Text {
+                                id: minWsText
                                 anchors.centerIn: parent
                                 text: String(minWsPill.modelData)
-                                color: minWsPill.isActive ? AetherBridge.surfaceColor : AetherBridge.onSurface
+                                color: minWsPill.isActive
+                                    ? AetherBridge.surfaceColor
+                                    : ((minWsPill.isOccupied || minWsMouse.containsMouse) ? AetherBridge.onSurface : AetherBridge.onSurfaceMuted)
                                 font.pixelSize: 10
-                                font.bold: minWsPill.isActive
+                                font.bold: minWsPill.isActive || minWsPill.isOccupied
                             }
                             MouseArea {
+                                id: minWsMouse
                                 anchors.fill: parent
+                                hoverEnabled: true
                                 cursorShape: Qt.PointingHandCursor
                                 onClicked: function (mouse) {
                                     if (mouse.modifiers & Qt.ShiftModifier) {
@@ -1016,30 +1032,33 @@ PanelWindow {
                                     readonly property bool isActive: wsPill.modelData === AetherBridge.activeWorkspace
                                     readonly property bool isOccupied: AetherBridge.isWorkspaceOccupied(wsPill.modelData)
 
-                                    implicitWidth: wsPill.isActive ? 26 : 19
+                                    implicitWidth: Math.max(wsPill.isActive ? 26 : 19, wsPillText.implicitWidth + (wsPill.isActive ? 12 : 8))
                                     implicitHeight: 18
                                     radius: 9
                                     color: wsPill.isActive
                                         ? AetherBridge.safeAccent
-                                        : (wsPill.isOccupied ? AetherBridge.primarySubtle : "transparent")
-                                    border.width: wsPill.isOccupied && !wsPill.isActive ? 1 : 0
-                                    border.color: AetherBridge.outline
+                                        : ((wsPill.isOccupied || wsPillMouse.containsMouse) ? AetherBridge.primarySubtle : "transparent")
+                                    border.width: !wsPill.isActive && (wsPillMouse.containsMouse || wsPill.isOccupied) ? 1 : 0
+                                    border.color: wsPillMouse.containsMouse ? AetherBridge.outlineHover : AetherBridge.outline
 
                                     Behavior on implicitWidth { NumberAnimation { duration: AetherBridge.effectiveMotionMs; easing.type: Easing.OutCubic } }
                                     Behavior on color { ColorAnimation { duration: AetherBridge.effectiveMotionMs } }
 
                                     Text {
+                                        id: wsPillText
                                         anchors.centerIn: parent
                                         text: String(wsPill.modelData)
                                         color: wsPill.isActive
                                             ? AetherBridge.surfaceColor
-                                            : (wsPill.isOccupied ? AetherBridge.onSurface : AetherBridge.onSurfaceMuted)
+                                            : ((wsPill.isOccupied || wsPillMouse.containsMouse) ? AetherBridge.onSurface : AetherBridge.onSurfaceMuted)
                                         font.pixelSize: 10
                                         font.bold: wsPill.isActive || wsPill.isOccupied
                                     }
 
                                     MouseArea {
+                                        id: wsPillMouse
                                         anchors.fill: parent
+                                        hoverEnabled: true
                                         cursorShape: Qt.PointingHandCursor
                                         onClicked: function (mouse) {
                                             if (mouse.modifiers & Qt.ShiftModifier) {
@@ -1047,6 +1066,10 @@ PanelWindow {
                                             } else {
                                                 AetherBridge.requestSwitchWorkspace(wsPill.modelData)
                                             }
+                                        }
+                                        onWheel: function (wheel) {
+                                            if (wheel.angleDelta.y > 0) barWindow.stepWorkspace(-1)
+                                            else if (wheel.angleDelta.y < 0) barWindow.stepWorkspace(1)
                                         }
                                     }
                                 }
@@ -1627,21 +1650,29 @@ PanelWindow {
                         readonly property bool isActive: vMinWs.modelData === AetherBridge.activeWorkspace
                         readonly property bool isOccupied: AetherBridge.isWorkspaceOccupied(vMinWs.modelData)
                         Layout.alignment: Qt.AlignHCenter
-                        implicitWidth: 24
+                        implicitWidth: Math.max(24, vMinWsText.implicitWidth + 10)
                         implicitHeight: vMinWs.isActive ? 26 : 18
                         radius: 9
                         color: vMinWs.isActive
                             ? AetherBridge.safeAccent
-                            : (vMinWs.isOccupied ? AetherBridge.primarySubtle : "transparent")
+                            : ((vMinWs.isOccupied || vMinWsMouse.containsMouse) ? AetherBridge.primarySubtle : "transparent")
+                        border.width: !vMinWs.isActive && (vMinWsMouse.containsMouse || vMinWs.isOccupied) ? 1 : 0
+                        border.color: vMinWsMouse.containsMouse ? AetherBridge.outlineHover : AetherBridge.outline
+                        Behavior on color { ColorAnimation { duration: AetherBridge.effectiveMotionMs } }
                         Text {
+                            id: vMinWsText
                             anchors.centerIn: parent
                             text: String(vMinWs.modelData)
-                            color: vMinWs.isActive ? AetherBridge.surfaceColor : AetherBridge.onSurface
+                            color: vMinWs.isActive
+                                ? AetherBridge.surfaceColor
+                                : ((vMinWs.isOccupied || vMinWsMouse.containsMouse) ? AetherBridge.onSurface : AetherBridge.onSurfaceMuted)
                             font.pixelSize: 10
-                            font.bold: vMinWs.isActive
+                            font.bold: vMinWs.isActive || vMinWs.isOccupied
                         }
                         MouseArea {
+                            id: vMinWsMouse
                             anchors.fill: parent
+                            hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
                             onClicked: function (mouse) {
                                 if (mouse.modifiers & Qt.ShiftModifier) {
@@ -1841,24 +1872,30 @@ PanelWindow {
                                 readonly property bool isActive: vWsPill.modelData === AetherBridge.activeWorkspace
                                 readonly property bool isOccupied: AetherBridge.isWorkspaceOccupied(vWsPill.modelData)
                                 Layout.alignment: Qt.AlignHCenter
-                                implicitWidth: 26
+                                implicitWidth: Math.max(26, vWsPillText.implicitWidth + 10)
                                 implicitHeight: vWsPill.isActive ? 28 : 20
                                 radius: 9
                                 color: vWsPill.isActive
                                     ? AetherBridge.safeAccent
-                                    : (vWsPill.isOccupied ? AetherBridge.primarySubtle : "transparent")
-                                border.width: vWsPill.isOccupied && !vWsPill.isActive ? 1 : 0
-                                border.color: AetherBridge.outline
+                                    : ((vWsPill.isOccupied || vWsPillMouse.containsMouse) ? AetherBridge.primarySubtle : "transparent")
+                                border.width: !vWsPill.isActive && (vWsPillMouse.containsMouse || vWsPill.isOccupied) ? 1 : 0
+                                border.color: vWsPillMouse.containsMouse ? AetherBridge.outlineHover : AetherBridge.outline
                                 Behavior on implicitHeight { NumberAnimation { duration: AetherBridge.effectiveMotionMs; easing.type: Easing.OutCubic } }
+                                Behavior on color { ColorAnimation { duration: AetherBridge.effectiveMotionMs } }
                                 Text {
+                                    id: vWsPillText
                                     anchors.centerIn: parent
                                     text: String(vWsPill.modelData)
-                                    color: vWsPill.isActive ? AetherBridge.surfaceColor : AetherBridge.onSurface
+                                    color: vWsPill.isActive
+                                        ? AetherBridge.surfaceColor
+                                        : ((vWsPill.isOccupied || vWsPillMouse.containsMouse) ? AetherBridge.onSurface : AetherBridge.onSurfaceMuted)
                                     font.pixelSize: 10
                                     font.bold: vWsPill.isActive || vWsPill.isOccupied
                                 }
                                 MouseArea {
+                                    id: vWsPillMouse
                                     anchors.fill: parent
+                                    hoverEnabled: true
                                     cursorShape: Qt.PointingHandCursor
                                     onClicked: function (mouse) {
                                         if (mouse.modifiers & Qt.ShiftModifier) {

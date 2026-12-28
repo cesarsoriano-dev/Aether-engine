@@ -84,6 +84,8 @@ binds {
     Mod+Shift+7 { move-column-to-workspace 7; }
     Mod+Shift+8 { move-column-to-workspace 8; }
     Mod+Shift+9 { move-column-to-workspace 9; }
+    // Niri uses dynamic sequential per-output workspaces, so focus-workspace 11..20
+    // clamps to the last/empty workspace instead of creating sparse numbered slots.
     Mod+Page_Down { focus-workspace-down; }
     Mod+Page_Up { focus-workspace-up; }
     Mod+WheelScrollDown cooldown-ms=150 { focus-workspace-down; }
