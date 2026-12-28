@@ -26,14 +26,12 @@
   </p>
 </div>
 
-<!-- SHOWCASE PRINCIPAL: Cuando tengas tu clip .mp4 de 10-15s o captura 16:9 dark/light, descomenta y reemplaza la URL.
 <br>
 <div align="center">
-  <img src="https://github.com/user-attachments/assets/REPLACE_WITH_HERO_SHOWCASE" alt="Aether Engine Desktop Showcase" width="900">
+  <img src="docs/assets/demos/demo-hero.webp" alt="Demostración en vivo de Aether Engine" width="880">
   <br>
-  <sub><em>Cambio de tema en vivo con transiciones perceptuales OKLCH, shaders GLSL 440 en la barra y sincronización instantánea de cursor y apps.</em></sub>
+  <sub><em>Caldero Pixel Art → Selector de Temas → FastPicker → tren lo-fi → balcón con lluvia, mascota animada y transiciones GLSL 440.</em></sub>
 </div>
--->
 
 <p align="center">
   <img src="docs/assets/divider.png" width="100%" alt="">
@@ -72,19 +70,17 @@ Si alguna vez has armado un escritorio Wayland moderno en Linux, ya conoces la h
 - **Suite diaria integrada** — Gestor de archivos nativo de doble panel (**AetherFiles**) con Undo/Redo de 50 pasos, papelera XDG, cuotas seguras en archivos comprimidos y arrastrar/soltar nativo `Drag.Automatic` (`text/uri-list`); sonidos **PCM 44.1 kHz** en Rust puro y modo Zen Focus (ruido marrón/lluvia + Pomodoro, sin archivos WAV pesados); grabador GPU (`NVENC`/`VAAPI`); **AetherFetch v2** (Kitty / Sixel / half-block Unicode); brillo externo **DDC/CI**; perfiles de tabletas gráficas; y **15 idiomas** (`1,053` claves cada uno) con espejado **RTL** completo para árabe.
 - **Seguridad en profundidad** — `unsafe_code = "forbid"` en `111,381` líneas de Rust, `0` `unwrap()`/`expect()`/`panic!` en producción, socket Unix verificado por UID con `SO_PEERCRED` (límite `64 KiB` NDJSON), secretos en `Zeroizing` / `RedactedSecret`, cambio de contraseña en 2 pasos PAM + PTY (token de un solo uso de `120 s`), paquetes firmados con **Ed25519** y lockscreen aislado supervisado con fail-safe `< 500 ms` (`0.030 ms` simulado).
 
-<!-- GALERÍA: Descomenta y reemplaza estas 4 URLs con tus capturas reales cuando quieras.
 <p align="center">
   <img src="docs/assets/divider.png" width="100%" alt="">
 </p>
 
-## Galería
+## Vistas previas en vivo
 
-| Shaders de Barra y Widgets | Launcher (8 Personalidades) |
+| Settings Hub y 8 estilos de Launcher | Cambio de temas y mascotas animadas |
 | :---: | :---: |
-| <img src="https://github.com/user-attachments/assets/REPLACE_BAR_WIDGETS" width="430" alt="Shaders de barra y widgets"> | <img src="https://github.com/user-attachments/assets/REPLACE_LAUNCHER" width="430" alt="Personalidades del Launcher"> |
-| **AetherFiles (Doble Panel y DnD Nativo)** | **AetherFetch v2 y Mascotas** |
-| <img src="https://github.com/user-attachments/assets/REPLACE_FILES" width="430" alt="AetherFiles"> | <img src="https://github.com/user-attachments/assets/REPLACE_FETCH_PETS" width="430" alt="AetherFetch v2 y Mascotas"> |
--->
+| <img src="docs/assets/demos/demo-hub.webp" width="430" alt="Aether Settings Hub y personalidades del Launcher"> | <img src="docs/assets/demos/demo-themes.webp" width="430" alt="Cambio de temas en vivo y mascotas animadas"> |
+| **Oscuro → Claro (*Matcha Latte* + Shiba)** | **Temas claros y FastPicker (*Ukiyo Ink*)** |
+| <img src="docs/assets/demos/demo-dark-light.webp" width="430" alt="Transición oscuro a claro Matcha Latte"> | <img src="docs/assets/demos/demo-fastpicker.webp" width="430" alt="Temas claros y FastPicker"> |
 
 <p align="center">
   <img src="docs/assets/divider.png" width="100%" alt="">
