@@ -5,6 +5,7 @@ import QtQuick.Controls as Controls
 import QtQuick.Layouts
 import "../bridge"
 import "../components"
+import "FilesFormatHelper.js" as FormatHelper
 
 Rectangle {
     id: crumbsRoot
@@ -20,6 +21,8 @@ Rectangle {
 
     signal navigateRequested(string targetPath)
     signal editCancelled()
+    signal dropHoveredPath(string targetPath)
+    signal filesDropped(string targetPath, var paths, bool copyMode, bool isInternal)
 
     function segmentPathAt(px, py) {
         if (crumbsRoot.editMode || crumbsRoot.readOnlyMode) {
@@ -203,6 +206,39 @@ Rectangle {
             } else {
                 crumbsRoot.editCancelled()
             }
+        }
+    }
+
+    DropArea {
+        anchors.fill: parent
+        enabled: !crumbsRoot.editMode && !crumbsRoot.readOnlyMode
+        function updateTarget(dragEvent) {
+            const target = crumbsRoot.segmentPathAt(dragEvent.x, dragEvent.y)
+            const paths = dragEvent && dragEvent.hasUrls ? FormatHelper.urlsToLocalPaths(dragEvent.urls) : []
+            if (FormatHelper.isValidDropDirectory(target, crumbsRoot.currentPath, paths)) {
+                crumbsRoot.dropHoveredPath(target)
+                dragEvent.accept(Qt.CopyAction | Qt.MoveAction)
+            } else {
+                crumbsRoot.dropHoveredPath("")
+                dragEvent.accepted = false
+            }
+        }
+        onEntered: function(dragEvent) { updateTarget(dragEvent) }
+        onPositionChanged: function(dragEvent) { updateTarget(dragEvent) }
+        onExited: crumbsRoot.dropHoveredPath("")
+        onDropped: function(dropEvent) {
+            const target = crumbsRoot.segmentPathAt(dropEvent.x, dropEvent.y)
+            const paths = dropEvent && dropEvent.hasUrls ? FormatHelper.urlsToLocalPaths(dropEvent.urls) : []
+            const mode = FormatHelper.internalDragMode(dropEvent)
+            const internal = mode.length > 0
+            crumbsRoot.dropHoveredPath("")
+            if (!FormatHelper.isValidDropDirectory(target, crumbsRoot.currentPath, paths)) {
+                dropEvent.accepted = false
+                return
+            }
+            const copyMode = !internal || mode === "copy"
+            crumbsRoot.filesDropped(target, paths, copyMode, internal)
+            dropEvent.accept(copyMode ? Qt.CopyAction : Qt.MoveAction)
         }
     }
 }

@@ -68,11 +68,17 @@ FloatingWindow {
     property bool lassoMoved: false
     property real lassoStartX: 0
     property real lassoStartY: 0
+    property real lassoStartContentX: 0
+    property real lassoStartContentY: 0
+    property real lassoCurrentX: 0
+    property real lassoCurrentY: 0
     property real lassoX: 0
     property real lassoY: 0
     property real lassoW: 0
     property real lassoH: 0
     property var lassoBaseSelection: []
+    property int lassoAnchorItemIndex: -1
+    property real edgeScrollVelocity: 0
     property bool itemDragActive: false
     property bool itemDragMoved: false
     property var itemDragPaths: []
@@ -81,7 +87,10 @@ FloatingWindow {
     property real itemDragX: 0
     property real itemDragY: 0
     property bool itemDragCopyMode: false
+    property int itemDragUnselectedIndex: -1
     property string dropTargetPath: ""
+    property bool contentDropHighlight: false
+    property bool nativeDragRunning: false
     property int secondaryCursorIndex: 0
     property int secondaryAnchorIndex: -1
     property bool contextMenuOpen: false
@@ -428,7 +437,17 @@ FloatingWindow {
         filesWindow.focusKeyboardRoot()
     }
 
-    function lassoItemRect(idx) {
+    function activePrimaryView() {
+        return filesWindow.gridView ? filesGrid : filesList
+    }
+
+    function clampPrimaryContentY(nextY) {
+        const view = filesWindow.activePrimaryView()
+        const maxY = Math.max(0, view.contentHeight - view.height)
+        return Math.max(0, Math.min(maxY, nextY))
+    }
+
+    function lassoItemContentRect(idx) {
         if (idx < 0 || idx >= filesWindow.entries.length) {
             return null
         }
@@ -437,23 +456,77 @@ FloatingWindow {
             const col = idx % cols
             const row = Math.floor(idx / cols)
             return {
-                x: 8 + col * filesGrid.cellWidth - filesGrid.contentX,
-                y: 8 + row * filesGrid.cellHeight - filesGrid.contentY,
+                x: 8 + col * filesGrid.cellWidth,
+                y: 8 + row * filesGrid.cellHeight,
                 w: filesGrid.cellWidth,
                 h: filesGrid.cellHeight
             }
         }
         return {
             x: 6,
-            y: 6 + idx * 46 - filesList.contentY,
+            y: 6 + idx * 46,
             w: Math.max(0, filesList.width),
             h: 42
         }
     }
 
+    function lassoItemRect(idx) {
+        const crect = filesWindow.lassoItemContentRect(idx)
+        if (!crect) {
+            return null
+        }
+        const view = filesWindow.activePrimaryView()
+        return {
+            x: crect.x - view.contentX,
+            y: crect.y - view.contentY,
+            w: crect.w,
+            h: crect.h
+        }
+    }
+
+    function updateLassoEdgeScrollVelocity(vy) {
+        if (!filesWindow.lassoActive) {
+            filesWindow.edgeScrollVelocity = 0
+            return
+        }
+        const zone = 40
+        if (vy < zone) {
+            const ratio = Math.min(1, Math.max(0, (zone - vy) / zone))
+            filesWindow.edgeScrollVelocity = -Math.round(6 + ratio * 22)
+        } else if (vy > (contentPane.height - zone)) {
+            const ratio = Math.min(1, Math.max(0, (vy - (contentPane.height - zone)) / zone))
+            filesWindow.edgeScrollVelocity = Math.round(6 + ratio * 22)
+        } else {
+            filesWindow.edgeScrollVelocity = 0
+        }
+    }
+
+    function refreshLassoGeometry() {
+        const view = filesWindow.activePrimaryView()
+        const anchorVx = filesWindow.lassoStartContentX - view.contentX
+        const anchorVy = filesWindow.lassoStartContentY - view.contentY
+        const curVx = filesWindow.lassoCurrentX
+        const curVy = filesWindow.lassoCurrentY
+        filesWindow.lassoStartX = anchorVx
+        filesWindow.lassoStartY = anchorVy
+        const x1 = Math.max(0, Math.min(anchorVx, curVx))
+        const y1 = Math.max(0, Math.min(anchorVy, curVy))
+        const x2 = Math.min(contentPane.width, Math.max(anchorVx, curVx))
+        const y2 = Math.min(contentPane.height, Math.max(anchorVy, curVy))
+        filesWindow.lassoX = x1
+        filesWindow.lassoY = y1
+        filesWindow.lassoW = Math.max(0, x2 - x1)
+        filesWindow.lassoH = Math.max(0, y2 - y1)
+    }
+
     function beginLasso(px, py, additive) {
+        const view = filesWindow.activePrimaryView()
         filesWindow.lassoActive = true
         filesWindow.lassoMoved = false
+        filesWindow.lassoStartContentX = px + view.contentX
+        filesWindow.lassoStartContentY = py + view.contentY
+        filesWindow.lassoCurrentX = px
+        filesWindow.lassoCurrentY = py
         filesWindow.lassoStartX = px
         filesWindow.lassoStartY = py
         filesWindow.lassoX = px
@@ -461,18 +534,23 @@ FloatingWindow {
         filesWindow.lassoW = 0
         filesWindow.lassoH = 0
         filesWindow.lassoBaseSelection = additive ? filesWindow.selectedPaths.slice() : []
+        filesWindow.lassoAnchorItemIndex = -1
+        filesWindow.edgeScrollVelocity = 0
     }
 
     function applyLassoSelection() {
+        const view = filesWindow.activePrimaryView()
         const selected = filesWindow.lassoBaseSelection.slice()
-        const lx1 = filesWindow.lassoX
-        const ly1 = filesWindow.lassoY
-        const lx2 = lx1 + filesWindow.lassoW
-        const ly2 = ly1 + filesWindow.lassoH
+        const curCX = filesWindow.lassoCurrentX + view.contentX
+        const curCY = filesWindow.lassoCurrentY + view.contentY
+        const lx1 = Math.min(filesWindow.lassoStartContentX, curCX)
+        const ly1 = Math.min(filesWindow.lassoStartContentY, curCY)
+        const lx2 = Math.max(filesWindow.lassoStartContentX, curCX)
+        const ly2 = Math.max(filesWindow.lassoStartContentY, curCY)
         let firstIdx = -1
         let lastIdx = -1
         for (let i = 0; i < filesWindow.entries.length; i++) {
-            const rect = filesWindow.lassoItemRect(i)
+            const rect = filesWindow.lassoItemContentRect(i)
             if (!rect || !filesWindow.entries[i] || !filesWindow.entries[i].path) {
                 continue
             }
@@ -490,8 +568,11 @@ FloatingWindow {
             }
         }
         filesWindow.selectedPaths = selected
-        if (firstIdx >= 0 && filesWindow.anchorIndex < 0) {
+        if (filesWindow.lassoAnchorItemIndex < 0 && firstIdx >= 0) {
+            filesWindow.lassoAnchorItemIndex = firstIdx
             filesWindow.anchorIndex = firstIdx
+        } else if (filesWindow.lassoAnchorItemIndex >= 0) {
+            filesWindow.anchorIndex = filesWindow.lassoAnchorItemIndex
         }
         if (lastIdx >= 0) {
             filesWindow.cursorIndex = lastIdx
@@ -502,16 +583,17 @@ FloatingWindow {
         if (!filesWindow.lassoActive) {
             return
         }
-        const dx = px - filesWindow.lassoStartX
-        const dy = py - filesWindow.lassoStartY
+        const view = filesWindow.activePrimaryView()
+        filesWindow.lassoCurrentX = px
+        filesWindow.lassoCurrentY = py
+        const dx = (px + view.contentX) - filesWindow.lassoStartContentX
+        const dy = (py + view.contentY) - filesWindow.lassoStartContentY
         if (!filesWindow.lassoMoved && Math.abs(dx) < 5 && Math.abs(dy) < 5) {
             return
         }
         filesWindow.lassoMoved = true
-        filesWindow.lassoX = Math.min(filesWindow.lassoStartX, px)
-        filesWindow.lassoY = Math.min(filesWindow.lassoStartY, py)
-        filesWindow.lassoW = Math.abs(dx)
-        filesWindow.lassoH = Math.abs(dy)
+        filesWindow.updateLassoEdgeScrollVelocity(py)
+        filesWindow.refreshLassoGeometry()
         filesWindow.applyLassoSelection()
     }
 
@@ -520,23 +602,103 @@ FloatingWindow {
         filesWindow.lassoMoved = false
         filesWindow.lassoW = 0
         filesWindow.lassoH = 0
+        filesWindow.edgeScrollVelocity = 0
+        filesWindow.lassoAnchorItemIndex = -1
+    }
+
+    function handleLassoWheel(wheelEvent) {
+        if (!filesWindow.lassoActive || filesWindow.showTrash) {
+            return
+        }
+        let deltaY = 0
+        if (wheelEvent.pixelDelta && wheelEvent.pixelDelta.y !== 0) {
+            deltaY = -wheelEvent.pixelDelta.y * 2.0
+        } else if (wheelEvent.angleDelta && wheelEvent.angleDelta.y !== 0) {
+            deltaY = -(wheelEvent.angleDelta.y / 120.0) * 180.0
+        }
+        if (deltaY === 0) {
+            return
+        }
+        deltaY = Math.max(-360, Math.min(360, deltaY))
+        const view = filesWindow.activePrimaryView()
+        const prevY = view.contentY
+        view.contentY = filesWindow.clampPrimaryContentY(prevY + deltaY)
+        wheelEvent.accepted = true
+        if (view.contentY !== prevY || filesWindow.lassoMoved) {
+            filesWindow.lassoMoved = true
+            filesWindow.refreshLassoGeometry()
+            filesWindow.applyLassoSelection()
+        }
+    }
+
+    function tickLassoEdgeScroll() {
+        if (!filesWindow.lassoActive || filesWindow.edgeScrollVelocity === 0) {
+            return
+        }
+        const view = filesWindow.activePrimaryView()
+        const prevY = view.contentY
+        view.contentY = filesWindow.clampPrimaryContentY(prevY + filesWindow.edgeScrollVelocity)
+        if (view.contentY === prevY) {
+            filesWindow.edgeScrollVelocity = 0
+            return
+        }
+        filesWindow.lassoMoved = true
+        filesWindow.refreshLassoGeometry()
+        filesWindow.applyLassoSelection()
     }
 
     function isValidDropDir(dirPath, draggedPaths) {
-        const clean = String(dirPath || "").trim()
-        if (clean.length === 0 || clean === filesWindow.currentPath) {
-            return false
+        return FormatHelper.isValidDropDirectory(dirPath, filesWindow.currentPath, draggedPaths)
+    }
+
+    function isSameParentDir(paths, targetDir) {
+        if (!Array.isArray(paths) || paths.length === 0) {
+            return true
         }
-        if (!Array.isArray(draggedPaths) || draggedPaths.length === 0) {
-            return false
+        return paths.every(function(p) {
+            const s = String(p || "")
+            const slash = s.lastIndexOf("/")
+            const parentDir = slash > 0 ? s.slice(0, slash) : "/"
+            return parentDir === targetDir
+        })
+    }
+
+    function executeDroppedFiles(targetDir, paths, copyMode, isInternal) {
+        const cleanTarget = String(targetDir || "").trim()
+        if (cleanTarget.length === 0 || !Array.isArray(paths) || paths.length === 0) {
+            return
         }
-        for (let i = 0; i < draggedPaths.length; i++) {
-            const src = String(draggedPaths[i] || "")
-            if (src === clean || clean.indexOf(src + "/") === 0) {
-                return false
+        if (!FormatHelper.isValidDropDirectory(cleanTarget, "", paths)) {
+            return
+        }
+        if (filesWindow.isSameParentDir(paths, cleanTarget)) {
+            return
+        }
+        const safeCopy = !isInternal || Boolean(copyMode)
+        AetherBridge.requestFilesBatchOperate(safeCopy ? "copy" : "move", paths, cleanTarget, "skip", true)
+    }
+
+    function resolveDropFolderAt(paneX, paneY, draggedPaths) {
+        if (paneX < 0 || paneX > contentPane.width || paneY < 0 || paneY > contentPane.height) {
+            return ""
+        }
+        for (let i = 0; i < filesWindow.entries.length; i++) {
+            const entry = filesWindow.entries[i]
+            if (!entry || entry.kind !== "directory" || !entry.path) {
+                continue
+            }
+            const rect = filesWindow.lassoItemRect(i)
+            if (rect
+                && paneX >= rect.x && paneX <= (rect.x + rect.w)
+                && paneY >= rect.y && paneY <= (rect.y + rect.h)) {
+                const dirPath = String(entry.path)
+                if (filesWindow.isValidDropDir(dirPath, draggedPaths)) {
+                    return dirPath
+                }
+                return ""
             }
         }
-        return true
+        return ""
     }
 
     function resolveDropTargetAt(rootX, rootY) {
@@ -546,28 +708,10 @@ FloatingWindow {
             return crumbDir
         }
         const panePt = rootCard.mapToItem(contentPane, rootX, rootY)
-        if (panePt.x >= 0 && panePt.x <= contentPane.width && panePt.y >= 0 && panePt.y <= contentPane.height) {
-            for (let i = 0; i < filesWindow.entries.length; i++) {
-                const entry = filesWindow.entries[i]
-                if (!entry || entry.kind !== "directory" || !entry.path) {
-                    continue
-                }
-                const rect = filesWindow.lassoItemRect(i)
-                if (rect
-                    && panePt.x >= rect.x && panePt.x <= (rect.x + rect.w)
-                    && panePt.y >= rect.y && panePt.y <= (rect.y + rect.h)) {
-                    const dirPath = String(entry.path)
-                    if (filesWindow.isValidDropDir(dirPath, filesWindow.itemDragPaths)) {
-                        return dirPath
-                    }
-                    return ""
-                }
-            }
-        }
-        return ""
+        return filesWindow.resolveDropFolderAt(panePt.x, panePt.y, filesWindow.itemDragPaths)
     }
 
-    function beginItemDrag(rootX, rootY, paths, copyMode) {
+    function beginItemDrag(rootX, rootY, paths, copyMode, unselectedIdx) {
         filesWindow.itemDragActive = true
         filesWindow.itemDragMoved = false
         filesWindow.itemDragPaths = Array.isArray(paths) ? paths.slice() : []
@@ -576,23 +720,65 @@ FloatingWindow {
         filesWindow.itemDragX = rootX
         filesWindow.itemDragY = rootY
         filesWindow.itemDragCopyMode = Boolean(copyMode)
+        filesWindow.itemDragUnselectedIndex = unselectedIdx === undefined ? -1 : Number(unselectedIdx)
         filesWindow.dropTargetPath = ""
     }
 
+    function resetAfterNativeDrag() {
+        filesWindow.nativeDragRunning = false
+        nativeDragProxy.Drag.active = false
+        filesWindow.contentDropHighlight = false
+        filesWindow.finishItemDrag()
+        filesWindow.focusKeyboardRoot()
+    }
+
+    function startNativeExternalDrag(rootX, rootY, paths, copyMode) {
+        if (filesWindow.nativeDragRunning) {
+            return
+        }
+        const uriList = FormatHelper.formatTextUriList(paths)
+        if (uriList.length === 0) {
+            filesWindow.finishItemDrag()
+            return
+        }
+        filesWindow.itemDragActive = true
+        filesWindow.itemDragMoved = true
+        filesWindow.itemDragPaths = paths.slice()
+        filesWindow.itemDragX = rootX
+        filesWindow.itemDragY = rootY
+        filesWindow.itemDragCopyMode = Boolean(copyMode)
+        filesWindow.nativeDragRunning = true
+        nativeDragProxy.x = Math.max(0, Math.min(rootCard.width - 1, rootX))
+        nativeDragProxy.y = Math.max(0, Math.min(rootCard.height - 1, rootY))
+        nativeDragProxy.Drag.mimeData = ({
+            "text/uri-list": uriList,
+            "application/x-aether-files-drag": copyMode ? "copy" : "move"
+        })
+        nativeDragProxy.Drag.active = true
+        nativeDragProxy.Drag.startDrag(Qt.CopyAction | Qt.MoveAction)
+        if (filesWindow.nativeDragRunning) {
+            filesWindow.resetAfterNativeDrag()
+        }
+    }
+
     function updateItemDrag(rootX, rootY, copyMode) {
-        if (!filesWindow.itemDragActive) {
+        if (!filesWindow.itemDragActive || filesWindow.nativeDragRunning) {
             return
         }
         const dx = rootX - filesWindow.itemDragStartX
         const dy = rootY - filesWindow.itemDragStartY
-        if (!filesWindow.itemDragMoved && Math.abs(dx) < 8 && Math.abs(dy) < 8) {
+        const threshold = Math.max(4, Qt.styleHints.startDragDistance)
+        if (!filesWindow.itemDragMoved && Math.abs(dx) < threshold && Math.abs(dy) < threshold) {
             return
         }
-        filesWindow.itemDragMoved = true
-        filesWindow.itemDragX = rootX
-        filesWindow.itemDragY = rootY
-        filesWindow.itemDragCopyMode = Boolean(copyMode)
-        filesWindow.dropTargetPath = filesWindow.resolveDropTargetAt(rootX, rootY)
+        if (filesWindow.itemDragUnselectedIndex >= 0 && filesWindow.itemDragPaths.length === 1) {
+            filesWindow.selectedPaths = filesWindow.itemDragPaths.slice()
+            filesWindow.cursorIndex = filesWindow.itemDragUnselectedIndex
+            filesWindow.anchorIndex = filesWindow.itemDragUnselectedIndex
+            filesWindow.itemDragUnselectedIndex = -1
+        }
+        const paths = filesWindow.itemDragPaths.slice()
+        filesWindow.startNativeExternalDrag(rootX, rootY, paths, copyMode)
     }
 
     function finishItemDrag() {
@@ -607,11 +793,16 @@ FloatingWindow {
         filesWindow.itemDragPaths = []
         filesWindow.dropTargetPath = ""
         filesWindow.itemDragCopyMode = false
+        filesWindow.itemDragUnselectedIndex = -1
+        filesWindow.contentDropHighlight = false
         return result
     }
 
     function cancelPointerInteractions() {
         filesWindow.finishLasso()
+        if (filesWindow.nativeDragRunning) {
+            nativeDragProxy.Drag.cancel()
+        }
         filesWindow.finishItemDrag()
     }
 
@@ -1989,6 +2180,13 @@ FloatingWindow {
                                 filesWindow.focusKeyboardRoot()
                             }
                             onEditCancelled: filesWindow.focusKeyboardRoot()
+                            onDropHoveredPath: function(targetPath) {
+                                filesWindow.dropTargetPath = targetPath
+                            }
+                            onFilesDropped: function(targetPath, paths, copyMode, isInternal) {
+                                filesWindow.dropTargetPath = ""
+                                filesWindow.executeDroppedFiles(targetPath, paths, copyMode, isInternal)
+                            }
                         }
 
                         AetherButton {
@@ -2560,10 +2758,12 @@ FloatingWindow {
                         Layout.fillHeight: true
                         radius: filesWindow.rowRadius
                         color: AetherBridge.surfaceContainer
-                        border.width: filesWindow.dualPane && filesWindow.activePane === 0 ? 2 : 1
-                        border.color: filesWindow.dualPane && filesWindow.activePane === 0
-                            ? Qt.rgba(filesWindow.safeAccent.r, filesWindow.safeAccent.g, filesWindow.safeAccent.b, 0.72)
-                            : AetherBridge.outline
+                        border.width: (filesWindow.dualPane && filesWindow.activePane === 0) || filesWindow.contentDropHighlight ? 2 : 1
+                        border.color: filesWindow.contentDropHighlight
+                            ? AetherBridge.primary
+                            : (filesWindow.dualPane && filesWindow.activePane === 0
+                                ? Qt.rgba(filesWindow.safeAccent.r, filesWindow.safeAccent.g, filesWindow.safeAccent.b, 0.72)
+                                : AetherBridge.outline)
                         clip: true
 
                         MouseArea {
@@ -2590,6 +2790,9 @@ FloatingWindow {
                                     }
                                     filesWindow.focusKeyboardRoot()
                                 }
+                            }
+                            onWheel: function(wheel) {
+                                filesWindow.handleLassoWheel(wheel)
                             }
                             onCanceled: filesWindow.cancelPointerInteractions()
                             onClicked: function(mouse) {
@@ -2651,12 +2854,15 @@ FloatingWindow {
                                         filesWindow.activePane = 0
                                         const ctrl = Boolean(mouse.modifiers & Qt.ControlModifier)
                                         const shift = Boolean(mouse.modifiers & Qt.ShiftModifier)
-                                        if (fileRow.selected && !ctrl && !shift) {
+                                        if (!ctrl && !shift) {
                                             const rpt = fileRow.mapToItem(rootCard, mouse.x, mouse.y)
-                                            filesWindow.beginItemDrag(rpt.x, rpt.y, filesWindow.activeSelectionPaths(), false)
-                                        } else if (!shift) {
+                                            const dragSet = fileRow.selected
+                                                ? filesWindow.activeSelectionPaths()
+                                                : [fileRow.rowPath]
+                                            filesWindow.beginItemDrag(rpt.x, rpt.y, dragSet, false, fileRow.selected ? -1 : fileRow.index)
+                                        } else if (ctrl) {
                                             const start = fileRow.mapToItem(contentPane, mouse.x, mouse.y)
-                                            filesWindow.beginLasso(start.x, start.y, ctrl)
+                                            filesWindow.beginLasso(start.x, start.y, true)
                                         }
                                     }
                                     onPositionChanged: function(mouse) {
@@ -2676,12 +2882,12 @@ FloatingWindow {
                                         if (mouse.button !== Qt.LeftButton) {
                                             return
                                         }
+                                        if (filesWindow.nativeDragRunning) {
+                                            return
+                                        }
                                         if (filesWindow.itemDragActive) {
                                             const res = filesWindow.finishItemDrag()
-                                            if (res.moved && res.target.length > 0 && res.paths.length > 0) {
-                                                const copyMode = Boolean(mouse.modifiers & Qt.ControlModifier) || res.copyMode
-                                                AetherBridge.requestFilesBatchOperate(copyMode ? "copy" : "move", res.paths, res.target, "skip", true)
-                                            } else if (!res.moved) {
+                                            if (!res.moved) {
                                                 filesWindow.handleItemClick(fileRow.index, fileRow.modelData, mouse.modifiers)
                                             }
                                             filesWindow.focusKeyboardRoot()
@@ -2694,6 +2900,9 @@ FloatingWindow {
                                         } else {
                                             filesWindow.focusKeyboardRoot()
                                         }
+                                    }
+                                    onWheel: function(wheel) {
+                                        filesWindow.handleLassoWheel(wheel)
                                     }
                                     onCanceled: filesWindow.cancelPointerInteractions()
                                     onClicked: function(mouse) {
@@ -2867,12 +3076,15 @@ FloatingWindow {
                                             filesWindow.activePane = 0
                                             const ctrl = Boolean(mouse.modifiers & Qt.ControlModifier)
                                             const shift = Boolean(mouse.modifiers & Qt.ShiftModifier)
-                                            if (gridSlot.selected && !ctrl && !shift) {
+                                            if (!ctrl && !shift) {
                                                 const rpt = gridSlot.mapToItem(rootCard, mouse.x, mouse.y)
-                                                filesWindow.beginItemDrag(rpt.x, rpt.y, filesWindow.activeSelectionPaths(), false)
-                                            } else if (!shift) {
+                                                const dragSet = gridSlot.selected
+                                                    ? filesWindow.activeSelectionPaths()
+                                                    : [gridSlot.slotPath]
+                                                filesWindow.beginItemDrag(rpt.x, rpt.y, dragSet, false, gridSlot.selected ? -1 : gridSlot.index)
+                                            } else if (ctrl) {
                                                 const start = gridSlot.mapToItem(contentPane, mouse.x, mouse.y)
-                                                filesWindow.beginLasso(start.x, start.y, ctrl)
+                                                filesWindow.beginLasso(start.x, start.y, true)
                                             }
                                         }
                                         onPositionChanged: function(mouse) {
@@ -2892,12 +3104,12 @@ FloatingWindow {
                                             if (mouse.button !== Qt.LeftButton) {
                                                 return
                                             }
+                                            if (filesWindow.nativeDragRunning) {
+                                                return
+                                            }
                                             if (filesWindow.itemDragActive) {
                                                 const res = filesWindow.finishItemDrag()
-                                                if (res.moved && res.target.length > 0 && res.paths.length > 0) {
-                                                    const copyMode = Boolean(mouse.modifiers & Qt.ControlModifier) || res.copyMode
-                                                    AetherBridge.requestFilesBatchOperate(copyMode ? "copy" : "move", res.paths, res.target, "skip", true)
-                                                } else if (!res.moved) {
+                                                if (!res.moved) {
                                                     filesWindow.handleItemClick(gridSlot.index, gridSlot.modelData, mouse.modifiers)
                                                 }
                                                 filesWindow.focusKeyboardRoot()
@@ -2910,6 +3122,9 @@ FloatingWindow {
                                             } else {
                                                 filesWindow.focusKeyboardRoot()
                                             }
+                                        }
+                                        onWheel: function(wheel) {
+                                            filesWindow.handleLassoWheel(wheel)
                                         }
                                         onCanceled: filesWindow.cancelPointerInteractions()
                                         onClicked: function(mouse) {
@@ -2988,6 +3203,66 @@ FloatingWindow {
                             border.width: 1
                             border.color: filesWindow.safeAccent
                             enabled: false
+                        }
+
+                        WheelHandler {
+                            enabled: filesWindow.lassoActive && !filesWindow.showTrash
+                            acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+                            blocking: true
+                            onWheel: function(event) {
+                                filesWindow.handleLassoWheel(event)
+                            }
+                        }
+
+                        DropArea {
+                            anchors.fill: parent
+                            enabled: !filesWindow.showTrash
+                            function updateDrop(dragEvent) {
+                                const paths = dragEvent && dragEvent.hasUrls ? FormatHelper.urlsToLocalPaths(dragEvent.urls) : []
+                                const folderDir = filesWindow.resolveDropFolderAt(dragEvent.x, dragEvent.y, paths)
+                                if (folderDir.length > 0) {
+                                    filesWindow.dropTargetPath = folderDir
+                                    filesWindow.contentDropHighlight = false
+                                    dragEvent.accept(Qt.CopyAction | Qt.MoveAction)
+                                    return
+                                }
+                                if (FormatHelper.isValidDropDirectory(filesWindow.currentPath, "", paths)
+                                    && !filesWindow.isSameParentDir(paths, filesWindow.currentPath)) {
+                                    filesWindow.dropTargetPath = ""
+                                    filesWindow.contentDropHighlight = true
+                                    dragEvent.accept(Qt.CopyAction | Qt.MoveAction)
+                                    return
+                                }
+                                filesWindow.dropTargetPath = ""
+                                filesWindow.contentDropHighlight = false
+                                dragEvent.accepted = false
+                            }
+                            onEntered: function(dragEvent) { updateDrop(dragEvent) }
+                            onPositionChanged: function(dragEvent) { updateDrop(dragEvent) }
+                            onExited: {
+                                filesWindow.dropTargetPath = ""
+                                filesWindow.contentDropHighlight = false
+                            }
+                            onDropped: function(dropEvent) {
+                                const paths = dropEvent && dropEvent.hasUrls ? FormatHelper.urlsToLocalPaths(dropEvent.urls) : []
+                                const folderDir = filesWindow.resolveDropFolderAt(dropEvent.x, dropEvent.y, paths)
+                                const mode = FormatHelper.internalDragMode(dropEvent)
+                                const internal = mode.length > 0
+                                const target = folderDir.length > 0 ? folderDir : filesWindow.currentPath
+                                filesWindow.dropTargetPath = ""
+                                filesWindow.contentDropHighlight = false
+                                if (target.length === 0 || paths.length === 0 || filesWindow.isSameParentDir(paths, target)) {
+                                    dropEvent.accepted = false
+                                    return
+                                }
+                                if (folderDir.length > 0 && !filesWindow.isValidDropDir(folderDir, paths)) {
+                                    dropEvent.accepted = false
+                                    return
+                                }
+                                const copyMode = !internal || mode === "copy"
+                                filesWindow.executeDroppedFiles(target, paths, copyMode, internal)
+                                dropEvent.accept(copyMode ? Qt.CopyAction : Qt.MoveAction)
+                            }
                         }
 
                         ListView {
@@ -3093,6 +3368,7 @@ FloatingWindow {
                                 activePane: filesWindow.activePane === 1
                                 safeAccent: filesWindow.safeAccent
                                 rowRadius: filesWindow.rowRadius
+                                dragThreshold: Math.max(4, Qt.styleHints.startDragDistance)
                                 onActivated: {
                                     filesWindow.activePane = 1
                                     filesWindow.focusKeyboardRoot()
@@ -3120,6 +3396,13 @@ FloatingWindow {
                                 onContextMenuRequested: function(px, py, idx, entry) {
                                     const pt = secondaryPaneLoader.mapToItem(rootCard, px, py)
                                     filesWindow.handleSecondaryContextMenu(pt.x, pt.y, idx, entry)
+                                }
+                                onRequestExternalDrag: function(paneX, paneY, paths, copyMode) {
+                                    const pt = secondaryPaneLoader.mapToItem(rootCard, paneX, paneY)
+                                    filesWindow.startNativeExternalDrag(pt.x, pt.y, paths, copyMode)
+                                }
+                                onFilesDropped: function(targetPath, paths, copyMode, isInternal) {
+                                    filesWindow.executeDroppedFiles(targetPath, paths, copyMode, isInternal)
                                 }
                             }
                         }
@@ -3546,8 +3829,30 @@ FloatingWindow {
                 }
             }
 
+            Timer {
+                id: lassoEdgeScrollTimer
+                interval: 16
+                repeat: true
+                running: filesWindow.lassoActive && filesWindow.edgeScrollVelocity !== 0
+                onTriggered: filesWindow.tickLassoEdgeScroll()
+            }
+
+            Item {
+                id: nativeDragProxy
+                width: 1
+                height: 1
+                visible: false
+                Drag.dragType: Drag.Automatic
+                Drag.supportedActions: Qt.CopyAction | Qt.MoveAction
+                Drag.proposedAction: Qt.CopyAction
+                Drag.hotSpot: Qt.point(8, 8)
+                Drag.onDragFinished: function(dropAction) {
+                    filesWindow.resetAfterNativeDrag()
+                }
+            }
+
             Rectangle {
-                visible: filesWindow.itemDragActive && filesWindow.itemDragMoved
+                visible: filesWindow.itemDragActive && filesWindow.itemDragMoved && !filesWindow.nativeDragRunning
                 x: Math.max(8, Math.min(rootCard.width - width - 8, filesWindow.itemDragX + 14))
                 y: Math.max(8, Math.min(rootCard.height - height - 8, filesWindow.itemDragY + 14))
                 z: 35

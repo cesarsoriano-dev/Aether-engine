@@ -29,6 +29,9 @@ pub fn format_file_uri(path: &Path) -> String {
 pub fn format_text_uri_list(paths: &[PathBuf]) -> String {
     let mut out = String::new();
     for path in paths {
+        if !path.is_absolute() || path.as_os_str().is_empty() {
+            continue;
+        }
         out.push_str(&format_file_uri(path));
         out.push_str("\r\n");
     }
@@ -455,6 +458,20 @@ mod tests {
             parse_gnome_copied_files(&gnome_cut),
             Some((FileClipboardMode::Cut, vec![p1, p2]))
         );
+    }
+
+    #[test]
+    fn formats_rfc2483_uri_list_escaping_reserved_and_ignoring_invalid_paths() {
+        let special = PathBuf::from("/home/user/100% #a?b&c (1) ñ.pdf");
+        let plain = PathBuf::from("/home/user/ok_file-2.0~.txt");
+        let rel = PathBuf::from("relative/path.txt");
+        let empty = PathBuf::new();
+        let uri_list = format_text_uri_list(&[special.clone(), empty, rel, plain.clone()]);
+        assert_eq!(
+            uri_list,
+            "file:///home/user/100%25%20%23a%3Fb%26c%20%281%29%20%C3%B1.pdf\r\nfile:///home/user/ok_file-2.0~.txt\r\n"
+        );
+        assert_eq!(parse_uri_list(&uri_list), vec![special, plain]);
     }
 
     #[test]

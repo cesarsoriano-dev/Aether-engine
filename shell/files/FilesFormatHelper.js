@@ -161,3 +161,192 @@ function stemEndIndex(rawName) {
     const dot = text.lastIndexOf(".")
     return dot > 0 ? dot : text.length
 }
+
+function hexByteUpper(value) {
+    const digits = "0123456789ABCDEF"
+    const v = value & 0xff
+    return "%" + digits.charAt((v >> 4) & 0x0f) + digits.charAt(v & 0x0f)
+}
+
+function isUriSafeByte(byte) {
+    return (byte >= 0x41 && byte <= 0x5a)
+        || (byte >= 0x61 && byte <= 0x7a)
+        || (byte >= 0x30 && byte <= 0x39)
+        || byte === 0x2f
+        || byte === 0x2d
+        || byte === 0x5f
+        || byte === 0x2e
+        || byte === 0x7e
+}
+
+function utf8BytesOf(text) {
+    const str = String(text || "")
+    const bytes = []
+    for (let i = 0; i < str.length; i++) {
+        let code = str.charCodeAt(i)
+        if (code >= 0xd800 && code <= 0xdbff && (i + 1) < str.length) {
+            const low = str.charCodeAt(i + 1)
+            if (low >= 0xdc00 && low <= 0xdfff) {
+                code = 0x10000 + ((code - 0xd800) << 10) + (low - 0xdc00)
+                i += 1
+            }
+        }
+        if (code <= 0x7f) {
+            bytes.push(code)
+        } else if (code <= 0x7ff) {
+            bytes.push(0xc0 | (code >> 6))
+            bytes.push(0x80 | (code & 0x3f))
+        } else if (code <= 0xffff) {
+            bytes.push(0xe0 | (code >> 12))
+            bytes.push(0x80 | ((code >> 6) & 0x3f))
+            bytes.push(0x80 | (code & 0x3f))
+        } else {
+            bytes.push(0xf0 | (code >> 18))
+            bytes.push(0x80 | ((code >> 12) & 0x3f))
+            bytes.push(0x80 | ((code >> 6) & 0x3f))
+            bytes.push(0x80 | (code & 0x3f))
+        }
+    }
+    return bytes
+}
+
+function encodeFileUri(rawPath) {
+    const p = String(rawPath || "")
+    if (p.length === 0 || p.charAt(0) !== "/") {
+        return ""
+    }
+    const bytes = utf8BytesOf(p)
+    let out = "file://"
+    for (let i = 0; i < bytes.length; i++) {
+        const b = bytes[i]
+        if (isUriSafeByte(b)) {
+            out += String.fromCharCode(b)
+        } else {
+            out += hexByteUpper(b)
+        }
+    }
+    return out
+}
+
+function formatTextUriList(paths) {
+    if (!Array.isArray(paths) || paths.length === 0) {
+        return ""
+    }
+    let out = ""
+    for (let i = 0; i < paths.length; i++) {
+        const uri = encodeFileUri(paths[i])
+        if (uri.length > 0) {
+            out += uri + "\r\n"
+        }
+    }
+    return out
+}
+
+function decodePercentUtf8(encoded) {
+    const s = String(encoded || "")
+    const bytes = []
+    for (let i = 0; i < s.length; i++) {
+        const ch = s.charCodeAt(i)
+        if (ch === 0x25 && (i + 2) < s.length) {
+            const hex = s.slice(i + 1, i + 3)
+            const val = parseInt(hex, 16)
+            if (Number.isFinite(val) && /^[0-9a-fA-F]{2}$/.test(hex)) {
+                bytes.push(val)
+                i += 2
+                continue
+            }
+        }
+        if (ch <= 0x7f) {
+            bytes.push(ch)
+        } else {
+            const extra = utf8BytesOf(s.charAt(i))
+            for (let j = 0; j < extra.length; j++) {
+                bytes.push(extra[j])
+            }
+        }
+    }
+    let out = ""
+    for (let i = 0; i < bytes.length; i++) {
+        const b0 = bytes[i]
+        if ((b0 & 0x80) === 0) {
+            out += String.fromCharCode(b0)
+        } else if ((b0 & 0xe0) === 0xc0 && (i + 1) < bytes.length) {
+            out += String.fromCharCode(((b0 & 0x1f) << 6) | (bytes[i + 1] & 0x3f))
+            i += 1
+        } else if ((b0 & 0xf0) === 0xe0 && (i + 2) < bytes.length) {
+            out += String.fromCharCode(
+                ((b0 & 0x0f) << 12) | ((bytes[i + 1] & 0x3f) << 6) | (bytes[i + 2] & 0x3f)
+            )
+            i += 2
+        } else if ((b0 & 0xf8) === 0xf0 && (i + 3) < bytes.length) {
+            const cp = ((b0 & 0x07) << 18)
+                | ((bytes[i + 1] & 0x3f) << 12)
+                | ((bytes[i + 2] & 0x3f) << 6)
+                | (bytes[i + 3] & 0x3f)
+            const adj = cp - 0x10000
+            out += String.fromCharCode(0xd800 + (adj >> 10), 0xdc00 + (adj & 0x3ff))
+            i += 3
+        } else {
+            return ""
+        }
+    }
+    return out
+}
+
+function urlToLocalPath(rawUrl) {
+    const text = String(rawUrl || "").trim()
+    if (text.indexOf("file://") !== 0) {
+        return ""
+    }
+    let rest = text.slice(7)
+    if (rest.indexOf("localhost/") === 0) {
+        rest = rest.slice(9)
+    }
+    const decoded = decodePercentUtf8(rest)
+    if (decoded.length === 0 || decoded.charAt(0) !== "/") {
+        return ""
+    }
+    return decoded
+}
+
+function urlsToLocalPaths(urls) {
+    if (!urls) {
+        return []
+    }
+    const out = []
+    for (let i = 0; i < urls.length; i++) {
+        const p = urlToLocalPath(urls[i])
+        if (p.length > 0 && out.indexOf(p) === -1) {
+            out.push(p)
+        }
+    }
+    return out
+}
+
+function isValidDropDirectory(dirPath, currentPath, draggedPaths) {
+    const clean = String(dirPath || "").trim()
+    if (clean.length === 0 || clean === String(currentPath || "")) {
+        return false
+    }
+    if (!Array.isArray(draggedPaths) || draggedPaths.length === 0) {
+        return false
+    }
+    for (let i = 0; i < draggedPaths.length; i++) {
+        const src = String(draggedPaths[i] || "")
+        if (src.length === 0 || src === clean || clean.indexOf(src + "/") === 0) {
+            return false
+        }
+    }
+    return true
+}
+
+function internalDragMode(dragEvent) {
+    if (!dragEvent || !dragEvent.getDataAsString) {
+        return ""
+    }
+    const marker = String(dragEvent.getDataAsString("application/x-aether-files-drag") || "").trim()
+    if (marker === "copy" || marker === "move") {
+        return marker
+    }
+    return ""
+}
