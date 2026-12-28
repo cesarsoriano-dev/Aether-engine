@@ -543,10 +543,11 @@ function buildCategoryDrilldownApps(apps, favoriteIds, usageRanking, categoryId,
         var seenRecents = {}
         for (var i = 0; i < entries.length; i++) {
             var re = entries[i]
-            if (!re) {
+            var rMeta = getEntryMeta(re)
+            if (!rMeta) {
                 continue
             }
-            var rId = String(re.id || "")
+            var rId = rMeta.idStr
             if (seenRecents[rId]) {
                 continue
             }
@@ -554,7 +555,7 @@ function buildCategoryDrilldownApps(apps, favoriteIds, usageRanking, categoryId,
             if (!stat || (stat.last <= 0 && stat.count <= 0)) {
                 continue
             }
-            var rScore = queryMatchScore(re, q)
+            var rScore = queryMatchScoreMeta(rMeta, q)
             if (q.length > 0 && rScore <= 0) {
                 continue
             }
@@ -564,14 +565,14 @@ function buildCategoryDrilldownApps(apps, favoriteIds, usageRanking, categoryId,
                 qScore: rScore,
                 last: stat.last,
                 count: stat.count,
-                name: String(re.name || "")
+                nameLower: rMeta.nameLower
             })
         }
         recentItems.sort(function (a, b) {
             if (q.length > 0 && a.qScore !== b.qScore) return b.qScore - a.qScore
             if (a.last !== b.last) return b.last - a.last
             if (a.count !== b.count) return b.count - a.count
-            return a.name.toLowerCase().localeCompare(b.name.toLowerCase())
+            return compareLower(a.nameLower, b.nameLower)
         })
         var outRecents = []
         for (var r = 0; r < recentItems.length; r++) {
@@ -580,18 +581,20 @@ function buildCategoryDrilldownApps(apps, favoriteIds, usageRanking, categoryId,
         return outRecents
     }
     if (cat === "favorites") {
+        var favSet = buildFavoriteSet(favList)
         var favItems = []
         var seenFavs = {}
         for (var f = 0; f < entries.length; f++) {
             var fe = entries[f]
-            if (!fe) {
+            var fMeta = getEntryMeta(fe)
+            if (!fMeta) {
                 continue
             }
-            var fId = String(fe.id || "")
-            if (seenFavs[fId] || favList.indexOf(fId) === -1) {
+            var fId = fMeta.idStr
+            if (seenFavs[fId] || !favSet[fId]) {
                 continue
             }
-            var fScore = queryMatchScore(fe, q)
+            var fScore = queryMatchScoreMeta(fMeta, q)
             if (q.length > 0 && fScore <= 0) {
                 continue
             }
@@ -602,14 +605,14 @@ function buildCategoryDrilldownApps(apps, favoriteIds, usageRanking, categoryId,
                 qScore: fScore,
                 last: fStat.last,
                 count: fStat.count,
-                name: String(fe.name || "")
+                nameLower: fMeta.nameLower
             })
         }
         favItems.sort(function (a, b) {
             if (q.length > 0 && a.qScore !== b.qScore) return b.qScore - a.qScore
             if (a.last !== b.last) return b.last - a.last
             if (a.count !== b.count) return b.count - a.count
-            return a.name.toLowerCase().localeCompare(b.name.toLowerCase())
+            return compareLower(a.nameLower, b.nameLower)
         })
         var outFavs = []
         for (var k = 0; k < favItems.length; k++) {
@@ -638,7 +641,7 @@ function buildCategoryDrilldownApps(apps, favoriteIds, usageRanking, categoryId,
 
 function buildSmartListApps(apps, favoriteIds, usageRanking, selectedCategory, searchQuery, sortOrder) {
     var entries = Array.isArray(apps) ? apps : []
-    var favList = Array.isArray(favoriteIds) ? favoriteIds : []
+    var favSet = buildFavoriteSet(favoriteIds)
     var usage = buildUsageMap(usageRanking)
     var category = String(selectedCategory || "all")
     var q = String(searchQuery || "").trim().toLowerCase()
@@ -647,25 +650,25 @@ function buildSmartListApps(apps, favoriteIds, usageRanking, selectedCategory, s
 
     for (var i = 0; i < entries.length; i++) {
         var entry = entries[i]
-        if (!entry || !matchesCategory(entry, category, favList)) {
+        var meta = getEntryMeta(entry)
+        if (!meta || !matchesCategoryMeta(meta, category, favSet)) {
             continue
         }
-        var qScore = queryMatchScore(entry, q)
+        var qScore = queryMatchScoreMeta(meta, q)
         if (q.length > 0 && qScore <= 0) {
             continue
         }
-        var idStr = String(entry.id || "")
-        var stat = usage[idStr] || { count: 0, last: 0 }
-        var categories = classifyEntryCategories(entry)
+        var stat = usage[meta.idStr] || { count: 0, last: 0 }
         items.push({
             entry: entry,
             qScore: qScore,
-            name: String(entry.name || ""),
-            isFavorite: favList.indexOf(idStr) !== -1,
+            name: meta.name,
+            nameLower: meta.nameLower,
+            isFavorite: Boolean(favSet[meta.idStr]),
             launchCount: stat.count,
             lastLaunchedUnix: stat.last,
-            categories: categories,
-            primaryCategory: classifyPrimaryCategory(entry)
+            categories: meta.categories.slice(),
+            primaryCategory: meta.primaryCategory
         })
     }
 
@@ -677,14 +680,14 @@ function buildSmartListApps(apps, favoriteIds, usageRanking, selectedCategory, s
             if (a.isFavorite !== b.isFavorite) return a.isFavorite ? -1 : 1
             if (a.lastLaunchedUnix !== b.lastLaunchedUnix) return b.lastLaunchedUnix - a.lastLaunchedUnix
             if (a.launchCount !== b.launchCount) return b.launchCount - a.launchCount
-            return a.name.toLowerCase().localeCompare(b.name.toLowerCase())
+            return compareLower(a.nameLower, b.nameLower)
         }
         if (mode === "recent") {
             if (a.lastLaunchedUnix !== b.lastLaunchedUnix) return b.lastLaunchedUnix - a.lastLaunchedUnix
             if (a.launchCount !== b.launchCount) return b.launchCount - a.launchCount
-            return a.name.toLowerCase().localeCompare(b.name.toLowerCase())
+            return compareLower(a.nameLower, b.nameLower)
         }
-        return a.name.toLowerCase().localeCompare(b.name.toLowerCase())
+        return compareLower(a.nameLower, b.nameLower)
     })
 
     return items
@@ -826,49 +829,98 @@ function deduplicateDesktopEntries(rawEntries) {
     return out
 }
 
-function classifyEntryCategories(entry) {
-    var out = []
-    var seen = {}
-    function pushTag(tag) {
-        if (!seen[tag]) {
-            seen[tag] = true
-            out.push(tag)
+var ENTRY_META_CACHE = typeof WeakMap === "function" ? new WeakMap() : null
+
+function buildFavoriteSet(favs) {
+    var set = {}
+    if (!Array.isArray(favs)) {
+        return set
+    }
+    for (var i = 0; i < favs.length; i++) {
+        set[String(favs[i])] = true
+    }
+    return set
+}
+
+function getEntryMeta(entry) {
+    if (!entry) {
+        return null
+    }
+    if (ENTRY_META_CACHE && typeof entry === "object") {
+        var cached = ENTRY_META_CACHE.get(entry)
+        if (cached) {
+            return cached
         }
     }
-    var cats = entry && entry.categories ? entry.categories : []
+    var idStr = String(entry.id || "")
+    var name = String(entry.name || "")
+    var tags = []
+    var tagSet = {}
+    var cats = entry.categories ? entry.categories : []
     for (var i = 0; i < cats.length; i++) {
         var c = String(cats[i] || "")
-        if (c === "Game") {
-            pushTag("games")
-        } else if (c === "Network") {
-            pushTag("internet")
-        } else if (c === "Office" || c === "Development") {
-            pushTag("work")
-        } else if (c === "AudioVideo" || c === "Audio" || c === "Video") {
-            pushTag("multimedia")
-        } else if (c === "Graphics") {
-            pushTag("graphics")
-        } else if (c === "System" || c === "Settings") {
-            pushTag("system")
-        } else if (c === "Utility") {
-            pushTag("utilities")
+        var mapped = ""
+        if (c === "Game") mapped = "games"
+        else if (c === "Network") mapped = "internet"
+        else if (c === "Office" || c === "Development") mapped = "work"
+        else if (c === "AudioVideo" || c === "Audio" || c === "Video") mapped = "multimedia"
+        else if (c === "Graphics") mapped = "graphics"
+        else if (c === "System" || c === "Settings") mapped = "system"
+        else if (c === "Utility") mapped = "utilities"
+        if (mapped.length > 0 && !tagSet[mapped]) {
+            tagSet[mapped] = true
+            tags.push(mapped)
         }
     }
-    if (out.length === 0) {
-        out.push("other")
+    if (tags.length === 0) {
+        tagSet["other"] = true
+        tags.push("other")
     }
-    return out
+    var primary = "other"
+    var priority = ["games", "internet", "work", "multimedia", "graphics", "system", "utilities", "other"]
+    for (var p = 0; p < priority.length; p++) {
+        if (tagSet[priority[p]]) {
+            primary = priority[p]
+            break
+        }
+    }
+    var kwLower = []
+    var kw = entry.keywords
+    if (kw && kw.length > 0) {
+        for (var k = 0; k < kw.length; k++) {
+            var kwStr = String(kw[k] || "").toLowerCase()
+            if (kwStr.length > 0) {
+                kwLower.push(kwStr)
+            }
+        }
+    }
+    var meta = {
+        idStr: idStr,
+        idLower: idStr.toLowerCase(),
+        name: name,
+        nameLower: name.toLowerCase(),
+        genericLower: String(entry.genericName || "").toLowerCase(),
+        commentLower: String(entry.comment || "").toLowerCase(),
+        execLower: normalizeExecBase(entry.command || entry.exec || entry.execString || ""),
+        keywordsLower: kwLower,
+        categories: tags,
+        categorySet: tagSet,
+        primaryCategory: primary
+    }
+    if (ENTRY_META_CACHE && typeof entry === "object") {
+        ENTRY_META_CACHE.set(entry, meta)
+    }
+    return meta
+}
+
+function classifyEntryCategories(entry) {
+    var meta = getEntryMeta(entry)
+    return meta ? meta.categories.slice() : ["other"]
 }
 
 function classifyPrimaryCategory(entry) {
-    var tags = classifyEntryCategories(entry)
-    var priority = ["games", "internet", "work", "multimedia", "graphics", "system", "utilities", "other"]
-    for (var i = 0; i < priority.length; i++) {
-        if (tags.indexOf(priority[i]) !== -1) {
-            return priority[i]
-        }
-    }
-    return "other"
+    var meta = getEntryMeta(entry)
+    return meta ? meta.primaryCategory : "other"
 }
 
 function fallbackIconName(entry) {
@@ -876,17 +928,29 @@ function fallbackIconName(entry) {
     return CATEGORY_FALLBACK_ICONS[bucket] || "application-x-executable"
 }
 
-function matchesCategory(entry, categoryId, favs) {
-    if (!entry) {
+function compareLower(a, b) {
+    return a < b ? -1 : (a > b ? 1 : 0)
+}
+
+function matchesCategoryMeta(meta, categoryId, favSet) {
+    if (!meta) {
         return false
     }
     if (categoryId === "all" || !categoryId) {
         return true
     }
     if (categoryId === "favorites") {
-        return Array.isArray(favs) && favs.indexOf(String(entry.id)) !== -1
+        return Boolean(favSet && favSet[meta.idStr])
     }
-    return classifyEntryCategories(entry).indexOf(categoryId) !== -1
+    return Boolean(meta.categorySet[categoryId])
+}
+
+function matchesCategoryWithSet(entry, categoryId, favSet) {
+    return matchesCategoryMeta(getEntryMeta(entry), categoryId, favSet)
+}
+
+function matchesCategory(entry, categoryId, favs) {
+    return matchesCategoryWithSet(entry, categoryId, buildFavoriteSet(favs))
 }
 
 function computeCategoryCounts(entries, favs) {
@@ -905,17 +969,17 @@ function computeCategoryCounts(entries, favs) {
     if (!entries || entries.length === 0) {
         return counts
     }
-    var favList = Array.isArray(favs) ? favs : []
+    var favSet = buildFavoriteSet(favs)
     for (var i = 0; i < entries.length; i++) {
-        var entry = entries[i]
-        if (!entry) {
+        var meta = getEntryMeta(entries[i])
+        if (!meta) {
             continue
         }
         counts.all += 1
-        if (favList.indexOf(String(entry.id)) !== -1) {
+        if (favSet[meta.idStr]) {
             counts.favorites += 1
         }
-        var tags = classifyEntryCategories(entry)
+        var tags = meta.categories
         for (var j = 0; j < tags.length; j++) {
             var tag = tags[j]
             counts[tag] = (counts[tag] || 0) + 1
@@ -943,47 +1007,57 @@ function fuzzyScore(text, query) {
     var qi = 0
     var streak = 0
     var score = 0
-    for (var ti = 0; ti < text.length && qi < query.length; ti++) {
-        if (text.charAt(ti) === query.charAt(qi)) {
+    var tLen = text.length
+    var qLen = query.length
+    var qChar = query.charCodeAt(0)
+    for (var ti = 0; ti < tLen && qi < qLen; ti++) {
+        if (text.charCodeAt(ti) === qChar) {
             qi += 1
             streak += 1
             score += 4 + streak * 2
+            if (qi < qLen) {
+                qChar = query.charCodeAt(qi)
+            }
         } else {
             streak = 0
         }
     }
-    return qi === query.length ? score : 0
+    return qi === qLen ? score : 0
 }
 
-function queryMatchScore(entry, queryLower) {
+function queryMatchScoreMeta(meta, queryLower) {
     if (!queryLower || queryLower.length === 0) {
         return 1
     }
-    if (!entry) {
+    if (!meta) {
         return 0
     }
-    var name = String(entry.name || "").toLowerCase()
-    var generic = String(entry.genericName || "").toLowerCase()
-    var comment = String(entry.comment || "").toLowerCase()
-    var idText = String(entry.id || "").toLowerCase()
-    var execText = normalizeExecBase(entry.command || entry.exec || entry.execString || "")
-    var best = Math.max(
-        fuzzyScore(name, queryLower) * 3,
-        fuzzyScore(execText, queryLower) * 2,
-        fuzzyScore(idText, queryLower) * 2,
-        fuzzyScore(generic, queryLower),
-        fuzzyScore(comment, queryLower)
-    )
-    var kw = entry.keywords
-    if (kw && kw.length > 0) {
+    var best = fuzzyScore(meta.nameLower, queryLower) * 3
+    var s2 = fuzzyScore(meta.execLower, queryLower) * 2
+    if (s2 > best) best = s2
+    var s3 = fuzzyScore(meta.idLower, queryLower) * 2
+    if (s3 > best) best = s3
+    var s4 = fuzzyScore(meta.genericLower, queryLower)
+    if (s4 > best) best = s4
+    var s5 = fuzzyScore(meta.commentLower, queryLower)
+    if (s5 > best) best = s5
+    var kw = meta.keywordsLower
+    if (kw.length > 0) {
         for (var k = 0; k < kw.length; k++) {
-            var kwScore = fuzzyScore(String(kw[k] || "").toLowerCase(), queryLower) * 2
+            var kwScore = fuzzyScore(kw[k], queryLower) * 2
             if (kwScore > best) {
                 best = kwScore
             }
         }
     }
     return best
+}
+
+function queryMatchScore(entry, queryLower) {
+    if (!queryLower || queryLower.length === 0) {
+        return 1
+    }
+    return queryMatchScoreMeta(getEntryMeta(entry), queryLower)
 }
 
 function buildUsageMap(usageRanking) {
@@ -1017,22 +1091,23 @@ function buildUsageMap(usageRanking) {
 
 function filterAndRankApps(entries, query, categoryId, favs, usageRanking, sortOrder) {
     var q = String(query || "").trim().toLowerCase()
-    var favList = Array.isArray(favs) ? favs : []
+    var favSet = buildFavoriteSet(favs)
     var usage = buildUsageMap(usageRanking)
     var mode = String(sortOrder || "smart")
     var scored = []
 
     for (var i = 0; i < entries.length; i++) {
         var entry = entries[i]
-        if (!matchesCategory(entry, categoryId, favList)) {
+        var meta = getEntryMeta(entry)
+        if (!meta || !matchesCategoryMeta(meta, categoryId, favSet)) {
             continue
         }
-        var qScore = queryMatchScore(entry, q)
+        var qScore = queryMatchScoreMeta(meta, q)
         if (q.length > 0 && qScore <= 0) {
             continue
         }
-        var idStr = String(entry.id || "")
-        var isFav = favList.indexOf(idStr) !== -1
+        var idStr = meta.idStr
+        var isFav = Boolean(favSet[idStr])
         var stat = usage[idStr] || { count: 0, last: 0 }
         scored.push({
             entry: entry,
@@ -1040,7 +1115,8 @@ function filterAndRankApps(entries, query, categoryId, favs, usageRanking, sortO
             isFav: isFav,
             count: stat.count,
             last: stat.last,
-            name: String(entry.name || "")
+            name: meta.name,
+            nameLower: meta.nameLower
         })
     }
 
@@ -1049,24 +1125,24 @@ function filterAndRankApps(entries, query, categoryId, favs, usageRanking, sortO
             return b.qScore - a.qScore
         }
         if (mode === "alpha") {
-            return a.name.localeCompare(b.name)
+            return compareLower(a.nameLower, b.nameLower)
         }
         if (mode === "recent") {
             if (a.last !== b.last) return b.last - a.last
             if (a.isFav !== b.isFav) return a.isFav ? -1 : 1
-            return a.name.localeCompare(b.name)
+            return compareLower(a.nameLower, b.nameLower)
         }
         if (mode === "frequent") {
             if (a.count !== b.count) return b.count - a.count
             if (a.last !== b.last) return b.last - a.last
-            return a.name.localeCompare(b.name)
+            return compareLower(a.nameLower, b.nameLower)
         }
         if (q.length === 0 && (categoryId === "all" || !categoryId)) {
             if (a.isFav !== b.isFav) return a.isFav ? -1 : 1
             if (a.count !== b.count) return b.count - a.count
             if (a.last !== b.last) return b.last - a.last
         }
-        return a.name.localeCompare(b.name)
+        return compareLower(a.nameLower, b.nameLower)
     })
 
     var results = []

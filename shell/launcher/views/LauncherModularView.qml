@@ -56,13 +56,22 @@ Item {
     readonly property var categoryFilterApps: view.hasCategoryFilter
         ? Engine.buildCategoryDrilldownApps(view.desktopEntries, AetherBridge.favoriteApps, AetherBridge.launcherUsageRanking, view.selectedCategory, view.searchQuery)
         : []
+    readonly property var blockDataById: {
+        const map = ({})
+        for (let i = 0; i < view.normalizedBlocks.length; i++) {
+            const blk = view.normalizedBlocks[i]
+            if (!blk.visible && !view.editMode) continue
+            map[blk.id] = Engine.buildModularBlockData(view.desktopEntries, AetherBridge.favoriteApps, AetherBridge.launcherUsageRanking, blk.id, view.searchQuery)
+        }
+        return map
+    }
     readonly property bool allBlocksEmptyOnSearch: {
         if (!view.isSearching || view.editMode || view.hasCategoryFilter) return false
         for (let i = 0; i < view.normalizedBlocks.length; i++) {
             const blk = view.normalizedBlocks[i]
             if (!blk.visible) continue
-            const data = Engine.buildModularBlockData(view.desktopEntries, AetherBridge.favoriteApps, AetherBridge.launcherUsageRanking, blk.id, view.searchQuery)
-            if (data.items && data.items.length > 0) return false
+            const data = view.blockDataById[blk.id]
+            if (data && data.items && data.items.length > 0) return false
         }
         return true
     }
@@ -294,7 +303,7 @@ Item {
                                         blockIndex: blkFrame.index
                                         totalBlocks: view.normalizedBlocks.length
                                         selectedAppId: view.focusedEntry && view.focusedEntry.id ? String(view.focusedEntry.id) : ""
-                                        blockData: Engine.buildModularBlockData(view.desktopEntries, AetherBridge.favoriteApps, AetherBridge.launcherUsageRanking, blkFrame.blockId, view.searchQuery)
+                                        blockData: view.blockDataById[blkFrame.blockId] || ({ kind: "apps", items: [] })
                                         onLaunchRequested: function (entry) { view.triggerLaunch(entry) }
                                         onCategoryClicked: function (catId) { if (!view.editMode) view.categoryChangedByUser(catId) }
                                         onAppFocused: function (entry) { view.focusedEntry = entry }

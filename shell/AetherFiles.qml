@@ -223,12 +223,30 @@ FloatingWindow {
         ).icon
     }
 
+    readonly property var selectedPathSet: {
+        const map = ({})
+        const list = filesWindow.selectedPaths
+        for (let i = 0; i < list.length; i++) {
+            map[String(list[i])] = true
+        }
+        return map
+    }
+
+    readonly property var cutPathSet: {
+        const map = ({})
+        const list = filesWindow.cutPaths
+        for (let i = 0; i < list.length; i++) {
+            map[String(list[i])] = true
+        }
+        return map
+    }
+
     function isPathSelected(pathStr) {
-        return filesWindow.selectedPaths.indexOf(String(pathStr || "")) !== -1
+        return Boolean(filesWindow.selectedPathSet[String(pathStr || "")])
     }
 
     function isPathCut(pathStr) {
-        return filesWindow.cutPaths.indexOf(String(pathStr || "")) !== -1
+        return Boolean(filesWindow.cutPathSet[String(pathStr || "")])
     }
 
     function primarySelectedEntry() {
@@ -591,6 +609,7 @@ FloatingWindow {
             return
         }
         filesWindow.closeDispatched = true
+        filterDebounceTimer.stop()
         filesWindow.cancelPointerInteractions()
         AetherBridge.setWindowFilesWatches(filesWindow.windowId, [])
         filesWindow.closeRequested()
@@ -962,6 +981,7 @@ FloatingWindow {
         filesWindow.newFileOpen = false
         filesWindow.newFolderOpen = false
         filesWindow.renamingPath = ""
+        filterDebounceTimer.stop()
         filesWindow.filterQuery = ""
         filesWindow.filterOpen = false
         searchPanel.clearInput()
@@ -1014,6 +1034,7 @@ FloatingWindow {
         filesWindow.showTrash = true
         filesWindow.newFileOpen = false
         filesWindow.newFolderOpen = false
+        filterDebounceTimer.stop()
         filesWindow.renamingPath = ""
         filesWindow.filterOpen = false
         filesWindow.clearSelection()
@@ -1201,6 +1222,7 @@ FloatingWindow {
             return
         }
         if (filesWindow.filterOpen) {
+            filterDebounceTimer.stop()
             if (AetherBridge.filesSearchBusy) {
                 AetherBridge.requestFilesSearchCancel(filesWindow.lastSearchReqId)
             }
@@ -1424,6 +1446,7 @@ FloatingWindow {
     }
 
     Component.onDestruction: {
+        filterDebounceTimer.stop()
         AetherBridge.setWindowFilesWatches(filesWindow.windowId, [])
         if (filesWindow.lastSearchReqId > 0 && AetherBridge.filesSearchBusy) {
             AetherBridge.requestFilesSearchCancel(filesWindow.lastSearchReqId)
@@ -1451,6 +1474,18 @@ FloatingWindow {
             repeat: false
             running: false
             onTriggered: filesWindow.infoBanner = ""
+        }
+
+        Timer {
+            id: filterDebounceTimer
+            interval: 120
+            repeat: false
+            running: false
+            onTriggered: {
+                if (!filesWindow.showTrash) {
+                    filesWindow.requestReload(0)
+                }
+            }
         }
 
         Keys.onEscapePressed: filesWindow.handleEscape()
@@ -2059,7 +2094,12 @@ FloatingWindow {
                             if (!filesWindow.showTrash) {
                                 filesWindow.filterQuery = txt
                                 filesWindow.clearSelection()
-                                filesWindow.requestReload(0)
+                                if (String(txt || "").trim().length === 0) {
+                                    filterDebounceTimer.stop()
+                                    filesWindow.requestReload(0)
+                                } else {
+                                    filterDebounceTimer.restart()
+                                }
                             }
                         }
                         onRecursiveSearchRequested: function(q, contentMode, extText, minKibText) {

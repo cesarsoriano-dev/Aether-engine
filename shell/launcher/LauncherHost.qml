@@ -28,14 +28,16 @@ Item {
         AetherBridge.favoriteApps
     )
 
-    readonly property var filteredApps: Engine.filterAndRankApps(
-        host.desktopEntries,
-        host.searchQuery,
-        host.selectedCategory,
-        AetherBridge.favoriteApps,
-        AetherBridge.launcherUsageRanking,
-        host.sortOrder
-    )
+    readonly property var filteredApps: host.effectiveStyle === "classic"
+        ? Engine.filterAndRankApps(
+            host.desktopEntries,
+            host.searchQuery,
+            host.selectedCategory,
+            AetherBridge.favoriteApps,
+            AetherBridge.launcherUsageRanking,
+            host.sortOrder
+        )
+        : []
 
     readonly property Item blurItem: host.activeBlurItem
     property Item activeBlurItem: null
