@@ -50,7 +50,7 @@ pub(super) async fn handle_set_bar_material_mode(
             "set_bar_material_mode_failed",
         )
     };
-    super::sync_niri_theme_fragment(&ctx.state, ctx.compositor.as_ref()).await;
+    super::sync_compositor_theme(&ctx.state, ctx.compositor.as_ref()).await;
     reply
 }
 

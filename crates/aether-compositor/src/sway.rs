@@ -21,6 +21,31 @@ use crate::i3ipc_common::{
 };
 
 const COMPOSITOR_NAME: &str = "sway";
+const SWAY_BORDER_BASE_HEX: &str = "#1a1b26";
+const SWAY_TEXT_HEX: &str = "#ffffff";
+const SWAY_URGENT_HEX: &str = "#f7768e";
+const SWAY_FALLBACK_ACCENT_HEX: &str = "#4c9a6e";
+const SWAY_FOCUSED_INACTIVE_MIX: u8 = 55;
+const SWAY_UNFOCUSED_MIX: u8 = 85;
+const SWAY_URGENT_MIX: u8 = 50;
+const SWAYXCURSOR_THEME_MAX_LEN: usize = 64;
+const SWAYFX_MAX_BLUR_PASSES: u8 = 10;
+const SWAYFX_MAX_BLUR_RADIUS: u8 = 10;
+const SWAYFX_MAX_CORNER_RADIUS: u16 = 99;
+const SWAYFX_LAYER_NAMESPACES: &[&str] = &[
+    "aether:bar",
+    "aether:hub",
+    "aether:popover",
+    "aether:widget-popover",
+    "aether:osd",
+    "aether:launcher",
+    "aether:dock",
+    "aether:notifications",
+    "aether:clipboard",
+    "aether:welcome",
+    "aether:screenshot-bar",
+    "aether:picker",
+];
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SwayVersionInfo {
@@ -89,9 +114,13 @@ pub fn format_sway_geometry(geometry: &GeometryConfig, is_swayfx: bool) -> Strin
         format!("gaps inner all set {}", geometry.gaps_in),
         format!("gaps outer all set {}", geometry.gaps_out),
         format!("default_border pixel {}", geometry.border_size),
+        format!("default_floating_border pixel {}", geometry.border_size),
     ];
     if is_swayfx {
-        parts.push(format!("corner_radius {}", geometry.rounding));
+        parts.push(format!(
+            "corner_radius {}",
+            geometry.rounding.min(SWAYFX_MAX_CORNER_RADIUS)
+        ));
     }
     parts.join("; ")
 }
@@ -107,9 +136,94 @@ pub fn format_sway_effects(effects: &EffectsConfig, is_swayfx: bool) -> Option<S
         "disable"
     };
     Some(format!(
-        "blur {state}; blur_passes {}; blur_radius {}",
-        effects.blur_passes, effects.blur_size
+        "blur {state}; blur_xray {state}; blur_passes {}; blur_radius {}; shadows {state}",
+        effects.blur_passes.min(SWAYFX_MAX_BLUR_PASSES),
+        effects.blur_size.min(SWAYFX_MAX_BLUR_RADIUS)
     ))
+}
+
+#[must_use]
+pub fn format_swayfx_layer_effects(effects: &EffectsConfig) -> Vec<String> {
+    let mut commands = Vec::new();
+    for namespace in SWAYFX_LAYER_NAMESPACES {
+        if effects.blur_enabled {
+            commands.push(format!("layer_effects \"{namespace}\" \"blur enable\""));
+            commands.push(format!(
+                "layer_effects \"{namespace}\" \"blur_xray enable\""
+            ));
+            commands.push(format!("layer_effects \"{namespace}\" \"shadows enable\""));
+        } else {
+            commands.push(format!("layer_effects \"{namespace}\" \"reset\""));
+        }
+    }
+    commands
+}
+
+fn validate_sway_xcursor_theme(raw: &str) -> Result<&str, CompositorError> {
+    let trimmed = raw.trim();
+    let valid_len = !trimmed.is_empty() && trimmed.len() <= SWAYXCURSOR_THEME_MAX_LEN;
+    let valid_chars = trimmed
+        .bytes()
+        .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.'));
+    if valid_len && valid_chars {
+        Ok(trimmed)
+    } else {
+        Err(CompositorError::ProtocolReply {
+            compositor: COMPOSITOR_NAME,
+            detail: "invalid Sway xcursor theme name".to_owned(),
+        })
+    }
+}
+
+fn parse_hex_rgb(raw: &str) -> Option<(u8, u8, u8)> {
+    let trimmed = raw.trim().trim_start_matches('#');
+    let rgb = trimmed.get(..6)?;
+    if trimmed.len() != 6 && trimmed.len() != 8 {
+        return None;
+    }
+    if !rgb.bytes().all(|byte| byte.is_ascii_hexdigit()) {
+        return None;
+    }
+    let red = u8::from_str_radix(rgb.get(0..2)?, 16).ok()?;
+    let green = u8::from_str_radix(rgb.get(2..4)?, 16).ok()?;
+    let blue = u8::from_str_radix(rgb.get(4..6)?, 16).ok()?;
+    Some((red, green, blue))
+}
+
+fn mix_hex_toward(active: &str, target: &str, weight_percent: u8) -> String {
+    let Some((ar, ag, ab)) = parse_hex_rgb(active) else {
+        return SWAY_FALLBACK_ACCENT_HEX.to_owned();
+    };
+    let Some((tr, tg, tb)) = parse_hex_rgb(target) else {
+        return SWAY_FALLBACK_ACCENT_HEX.to_owned();
+    };
+    let weight = u32::from(weight_percent.min(100));
+    let inverse = 100_u32.saturating_sub(weight);
+    let blend = |source: u8, dest: u8| -> u8 {
+        ((u32::from(source) * inverse + u32::from(dest) * weight) / 100) as u8
+    };
+    format!(
+        "#{:02x}{:02x}{:02x}",
+        blend(ar, tr),
+        blend(ag, tg),
+        blend(ab, tb)
+    )
+}
+
+fn sway_border_color_commands(active_hex: &str) -> Vec<String> {
+    let focused = active_hex.to_ascii_lowercase();
+    let focused_inactive =
+        mix_hex_toward(&focused, SWAY_BORDER_BASE_HEX, SWAY_FOCUSED_INACTIVE_MIX);
+    let unfocused = mix_hex_toward(&focused, SWAY_BORDER_BASE_HEX, SWAY_UNFOCUSED_MIX);
+    let urgent = mix_hex_toward(&focused, SWAY_URGENT_HEX, SWAY_URGENT_MIX);
+    vec![
+        format!("client.focused {focused} {focused} {SWAY_TEXT_HEX} {focused} {focused}"),
+        format!(
+            "client.focused_inactive {focused_inactive} {focused_inactive} {SWAY_TEXT_HEX} {focused_inactive} {focused_inactive}"
+        ),
+        format!("client.unfocused {unfocused} {unfocused} {SWAY_TEXT_HEX} {unfocused} {unfocused}"),
+        format!("client.urgent {urgent} {urgent} {SWAY_TEXT_HEX} {urgent} {urgent}"),
+    ]
 }
 
 pub fn format_sway_surgical_rule(
@@ -165,8 +279,7 @@ pub fn format_sway_batch(
                 }
             }
             CompositorAction::SetActiveBorderColor(hex) => {
-                let c = hex.as_str();
-                commands.push(format!("client.focused {c} {c} #ffffff {c} {c}"));
+                commands.extend(sway_border_color_commands(hex.as_str()));
             }
             CompositorAction::SetKeyboardLayout(layout) => {
                 let safe = validate_sway_token(layout.as_str())?;
@@ -256,6 +369,27 @@ fn node_class(node: &RawSwayTreeNode) -> Option<String> {
                 .filter(|s| !s.trim().is_empty())
                 .map(str::to_owned)
         })
+}
+
+fn find_sway_scratchpad_target(
+    node: &RawSwayTreeNode,
+    current_workspace: &str,
+    target: &str,
+) -> Option<(u64, bool)> {
+    let workspace = if node.node_type == "workspace" {
+        node.name.as_deref().unwrap_or(current_workspace)
+    } else {
+        current_workspace
+    };
+    if node.id > 0 && node_class(node).is_some_and(|class| class.eq_ignore_ascii_case(target)) {
+        return Some((node.id, workspace == "__i3_scratch"));
+    }
+    for child in node.nodes.iter().chain(node.floating_nodes.iter()) {
+        if let Some(found) = find_sway_scratchpad_target(child, workspace, target) {
+            return Some(found);
+        }
+    }
+    None
 }
 
 fn collect_tree_windows(
@@ -574,20 +708,7 @@ impl SwayBackend {
         if let Ok(mut guard) = self.swayfx_cached.lock() {
             *guard = Some(detected);
         }
-        if detected {
-            self.blur_enabled.store(true, Ordering::Relaxed);
-        }
         detected
-    }
-
-    pub async fn set_xcursor_theme(&self, theme: &str, size: u16) -> Result<(), CompositorError> {
-        let safe_theme = validate_sway_token(theme)?;
-        let clamped_size = size.clamp(16, 64);
-        let cmd = format!("seat * xcursor_theme {safe_theme} {clamped_size}");
-        self.client
-            .run_command(&cmd)
-            .await
-            .map_err(|err| err.into_compositor_error(COMPOSITOR_NAME))
     }
 
     async fn run_cmd(&self, cmd: &str) -> Result<(), CompositorError> {
@@ -617,6 +738,15 @@ impl CompositorBackend for SwayBackend {
             let commands = format_sway_batch(batch, is_swayfx)?;
             for cmd in commands {
                 self.run_cmd(&cmd).await?;
+            }
+            if is_swayfx {
+                for action in batch.actions() {
+                    if let CompositorAction::ApplyEffects(effects) = action {
+                        for cmd in format_swayfx_layer_effects(effects) {
+                            let _ = self.run_cmd(&cmd).await;
+                        }
+                    }
+                }
             }
             Ok(())
         })
@@ -874,8 +1004,21 @@ impl CompositorBackend for SwayBackend {
     fn toggle_special_workspace<'a>(&'a self, slug: &'a str) -> BackendFuture<'a, ()> {
         Box::pin(async move {
             let safe = validate_sway_token(slug)?;
-            self.run_cmd(&format!("[app_id=\"^{safe}$\"] scratchpad show"))
+            let target = format!("aether-scratchpad-{safe}");
+            let tree: RawSwayTreeNode = self
+                .client
+                .request_json(I3_MSG_GET_TREE, b"")
                 .await
+                .map_err(|err| err.into_compositor_error(COMPOSITOR_NAME))?;
+            if let Some((con_id, hidden)) = find_sway_scratchpad_target(&tree, "", &target) {
+                let command = if hidden {
+                    format!("[con_id={con_id}] scratchpad show")
+                } else {
+                    format!("[con_id={con_id}] move scratchpad")
+                };
+                self.run_cmd(&command).await?;
+            }
+            Ok(())
         })
     }
 
@@ -927,6 +1070,15 @@ impl CompositorBackend for SwayBackend {
             Ok((is_swayfx, enabled))
         })
     }
+
+    fn set_xcursor_theme<'a>(&'a self, theme: &'a str, size: u16) -> BackendFuture<'a, ()> {
+        Box::pin(async move {
+            let safe_theme = validate_sway_xcursor_theme(theme)?;
+            let clamped_size = size.clamp(16, 64);
+            let cmd = format!("seat seat0 xcursor_theme {safe_theme} {clamped_size}");
+            self.run_cmd(&cmd).await
+        })
+    }
 }
 
 #[cfg(test)]
@@ -936,7 +1088,11 @@ mod tests {
 
     use tokio::net::UnixListener;
 
-    use crate::i3ipc_common::{I3_MSG_RUN_COMMAND, read_i3_ipc_frame, write_i3_ipc_frame};
+    use aether_protocol::HexColor;
+
+    use crate::i3ipc_common::{
+        I3_MSG_GET_TREE, I3_MSG_RUN_COMMAND, read_i3_ipc_frame, write_i3_ipc_frame,
+    };
 
     use super::*;
 
@@ -1006,57 +1162,76 @@ mod tests {
         Ok(())
     }
 
+    async fn spawn_mock_sway(
+        is_fx: bool,
+        label: &str,
+    ) -> Result<
+        (
+            SwayBackend,
+            std::sync::Arc<tokio::sync::Mutex<Vec<String>>>,
+            tokio::task::JoinHandle<()>,
+            TempDir,
+        ),
+        Box<dyn std::error::Error>,
+    > {
+        let tmp = TempDir::new(label)?;
+        let sock = tmp.0.join("sway.sock");
+        let listener = UnixListener::bind(&sock)?;
+        let sock_srv = sock.clone();
+        let cmds = std::sync::Arc::new(tokio::sync::Mutex::new(Vec::<String>::new()));
+        let cmds_srv = std::sync::Arc::clone(&cmds);
+        let srv = tokio::spawn(async move {
+            while let Ok((mut stream, _)) = listener.accept().await {
+                if let Ok(Some(req)) = read_i3_ipc_frame(&mut stream, &sock_srv).await {
+                    match req.msg_type {
+                        I3_MSG_GET_VERSION => {
+                            let body = if is_fx {
+                                br#"{"human_readable":"0.4.0","variant":"swayfx"}"#.as_slice()
+                            } else {
+                                br#"{"human_readable":"1.10.1","variant":"sway"}"#.as_slice()
+                            };
+                            let _ = write_i3_ipc_frame(
+                                &mut stream,
+                                I3_MSG_GET_VERSION,
+                                body,
+                                &sock_srv,
+                            )
+                            .await;
+                        }
+                        I3_MSG_RUN_COMMAND => {
+                            if let Ok(s) = req.payload_str() {
+                                cmds_srv.lock().await.push(s.to_owned());
+                            }
+                            let _ = write_i3_ipc_frame(
+                                &mut stream,
+                                I3_MSG_RUN_COMMAND,
+                                br#"[{"success":true}]"#,
+                                &sock_srv,
+                            )
+                            .await;
+                        }
+                        I3_MSG_GET_TREE => {
+                            let body = br#"{"id":1,"type":"root","nodes":[{"id":2,"type":"output","nodes":[{"id":3,"type":"workspace","name":"__i3_scratch","nodes":[{"id":42,"type":"floating_con","app_id":"aether-scratchpad-magic","name":"magic"}]}]}]}"#.as_slice();
+                            let _ =
+                                write_i3_ipc_frame(&mut stream, I3_MSG_GET_TREE, body, &sock_srv)
+                                    .await;
+                        }
+                        _ => {}
+                    }
+                }
+            }
+        });
+        Ok((SwayBackend::from_socket_path(sock), cmds, srv, tmp))
+    }
+
     #[tokio::test]
     async fn swayfx_enables_blur_and_corners_while_vanilla_sway_reports_no_blur()
     -> Result<(), Box<dyn std::error::Error>> {
         for (is_fx, label) in [(false, "vanilla"), (true, "swayfx")] {
-            let tmp = TempDir::new(label)?;
-            let sock = tmp.0.join("sway.sock");
-            let listener = UnixListener::bind(&sock)?;
-            let sock_srv = sock.clone();
-            let cmds = std::sync::Arc::new(tokio::sync::Mutex::new(Vec::<String>::new()));
-            let cmds_srv = std::sync::Arc::clone(&cmds);
-
-            let srv = tokio::spawn(async move {
-                while let Ok((mut stream, _)) = listener.accept().await {
-                    if let Ok(Some(req)) = read_i3_ipc_frame(&mut stream, &sock_srv).await {
-                        match req.msg_type {
-                            I3_MSG_GET_VERSION => {
-                                let body = if is_fx {
-                                    br#"{"human_readable":"0.4.0","variant":"swayfx"}"#.as_slice()
-                                } else {
-                                    br#"{"human_readable":"1.10.1","variant":"sway"}"#.as_slice()
-                                };
-                                let _ = write_i3_ipc_frame(
-                                    &mut stream,
-                                    I3_MSG_GET_VERSION,
-                                    body,
-                                    &sock_srv,
-                                )
-                                .await;
-                            }
-                            I3_MSG_RUN_COMMAND => {
-                                if let Ok(s) = req.payload_str() {
-                                    cmds_srv.lock().await.push(s.to_owned());
-                                }
-                                let _ = write_i3_ipc_frame(
-                                    &mut stream,
-                                    I3_MSG_RUN_COMMAND,
-                                    br#"[{"success":true}]"#,
-                                    &sock_srv,
-                                )
-                                .await;
-                            }
-                            _ => {}
-                        }
-                    }
-                }
-            });
-
-            let backend = SwayBackend::from_socket_path(sock);
+            let (backend, cmds, srv, _tmp) = spawn_mock_sway(is_fx, label).await?;
             let (supports_blur, blur_on) = backend.query_blur_capability().await?;
             assert_eq!(supports_blur, is_fx);
-            assert_eq!(blur_on, is_fx);
+            assert!(!blur_on);
 
             let mut batch = CompositorBatch::new();
             batch.push(CompositorAction::ApplyGeometry(GeometryConfig {
@@ -1072,15 +1247,66 @@ mod tests {
                 wallpaper_transition: None,
                 screen_shader: None,
             }));
+            batch.push(CompositorAction::SetActiveBorderColor(HexColor::new(
+                "#34d399",
+            )?));
             backend.dispatch_batch(&batch).await?;
+            assert_eq!(backend.query_blur_capability().await?, (is_fx, is_fx));
             backend.set_xcursor_theme("Bibata-Modern-Ice", 24).await?;
+            assert!(
+                backend
+                    .set_xcursor_theme("Bibata; exec evil", 24)
+                    .await
+                    .is_err()
+            );
+            assert!(
+                backend
+                    .set_xcursor_theme("Bibata Modern", 24)
+                    .await
+                    .is_err()
+            );
+
+            let mut disabled = CompositorBatch::new();
+            disabled.push(CompositorAction::ApplyEffects(EffectsConfig {
+                blur_enabled: false,
+                blur_size: 8,
+                blur_passes: 2,
+                wallpaper_transition: None,
+                screen_shader: None,
+            }));
+            backend.dispatch_batch(&disabled).await?;
+            assert_eq!(backend.query_blur_capability().await?, (is_fx, false));
+            backend.toggle_special_workspace("magic").await?;
 
             let recorded = cmds.lock().await;
             let joined = recorded.join(" || ");
             assert!(joined.contains("gaps inner all set 6"));
-            assert!(joined.contains("seat * xcursor_theme Bibata-Modern-Ice 24"));
+            assert!(joined.contains("default_floating_border pixel 2"));
+            assert!(joined.contains("client.focused #34d399"));
+            assert!(joined.contains("client.focused_inactive"));
+            assert!(joined.contains("client.unfocused"));
+            assert!(joined.contains("client.urgent"));
+            assert!(joined.contains("seat seat0 xcursor_theme Bibata-Modern-Ice 24"));
+            assert!(joined.contains("[con_id=42] scratchpad show"));
             assert_eq!(joined.contains("corner_radius 12"), is_fx);
             assert_eq!(joined.contains("blur enable"), is_fx);
+            assert_eq!(joined.contains("blur_xray enable"), is_fx);
+            assert_eq!(joined.contains("shadows enable"), is_fx);
+            assert_eq!(
+                joined.contains("layer_effects \"aether:bar\" \"blur enable\""),
+                is_fx
+            );
+            assert_eq!(joined.contains("blur disable"), is_fx);
+            assert_eq!(joined.contains("shadows disable"), is_fx);
+            assert_eq!(
+                joined.contains("layer_effects \"aether:bar\" \"reset\""),
+                is_fx
+            );
+            if !is_fx {
+                assert!(!joined.contains("corner_radius"));
+                assert!(!joined.contains("layer_effects"));
+                assert!(!joined.contains("shadows"));
+            }
             srv.abort();
         }
         Ok(())

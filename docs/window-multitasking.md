@@ -12,48 +12,62 @@
 
 El fragmento dinámico `$XDG_STATE_HOME/aether/generated/niri_aether.kdl` es la única fuente de `layout`, `window-rule` y `layer-rule` de Aether; la plantilla `systemd/niri-aether-binds.kdl` aporta solo `prefer-no-csd`, `hotkey-overlay` y `binds`. Así no hay reglas duplicadas.
 
-Capacidades verificadas en el host con `niri validate` (Niri 26.04): `default-column-width`, `preset-column-widths`, `preset-window-heights`, `center-focused-column "on-overflow"`, `shadow`, `tab-indicator`, `insert-hint`, `background-effect` (`blur`/`xray`) en `window-rule` y `layer-rule`, `open-floating`, `open-focused`, `default-column-width`/`default-window-height` por regla, `consume-or-expel-window-left/right`, `switch-preset-column-width`, `switch-preset-window-height`, `reset-window-height`, `maximize-column`, `fullscreen-window`, `toggle-windowed-fullscreen`, `toggle-column-tabbed-display`, `toggle-overview`, `toggle-window-floating`, `switch-focus-between-floating-and-tiling`, `center-column`, `show-hotkey-overlay` y `{"Action":{"LoadConfigFile":{}}}`. No existe `include-optional`; el archivo incluido debe existir antes de arrancar Niri.
+Capacidades verificadas con `niri validate` (Niri 26.04): `default-column-width`, `preset-column-widths`, `preset-window-heights`, `center-focused-column "on-overflow"`, `shadow`, `tab-indicator`, `insert-hint`, `background-effect` (`blur`/`xray`) en `window-rule` y `layer-rule`, `open-floating`, `open-focused`, `default-column-width`/`default-window-height` por regla, `consume-or-expel-window-left/right`, `switch-preset-column-width`, `switch-preset-window-height`, `reset-window-height`, `maximize-column`, `fullscreen-window`, `toggle-windowed-fullscreen`, `toggle-column-tabbed-display`, `toggle-overview`, `toggle-window-floating`, `switch-focus-between-floating-and-tiling`, `center-column`, `show-hotkey-overlay` y `{"Action":{"LoadConfigFile":{}}}`. No existe `include-optional`; el archivo incluido debe existir antes de arrancar Niri.
 
-### Tabla Hyprland (Dwindle) ↔ Niri (Scrollable)
+## Sway / SwayFX — árbol manual
 
-| Acción | Hyprland | Niri | Nota de convivencia |
+El host de referencia ejecuta **Sway 1.12 vanilla**. `systemd/sway-aether-binds.conf` concentra atajos, `input type:keyboard` sin fijar `xkb_layout` (para no pisar el XKB dinámico de `aetherd`) y reglas `for_window`. `aetherd` sincroniza en vivo `client.focused`, `client.focused_inactive`, `client.unfocused`, `client.urgent`, `gaps inner/outer`, `default_border`, `default_floating_border` y efectos al arrancar, en `theme apply`, eco, clean y glass.
+
+- **Sway vanilla:** `query_blur_capability` devuelve `(false, false)` y nunca se emiten `corner_radius`, `blur*`, `shadows` ni `layer_effects`; se mantiene contraste APCA/glass de respaldo.
+- **SwayFX:** detectado por `swaymsg -t get_version` (`variant`/`human_readable`) y aplica `corner_radius`, `blur`, `blur_xray`, `blur_passes`, `blur_radius`, `shadows` y `layer_effects` para las capas `aether:*`. En `eco_mode`, material `clean` o `glass set solid` el batch de `aetherd` desactiva blur/sombras y SwayFX recibe `disable`/`reset`.
+
+### Tabla Hyprland (Dwindle) ↔ Niri (Scrollable) ↔ Sway/SwayFX (Árbol manual)
+
+| Acción | Hyprland | Niri | Sway / SwayFX |
 | :--- | :--- | :--- | :--- |
-| Terminal principal / alternativo | `SUPER+T` / `SUPER+SHIFT+T` | `Mod+T` / `Mod+Shift+T` | Ghostty / Kitty, coherente entre compositores |
-| Hub de Ajustes | `SUPER+Return` | `Mod+Return` | El terminal pasa a `Mod+T` para no chocar |
-| Launcher / Picker | `SUPER+Space` / `SUPER+SHIFT+W` | `Mod+Space` / `Mod+Shift+W` | Coherente |
-| Clipboard | `SUPER+V` | `Mod+V` | `Mod+V` se conserva para Clipboard |
-| AetherFiles | `SUPER+E` | `Mod+E` | Coherente |
-| Foco izquierda/derecha | `SUPER+Left/Right` | `Mod+H/L`, `Mod+Left/Right` | Columnas en Niri |
-| Foco arriba/abajo | `SUPER+Up/Down` | `Mod+J/K`, `Mod+Up/Down` | En Niri `J/K` navega la columna apilada, no hace split |
-| Mover columna/ventana | `SUPER+Shift+arrows` | `Mod+Shift+H/J/K/L` | Nativo scrollable |
-| Apilar/desapilar terminal | `SUPER+J` (`togglesplit`) | focus en la 2.ª terminal + `Mod+BracketLeft` | `consume-or-expel-window-left`; `Mod+BracketRight` expulsa hacia la derecha |
-| Ancho de columna | resize manual | `Mod+R` | Ciclo 33 % → 50 % → 66 % → 100 % |
-| Alto de ventana | resize manual | `Mod+Shift+R` / `Mod+Ctrl+R` | Ciclo y reset de altura |
-| Ajuste fino | `SUPER+Shift+arrows` | `Mod+Minus/Equal` y `Mod+Shift+Minus/Equal` | ±5 % por pulsación |
-| Maximizar conservando barra | `SUPER+F` (`fullscreen, 1`) | `Mod+F` (`maximize-column`) | Barra layer-shell visible |
-| Pantalla completa real | `SUPER+F` modo 2 | `Mod+Shift+F` (`fullscreen-window`) | Salida con el mismo atajo |
-| Fullscreen con ventana | — | `Mod+Alt+F` (`toggle-windowed-fullscreen`) | Extra nativo Niri |
-| Ventana flotante | `SUPER+Shift+F` | `Mod+Shift+Space` | `Mod+V` ocupado por Clipboard; foco flotante en `Mod+Ctrl+Space` |
-| Pestañas en columna | — | `Mod+Alt+W` (`toggle-column-tabbed-display`) | Evita choque con `Mod+W` = siguiente wallpaper |
-| Overview | — | `Mod+O` (`toggle-overview`) | Evita choque con Launcher `Mod+Space` |
-| Centrar columna | — | `Mod+C` / `Mod+Ctrl+C` | Columna enfocada / columnas visibles |
-| Restaurar snapshot Aether | `SUPER+SHIFT+R` | `Mod+Alt+R` | `Mod+Shift+R` pasa a altura de ventana |
-| Lock Aether | `SUPER+L` | `Mod+Alt+L` | `Mod+L` reservado a foco de columna derecha |
-| Workspaces 1–9 | `SUPER+1..9` | `Mod+1..9` | Mover columna con `Mod+Shift+1..9` |
-| Rueda de workspace | `SUPER+wheel` | `Mod+WheelScrollDown/Up` | `cooldown-ms=150`; rueda horizontal mueve foco entre columnas |
+| Terminal principal / alternativo | `SUPER+T` / `SUPER+SHIFT+T` | `Mod+T` / `Mod+Shift+T` | `$mod+t` / `$mod+Shift+t` |
+| Hub de Ajustes | `SUPER+Return` | `Mod+Return` | `$mod+Return` |
+| Launcher / Picker | `SUPER+Space` / `SUPER+SHIFT+W` | `Mod+Space` / `Mod+Shift+W` | `$mod+space` / `$mod+Shift+w` |
+| Clipboard | `SUPER+V` | `Mod+V` | `$mod+v` |
+| AetherFiles | `SUPER+E` | `Mod+E` | `$mod+e` |
+| Navegador | `SUPER+B` | `Mod+B` | `$mod+Shift+b` |
+| Foco izquierda/derecha | `SUPER+Left/Right` | `Mod+H/L` | `$mod+h/l` y flechas |
+| Foco arriba/abajo | `SUPER+Up/Down` | `Mod+J/K` | `$mod+j/k` y flechas |
+| Mover ventana | `SUPER+Shift+arrows` | `Mod+Shift+H/J/K/L` | `$mod+Shift+h/j/k/l` y `Shift+flechas` |
+| Split horizontal / vertical | `SUPER+J` (`togglesplit`) | `Mod+BracketLeft` (`consume-or-expel`) | `$mod+b` (`splith`) / `$mod+Shift+v` (`splitv`) |
+| Corregir orientación en 1 toque | `SUPER+J` | `consume-or-expel-window-*` | `$mod+ctrl+j` o `$mod+backslash` (`layout toggle splith splitv`) |
+| Pestañas / apilado | — | `Mod+Alt+W` | `$mod+Alt+w` (`tabbed`) / `$mod+Alt+s` (`stacking`) |
+| Seleccionar contenedor padre | — | — | `$mod+a` (`focus parent`) |
+| Scratchpad | `SUPER+SHIFT+Return` | — | `$mod+Shift+minus` (`move scratchpad`), `$mod+minus` (`scratchpad show`), `$mod+grave` (`aetherctl scratchpad toggle magic`) |
+| Ancho / alto | resize manual | `Mod+R` / `Mod+Shift+R` / `Mod+Ctrl+R` | `$mod+r` (modo resize H/J/K/L/flechas 20 px), `$mod+ctrl+h/l`, `$mod+Alt+minus/equal` |
+| Maximizar / pantalla completa | `SUPER+F` (`fullscreen, 1`) | `Mod+F` (`maximize-column`) / `Mod+Shift+F` | `$mod+f` (`fullscreen toggle`) |
+| Flotante / foco flotante | `SUPER+Shift+F` | `Mod+Shift+Space` / `Mod+Ctrl+Space` | `$mod+Shift+space` / `$mod+ctrl+space` |
+| Restaurar snapshot Aether / Lock | `SUPER+SHIFT+R` / `SUPER+L` | `Mod+Alt+R` / `Mod+Alt+L` | `$mod+Alt+r` / `$mod+Alt+l` |
+| Workspaces 1–9 | `SUPER+1..9` | `Mod+1..9` | `$mod+1..9` |
+| Mover a workspace | `SUPER+Shift+1..9` | `Mod+Shift+1..9` | `$mod+Shift+1..9` |
 
-### Primer uso en Niri en 4 pasos
+Colisiones resueltas en Sway: `$mod+v` conserva Clipboard (split vertical en `$mod+Shift+v`); `$mod+w` conserva wallpaper next (tabbed en `$mod+Alt+w`); `$mod+s` conserva Session/Power (stacking en `$mod+Alt+s`); `$mod+r` abre resize mode (el ancho fino directo usa `$mod+ctrl+h/l`, sin pisar `Mod+R` de Niri); `$mod+b` prepara `splith` y el navegador pasa a `$mod+Shift+b`.
 
-1. Aplica `niri_aether.kdl` con la plantilla: las nuevas ventanas nacen al 50 % y las columnas cómodas usan `Mod+R` (33/50/66/100 %).
-2. Abre tu app/navegador y dos terminales; cada una entra como columna al 50 %, nunca en columnas de ~25 %.
-3. Enfoca la terminal derecha y pulsa `Mod+BracketLeft`: se apila debajo de la primera terminal en la misma columna; el mismo atajo la vuelve a expulsar. `Mod+Shift+R` ajusta la altura apilada y `Mod+Ctrl+R` la restablece.
-4. `Mod+F` maximiza la columna conservando la barra de Aether; `Mod+Shift+F` alterna pantalla completa real; `Mod+O` abre el overview y `Mod+Alt+W` muestra la columna como pestañas.
+### Primer uso en Sway en 4 pasos
 
-### Reglas de ventana verificadas
+1. Incluye la plantilla y arranca Aether (`aetherd` + `aether-shell.service`): las nuevas ventanas nacen con borde 2 px, gaps 6/12 y `smart_borders on`.
+2. Abre tu app y una terminal; enfoca la terminal y pulsa `$mod+b` (`splith`) o `$mod+Shift+v` (`splitv`) antes de abrir la segunda terminal, o corrige el árbol con `$mod+ctrl+j` / `$mod+backslash`.
+3. Para 3+ ventanas usa `$mod+Alt+w` (`tabbed`) o `$mod+Alt+s` (`stacking`); `$mod+a` selecciona el contenedor padre para moverlo o cambiar su layout.
+4. Usa `$mod+grave` para el scratchpad Aether (`aetherctl scratchpad toggle magic`), `$mod+minus`/`$mod+Shift+minus` para el scratchpad nativo, y `$mod+Shift+space`/`$mod+ctrl+space` para flotantes. En SwayFX se añaden automáticamente `corner_radius`, blur, sombras y `layer_effects`; en Sway vanilla todo degrada a bordes/gaps estándar con `blur_supported=false`.
 
-En la sesión anidada real de Niri 26.04, `niri msg --json windows` reportó `app_id: "org.quickshell"` para `Aether Settings Hub` y `AetherFiles — tmp`; ambas abrieron con `is_floating: true` mediante las reglas por título del fragmento dinámico. También se verificaron `app_id: "org.gnome.Calculator"` y `app_id: "org.pulseaudio.pavucontrol"` flotantes por `app-id`. El fragmento incluye además reglas por `app-id`/`title` para `Theme Studio`, `Monitor Manager`, `Dev Inspector`, `Aether Screenshot Pin`, diálogos del sistema, portales XDG y selectores de archivo.
+### Reglas `for_window` verificadas
 
-### Inclusión en `~/.config/niri/config.kdl` (manual, no aplicada en esta sesión)
+En la sesión aislada real de Sway 1.12, `swaymsg -t get_tree` reportó como `floating_con`: `Aether Settings Hub` (`app_id=org.quickshell`), `AetherFiles — tmp` (`org.quickshell`), `Calculadora` (`org.gnome.Calculator`) y `Control de volumen` (`org.pulseaudio.pavucontrol`). La plantilla incluye además `Aether Theme Studio`, `Aether Monitor Manager`, `Aether Dev Inspector`, `Aether Screenshot Pin` (`sticky enable`), calculadoras/`pavucontrol` por `app_id` y `class`, `window_role` de diálogos y `xdg-desktop-portal-gtk`/`-kde` + selectores por título.
+
+### Inclusión en `~/.config/sway/config` (manual, no aplicada en esta sesión)
+
+```conf
+include /home/lesorius/aether-engine/systemd/sway-aether-binds.conf
+```
+
+La plantilla define `set $mod Mod4`; si usas otro modificador, ajusta esa línea o copia las definiciones con tu variable. Tras guardar: `swaymsg reload`. No se modificó `~/.config/sway/`.
+
+## Inclusión en Niri (manual, no aplicada en esta sesión)
 
 Crear primero el fragmento vacío para que `include` no falle si Niri arranca antes que `aetherd`:
 
@@ -69,26 +83,4 @@ include "/home/lesorius/aether-engine/systemd/niri-aether-binds.kdl"
 include "/home/lesorius/.local/state/aether/generated/niri_aether.kdl"
 ```
 
-Después: `niri msg action load-config-file`. `aetherd` reescribe `niri_aether.kdl` de forma atómica y envía `{"Action":{"LoadConfigFile":{}}}` al aplicar tema o cambiar eco/clean/glass.
-
-## Sway
-
-Sway no tiene multiplicador de proporción por contenedor equivalente a `split_width_multiplier`. La paridad segura sin tocar el backend es:
-
-```conf
-gaps inner 6
-gaps outer 12
-
-bindsym $mod+j layout toggle splith splitv
-bindsym $mod+Shift+f fullscreen toggle
-```
-
-y reglas flotantes para utilidades:
-
-```conf
-for_window [title="^(Aether Settings Hub|Aether Theme Studio|Aether Monitor Manager|Aether Dev Inspector|AetherFiles( — .*)?)$"] floating enable, border none, move position center
-for_window [class="^(pavucontrol|pavucontrol-qt|gnome-calculator|org\.gnome\.Calculator)$"] floating enable, move position center
-for_window [title="^(Open File|Save File|Save As|Choose Files|Choose Folder|Open Folder|Select Folder).*$"] floating enable, move position center
-```
-
-El mínimo de ancho se controla en Sway con `resize set width 480 px` en reglas concretas o con el layout manual `splith`/`splitv`; no existe una opción global de "proporción mínima" en Sway stock.
+Después: `niri msg action load-config-file`.

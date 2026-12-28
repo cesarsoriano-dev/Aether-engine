@@ -361,4 +361,8 @@ pub trait CompositorBackend: Send + Sync {
     fn query_blur_capability<'a>(&'a self) -> BackendFuture<'a, (bool, bool)> {
         Box::pin(async move { Ok((false, false)) })
     }
+
+    fn set_xcursor_theme<'a>(&'a self, _theme: &'a str, _size: u16) -> BackendFuture<'a, ()> {
+        Box::pin(async { Ok(()) })
+    }
 }

@@ -149,7 +149,7 @@ pub(super) async fn handle_set_cursor_size(
         (res, rev, target)
     };
     if ctx.live_reloads_enabled && result.is_ok() {
-        apply_cursor_live(&target.0, target.1).await;
+        apply_cursor_live(&target.0, target.1, ctx.compositor.as_ref()).await;
     }
     map_mutation_error(result, rev, "set_cursor_size_failed")
 }
@@ -166,7 +166,7 @@ pub(super) async fn handle_set_cursor_theme(
         (res, rev, target)
     };
     if ctx.live_reloads_enabled && result.is_ok() {
-        apply_cursor_live(&target.0, target.1).await;
+        apply_cursor_live(&target.0, target.1, ctx.compositor.as_ref()).await;
     }
     map_mutation_error(result, rev, "set_cursor_theme_failed")
 }
@@ -734,13 +734,13 @@ pub(super) async fn handle_apply_theme(ctx: &ServerContext, theme_id: ThemeId) -
         Ok(_) => {
             spawn_thumbnail_warmup(Arc::clone(&ctx.state), themes_root, xdg.clone(), theme_id);
             if ctx.live_reloads_enabled {
-                super::sync_niri_theme_fragment(&ctx.state, ctx.compositor.as_ref()).await;
+                super::sync_compositor_theme(&ctx.state, ctx.compositor.as_ref()).await;
                 let (cursor_theme, cursor_size, accent_hex) = {
                     let guard = ctx.state.lock().await;
                     let (ct, cs) = guard.effective_cursor_target();
                     (ct, cs, guard.accent_color_hex())
                 };
-                apply_cursor_live(&cursor_theme, cursor_size).await;
+                apply_cursor_live(&cursor_theme, cursor_size, ctx.compositor.as_ref()).await;
                 let _ = reload_live_theme_apps(ctx.owner_uid);
                 tokio::spawn(async move {
                     let _ = crate::rgb_runtime::dispatch_theme_rgb_sync(&accent_hex).await;

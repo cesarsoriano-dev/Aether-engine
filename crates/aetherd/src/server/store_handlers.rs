@@ -556,6 +556,6 @@ pub(super) async fn handle_set_glass_mode_override(
         guard.broadcast(&ev);
         ev
     };
-    super::sync_niri_theme_fragment(&ctx.state, ctx.compositor.as_ref()).await;
+    super::sync_compositor_theme(&ctx.state, ctx.compositor.as_ref()).await;
     Some(ev)
 }

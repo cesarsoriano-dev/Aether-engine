@@ -4,7 +4,9 @@ use std::io::Cursor as IoCursor;
 use std::os::unix::fs as unix_fs;
 use std::path::{Path, PathBuf};
 use std::process::{Command as StdCommand, Stdio};
+use std::sync::Arc;
 
+use aether_compositor::CompositorBackend;
 use aether_protocol::{CursorSize, CursorThemeName, CursorThemeSource, ThemeId};
 use tokio::process::Command;
 use tracing::{debug, info};
@@ -668,7 +670,11 @@ pub fn sync_theme_bundled_cursor(
     install_theme_cursor_into(theme_root, theme_id, accent_hex, &icons_root)
 }
 
-pub async fn apply_cursor_live(theme_name: &str, size: CursorSize) {
+pub async fn apply_cursor_live(
+    theme_name: &str,
+    size: CursorSize,
+    compositor: Option<&Arc<dyn CompositorBackend>>,
+) {
     let size_str = size.value().to_string();
 
     let hypr_status = Command::new("hyprctl")
@@ -720,6 +726,13 @@ pub async fn apply_cursor_live(theme_name: &str, size: CursorSize) {
         .stderr(Stdio::null())
         .status()
         .await;
+
+    let cursor_size = u16::try_from(size.value().min(64)).unwrap_or(24);
+    if let Some(backend) = compositor
+        && let Err(err) = backend.set_xcursor_theme(theme_name, cursor_size).await
+    {
+        debug!(error = %err, "live cursor IPC dispatch skipped");
+    }
 }
 
 #[cfg(test)]

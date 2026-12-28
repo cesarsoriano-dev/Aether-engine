@@ -467,6 +467,34 @@ async fn sway_backend_satisfies_shared_compositor_contract()
 }
 
 #[tokio::test]
+async fn sway_backend_emits_full_border_palette_and_layout_commands()
+-> Result<(), Box<dyn std::error::Error>> {
+    let harness = spawn_sway_harness(false, false).await?;
+    let mut batch = CompositorBatch::new();
+    batch.push(CompositorAction::ApplyGeometry(GeometryConfig {
+        rounding: 12,
+        border_size: 2,
+        gaps_in: 6,
+        gaps_out: 10,
+    }));
+    batch.push(CompositorAction::SetActiveBorderColor(HexColor::new(
+        "#34d399",
+    )?));
+    harness.backend.dispatch_batch(&batch).await?;
+    let commands = harness.recorded_commands.lock().await;
+    let joined = commands.join(" || ");
+    assert!(joined.contains("default_border pixel 2"));
+    assert!(joined.contains("default_floating_border pixel 2"));
+    assert!(joined.contains("client.focused #34d399"));
+    assert!(joined.contains("client.focused_inactive"));
+    assert!(joined.contains("client.unfocused"));
+    assert!(joined.contains("client.urgent"));
+    assert!(!joined.contains("corner_radius"));
+    assert!(!joined.contains("layer_effects"));
+    Ok(())
+}
+
+#[tokio::test]
 async fn both_backends_propagate_protocol_errors_consistently()
 -> Result<(), Box<dyn std::error::Error>> {
     let hypr = spawn_hyprland_harness(true).await?;
