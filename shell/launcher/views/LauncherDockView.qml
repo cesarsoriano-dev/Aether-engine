@@ -87,7 +87,7 @@ Item {
 
     function resetSelection() {
         view.selectedIndex = 0
-        if (view.displayItems.length > 0) dockList.positionViewAtBeginning()
+        if (view.displayItems && view.displayItems.length > 0) dockList.positionViewAtBeginning()
     }
     function releaseResources() {
         actionMenu.menuOpen = false
