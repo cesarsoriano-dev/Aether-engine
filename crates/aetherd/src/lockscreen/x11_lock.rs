@@ -7,6 +7,110 @@ use crate::error::DaemonError;
 use super::{LOCKSCREEN_WATCHDOG_TIMEOUT, SpawnFuture};
 
 pub const I3LOCK_COLOR_BIN: &str = "i3lock-color";
+pub const I3LOCK_PLAIN_BIN: &str = "i3lock";
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum X11LockLaunchPlan {
+    Color(I3LockColorPlan),
+    Plain(I3LockColorPlan),
+}
+
+pub fn build_plain_i3lock_plan(background_hex: &str) -> Result<I3LockColorPlan, DaemonError> {
+    let bg = sanitize_i3lock_hex(background_hex)?;
+    Ok(I3LockColorPlan {
+        program: I3LOCK_PLAIN_BIN,
+        args: vec!["-n".to_owned(), "-c".to_owned(), bg],
+    })
+}
+
+pub fn select_x11_lock_plan(
+    palette: &I3LockColorPalette,
+    wallpaper_path: Option<&Path>,
+    has_i3lock_color: bool,
+    has_plain_i3lock: bool,
+) -> Result<X11LockLaunchPlan, DaemonError> {
+    if has_i3lock_color {
+        return Ok(X11LockLaunchPlan::Color(build_i3lock_color_plan(
+            palette,
+            wallpaper_path,
+        )?));
+    }
+    if has_plain_i3lock {
+        return Ok(X11LockLaunchPlan::Plain(build_plain_i3lock_plan(
+            &palette.background_hex,
+        )?));
+    }
+    Err(DaemonError::Io {
+        path: std::path::PathBuf::from("x11_lock"),
+        source: std::io::Error::new(
+            std::io::ErrorKind::NotFound,
+            "neither i3lock-color nor i3lock is installed for X11 session locking",
+        ),
+    })
+}
+
+pub struct SystemX11LockRunner {
+    plain_fallback: Option<I3LockColorPlan>,
+}
+
+impl SystemX11LockRunner {
+    #[must_use]
+    pub fn new(plain_fallback: Option<I3LockColorPlan>) -> Self {
+        Self { plain_fallback }
+    }
+
+    async fn spawn_plan(plan: &I3LockColorPlan) -> Result<(), DaemonError> {
+        let mut cmd = tokio::process::Command::new(plan.program);
+        cmd.args(&plan.args)
+            .stdin(std::process::Stdio::null())
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .kill_on_drop(true);
+        let mut child = cmd.spawn().map_err(|source| DaemonError::Io {
+            path: std::path::PathBuf::from(plan.program),
+            source,
+        })?;
+        match tokio::time::timeout(Duration::from_millis(80), child.wait()).await {
+            Ok(Ok(status)) if !status.success() => Err(DaemonError::Io {
+                path: std::path::PathBuf::from(plan.program),
+                source: std::io::Error::other(format!("{} exited with {status}", plan.program)),
+            }),
+            Ok(Ok(_)) => Ok(()),
+            Ok(Err(source)) => Err(DaemonError::Io {
+                path: std::path::PathBuf::from(plan.program),
+                source,
+            }),
+            Err(_) => {
+                tokio::spawn(async move {
+                    let _ = child.wait().await;
+                });
+                Ok(())
+            }
+        }
+    }
+}
+
+impl X11LockRunner for SystemX11LockRunner {
+    fn spawn_i3lock_color<'a>(&'a self, plan: &'a I3LockColorPlan) -> SpawnFuture<'a> {
+        Box::pin(async move { Self::spawn_plan(plan).await })
+    }
+
+    fn spawn_failsafe<'a>(&'a self) -> SpawnFuture<'a> {
+        let fallback = self.plain_fallback.clone();
+        Box::pin(async move {
+            let Some(plan) = fallback else {
+                return Err(DaemonError::Io {
+                    path: std::path::PathBuf::from(I3LOCK_PLAIN_BIN),
+                    source: std::io::Error::new(
+                        std::io::ErrorKind::NotFound,
+                        "i3lock fallback binary is not installed",
+                    ),
+                });
+            };
+            Self::spawn_plan(&plan).await
+        })
+    }
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum LockscreenBackendKind {
@@ -265,6 +369,31 @@ mod tests {
             activate_x11_lockscreen(&HangingX11Runner, &plan, Duration::from_millis(60)).await?;
         assert_eq!(timeout_outcome.mode, X11LockOutcomeKind::FailSafeFallback);
         assert!(timeout_outcome.elapsed < LOCKSCREEN_WATCHDOG_TIMEOUT);
+        Ok(())
+    }
+
+    #[test]
+    fn selects_i3lock_color_then_plain_i3lock_or_not_found_error() -> Result<(), DaemonError> {
+        let palette = I3LockColorPalette {
+            background_hex: "#282c34".to_owned(),
+            ..I3LockColorPalette::default()
+        };
+        let color = select_x11_lock_plan(&palette, None, true, true)?;
+        assert!(matches!(color, X11LockLaunchPlan::Color(p) if p.program == I3LOCK_COLOR_BIN));
+
+        let plain = select_x11_lock_plan(&palette, None, false, true)?;
+        assert!(matches!(
+            plain,
+            X11LockLaunchPlan::Plain(p)
+                if p.program == I3LOCK_PLAIN_BIN
+                    && p.args == vec!["-n", "-c", "282c34"]
+        ));
+
+        let missing = select_x11_lock_plan(&palette, None, false, false);
+        assert!(matches!(
+            missing,
+            Err(DaemonError::Io { source, .. }) if source.kind() == std::io::ErrorKind::NotFound
+        ));
         Ok(())
     }
 }

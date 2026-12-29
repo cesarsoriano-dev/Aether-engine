@@ -676,6 +676,32 @@ pub async fn apply_cursor_live(
     compositor: Option<&Arc<dyn CompositorBackend>>,
 ) {
     let size_str = size.value().to_string();
+    let cursor_size = u16::try_from(size.value().min(64)).unwrap_or(24);
+    if crate::display_backend::detect_display_backend_from_env()
+        == Some(crate::display_backend::DisplayBackendKind::X11)
+    {
+        let backend = crate::display_backend::build_display_backend(
+            crate::display_backend::DisplayBackendKind::X11,
+        );
+        let spec = crate::display_backend::CursorPointerSpec {
+            theme: theme_name.to_owned(),
+            size: cursor_size,
+        };
+        match backend.plan_cursor_apply(&spec) {
+            Ok(plan) => {
+                if let Err(err) = crate::display_backend::execute_command_plan(
+                    &plan,
+                    crate::display_backend::DISPLAY_COMMAND_TIMEOUT,
+                )
+                .await
+                {
+                    debug!(error = %err, "xsetroot cursor apply skipped");
+                }
+            }
+            Err(err) => debug!(error = %err, "invalid X11 cursor specification"),
+        }
+        return;
+    }
 
     let hypr_status = Command::new("hyprctl")
         .args(["setcursor", theme_name, &size_str])

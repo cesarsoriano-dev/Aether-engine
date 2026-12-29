@@ -1,11 +1,17 @@
 use std::env;
 use std::path::Path;
+use std::process::Stdio;
+use std::time::Duration;
+
+use tokio::io::AsyncWriteExt;
+use tokio::process::Command;
 
 use crate::error::DaemonError;
 
 const MAX_COMMAND_ARG_LEN: usize = 256;
 const MIN_CURSOR_SIZE: u16 = 16;
 const MAX_CURSOR_SIZE: u16 = 64;
+pub const DISPLAY_COMMAND_TIMEOUT: Duration = Duration::from_secs(5);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum DisplayBackendKind {
@@ -263,6 +269,103 @@ pub fn build_display_backend(kind: DisplayBackendKind) -> Box<dyn DisplayBackend
     }
 }
 
+pub fn missing_tool_error(program: &str) -> DaemonError {
+    DaemonError::Io {
+        path: Path::new(program).to_path_buf(),
+        source: std::io::Error::new(
+            std::io::ErrorKind::NotFound,
+            format!("required display tool '{program}' is not installed"),
+        ),
+    }
+}
+
+pub async fn execute_command_plan(
+    plan: &ExternalCommandPlan,
+    timeout_duration: Duration,
+) -> Result<Vec<u8>, DaemonError> {
+    let mut cmd = Command::new(&plan.program);
+    cmd.args(&plan.args)
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .kill_on_drop(true);
+    let output = tokio::time::timeout(timeout_duration, cmd.output())
+        .await
+        .map_err(|_| DaemonError::Io {
+            path: Path::new(&plan.program).to_path_buf(),
+            source: std::io::Error::new(std::io::ErrorKind::TimedOut, "display command timed out"),
+        })?
+        .map_err(|source| {
+            if source.kind() == std::io::ErrorKind::NotFound {
+                missing_tool_error(&plan.program)
+            } else {
+                DaemonError::Io {
+                    path: Path::new(&plan.program).to_path_buf(),
+                    source,
+                }
+            }
+        })?;
+    if !output.status.success() {
+        return Err(DaemonError::Io {
+            path: Path::new(&plan.program).to_path_buf(),
+            source: std::io::Error::other(format!(
+                "{} exited with {}",
+                plan.program, output.status
+            )),
+        });
+    }
+    Ok(output.stdout)
+}
+
+pub async fn execute_command_plan_with_stdin(
+    plan: &ExternalCommandPlan,
+    stdin_bytes: &[u8],
+    timeout_duration: Duration,
+) -> Result<(), DaemonError> {
+    let mut cmd = Command::new(&plan.program);
+    cmd.args(&plan.args)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .kill_on_drop(true);
+    let mut child = cmd.spawn().map_err(|source| {
+        if source.kind() == std::io::ErrorKind::NotFound {
+            missing_tool_error(&plan.program)
+        } else {
+            DaemonError::Io {
+                path: Path::new(&plan.program).to_path_buf(),
+                source,
+            }
+        }
+    })?;
+    if let Some(mut stdin) = child.stdin.take() {
+        stdin
+            .write_all(stdin_bytes)
+            .await
+            .map_err(|source| DaemonError::Io {
+                path: Path::new(&plan.program).to_path_buf(),
+                source,
+            })?;
+    }
+    let status = tokio::time::timeout(timeout_duration, child.wait())
+        .await
+        .map_err(|_| DaemonError::Io {
+            path: Path::new(&plan.program).to_path_buf(),
+            source: std::io::Error::new(std::io::ErrorKind::TimedOut, "display command timed out"),
+        })?
+        .map_err(|source| DaemonError::Io {
+            path: Path::new(&plan.program).to_path_buf(),
+            source,
+        })?;
+    if !status.success() {
+        return Err(DaemonError::Io {
+            path: Path::new(&plan.program).to_path_buf(),
+            source: std::io::Error::other(format!("{} exited with {status}", plan.program)),
+        });
+    }
+    Ok(())
+}
+
 fn validate_output_path(path: &Path) -> Result<String, DaemonError> {
     let text = path
         .to_str()
@@ -504,5 +607,18 @@ mod tests {
             .is_err()
         );
         Ok(())
+    }
+
+    #[tokio::test]
+    async fn returns_structured_not_found_error_for_missing_binary() {
+        let missing = ExternalCommandPlan {
+            program: "aether-nonexistent-x11-tool-xyz".to_owned(),
+            args: Vec::new(),
+        };
+        let err = execute_command_plan(&missing, Duration::from_millis(200)).await;
+        assert!(matches!(
+            err,
+            Err(DaemonError::Io { source, .. }) if source.kind() == std::io::ErrorKind::NotFound
+        ));
     }
 }

@@ -34,6 +34,11 @@ pub(super) async fn handle_lock_session(ctx: &ServerContext) -> Option<IpcEvent>
     };
 
     if ctx.live_reloads_enabled {
+        let display_kind = crate::display_backend::detect_display_backend_from_env();
+        if display_kind == Some(crate::display_backend::DisplayBackendKind::X11) {
+            spawn_x11_lockscreen(&payload);
+            return None;
+        }
         let (primary_qml, failsafe_qml) = resolve_lockscreen_qml_paths();
         let socket_path = ctx.socket_path.clone();
         let ready_notify = Arc::clone(&ctx.lockscreen_ready);
@@ -63,6 +68,55 @@ pub(super) async fn handle_lock_session(ctx: &ServerContext) -> Option<IpcEvent>
     }
 
     None
+}
+
+fn spawn_x11_lockscreen(payload: &aether_protocol::LockscreenPublicPayload) {
+    use crate::lockscreen::x11_lock::{
+        I3LOCK_COLOR_BIN, I3LOCK_PLAIN_BIN, I3LockColorPalette, SystemX11LockRunner,
+        X11LockLaunchPlan, activate_x11_lockscreen_default, build_plain_i3lock_plan,
+        select_x11_lock_plan,
+    };
+    use crate::screenshot_runtime::find_executable_in_path;
+
+    let path_var = std::env::var("PATH").unwrap_or_default();
+    let has_color = find_executable_in_path(I3LOCK_COLOR_BIN, &path_var).is_some();
+    let has_plain = find_executable_in_path(I3LOCK_PLAIN_BIN, &path_var).is_some();
+    let palette = I3LockColorPalette {
+        background_hex: payload.tertiary.as_str().to_owned(),
+        ring_hex: payload.primary.as_str().to_owned(),
+        inside_hex: payload.tertiary.as_str().to_owned(),
+        ..I3LockColorPalette::default()
+    };
+    let launch_plan = match select_x11_lock_plan(&palette, None, has_color, has_plain) {
+        Ok(plan) => plan,
+        Err(err) => {
+            warn!(error = %err, "X11 lockscreen unavailable: no i3lock binary found");
+            return;
+        }
+    };
+    let plain_fallback = if has_plain {
+        build_plain_i3lock_plan(&palette.background_hex).ok()
+    } else {
+        None
+    };
+    let primary_plan = match launch_plan {
+        X11LockLaunchPlan::Color(plan) | X11LockLaunchPlan::Plain(plan) => plan,
+    };
+    tokio::spawn(async move {
+        let runner = SystemX11LockRunner::new(plain_fallback);
+        match activate_x11_lockscreen_default(&runner, &primary_plan).await {
+            Ok(outcome) => {
+                info!(
+                    mode = ?outcome.mode,
+                    elapsed_ms = outcome.elapsed.as_millis(),
+                    "X11 lockscreen activated"
+                );
+            }
+            Err(err) => {
+                warn!(error = %err, "X11 lockscreen activation failed");
+            }
+        }
+    });
 }
 
 pub(super) async fn handle_lockscreen_ready(ctx: &ServerContext) -> Option<IpcEvent> {

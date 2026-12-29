@@ -14,21 +14,70 @@ pub async fn run_doctor(socket_path: &Path) -> Result<(), CliError> {
         .await
         .is_ok();
     let xdg_ok = XdgPaths::from_env().is_ok();
-    let report = json!({
-        "socket_path": socket_path.display().to_string(),
-        "daemon_online": daemon_online,
-        "xdg_paths_resolved": xdg_ok,
-        "tools": {
-            "quickshell": binary_available("quickshell"),
-            "qmllint": binary_available("qmllint") || Path::new("/usr/lib/qt6/bin/qmllint").exists(),
-            "qsb": binary_available("qsb") || Path::new("/usr/lib/qt6/bin/qsb").exists(),
-            "journalctl": binary_available("journalctl"),
-        }
-    });
+    let wayland_display = std::env::var("WAYLAND_DISPLAY").ok();
+    let x11_display = std::env::var("DISPLAY").ok();
+    let report = build_doctor_report_json(
+        socket_path,
+        daemon_online,
+        xdg_ok,
+        wayland_display.as_deref(),
+        x11_display.as_deref(),
+        |bin| {
+            binary_available(bin)
+                || (bin == "qmllint" && Path::new("/usr/lib/qt6/bin/qmllint").exists())
+                || (bin == "qsb" && Path::new("/usr/lib/qt6/bin/qsb").exists())
+        },
+    );
     let rendered =
         serde_json::to_string_pretty(&report).map_err(aether_protocol::ProtocolError::from)?;
     println!("{rendered}");
     Ok(())
+}
+
+fn is_x11_without_wayland(wayland_display: Option<&str>, x11_display: Option<&str>) -> bool {
+    let has_wayland = wayland_display.is_some_and(|v| !v.trim().is_empty());
+    let has_x11 = x11_display.is_some_and(|v| !v.trim().is_empty());
+    !has_wayland && has_x11
+}
+
+fn build_doctor_report_json<F>(
+    socket_path: &Path,
+    daemon_online: bool,
+    xdg_ok: bool,
+    wayland_display: Option<&str>,
+    x11_display: Option<&str>,
+    has_tool: F,
+) -> serde_json::Value
+where
+    F: Fn(&str) -> bool,
+{
+    let x11_active = is_x11_without_wayland(wayland_display, x11_display);
+    let mut report = json!({
+        "socket_path": socket_path.display().to_string(),
+        "daemon_online": daemon_online,
+        "xdg_paths_resolved": xdg_ok,
+        "display_backend": if x11_active { "x11" } else if wayland_display.is_some_and(|v| !v.trim().is_empty()) { "wayland" } else { "headless" },
+        "tools": {
+            "quickshell": has_tool("quickshell"),
+            "qmllint": has_tool("qmllint"),
+            "qsb": has_tool("qsb"),
+            "journalctl": has_tool("journalctl"),
+        }
+    });
+    if x11_active && let Some(obj) = report.as_object_mut() {
+        obj.insert(
+            "x11_tools".to_owned(),
+            json!({
+                "i3-msg": has_tool("i3-msg"),
+                "picom": has_tool("picom"),
+                "maim": has_tool("maim"),
+                "xclip": has_tool("xclip"),
+                "i3lock-color": has_tool("i3lock-color"),
+                "i3lock": has_tool("i3lock"),
+            }),
+        );
+    }
+    report
 }
 
 pub fn run_validate(manifest_path: &Path) -> Result<(), CliError> {
@@ -103,4 +152,30 @@ fn binary_available(name: &str) -> bool {
         return false;
     };
     std::env::split_paths(&path_var).any(|dir| dir.join(name).is_file())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn doctor_report_includes_x11_tools_only_without_wayland() {
+        let sock = Path::new("/tmp/aether.sock");
+        let x11_report = build_doctor_report_json(sock, true, true, None, Some(":0"), |tool| {
+            matches!(tool, "i3-msg" | "picom" | "xclip" | "i3lock")
+        });
+        assert_eq!(x11_report["display_backend"], "x11");
+        let x11_tools = &x11_report["x11_tools"];
+        assert_eq!(x11_tools["i3-msg"], true);
+        assert_eq!(x11_tools["picom"], true);
+        assert_eq!(x11_tools["maim"], false);
+        assert_eq!(x11_tools["xclip"], true);
+        assert_eq!(x11_tools["i3lock-color"], false);
+        assert_eq!(x11_tools["i3lock"], true);
+
+        let wayland_report =
+            build_doctor_report_json(sock, true, true, Some("wayland-1"), Some(":0"), |_| true);
+        assert_eq!(wayland_report["display_backend"], "wayland");
+        assert!(wayland_report.get("x11_tools").is_none());
+    }
 }

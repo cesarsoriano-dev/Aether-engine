@@ -10,7 +10,6 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use aether_core::{XdgPaths, read_png_dimensions, render_annotated_crop, write_atomic};
 use aether_protocol::{AnnotationOp, CropRect, ScreenshotExportAction, UiLanguage};
 use serde_json::Value;
-use tokio::io::AsyncWriteExt;
 use tokio::process::Command;
 
 use crate::error::DaemonError;
@@ -125,7 +124,7 @@ pub fn detect_screenshot_capabilities_in_path(path_var: &str) -> ScreenshotCapab
     }
 }
 
-fn find_executable_in_path(binary: &str, path_var: &str) -> Option<PathBuf> {
+pub(crate) fn find_executable_in_path(binary: &str, path_var: &str) -> Option<PathBuf> {
     for dir in env::split_paths(path_var) {
         let candidate = dir.join(binary);
         if let Ok(meta) = fs::metadata(&candidate)
@@ -242,6 +241,22 @@ pub async fn capture_active_screen_to_temp(
     session_id: u64,
 ) -> Result<(PathBuf, u32, u32), DaemonError> {
     let temp_path = PathBuf::from(format!("/tmp/aether-capture-{session_id}.png"));
+    if crate::display_backend::detect_display_backend_from_env()
+        == Some(crate::display_backend::DisplayBackendKind::X11)
+    {
+        let backend = crate::display_backend::build_display_backend(
+            crate::display_backend::DisplayBackendKind::X11,
+        );
+        let plan = backend.plan_screenshot(
+            &temp_path,
+            &crate::display_backend::ScreenshotMode::FullScreen,
+        )?;
+        crate::display_backend::execute_command_plan(&plan, GRIM_CAPTURE_TIMEOUT)
+            .await
+            .inspect_err(|_| cleanup_temp_capture(&temp_path))?;
+        let (width, height) = read_png_dimensions(&temp_path)?;
+        return Ok((temp_path, width, height));
+    }
     let focused_output = detect_focused_output().await;
 
     let grim_ok = try_capture_with_grim(&temp_path, focused_output.as_deref()).await;
@@ -826,41 +841,35 @@ async fn build_timestamp_filename() -> String {
 }
 
 async fn copy_png_to_clipboard(png_bytes: &[u8]) -> bool {
-    let Ok(mut child) = Command::new("wl-copy")
-        .args(["--type", "image/png"])
-        .stdin(Stdio::piped())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .spawn()
-    else {
+    let kind = crate::display_backend::detect_display_backend_from_env()
+        .unwrap_or(crate::display_backend::DisplayBackendKind::Wayland);
+    let backend = crate::display_backend::build_display_backend(kind);
+    let Ok(plan) = backend.plan_clipboard_copy("image/png") else {
         return false;
     };
-
-    if let Some(mut stdin) = child.stdin.take() {
-        if stdin.write_all(png_bytes).await.is_err() {
-            return false;
-        }
-    }
-    matches!(child.wait().await, Ok(status) if status.success())
+    crate::display_backend::execute_command_plan_with_stdin(
+        &plan,
+        png_bytes,
+        crate::display_backend::DISPLAY_COMMAND_TIMEOUT,
+    )
+    .await
+    .is_ok()
 }
 
 pub(crate) async fn copy_text_to_clipboard(text: &str) -> bool {
-    let Ok(mut child) = Command::new("wl-copy")
-        .args(["--type", "text/plain;charset=utf-8"])
-        .stdin(Stdio::piped())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .spawn()
-    else {
+    let kind = crate::display_backend::detect_display_backend_from_env()
+        .unwrap_or(crate::display_backend::DisplayBackendKind::Wayland);
+    let backend = crate::display_backend::build_display_backend(kind);
+    let Ok(plan) = backend.plan_clipboard_copy("text/plain;charset=utf-8") else {
         return false;
     };
-
-    if let Some(mut stdin) = child.stdin.take() {
-        if stdin.write_all(text.as_bytes()).await.is_err() {
-            return false;
-        }
-    }
-    matches!(child.wait().await, Ok(status) if status.success())
+    crate::display_backend::execute_command_plan_with_stdin(
+        &plan,
+        text.as_bytes(),
+        crate::display_backend::DISPLAY_COMMAND_TIMEOUT,
+    )
+    .await
+    .is_ok()
 }
 
 #[cfg(test)]

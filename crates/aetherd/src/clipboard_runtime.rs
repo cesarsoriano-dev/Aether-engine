@@ -220,25 +220,52 @@ pub async fn decode_cliphist_bytes(cliphist_id: &str) -> Result<Vec<u8>, String>
 }
 
 pub async fn read_clipboard_hash() -> Option<String> {
-    let fut = Command::new("wl-paste")
-        .arg("--no-newline")
-        .stdin(Stdio::null())
-        .stderr(Stdio::null())
-        .output();
-    let output = tokio::time::timeout(CMD_TIMEOUT, fut).await.ok()?.ok()?;
-    if !output.status.success() || output.stdout.is_empty() {
+    let kind = crate::display_backend::detect_display_backend_from_env()
+        .unwrap_or(crate::display_backend::DisplayBackendKind::Wayland);
+    let bytes = if kind == crate::display_backend::DisplayBackendKind::X11 {
+        let backend = crate::display_backend::build_display_backend(kind);
+        let plan = backend.plan_clipboard_paste("UTF8_STRING").ok()?;
+        crate::display_backend::execute_command_plan(&plan, CMD_TIMEOUT)
+            .await
+            .ok()?
+    } else {
+        let fut = Command::new("wl-paste")
+            .arg("--no-newline")
+            .stdin(Stdio::null())
+            .stderr(Stdio::null())
+            .kill_on_drop(true)
+            .output();
+        let output = tokio::time::timeout(CMD_TIMEOUT, fut).await.ok()?.ok()?;
+        if !output.status.success() {
+            return None;
+        }
+        output.stdout
+    };
+    if bytes.is_empty() {
         return None;
     }
-    let secret = Zeroizing::new(output.stdout);
+    let secret = Zeroizing::new(bytes);
     Some(blake3_bytes_hex(secret.as_slice()))
 }
 
 pub async fn clear_wayland_clipboard() -> bool {
+    let kind = crate::display_backend::detect_display_backend_from_env()
+        .unwrap_or(crate::display_backend::DisplayBackendKind::Wayland);
+    if kind == crate::display_backend::DisplayBackendKind::X11 {
+        let backend = crate::display_backend::build_display_backend(kind);
+        let Ok(plan) = backend.plan_clipboard_copy("UTF8_STRING") else {
+            return false;
+        };
+        return crate::display_backend::execute_command_plan_with_stdin(&plan, b"", CMD_TIMEOUT)
+            .await
+            .is_ok();
+    }
     let fut = Command::new("wl-copy")
         .arg("--clear")
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null())
+        .kill_on_drop(true)
         .status();
     tokio::time::timeout(CMD_TIMEOUT, fut)
         .await

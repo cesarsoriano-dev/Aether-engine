@@ -274,7 +274,7 @@ flowchart LR
 | **Hyprland** | Wayland | **Soportado (Principal)** | Sockets Lua/IPC nativos, despacho por lotes y `layer-shell` de Quickshell |
 | **Niri** | Wayland | **Soportado** | IPC `$NIRI_SOCKET` + fragmento aislado `niri_aether.kdl` |
 | **Sway / SwayFX** | Wayland | **Soportado** | Protocolo binario `i3-ipc` compartido |
-| **i3** | X11 | **Backend listo** | `I3Backend` implementado y probado en `aether-compositor`; autodetección en `aetherd` pendiente |
+| **i3** | X11 | **Modo Demonio y Temas** | Autodetección `I3Backend`, `aether-theme.conf` y `picom.conf` aislados, runtime `maim`/`xclip`/`i3lock` e `i3-aether-binds.conf` (los overlays de Quickshell requieren Wayland) |
 
 <details>
 <summary><strong>Explorar los 5 crates de Rust y métricas verificadas de auditoría</strong></summary>
