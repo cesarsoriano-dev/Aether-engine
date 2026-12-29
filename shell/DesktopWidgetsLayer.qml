@@ -1617,11 +1617,25 @@ PanelWindow {
 
         AetherGlassCard {
             id: notesWidget
+            property bool rawEditMode: false
+            property string mdTaskDraft: ""
+            property string mdRawDraft: AetherBridge.notesMarkdownRaw
+            readonly property bool mdModeActive: AetherBridge.notesMarkdownPath.length > 0
+
             anchors.fill: parent
             cardRadius: AetherBridge.geometryRounding
             surfaceVariant: AetherBridge.resolvedWidgetStyle
             glowIntensity: AetherBridge.resolvedGlowLevel
             padding: 12
+
+            Connections {
+                target: AetherBridge
+                function onNotesMarkdownRawChanged() {
+                    if (!notesWidget.rawEditMode) {
+                        notesWidget.mdRawDraft = AetherBridge.notesMarkdownRaw
+                    }
+                }
+            }
 
             ColumnLayout {
                 id: notesCol
@@ -1632,6 +1646,7 @@ PanelWindow {
 
                 RowLayout {
                     Layout.fillWidth: true
+                    spacing: 4
 
                     AetherIconLabel {
                         icon: "\uf249"
@@ -1647,6 +1662,24 @@ PanelWindow {
                     Item { Layout.fillWidth: true }
 
                     AetherButton {
+                        visible: notesWidget.mdModeActive
+                        text: notesWidget.rawEditMode
+                            ? AetherI18n.t("notes_md_tasks_btn")
+                            : AetherI18n.t("notes_md_raw_btn")
+                        variant: notesWidget.rawEditMode ? "primary" : "ghost"
+                        implicitHeight: 22
+                        fontSize: 9
+                        horizontalPadding: 6
+                        onClicked: {
+                            notesWidget.rawEditMode = !notesWidget.rawEditMode
+                            if (notesWidget.rawEditMode) {
+                                notesWidget.mdRawDraft = AetherBridge.notesMarkdownRaw
+                            }
+                        }
+                    }
+
+                    AetherButton {
+                        visible: !notesWidget.mdModeActive
                         icon: "\uf067"
                         variant: "ghost"
                         implicitHeight: 22
@@ -1655,15 +1688,186 @@ PanelWindow {
                     }
                 }
 
+                ColumnLayout {
+                    visible: notesWidget.mdModeActive && !notesWidget.rawEditMode
+                    Layout.fillWidth: true
+                    spacing: 5
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: 4
+
+                        Rectangle {
+                            Layout.fillWidth: true
+                            implicitHeight: 26
+                            radius: 6
+                            color: AetherBridge.glassPillBg
+                            border.width: 1
+                            border.color: mdTaskInput.activeFocus ? AetherBridge.primary : AetherBridge.outline
+
+                            TextInput {
+                                id: mdTaskInput
+                                anchors.fill: parent
+                                anchors.leftMargin: 7
+                                anchors.rightMargin: 7
+                                verticalAlignment: Text.AlignVCenter
+                                color: AetherBridge.onSurface
+                                font.pixelSize: 10
+                                clip: true
+                                text: notesWidget.mdTaskDraft
+                                onTextEdited: notesWidget.mdTaskDraft = text
+                                onAccepted: {
+                                    AetherBridge.requestAddQuickNoteTask(notesWidget.mdTaskDraft)
+                                    notesWidget.mdTaskDraft = ""
+                                }
+
+                                Text {
+                                    anchors.fill: parent
+                                    verticalAlignment: Text.AlignVCenter
+                                    visible: mdTaskInput.text.length === 0
+                                    text: AetherI18n.t("notes_md_add_ph")
+                                    color: AetherBridge.onSurfaceMuted
+                                    font.pixelSize: 10
+                                    elide: Text.ElideRight
+                                }
+                            }
+                        }
+
+                        AetherButton {
+                            icon: "\uf067"
+                            variant: "primary"
+                            implicitHeight: 26
+                            horizontalPadding: 6
+                            onClicked: {
+                                AetherBridge.requestAddQuickNoteTask(notesWidget.mdTaskDraft)
+                                notesWidget.mdTaskDraft = ""
+                            }
+                        }
+                    }
+
+                    Text {
+                        visible: !Array.isArray(AetherBridge.notesMarkdownTasks) || AetherBridge.notesMarkdownTasks.length === 0
+                        text: AetherBridge.notesMarkdownError.length > 0
+                            ? AetherBridge.notesMarkdownError
+                            : AetherI18n.t("notes_empty")
+                        color: AetherBridge.notesMarkdownError.length > 0 ? AetherBridge.dangerColor : AetherBridge.onSurfaceMuted
+                        font.pixelSize: 10
+                        wrapMode: Text.WordWrap
+                        Layout.fillWidth: true
+                    }
+
+                    Repeater {
+                        model: Array.isArray(AetherBridge.notesMarkdownTasks)
+                            ? AetherBridge.notesMarkdownTasks.slice(0, 8)
+                            : []
+
+                        Rectangle {
+                            id: mdTaskRow
+                            required property var modelData
+                            readonly property bool isDone: Boolean(mdTaskRow.modelData.checked)
+                            readonly property int indentPx: Math.min(24, String(mdTaskRow.modelData.indent || "").length * 6)
+                            Layout.fillWidth: true
+                            implicitHeight: 24
+                            radius: 6
+                            color: mdTaskHover.containsMouse ? AetherBridge.primarySubtle : "transparent"
+
+                            RowLayout {
+                                anchors.fill: parent
+                                anchors.leftMargin: 4 + mdTaskRow.indentPx
+                                anchors.rightMargin: 4
+                                spacing: 7
+
+                                Text {
+                                    text: mdTaskRow.isDone ? "\uf14a" : "\uf096"
+                                    color: mdTaskRow.isDone ? AetherBridge.primary : AetherBridge.onSurfaceMuted
+                                    font.pixelSize: 12
+                                }
+
+                                Text {
+                                    text: String(mdTaskRow.modelData.text || "")
+                                    color: mdTaskRow.isDone ? AetherBridge.onSurfaceMuted : AetherBridge.onSurface
+                                    font.pixelSize: 11
+                                    font.strikeout: mdTaskRow.isDone
+                                    elide: Text.ElideRight
+                                    Layout.fillWidth: true
+                                }
+                            }
+
+                            MouseArea {
+                                id: mdTaskHover
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: AetherBridge.requestToggleQuickNoteTask(mdTaskRow.modelData.line_index)
+                            }
+                        }
+                    }
+                }
+
+                ColumnLayout {
+                    visible: notesWidget.mdModeActive && notesWidget.rawEditMode
+                    Layout.fillWidth: true
+                    spacing: 6
+
+                    Rectangle {
+                        Layout.fillWidth: true
+                        implicitHeight: 120
+                        radius: 6
+                        color: AetherBridge.glassPillBg
+                        border.width: 1
+                        border.color: mdRawEdit.activeFocus ? AetherBridge.primary : AetherBridge.outline
+                        clip: true
+
+                        Flickable {
+                            anchors.fill: parent
+                            anchors.margins: 6
+                            contentWidth: width
+                            contentHeight: mdRawEdit.contentHeight
+                            clip: true
+                            boundsBehavior: Flickable.StopAtBounds
+
+                            TextEdit {
+                                id: mdRawEdit
+                                width: parent.width
+                                color: AetherBridge.onSurface
+                                font.pixelSize: 10
+                                wrapMode: TextEdit.Wrap
+                                text: notesWidget.mdRawDraft
+                                onTextChanged: notesWidget.mdRawDraft = text
+                            }
+                        }
+                    }
+
+                    RowLayout {
+                        Layout.fillWidth: true
+
+                        Item { Layout.fillWidth: true }
+
+                        AetherButton {
+                            text: AetherI18n.t("notes_md_save_btn")
+                            variant: "primary"
+                            implicitHeight: 24
+                            fontSize: 10
+                            horizontalPadding: 10
+                            onClicked: {
+                                AetherBridge.requestSaveQuickNotesMarkdownRaw(notesWidget.mdRawDraft)
+                                notesWidget.rawEditMode = false
+                            }
+                        }
+                    }
+                }
+
                 Text {
-                    visible: !Array.isArray(AetherBridge.quickNotes) || AetherBridge.quickNotes.length === 0
+                    visible: !notesWidget.mdModeActive && (!Array.isArray(AetherBridge.quickNotes) || AetherBridge.quickNotes.length === 0)
                     text: AetherI18n.t("notes_empty")
                     color: AetherBridge.onSurfaceMuted
                     font.pixelSize: 11
                 }
 
                 Repeater {
-                    model: Array.isArray(AetherBridge.quickNotes) ? AetherBridge.quickNotes.slice(0, 5) : []
+                    model: notesWidget.mdModeActive
+                        ? []
+                        : (Array.isArray(AetherBridge.quickNotes) ? AetherBridge.quickNotes.slice(0, 5) : [])
 
                     Rectangle {
                         id: noteRow

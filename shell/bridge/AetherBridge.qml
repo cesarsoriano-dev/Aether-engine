@@ -154,6 +154,11 @@ Singleton {
     property alias petXpIntoLevel: widgetsStore.petXpIntoLevel
     property alias petXpForNextLevel: widgetsStore.petXpForNextLevel
     property alias quickNotes: widgetsStore.quickNotes
+    property alias notesMarkdownPath: widgetsStore.notesMarkdownPath
+    property alias notesMarkdownTasks: widgetsStore.notesMarkdownTasks
+    property alias notesMarkdownRaw: widgetsStore.notesMarkdownRaw
+    property alias notesMarkdownSynced: widgetsStore.notesMarkdownSynced
+    property alias notesMarkdownError: widgetsStore.notesMarkdownError
     property alias calendarEvents: widgetsStore.calendarEvents
     property alias icsCalendarEvents: widgetsStore.icsCalendarEvents
     property alias focusDurationMinutes: widgetsStore.focusDurationMinutes
@@ -442,6 +447,10 @@ Singleton {
     function requestRemoveQuickNote(noteId) { widgetsStore.requestRemoveQuickNote(noteId) }
     function requestSaveQuickNote(noteId, title, body, kind, dateStr, pinned) { widgetsStore.requestSaveQuickNote(noteId, title, body, kind, dateStr, pinned) }
     function requestTogglePinQuickNote(noteId) { widgetsStore.requestTogglePinQuickNote(noteId) }
+    function requestToggleQuickNoteTask(lineIndex) { widgetsStore.requestToggleQuickNoteTask(lineIndex) }
+    function requestAddQuickNoteTask(text) { widgetsStore.requestAddQuickNoteTask(text) }
+    function requestSetQuickNotesFilePath(pathStr) { widgetsStore.requestSetQuickNotesFilePath(pathStr) }
+    function requestSaveQuickNotesMarkdownRaw(content) { widgetsStore.requestSaveQuickNotesMarkdownRaw(content) }
     function requestSaveCalendarEvent(eventId, dateStr, timeStr, title, accentTag) { widgetsStore.requestSaveCalendarEvent(eventId, dateStr, timeStr, title, accentTag) }
     function requestToggleCalendarEvent(eventId) { widgetsStore.requestToggleCalendarEvent(eventId) }
     function requestRemoveCalendarEvent(eventId) { widgetsStore.requestRemoveCalendarEvent(eventId) }

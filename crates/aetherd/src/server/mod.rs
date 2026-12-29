@@ -14,6 +14,7 @@ mod lockscreen_handlers;
 mod media_widget_handlers;
 mod monitor_profiles_handlers;
 mod net_bt_handlers;
+mod notes_md_handlers;
 mod notification_handlers;
 mod pet_handlers;
 mod process_handlers;
@@ -81,6 +82,8 @@ struct ServerContext {
     notification_snooze_cancel: Arc<std::sync::Mutex<Option<watch::Sender<bool>>>>,
     notification_snooze_until: Arc<std::sync::atomic::AtomicU64>,
     dev_hud_watch_cancel: Arc<std::sync::Mutex<Option<watch::Sender<bool>>>>,
+    notes_md_watch_cancel: Arc<std::sync::Mutex<Option<watch::Sender<bool>>>>,
+    notes_md_last_hash: Arc<std::sync::Mutex<Option<[u8; 32]>>>,
     files_watchers: FilesWatchSlots,
     files_search_cancel: FilesSearchCancelSlot,
     files_dup_cancel: FilesSearchCancelSlot,
@@ -276,6 +279,7 @@ pub async fn run_server(
         owner_uid: expected_uid,
         live_reloads_enabled,
     });
+    notes_md_handlers::sync_notes_markdown_watcher(&ctx).await;
 
     info!(
         socket = %config.socket_path.display(),
@@ -398,6 +402,8 @@ fn build_server_context(init: ServerContextInit) -> ServerContext {
         notification_snooze_cancel: Arc::new(std::sync::Mutex::new(None)),
         notification_snooze_until: Arc::new(std::sync::atomic::AtomicU64::new(0)),
         dev_hud_watch_cancel: Arc::new(std::sync::Mutex::new(None)),
+        notes_md_watch_cancel: Arc::new(std::sync::Mutex::new(None)),
+        notes_md_last_hash: Arc::new(std::sync::Mutex::new(None)),
         files_watchers: Arc::new(std::sync::Mutex::new(Vec::new())),
         files_search_cancel: Arc::new(std::sync::Mutex::new(None)),
         files_dup_cancel: Arc::new(std::sync::Mutex::new(None)),
@@ -429,6 +435,7 @@ async fn shutdown_background_tasks(ctx: &ServerContext) {
     }
     audio_handlers::shutdown_audio_mixer(ctx);
     dev_hud_handlers::shutdown_dev_hud(ctx);
+    notes_md_handlers::shutdown_notes_markdown_watcher(ctx);
     files_handlers::shutdown_files(ctx);
     files_p2_handlers::shutdown_files_jobs(ctx);
     notification_handlers::shutdown_notification_snooze(ctx);

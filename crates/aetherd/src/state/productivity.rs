@@ -158,6 +158,17 @@ impl DaemonState {
         Ok(event)
     }
 
+    #[must_use]
+    pub fn notes_markdown_path(&self) -> Option<&str> {
+        self.active.notes_markdown_path.as_deref()
+    }
+
+    pub fn set_notes_markdown_path(&mut self, path: Option<String>) -> Result<(), DaemonError> {
+        self.active.notes_markdown_path = path;
+        self.bump_and_persist()?;
+        Ok(())
+    }
+
     fn sync_notes_markdown_mirror(&self) -> Result<(), DaemonError> {
         sync_quick_notes_markdown_atomic(
             &quick_notes_markdown_path(&self.xdg),

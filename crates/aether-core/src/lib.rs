@@ -27,6 +27,7 @@ pub mod layer3_adapters;
 pub mod layer3_templates;
 pub mod local_api;
 pub mod mangohud;
+pub mod markdown_notes;
 pub mod media;
 pub mod media_cache;
 pub mod migrate;
@@ -265,6 +266,12 @@ pub use mangohud::{
     detect_gamescope_session, gaming_hdr_vrr_state_path, load_hdr_vrr_states, mangohud_env_vars,
     mangohud_generated_path, render_mangohud_config, save_hdr_vrr_states_atomic,
     upsert_hdr_vrr_state, write_mangohud_config_atomic,
+};
+pub use markdown_notes::{
+    MAX_MARKDOWN_NOTES_BYTES, MAX_MARKDOWN_TASK_TEXT_LEN, MarkdownNotesError, append_markdown_task,
+    blake3_markdown_hash, default_allowed_notes_roots, detect_line_ending, parse_markdown_tasks,
+    read_markdown_notes_bounded, sanitize_markdown_task_text, toggle_markdown_checkbox,
+    validate_markdown_notes_path, write_markdown_notes_atomic,
 };
 pub use media::{
     ContentHash, Dimensions, GifFirstFrameDecoder, ImageDecoder, JpegImageDecoder,

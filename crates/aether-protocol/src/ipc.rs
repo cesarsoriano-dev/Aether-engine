@@ -377,6 +377,8 @@ pub struct ActiveState {
     pub available_custom_bar_shaders: Vec<CustomShaderId>,
     #[serde(default)]
     pub quick_notes: Vec<QuickNoteItem>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub notes_markdown_path: Option<String>,
     #[serde(default)]
     pub calendar_events: Vec<CalendarEventItem>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -651,6 +653,17 @@ pub struct WidgetUpdate {
 pub enum BuildStatus {
     Running { command: String },
     Finished { command: String, exit_code: i32 },
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct MarkdownNoteTask {
+    pub line_index: usize,
+    #[serde(default)]
+    pub indent: String,
+    pub text: String,
+    #[serde(default)]
+    pub checked: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -1344,6 +1357,19 @@ pub enum IpcCommand {
     GetLocalDevPorts {
         #[serde(default)]
         ports: Vec<u16>,
+    },
+    ToggleQuickNoteTask {
+        line_index: usize,
+    },
+    AddQuickNoteTask {
+        text: String,
+    },
+    SetQuickNotesFilePath {
+        #[serde(default)]
+        path: Option<String>,
+    },
+    SaveQuickNotesMarkdownRaw {
+        content: String,
     },
     SetTailscaleActive {
         enable: bool,
@@ -2480,6 +2506,18 @@ pub enum IpcEventPayload {
     LocalDevPortsSnapshot {
         #[serde(default)]
         ports: Vec<DevHudPortEntry>,
+    },
+    QuickNotesMarkdownSynced {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        path: Option<String>,
+        #[serde(default)]
+        tasks: Vec<MarkdownNoteTask>,
+        #[serde(default)]
+        raw: String,
+        #[serde(default)]
+        synced: bool,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        error: Option<String>,
     },
     Pong,
     Error {

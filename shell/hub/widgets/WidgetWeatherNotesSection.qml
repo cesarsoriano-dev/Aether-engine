@@ -10,6 +10,14 @@ AetherGlassCard {
 
     property string weatherCityDraft: AetherBridge.weatherLocation
     property string newNoteDraft: ""
+    property string notesMdPathDraft: AetherBridge.notesMarkdownPath
+
+    Connections {
+        target: AetherBridge
+        function onNotesMarkdownPathChanged() {
+            weatherNotesCard.notesMdPathDraft = AetherBridge.notesMarkdownPath
+        }
+    }
 
     Layout.fillWidth: true
     implicitHeight: weatherNotesCol.implicitHeight + 28
@@ -199,6 +207,108 @@ AetherGlassCard {
                     }
                 }
             }
+        }
+
+        Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: AetherBridge.outline }
+
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: 8
+
+            Text {
+                Layout.fillWidth: true
+                text: AetherI18n.t("notes_md_path_label")
+                color: AetherBridge.onSurface
+                font.pixelSize: 11
+                font.weight: Font.DemiBold
+                elide: Text.ElideRight
+            }
+
+            Rectangle {
+                implicitWidth: mdSyncBadgeText.implicitWidth + 14
+                implicitHeight: 20
+                radius: 10
+                color: AetherBridge.notesMarkdownSynced ? AetherBridge.primarySubtle : AetherBridge.glassPillBg
+                border.width: 1
+                border.color: AetherBridge.notesMarkdownError.length > 0
+                    ? AetherBridge.dangerColor
+                    : (AetherBridge.notesMarkdownSynced ? AetherBridge.primary : AetherBridge.outline)
+
+                Text {
+                    id: mdSyncBadgeText
+                    anchors.centerIn: parent
+                    text: AetherBridge.notesMarkdownSynced
+                        ? AetherI18n.t("notes_md_synced")
+                        : AetherI18n.t("notes_md_unsynced")
+                    color: AetherBridge.notesMarkdownSynced ? AetherBridge.primary : AetherBridge.onSurfaceMuted
+                    font.pixelSize: 9
+                    font.weight: Font.DemiBold
+                }
+            }
+        }
+
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: 8
+
+            Rectangle {
+                Layout.fillWidth: true
+                implicitHeight: 34
+                radius: 8
+                color: AetherBridge.glassPillBg
+                border.width: 1
+                border.color: notesMdPathInput.activeFocus ? AetherBridge.primary : AetherBridge.outline
+
+                TextInput {
+                    id: notesMdPathInput
+                    anchors.fill: parent
+                    anchors.leftMargin: 10
+                    anchors.rightMargin: 10
+                    verticalAlignment: Text.AlignVCenter
+                    color: AetherBridge.onSurface
+                    font.pixelSize: 11
+                    clip: true
+                    text: weatherNotesCard.notesMdPathDraft
+                    onTextEdited: weatherNotesCard.notesMdPathDraft = text
+                    onAccepted: AetherBridge.requestSetQuickNotesFilePath(weatherNotesCard.notesMdPathDraft)
+
+                    Text {
+                        anchors.fill: parent
+                        verticalAlignment: Text.AlignVCenter
+                        visible: notesMdPathInput.text.length === 0
+                        text: AetherI18n.t("notes_md_path_ph")
+                        color: AetherBridge.onSurfaceMuted
+                        font.pixelSize: 11
+                    }
+                }
+            }
+
+            AetherButton {
+                text: AetherI18n.t("apply")
+                variant: "primary"
+                implicitHeight: 34
+                onClicked: AetherBridge.requestSetQuickNotesFilePath(weatherNotesCard.notesMdPathDraft)
+            }
+
+            AetherButton {
+                text: AetherI18n.t("notes_md_clear")
+                variant: "ghost"
+                implicitHeight: 34
+                enabledState: AetherBridge.notesMarkdownPath.length > 0 || weatherNotesCard.notesMdPathDraft.length > 0
+                onClicked: {
+                    weatherNotesCard.notesMdPathDraft = ""
+                    AetherBridge.requestSetQuickNotesFilePath("")
+                }
+            }
+        }
+
+        Text {
+            visible: AetherBridge.notesMarkdownError.length > 0
+            text: AetherBridge.notesMarkdownError
+            color: AetherBridge.dangerColor
+            font.pixelSize: 10
+            wrapMode: Text.WordWrap
+            Layout.fillWidth: true
         }
     }
 }

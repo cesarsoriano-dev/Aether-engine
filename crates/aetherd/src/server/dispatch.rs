@@ -1093,6 +1093,24 @@ async fn dispatch_account_command(command: IpcCommand, ctx: &ServerContext) -> O
         IpcCommand::SignalProcess { pid, force_kill } => {
             super::process_handlers::handle_signal_process(ctx, pid, force_kill).await
         }
+        other => dispatch_notes_md_command(other, ctx).await,
+    }
+}
+
+async fn dispatch_notes_md_command(command: IpcCommand, ctx: &ServerContext) -> Option<IpcEvent> {
+    match command {
+        IpcCommand::ToggleQuickNoteTask { line_index } => {
+            super::notes_md_handlers::handle_toggle_quick_note_task(ctx, line_index).await
+        }
+        IpcCommand::AddQuickNoteTask { text } => {
+            super::notes_md_handlers::handle_add_quick_note_task(ctx, text).await
+        }
+        IpcCommand::SetQuickNotesFilePath { path } => {
+            super::notes_md_handlers::handle_set_quick_notes_file_path(ctx, path).await
+        }
+        IpcCommand::SaveQuickNotesMarkdownRaw { content } => {
+            super::notes_md_handlers::handle_save_quick_notes_markdown_raw(ctx, content).await
+        }
         _ => None,
     }
 }

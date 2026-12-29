@@ -74,6 +74,11 @@ QtObject {
     property int petXpForNextLevel: 100
 
     property var quickNotes: []
+    property string notesMarkdownPath: ""
+    property var notesMarkdownTasks: []
+    property string notesMarkdownRaw: ""
+    property bool notesMarkdownSynced: false
+    property string notesMarkdownError: ""
     property var calendarEvents: []
     property var icsCalendarEvents: []
     property int focusDurationMinutes: 25
@@ -206,6 +211,30 @@ QtObject {
 
     function requestTogglePinQuickNote(noteId) {
         store.emitCommand({ type: "toggle_pin_quick_note", id: Number(noteId) })
+    }
+
+    function requestToggleQuickNoteTask(lineIndex) {
+        store.emitCommand({ type: "toggle_quick_note_task", line_index: Number(lineIndex) })
+    }
+
+    function requestAddQuickNoteTask(text) {
+        const clean = String(text || "").trim()
+        if (clean.length === 0) {
+            return
+        }
+        store.emitCommand({ type: "add_quick_note_task", text: clean })
+    }
+
+    function requestSetQuickNotesFilePath(pathStr) {
+        const clean = String(pathStr || "").trim()
+        store.emitCommand({
+            type: "set_quick_notes_file_path",
+            path: clean.length > 0 ? clean : null
+        })
+    }
+
+    function requestSaveQuickNotesMarkdownRaw(content) {
+        store.emitCommand({ type: "save_quick_notes_markdown_raw", content: String(content || "") })
     }
 
     function requestSaveCalendarEvent(eventId, dateStr, timeStr, title, accentTag) {
@@ -625,6 +654,9 @@ QtObject {
         if (Array.isArray(state.quick_notes)) {
             changed += StateDiff.setDeep(store, "quickNotes", state.quick_notes)
         }
+        if (state.notes_markdown_path !== undefined) {
+            changed += StateDiff.setString(store, "notesMarkdownPath", state.notes_markdown_path, "")
+        }
         if (Array.isArray(state.calendar_events)) {
             changed += StateDiff.setDeep(store, "calendarEvents", state.calendar_events)
         }
@@ -689,6 +721,14 @@ QtObject {
         }
         if (payload.type === "quick_notes_changed" && Array.isArray(payload.notes)) {
             return { handled: true, mutations: StateDiff.setDeep(store, "quickNotes", payload.notes) }
+        }
+        if (payload.type === "quick_notes_markdown_synced") {
+            let changed = StateDiff.setString(store, "notesMarkdownPath", payload.path, "")
+            changed += StateDiff.setDeep(store, "notesMarkdownTasks", Array.isArray(payload.tasks) ? payload.tasks : [])
+            changed += StateDiff.setString(store, "notesMarkdownRaw", payload.raw, "")
+            changed += StateDiff.setBool(store, "notesMarkdownSynced", Boolean(payload.synced))
+            changed += StateDiff.setString(store, "notesMarkdownError", payload.error, "")
+            return { handled: true, mutations: changed }
         }
         if (payload.type === "calendar_events_changed" && Array.isArray(payload.events)) {
             return { handled: true, mutations: StateDiff.setDeep(store, "calendarEvents", payload.events) }
