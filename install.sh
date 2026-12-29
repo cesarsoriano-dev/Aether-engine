@@ -12,6 +12,12 @@ source "${MODULES_DIR}/i18n.sh"
 source "${MODULES_DIR}/preflight.sh"
 # shellcheck source=scripts/installer/ui.sh
 source "${MODULES_DIR}/ui.sh"
+# shellcheck source=scripts/installer/detect.sh
+source "${MODULES_DIR}/detect.sh"
+# shellcheck source=scripts/installer/compositor.sh
+source "${MODULES_DIR}/compositor.sh"
+# shellcheck source=scripts/installer/deps.sh
+source "${MODULES_DIR}/deps.sh"
 
 OPT_LANG=""
 OPT_DRY_RUN=0
@@ -301,14 +307,59 @@ run_main_menu() {
     done
 }
 
+run_phase2_wizard() {
+    local force_dryrun="${1:-0}"
+    local prev_dryrun="${OPT_DRY_RUN}"
+    if [[ "${force_dryrun}" -eq 1 ]]; then
+        OPT_DRY_RUN=1
+    fi
+
+    detect_environment_all
+    compositor_detect_active
+    compositor_detect_conflicts
+    deps_scan_system
+
+    local step=3
+    local rc=0
+    while true; do
+        set +e
+        case "${step}" in
+            3) run_distro_screen; rc=$? ;;
+            4) run_compositor_screen; rc=$? ;;
+            5) run_profile_and_deps_screen; rc=$? ;;
+            6) run_change_plan_screen; rc=$? ;;
+        esac
+        set -e
+
+        if [[ "${rc}" -eq 0 ]]; then
+            if (( step < 6 )); then
+                step=$((step + 1))
+            else
+                OPT_DRY_RUN="${prev_dryrun}"
+                return 0
+            fi
+        elif [[ "${rc}" -eq 2 ]]; then
+            if (( step > 3 )); then
+                step=$((step - 1))
+            else
+                OPT_DRY_RUN="${prev_dryrun}"
+                return 2
+            fi
+        else
+            OPT_DRY_RUN="${prev_dryrun}"
+            return 1
+        fi
+    done
+}
+
 handle_menu_choice() {
     local choice="${1}"
     case "${choice}" in
-        1) show_stub_screen "$(i18n_t opt_install)" 0; return 1 ;;
+        1) run_phase2_wizard 0; return 1 ;;
         2) show_stub_screen "$(i18n_t opt_repair)" 0; return 1 ;;
         3) show_stub_screen "$(i18n_t opt_update)" 0; return 1 ;;
         4) show_stub_screen "$(i18n_t opt_restore)" 0; return 1 ;;
-        5) show_stub_screen "$(i18n_t opt_dryrun)" 1; return 1 ;;
+        5) run_phase2_wizard 1; return 1 ;;
         6) return 0 ;;
     esac
 }
@@ -341,9 +392,17 @@ main() {
     fi
 
     preflight_collect_summary "${SCRIPT_DIR}"
+    detect_environment_all
+    compositor_detect_active
+    compositor_detect_conflicts
+    deps_scan_system
 
     if [[ ! -t 0 || ! -t 1 ]]; then
-        render_main_menu 0
+        if [[ "${OPT_DRY_RUN}" -eq 1 ]]; then
+            render_change_plan_summary
+        else
+            render_main_menu 0
+        fi
         exit 0
     fi
 
