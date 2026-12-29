@@ -274,6 +274,9 @@ flowchart LR
 | **Hyprland** | Wayland | **Soportado (Principal)** | Sockets Lua/IPC nativos, despacho por lotes y `layer-shell` de Quickshell |
 | **Niri** | Wayland | **Soportado** | IPC `$NIRI_SOCKET` + fragmento aislado `niri_aether.kdl` |
 | **Sway / SwayFX** | Wayland | **Soportado** | Protocolo binario `i3-ipc` compartido |
+| **River** | Wayland | **Soportado** | `RiverBackend` con mapeo puro de bitmask `u32` + planificador argv `riverctl` |
+| **LabWC** | Wayland | **Soportado** | `WaylandStdBackend` (`ext-workspace-v1` + `foreign-toplevel`) + `themerc-override` atómico |
+| **MangoWC** | Wayland | **Soportado** | `WaylandStdBackend` + adaptador de etiquetas `dwl-ipc-unstable-v2` |
 | **i3** | X11 | **Modo Demonio y Temas** | Autodetección `I3Backend`, `aether-theme.conf` y `picom.conf` aislados, runtime `maim`/`xclip`/`i3lock` e `i3-aether-binds.conf` (los overlays de Quickshell requieren Wayland) |
 
 <details>

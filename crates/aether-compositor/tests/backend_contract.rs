@@ -730,3 +730,63 @@ async fn mangowc_wayland_std_parses_dwl_ipc_tags_and_tracks_active_toplevel()
     assert!(backend.move_window_to_workspace(2).await.is_err());
     Ok(())
 }
+
+struct MockRiverctlTransport {
+    plans: Arc<Mutex<Vec<aether_compositor::RiverctlCommandPlan>>>,
+}
+
+impl aether_compositor::RiverctlTransport for MockRiverctlTransport {
+    fn execute<'a>(
+        &'a self,
+        plan: &'a aether_compositor::RiverctlCommandPlan,
+    ) -> aether_compositor::BackendFuture<'a, ()> {
+        let owned = plan.clone();
+        Box::pin(async move {
+            self.plans.lock().await.push(owned);
+            Ok(())
+        })
+    }
+}
+
+#[tokio::test]
+async fn river_backend_maps_bitmasks_and_dispatches_batch_commands()
+-> Result<(), Box<dyn std::error::Error>> {
+    use aether_compositor::{
+        RiverBackend, decode_river_tag_mask, encode_river_tag_mask, map_river_status_to_workspaces,
+    };
+
+    let recorded = Arc::new(Mutex::new(Vec::new()));
+    let backend = RiverBackend::with_transport(Box::new(MockRiverctlTransport {
+        plans: Arc::clone(&recorded),
+    }));
+    assert_eq!(backend.name(), "river");
+
+    let mask = encode_river_tag_mask(&[2, 5])?;
+    assert_eq!(decode_river_tag_mask(mask), vec![2, 5]);
+    assert!(encode_river_tag_mask(&[0]).is_err());
+    assert!(encode_river_tag_mask(&[33]).is_err());
+
+    let mapped = map_river_status_to_workspaces(mask, 0b0001, 0b1000);
+    assert_eq!(mapped.snapshot.occupied_workspaces, vec![1, 2, 4, 5]);
+    assert_eq!(mapped.urgent_tags, vec![4]);
+
+    let mut batch = CompositorBatch::new();
+    batch.push(CompositorAction::ApplyGeometry(GeometryConfig {
+        rounding: 10,
+        border_size: 2,
+        gaps_in: 6,
+        gaps_out: 10,
+    }));
+    batch.push(CompositorAction::SetActiveBorderColor(HexColor::new(
+        "#34d399",
+    )?));
+    batch.push(CompositorAction::SwitchWorkspace(3));
+    backend.dispatch_batch(&batch).await?;
+
+    let plans = recorded.lock().await;
+    assert_eq!(plans.len(), 3);
+    assert_eq!(plans[0].args, vec!["border-width", "2"]);
+    assert_eq!(plans[1].args, vec!["border-color-focused", "0x34d399"]);
+    assert_eq!(plans[2].args, vec!["set-focused-tags", "4"]);
+    Ok(())
+}

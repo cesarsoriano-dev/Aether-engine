@@ -62,6 +62,11 @@ where
             "qmllint": has_tool("qmllint"),
             "qsb": has_tool("qsb"),
             "journalctl": has_tool("journalctl"),
+        },
+        "wayland_compositor_tools": {
+            "riverctl": has_tool("riverctl"),
+            "labwc": has_tool("labwc"),
+            "mangowc": has_tool("mangowc"),
         }
     });
     if x11_active && let Some(obj) = report.as_object_mut() {

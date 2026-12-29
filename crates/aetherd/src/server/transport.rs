@@ -6,7 +6,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use aether_compositor::{
     CompositorBackend, CompositorEvent, FeatureToggle, HyprlandBackend, HyprlandPaths, I3Backend,
-    NiriBackend, SurgicalWindowRule, SwayBackend, WaylandStdBackend, detect_wayland_std_flavor,
+    NiriBackend, RiverBackend, SurgicalWindowRule, SwayBackend, WaylandStdBackend,
+    detect_river_env, detect_wayland_std_flavor,
 };
 use aether_core::{
     DEFAULT_MEDIA_CACHE_QUOTA_BYTES, PreloadOutcome, XdgPaths,
@@ -93,6 +94,7 @@ pub(super) enum CompositorKind {
     Hyprland,
     Niri,
     Sway,
+    River,
     Labwc,
     Mangowc,
     I3,
@@ -103,6 +105,7 @@ pub(super) struct CompositorEnvSnapshot<'a> {
     pub hypr_sig: Option<&'a str>,
     pub niri_sock: Option<&'a str>,
     pub sway_sock: Option<&'a str>,
+    pub river_env: Option<&'a str>,
     pub labwc_pid: Option<&'a str>,
     pub mangowc_env: Option<&'a str>,
     pub xdg_current_desktop: Option<&'a str>,
@@ -125,6 +128,9 @@ pub(super) fn select_compositor_kind_from_env(
     }
     if has_non_empty(snap.sway_sock) {
         return Some(CompositorKind::Sway);
+    }
+    if detect_river_env(snap.xdg_current_desktop, snap.river_env) {
+        return Some(CompositorKind::River);
     }
     if let Some(flavor) =
         detect_wayland_std_flavor(snap.labwc_pid, snap.mangowc_env, snap.xdg_current_desktop)
@@ -166,7 +172,9 @@ pub(super) fn display_backend_for_compositor(
 ) -> Option<&'static str> {
     match compositor_name {
         Some("i3") => Some("x11"),
-        Some("hyprland" | "niri" | "sway" | "swayfx" | "labwc" | "mangowc") => Some("wayland"),
+        Some("hyprland" | "niri" | "sway" | "swayfx" | "river" | "labwc" | "mangowc") => {
+            Some("wayland")
+        }
         _ => match crate::display_backend::detect_display_backend_from_env() {
             Some(crate::display_backend::DisplayBackendKind::Wayland) => Some("wayland"),
             Some(crate::display_backend::DisplayBackendKind::X11) => Some("x11"),
@@ -179,6 +187,7 @@ pub(super) fn detect_compositor_backend() -> Option<Arc<dyn CompositorBackend>> 
     let hypr_sig = std::env::var("HYPRLAND_INSTANCE_SIGNATURE").ok();
     let niri_sock = std::env::var("NIRI_SOCKET").ok();
     let sway_sock = std::env::var("SWAYSOCK").ok();
+    let river_env = std::env::var("RIVER_ENV").ok();
     let labwc_pid = std::env::var("LABWC_PID").ok();
     let mangowc_env = std::env::var("MANGOWC").ok();
     let xdg_current_desktop = std::env::var("XDG_CURRENT_DESKTOP").ok();
@@ -189,6 +198,7 @@ pub(super) fn detect_compositor_backend() -> Option<Arc<dyn CompositorBackend>> 
         hypr_sig: hypr_sig.as_deref(),
         niri_sock: niri_sock.as_deref(),
         sway_sock: sway_sock.as_deref(),
+        river_env: river_env.as_deref(),
         labwc_pid: labwc_pid.as_deref(),
         mangowc_env: mangowc_env.as_deref(),
         xdg_current_desktop: xdg_current_desktop.as_deref(),
@@ -203,6 +213,13 @@ pub(super) fn detect_compositor_backend() -> Option<Arc<dyn CompositorBackend>> 
             .map(|b| Arc::new(b) as Arc<dyn CompositorBackend>),
         CompositorKind::Sway => SwayBackend::from_env()
             .ok()
+            .map(|b| Arc::new(b) as Arc<dyn CompositorBackend>),
+        CompositorKind::River => RiverBackend::from_env()
+            .or_else(|| {
+                Some(RiverBackend::with_transport(Box::new(
+                    aether_compositor::SystemRiverctlTransport,
+                )))
+            })
             .map(|b| Arc::new(b) as Arc<dyn CompositorBackend>),
         CompositorKind::Labwc => WaylandStdBackend::from_env()
             .or_else(|| {
@@ -687,6 +704,19 @@ mod compositor_detection_tests {
                 ..CompositorEnvSnapshot::default()
             }),
             Some(CompositorKind::Mangowc)
+        );
+        assert_eq!(
+            select_compositor_kind_from_env(&CompositorEnvSnapshot {
+                xdg_current_desktop: Some("river"),
+                labwc_pid: Some("99"),
+                i3_sock: Some("/tmp/i3.sock"),
+                ..CompositorEnvSnapshot::default()
+            }),
+            Some(CompositorKind::River)
+        );
+        assert_eq!(
+            display_backend_for_compositor(Some("river")),
+            Some("wayland")
         );
     }
 }

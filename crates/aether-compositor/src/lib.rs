@@ -6,6 +6,7 @@ pub mod i3_config;
 pub mod i3ipc_common;
 pub mod niri;
 pub mod niri_kdl;
+pub mod river;
 pub mod sway;
 pub mod wayland_std;
 
@@ -43,6 +44,13 @@ pub use niri::{
     NiriBackend, format_niri_actions, parse_niri_event_line, parse_niri_workspace_snapshot,
 };
 pub use niri_kdl::{NiriKdlState, default_niri_kdl_path, render_niri_kdl, write_niri_kdl_atomic};
+pub use river::{
+    RiverBackend, RiverWorkspaceState, RiverctlCommandPlan, RiverctlTransport,
+    SystemRiverctlTransport, decode_river_tag_mask, detect_river_env, detect_river_from_env,
+    encode_river_tag_mask, format_river_hex_color, map_river_status_to_workspaces,
+    plan_background_color, plan_border_color_focused, plan_border_color_unfocused,
+    plan_river_border_width, plan_set_focused_tags, plan_toggle_focused_tags,
+};
 pub use sway::{
     SwayBackend, SwayVersionInfo, detect_swayfx_from_version_json, format_sway_batch,
     format_sway_effects, format_sway_geometry, format_sway_surgical_rule, parse_sway_event_frame,
