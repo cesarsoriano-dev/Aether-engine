@@ -277,61 +277,73 @@ flowchart LR
 ## Installation
 
 > [!TIP]
-> **100% non-destructive &amp; reversible:** Aether Engine never runs `sudo`, backs up every existing config it touches as `.aether.bak`, and lets you roll back anytime with `aetherctl restore`.
+> **100% non-destructive &amp; reversible:** Never run `./install.sh` with `sudo`. Every existing config it touches is backed up atomically into `~/.local/state/aether/backups/` (with `manifest.json`) and can be reverted anytime via `./install.sh` (**Restore**) or `aetherctl restore`.
 
-### 1. Prerequisites
-
-- **Rust** `1.85+` (Edition 2024)
-- **Qt 6** + **Quickshell** (`quickshell`, `qsb`)
-- **Wayland compositor:** Hyprland, Niri, or Sway/SwayFX
-- **Optional runtime tools:** `wpctl`, `brightnessctl`, `cava`, `grim`, `slurp`, `wl-copy`, `ddcutil`, `hyprcursor-util`
-
-### 2. Clone &amp; User-Space Setup (Recommended)
+### Quick Start (Interactive TUI Installer)
 
 ```bash
 git clone https://github.com/cesarsoriano-dev/Aether-engine.git
 cd Aether-engine
-
-# 1. Inspect distro, dependencies, and Wayland readiness (read-only)
-./packaging/aether-setup.sh --check
-
-# 2. Preview every user-space build, copy, backup, and systemd step
-./packaging/aether-setup.sh --dry-run
-
-# 3. Build and install into ~/.local (creates .aether.bak backups automatically)
-./packaging/aether-setup.sh --apply
+./install.sh
 ```
 
-Or build and install the binaries manually:
+The modular interactive wizard guides you through the whole setup with zero guesswork:
+
+- **6-language TUI** (`es`, `en`, `ru`, `de`, `zh`, `ja`) with automatic monochrome/ASCII fallback on `TERM=linux`.
+- **Distro &amp; helper auto-detection** for **Arch / CachyOS / EndeavourOS**, **Fedora**, **openSUSE**, and **NixOS**.
+- **Compositor &amp; conflict awareness** — choose **Hyprland**, **Niri**, **Sway / SwayFX**, or **Base engine only**; passively detects conflicting bars/daemons (`waybar`, `swaync`, `mako`, `dunst`, `hyprpanel`, `ags`) before touching anything.
+- **Safe upgrades &amp; atomic rollback** — preview everything in `--dry-run`, update all **53 native themes** while keeping your custom themes intact, and roll back any snapshot from `~/.local/state/aether/backups/`.
+
+### Useful Installer Flags
 
 ```bash
-cargo build --release --workspace
-install -Dm755 target/release/aetherd target/release/aetherctl ~/.local/bin/
+./install.sh --dry-run      # Preview the full plan without writing a single file
+./install.sh --lang es      # Launch directly in es, en, ru, de, zh, or ja
+./install.sh --no-color     # Disable ANSI colors (also honors NO_COLOR=1)
+./install.sh --help         # Show all CLI flags and options
 ```
 
-### 3. Verify &amp; Launch
+> [!NOTE]
+> **NixOS users:** `./install.sh` detects NixOS automatically and switches to the declarative **`flake.nix`** workflow (zero imperative package commands). You can also install directly with `nix profile install .#aether-engine` or import `packaging/nixos/home-manager-module.nix`.
+
+### Prerequisites
+
+- **Rust** `1.85+` (Edition 2024) · **Qt 6** + **Quickshell** (`quickshell`, `qsb`)
+- **Wayland compositor:** Hyprland, Niri, or Sway/SwayFX
+- **Optional runtime tools:** `wpctl`, `brightnessctl`, `cava`, `grim`, `slurp`, `wl-copy`, `ddcutil`, `hyprcursor-util`
+
+### Verify, Repair &amp; Test
 
 ```bash
-# Check daemon, Qt6/Quickshell, and compositor health (add --fix --dry-run to preview repairs)
+# Run health checks or choose Option 2 (Repair / Diagnose) in ./install.sh
 aetherctl doctor
+aetherctl doctor --fix --dry-run
 
-# Pick from 53 native themes or apply one directly
+# Apply any of the 53 native themes and preview AetherFetch v2
 aetherctl theme apply evergreen && aetherctl fetch
+
+# Run the isolated installer E2E test suite (16/16 checks, zero host writes)
+./scripts/installer/test_installer.sh
 
 # Run the offline Zero-Idle & performance benchmark suite
 aetherctl bench --offline --report json --shell-dir shell --check-budgets
 ```
 
 <details>
-<summary><strong>NixOS Flake, Arch/Fedora/openSUSE packaging &amp; Safe Rollback</strong></summary>
+<summary><strong>Manual build, Arch/Fedora/openSUSE packaging &amp; Safe Rollback</strong></summary>
 
 <br>
 
-- **NixOS / Home Manager:** Root `flake.nix` and `packaging/nixos/home-manager-module.nix` are included.
-- **Arch / Fedora / openSUSE:** Packaging templates live under `packaging/arch/PKGBUILD`, `packaging/fedora/aether-engine.spec`, and `packaging/opensuse/aether-engine.spec`.
+- **Manual Cargo build:**
+  ```bash
+  cargo build --release --workspace
+  install -Dm755 target/release/aetherd target/release/aetherctl ~/.local/bin/
+  ```
+- **Distro packaging templates:** `packaging/arch/PKGBUILD`, `packaging/fedora/aether-engine.spec`, `packaging/opensuse/aether-engine.spec`, and `packaging/nixos/home-manager-module.nix`.
 - **Safe Rollback:**
   ```bash
-  # Restore generated state atomically from a rollback snapshot
+  # Restore atomically from a saved snapshot (~/.local/state/aether/backups/)
+  ./install.sh   # Option 4: Restore Backup / Uninstall
   aetherctl restore
 
   # Roll back a specific app integration (keeps original .aether.bak untouched)

@@ -277,61 +277,73 @@ flowchart LR
 ## Instalación
 
 > [!TIP]
-> **100 % no destructivo y reversible:** Aether Engine nunca ejecuta `sudo`, respalda con `.aether.bak` cualquier configuración existente que toque y te permite restaurar el estado en cualquier momento con `aetherctl restore`.
+> **100 % no destructivo y reversible:** Nunca ejecutes `./install.sh` con `sudo`. Cada configuración existente que toca se respalda atómicamente en `~/.local/state/aether/backups/` (con `manifest.json`) y puedes revertir en cualquier momento con `./install.sh` (**Restaurar**) o `aetherctl restore`.
 
-### 1. Requisitos previos
-
-- **Rust** `1.85+` (Edición 2024)
-- **Qt 6** + **Quickshell** (`quickshell`, `qsb`)
-- **Compositor Wayland:** Hyprland, Niri o Sway/SwayFX
-- **Herramientas opcionales:** `wpctl`, `brightnessctl`, `cava`, `grim`, `slurp`, `wl-copy`, `ddcutil`, `hyprcursor-util`
-
-### 2. Clonar e instalar en espacio de usuario (Recomendado)
+### Inicio rápido (Instalador interactivo TUI)
 
 ```bash
 git clone https://github.com/cesarsoriano-dev/Aether-engine.git
 cd Aether-engine
-
-# 1. Revisar distro, dependencias y estado Wayland (solo lectura)
-./packaging/aether-setup.sh --check
-
-# 2. Previsualizar cada paso de compilación, copia, respaldo y systemd
-./packaging/aether-setup.sh --dry-run
-
-# 3. Compilar e instalar en ~/.local (crea respaldos .aether.bak automáticamente)
-./packaging/aether-setup.sh --apply
+./install.sh
 ```
 
-O compila e instala los binarios manualmente:
+El asistente modular interactivo te guía paso a paso sin configuraciones manuales a ciegas:
+
+- **TUI en 6 idiomas** (`es`, `en`, `ru`, `de`, `zh`, `ja`) con degradación automática a ASCII monocromo en `TERM=linux`.
+- **Autodetección de distro y gestor** para **Arch / CachyOS / EndeavourOS**, **Fedora**, **openSUSE** y **NixOS**.
+- **Selección de compositor y detección de conflictos** — elige **Hyprland**, **Niri**, **Sway / SwayFX** o **Solo motor base**; detecta pasivamente barras/daemons en conflicto (`waybar`, `swaync`, `mako`, `dunst`, `hyprpanel`, `ags`) antes de tocar nada.
+- **Actualización segura y rollback atómico** — simula todo sin escribir con `--dry-run`, actualiza los **53 temas nativos** conservando tus temas propios intactos y restaura cualquier snapshot desde `~/.local/state/aether/backups/`.
+
+### Flags útiles del instalador
 
 ```bash
-cargo build --release --workspace
-install -Dm755 target/release/aetherd target/release/aetherctl ~/.local/bin/
+./install.sh --dry-run      # Simula el plan completo sin escribir ningún archivo
+./install.sh --lang es      # Arranca directo en es, en, ru, de, zh o ja
+./install.sh --no-color     # Desactiva colores ANSI (también respeta NO_COLOR=1)
+./install.sh --help         # Muestra todas las opciones CLI disponibles
 ```
 
-### 3. Verificar y arrancar
+> [!NOTE]
+> **Usuarios de NixOS:** `./install.sh` detecta NixOS automáticamente y usa el flujo declarativo con **`flake.nix`** (cero comandos imperativos de paquetes). También puedes instalar directo con `nix profile install .#aether-engine` o importar `packaging/nixos/home-manager-module.nix`.
+
+### Requisitos previos
+
+- **Rust** `1.85+` (Edición 2024) · **Qt 6** + **Quickshell** (`quickshell`, `qsb`)
+- **Compositor Wayland:** Hyprland, Niri o Sway/SwayFX
+- **Herramientas opcionales:** `wpctl`, `brightnessctl`, `cava`, `grim`, `slurp`, `wl-copy`, `ddcutil`, `hyprcursor-util`
+
+### Verificar, reparar y probar
 
 ```bash
-# Verificar salud del demonio, Qt6/Quickshell y compositor (añade --fix --dry-run para previsualizar)
+# Diagnóstico de salud o elige Opción 2 (Reparar / Diagnosticar) en ./install.sh
 aetherctl doctor
+aetherctl doctor --fix --dry-run
 
-# Elegir entre 53 temas nativos o aplicar uno directo
+# Aplica cualquiera de los 53 temas nativos y prueba AetherFetch v2
 aetherctl theme apply evergreen && aetherctl fetch
 
-# Ejecutar la suite offline de benchmarks y Zero-Idle
+# Ejecuta la suite aislada de pruebas del instalador (16/16 checks, cero escrituras al host)
+./scripts/installer/test_installer.sh
+
+# Ejecuta la suite offline de benchmarks y disciplina Zero-Idle
 aetherctl bench --offline --report json --shell-dir shell --check-budgets
 ```
 
 <details>
-<summary><strong>Flake NixOS, empaquetado Arch/Fedora/openSUSE y rollback seguro</strong></summary>
+<summary><strong>Compilación manual, empaquetado Arch/Fedora/openSUSE y rollback seguro</strong></summary>
 
 <br>
 
-- **NixOS / Home Manager:** Incluye `flake.nix` en raíz y `packaging/nixos/home-manager-module.nix`.
-- **Arch / Fedora / openSUSE:** Plantillas bajo `packaging/arch/PKGBUILD`, `packaging/fedora/aether-engine.spec` y `packaging/opensuse/aether-engine.spec`.
+- **Compilación manual con Cargo:**
+  ```bash
+  cargo build --release --workspace
+  install -Dm755 target/release/aetherd target/release/aetherctl ~/.local/bin/
+  ```
+- **Plantillas por distribución:** `packaging/arch/PKGBUILD`, `packaging/fedora/aether-engine.spec`, `packaging/opensuse/aether-engine.spec` y `packaging/nixos/home-manager-module.nix`.
 - **Rollback seguro:**
   ```bash
-  # Restaurar atómicamente el estado generado desde un snapshot previo
+  # Restaurar atómicamente desde un snapshot guardado (~/.local/state/aether/backups/)
+  ./install.sh   # Opción 4: Restaurar Respaldo / Desinstalar
   aetherctl restore
 
   # Revertir una integración de app específica (conserva tu .aether.bak original)
