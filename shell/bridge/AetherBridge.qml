@@ -89,6 +89,7 @@ Singleton {
     property alias availableCursorThemes: themeStore.availableCursorThemes
     property alias wallpaperTransitionShader: themeStore.wallpaperTransitionShader
     property alias wallpaperTransitionMode: themeStore.wallpaperTransitionMode
+    property alias panelTransitionPreset: themeStore.panelTransitionPreset
     readonly property alias transitionPreviewNonce: themeStore.transitionPreviewNonce
     property alias barMaterialMode: themeStore.barMaterialMode
     property alias resolvedBarMaterial: themeStore.resolvedBarMaterial

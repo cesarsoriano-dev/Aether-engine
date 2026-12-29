@@ -9,6 +9,7 @@ import "../components"
 AetherPopoverHost {
     id: pickerPopup
 
+    panelShaderEnabled: true
     property string monitorName: "DP-1"
 
     horizontalAlign: "start"

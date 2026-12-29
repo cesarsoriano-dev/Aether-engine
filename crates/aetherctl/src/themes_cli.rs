@@ -50,6 +50,7 @@ pub fn run_theme_new(theme_id: &str, output_root: &Path) -> Result<(), CliError>
         version: "1.0.0".to_owned(),
         mode: ThemeMode::Dark,
         rendering_style: aether_protocol::RenderingStyle::Standard,
+        panel_transition: None,
         bar_material: None,
         bar_material_intensity: None,
         bar_surface: None,

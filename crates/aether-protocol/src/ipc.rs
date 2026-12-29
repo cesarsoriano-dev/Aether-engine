@@ -356,6 +356,8 @@ pub struct ActiveState {
     #[serde(default)]
     pub wallpaper_transition: WallpaperTransition,
     #[serde(default)]
+    pub panel_transition: crate::manifest::PanelTransitionPreset,
+    #[serde(default)]
     pub bar_style: BarStyle,
     #[serde(default)]
     pub bar_position: BarPosition,

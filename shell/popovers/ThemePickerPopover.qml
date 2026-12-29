@@ -10,6 +10,7 @@ import "../components"
 AetherPopoverHost {
     id: themePopup
 
+    panelShaderEnabled: true
     property string searchQuery: ""
     property string modeFilter: "all"
     property int selectedIndex: 0

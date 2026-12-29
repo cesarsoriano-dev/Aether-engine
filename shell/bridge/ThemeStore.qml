@@ -90,6 +90,7 @@ QtObject {
     property string activeTheme: "evergreen"
     property string themeMode: "dark"
     property string renderingStyle: "standard"
+    property string panelTransitionPreset: "origami_fold"
 
     property color fromSurfaceColor: "#141816"
     property color targetSurfaceColor: "#141816"
@@ -742,6 +743,9 @@ QtObject {
                 "wallpaperTransitionMode",
                 store.normalizeTransitionMode(state.wallpaper_transition)
             )
+        }
+        if (state.panel_transition) {
+            changed += StateDiff.setString(store, "panelTransitionPreset", state.panel_transition, "origami_fold")
         }
         if (state.bar_material_mode) {
             changed += StateDiff.setString(store, "barMaterialMode", state.bar_material_mode, "theme")

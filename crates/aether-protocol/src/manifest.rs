@@ -317,6 +317,38 @@ impl DynamicWallpapersConfig {
     }
 }
 
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum PanelTransitionPreset {
+    PixelDissolve,
+    InkWipe,
+    #[default]
+    OrigamiFold,
+    HoloScan,
+}
+
+impl PanelTransitionPreset {
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::PixelDissolve => "pixel_dissolve",
+            Self::InkWipe => "ink_wipe",
+            Self::OrigamiFold => "origami_fold",
+            Self::HoloScan => "holo_scan",
+        }
+    }
+
+    #[must_use]
+    pub const fn shader_filename(self) -> &'static str {
+        match self {
+            Self::PixelDissolve => "panel_pixel_dissolve.frag.qsb",
+            Self::InkWipe => "panel_ink_wipe.frag.qsb",
+            Self::OrigamiFold => "panel_origami_fold.frag.qsb",
+            Self::HoloScan => "panel_holo_scan.frag.qsb",
+        }
+    }
+}
+
 /// Strict declarative contract for `manifest.json` (schema v2).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -329,6 +361,8 @@ pub struct ThemeManifest {
     pub mode: ThemeMode,
     #[serde(default)]
     pub rendering_style: RenderingStyle,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub panel_transition: Option<PanelTransitionPreset>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub bar_material: Option<BarMaterial>,
     #[serde(default, skip_serializing_if = "Option::is_none")]

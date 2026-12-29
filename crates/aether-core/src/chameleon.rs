@@ -158,6 +158,7 @@ fn build_chameleon_manifest(
         version: "1.0.0".to_owned(),
         mode,
         rendering_style: RenderingStyle::Standard,
+        panel_transition: None,
         bar_material: None,
         bar_material_intensity: None,
         bar_surface: None,

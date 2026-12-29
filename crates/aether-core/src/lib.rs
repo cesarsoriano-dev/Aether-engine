@@ -41,6 +41,7 @@ pub mod net_bt_v2;
 pub mod notes_ics;
 pub mod notifications_v2;
 pub mod offline_bundle;
+pub mod panel_transition;
 pub mod password_policy;
 pub mod pet_reactions;
 pub mod pet_xp;
@@ -355,6 +356,7 @@ pub use offline_bundle::{
     OFFLINE_BUNDLE_SCHEMA_VERSION, OfflineBundleEntry, OfflineBundleManifest,
     export_offline_bundle, import_offline_bundle_bytes, import_offline_bundle_from_path,
 };
+pub use panel_transition::resolve_panel_transition_preset;
 pub use password_policy::{
     MAX_PASSWORD_LEN, MIN_PASSWORD_LEN, PasswordPolicyRejection, PasswordPolicyReport,
     PasswordStrength, RECOMMENDED_PASSWORD_LEN, constant_time_eq, constant_time_eq_str,

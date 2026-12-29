@@ -29,6 +29,24 @@ use crate::error::DaemonError;
 
 use super::{DEFAULT_ACCENT_HEX, DEFAULT_THEME_ID, FALLBACK_MONITOR_NAME};
 
+fn apply_manifest_style_and_transition(manifest: Option<&ThemeManifest>, active: &mut ActiveState) {
+    active.rendering_style = manifest.map_or_else(
+        || {
+            if is_retro_pixel_art_theme_id(active.active_theme.as_str()) {
+                RenderingStyle::PixelArt
+            } else {
+                RenderingStyle::Standard
+            }
+        },
+        ThemeManifest::effective_rendering_style,
+    );
+    active.panel_transition = aether_core::resolve_panel_transition_preset(
+        active.active_theme.as_str(),
+        manifest.and_then(|m| m.panel_transition),
+        active.rendering_style,
+    );
+}
+
 pub(super) fn refresh_theme_metadata(themes_root: &Path, xdg: &XdgPaths, active: &mut ActiveState) {
     let resolved_root = resolve_theme_root(&active.active_theme, themes_root);
     let effective_themes_base = resolved_root
@@ -46,16 +64,7 @@ pub(super) fn refresh_theme_metadata(themes_root: &Path, xdg: &XdgPaths, active:
     }
 
     let manifest = read_active_theme_manifest(effective_themes_base, &active.active_theme);
-    active.rendering_style = manifest.as_ref().map_or_else(
-        || {
-            if is_retro_pixel_art_theme_id(active.active_theme.as_str()) {
-                RenderingStyle::PixelArt
-            } else {
-                RenderingStyle::Standard
-            }
-        },
-        ThemeManifest::effective_rendering_style,
-    );
+    apply_manifest_style_and_transition(manifest.as_ref(), active);
     if let Some(ref parsed) = manifest {
         active.geometry = parsed.geometry.clone();
         active.mode = parsed.mode;

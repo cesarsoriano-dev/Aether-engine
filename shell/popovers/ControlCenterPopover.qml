@@ -9,6 +9,7 @@ import "../components"
 AetherPopoverHost {
     id: controlPopup
 
+    panelShaderEnabled: true
     property bool focusAudioSection: false
     property real audioVolume: AetherBridge.audioMasterHydrated
         ? Math.max(0, Math.min(100, AetherBridge.audioMasterVolume))

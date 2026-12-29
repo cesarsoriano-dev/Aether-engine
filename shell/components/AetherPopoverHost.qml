@@ -23,6 +23,7 @@ PanelWindow {
     property int barClearance: 10
     property int cardRadius: Math.max(16, Math.min(22, AetherBridge.geometryRounding))
     property string layerNamespace: "aether:popover"
+    property bool panelShaderEnabled: false
     property bool entered: false
 
     readonly property int edgeGap: Math.max(10, AetherBridge.geometryGapsOut)
@@ -119,6 +120,9 @@ PanelWindow {
 
     Component.onCompleted: {
         popoverHost.entered = true
+        if (popoverHost.panelShaderEnabled) {
+            panelTransition.play()
+        }
         viewport.forceActiveFocus()
     }
 
@@ -198,6 +202,12 @@ PanelWindow {
                 cardRadius: popoverHost.cardRadius
                 popoverSurface: true
                 padding: popoverHost.cardPadding
+            }
+
+            AetherPanelTransition {
+                id: panelTransition
+                anchors.fill: cardBody
+                targetItem: cardBody
             }
         }
     }
