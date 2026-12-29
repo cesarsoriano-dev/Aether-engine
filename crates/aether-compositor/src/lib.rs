@@ -7,6 +7,7 @@ pub mod i3ipc_common;
 pub mod niri;
 pub mod niri_kdl;
 pub mod sway;
+pub mod wayland_std;
 
 pub use backend::{
     BackendFuture, CompositorAction, CompositorBackend, CompositorBatch, CompositorEvent,
@@ -46,6 +47,15 @@ pub use sway::{
     SwayBackend, SwayVersionInfo, detect_swayfx_from_version_json, format_sway_batch,
     format_sway_effects, format_sway_geometry, format_sway_surgical_rule, parse_sway_event_frame,
     parse_sway_outputs_json, validate_sway_token,
+};
+pub use wayland_std::{
+    DwlIpcTagEvent, EXT_WORKSPACE_STATE_ACTIVE, EXT_WORKSPACE_STATE_HIDDEN,
+    EXT_WORKSPACE_STATE_URGENT, ExtWorkspaceEvent, ForeignToplevelEvent,
+    LABWC_THEMERC_OVERRIDE_FILENAME, LabwcThemeConfig, UnconnectedWaylandStdTransport,
+    WaylandStdBackend, WaylandStdCommand, WaylandStdFlavor, WaylandStdProtocolEvent,
+    WaylandStdState, WaylandStdTransport, default_labwc_generated_dir, detect_wayland_std_flavor,
+    detect_wayland_std_flavor_from_env, parse_dwl_ipc_tag_line, render_labwc_themerc_override,
+    write_labwc_themerc_override_atomic,
 };
 
 #[cfg(test)]

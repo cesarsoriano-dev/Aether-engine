@@ -362,6 +362,8 @@ fn format_compositor_label(raw: &str) -> String {
         "niri" => "Niri".to_owned(),
         "sway" => "Sway".to_owned(),
         "swayfx" => "SwayFX".to_owned(),
+        "labwc" => "LabWC".to_owned(),
+        "mangowc" => "MangoWC".to_owned(),
         "i3" => "i3".to_owned(),
         other => other.to_owned(),
     }

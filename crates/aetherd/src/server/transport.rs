@@ -6,7 +6,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use aether_compositor::{
     CompositorBackend, CompositorEvent, FeatureToggle, HyprlandBackend, HyprlandPaths, I3Backend,
-    NiriBackend, SurgicalWindowRule, SwayBackend,
+    NiriBackend, SurgicalWindowRule, SwayBackend, WaylandStdBackend, detect_wayland_std_flavor,
 };
 use aether_core::{
     DEFAULT_MEDIA_CACHE_QUOTA_BYTES, PreloadOutcome, XdgPaths,
@@ -93,13 +93,57 @@ pub(super) enum CompositorKind {
     Hyprland,
     Niri,
     Sway,
+    Labwc,
+    Mangowc,
     I3,
+}
+
+#[derive(Debug, Clone, Copy, Default)]
+pub(super) struct CompositorEnvSnapshot<'a> {
+    pub hypr_sig: Option<&'a str>,
+    pub niri_sock: Option<&'a str>,
+    pub sway_sock: Option<&'a str>,
+    pub labwc_pid: Option<&'a str>,
+    pub mangowc_env: Option<&'a str>,
+    pub xdg_current_desktop: Option<&'a str>,
+    pub wayland_display: Option<&'a str>,
+    pub i3_sock: Option<&'a str>,
 }
 
 fn has_non_empty(value: Option<&str>) -> bool {
     value.is_some_and(|raw| !raw.trim().is_empty())
 }
 
+pub(super) fn select_compositor_kind_from_env(
+    snap: &CompositorEnvSnapshot<'_>,
+) -> Option<CompositorKind> {
+    if has_non_empty(snap.hypr_sig) {
+        return Some(CompositorKind::Hyprland);
+    }
+    if has_non_empty(snap.niri_sock) {
+        return Some(CompositorKind::Niri);
+    }
+    if has_non_empty(snap.sway_sock) {
+        return Some(CompositorKind::Sway);
+    }
+    if let Some(flavor) =
+        detect_wayland_std_flavor(snap.labwc_pid, snap.mangowc_env, snap.xdg_current_desktop)
+    {
+        return Some(match flavor {
+            aether_compositor::WaylandStdFlavor::Labwc => CompositorKind::Labwc,
+            aether_compositor::WaylandStdFlavor::Mangowc => CompositorKind::Mangowc,
+        });
+    }
+    if has_non_empty(snap.wayland_display) {
+        return None;
+    }
+    if has_non_empty(snap.i3_sock) {
+        return Some(CompositorKind::I3);
+    }
+    None
+}
+
+#[cfg(test)]
 pub(super) fn select_compositor_kind(
     hypr_sig: Option<&str>,
     niri_sock: Option<&str>,
@@ -107,22 +151,14 @@ pub(super) fn select_compositor_kind(
     wayland_display: Option<&str>,
     i3_sock: Option<&str>,
 ) -> Option<CompositorKind> {
-    if has_non_empty(hypr_sig) {
-        return Some(CompositorKind::Hyprland);
-    }
-    if has_non_empty(niri_sock) {
-        return Some(CompositorKind::Niri);
-    }
-    if has_non_empty(sway_sock) {
-        return Some(CompositorKind::Sway);
-    }
-    if has_non_empty(wayland_display) {
-        return None;
-    }
-    if has_non_empty(i3_sock) {
-        return Some(CompositorKind::I3);
-    }
-    None
+    select_compositor_kind_from_env(&CompositorEnvSnapshot {
+        hypr_sig,
+        niri_sock,
+        sway_sock,
+        wayland_display,
+        i3_sock,
+        ..CompositorEnvSnapshot::default()
+    })
 }
 
 pub(super) fn display_backend_for_compositor(
@@ -130,7 +166,7 @@ pub(super) fn display_backend_for_compositor(
 ) -> Option<&'static str> {
     match compositor_name {
         Some("i3") => Some("x11"),
-        Some("hyprland" | "niri" | "sway" | "swayfx") => Some("wayland"),
+        Some("hyprland" | "niri" | "sway" | "swayfx" | "labwc" | "mangowc") => Some("wayland"),
         _ => match crate::display_backend::detect_display_backend_from_env() {
             Some(crate::display_backend::DisplayBackendKind::Wayland) => Some("wayland"),
             Some(crate::display_backend::DisplayBackendKind::X11) => Some("x11"),
@@ -143,16 +179,22 @@ pub(super) fn detect_compositor_backend() -> Option<Arc<dyn CompositorBackend>> 
     let hypr_sig = std::env::var("HYPRLAND_INSTANCE_SIGNATURE").ok();
     let niri_sock = std::env::var("NIRI_SOCKET").ok();
     let sway_sock = std::env::var("SWAYSOCK").ok();
+    let labwc_pid = std::env::var("LABWC_PID").ok();
+    let mangowc_env = std::env::var("MANGOWC").ok();
+    let xdg_current_desktop = std::env::var("XDG_CURRENT_DESKTOP").ok();
     let wayland_display = std::env::var("WAYLAND_DISPLAY").ok();
     let i3_sock = std::env::var("I3SOCK").ok();
 
-    match select_compositor_kind(
-        hypr_sig.as_deref(),
-        niri_sock.as_deref(),
-        sway_sock.as_deref(),
-        wayland_display.as_deref(),
-        i3_sock.as_deref(),
-    )? {
+    match select_compositor_kind_from_env(&CompositorEnvSnapshot {
+        hypr_sig: hypr_sig.as_deref(),
+        niri_sock: niri_sock.as_deref(),
+        sway_sock: sway_sock.as_deref(),
+        labwc_pid: labwc_pid.as_deref(),
+        mangowc_env: mangowc_env.as_deref(),
+        xdg_current_desktop: xdg_current_desktop.as_deref(),
+        wayland_display: wayland_display.as_deref(),
+        i3_sock: i3_sock.as_deref(),
+    })? {
         CompositorKind::Hyprland => HyprlandBackend::from_env()
             .ok()
             .map(|b| Arc::new(b) as Arc<dyn CompositorBackend>),
@@ -161,6 +203,22 @@ pub(super) fn detect_compositor_backend() -> Option<Arc<dyn CompositorBackend>> 
             .map(|b| Arc::new(b) as Arc<dyn CompositorBackend>),
         CompositorKind::Sway => SwayBackend::from_env()
             .ok()
+            .map(|b| Arc::new(b) as Arc<dyn CompositorBackend>),
+        CompositorKind::Labwc => WaylandStdBackend::from_env()
+            .or_else(|| {
+                Some(WaylandStdBackend::with_transport(
+                    aether_compositor::WaylandStdFlavor::Labwc,
+                    Box::new(aether_compositor::UnconnectedWaylandStdTransport),
+                ))
+            })
+            .map(|b| Arc::new(b) as Arc<dyn CompositorBackend>),
+        CompositorKind::Mangowc => WaylandStdBackend::from_env()
+            .or_else(|| {
+                Some(WaylandStdBackend::with_transport(
+                    aether_compositor::WaylandStdFlavor::Mangowc,
+                    Box::new(aether_compositor::UnconnectedWaylandStdTransport),
+                ))
+            })
             .map(|b| Arc::new(b) as Arc<dyn CompositorBackend>),
         CompositorKind::I3 => I3Backend::from_env()
             .ok()
@@ -592,6 +650,43 @@ mod compositor_detection_tests {
         assert_eq!(
             display_backend_for_compositor(Some("sway")),
             Some("wayland")
+        );
+        assert_eq!(
+            display_backend_for_compositor(Some("labwc")),
+            Some("wayland")
+        );
+        assert_eq!(
+            display_backend_for_compositor(Some("mangowc")),
+            Some("wayland")
+        );
+    }
+
+    #[test]
+    fn orders_labwc_and_mangowc_below_primary_wayland_and_above_i3() {
+        assert_eq!(
+            select_compositor_kind_from_env(&CompositorEnvSnapshot {
+                sway_sock: Some("/tmp/sway.sock"),
+                labwc_pid: Some("1234"),
+                i3_sock: Some("/tmp/i3.sock"),
+                ..CompositorEnvSnapshot::default()
+            }),
+            Some(CompositorKind::Sway)
+        );
+        assert_eq!(
+            select_compositor_kind_from_env(&CompositorEnvSnapshot {
+                labwc_pid: Some("1234"),
+                i3_sock: Some("/tmp/i3.sock"),
+                ..CompositorEnvSnapshot::default()
+            }),
+            Some(CompositorKind::Labwc)
+        );
+        assert_eq!(
+            select_compositor_kind_from_env(&CompositorEnvSnapshot {
+                xdg_current_desktop: Some("wlroots:MangoWC"),
+                i3_sock: Some("/tmp/i3.sock"),
+                ..CompositorEnvSnapshot::default()
+            }),
+            Some(CompositorKind::Mangowc)
         );
     }
 }

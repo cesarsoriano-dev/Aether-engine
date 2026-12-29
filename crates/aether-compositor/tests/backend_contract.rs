@@ -528,3 +528,205 @@ async fn both_backends_propagate_protocol_errors_consistently()
     ));
     Ok(())
 }
+
+struct MockWaylandStdTransport {
+    commands: Arc<Mutex<Vec<aether_compositor::WaylandStdCommand>>>,
+    events: std::collections::VecDeque<aether_compositor::WaylandStdProtocolEvent>,
+}
+
+impl aether_compositor::WaylandStdTransport for MockWaylandStdTransport {
+    fn send_command<'a>(
+        &'a self,
+        cmd: aether_compositor::WaylandStdCommand,
+    ) -> aether_compositor::BackendFuture<'a, ()> {
+        Box::pin(async move {
+            self.commands.lock().await.push(cmd);
+            Ok(())
+        })
+    }
+
+    fn next_event<'a>(
+        &'a mut self,
+    ) -> aether_compositor::BackendFuture<'a, Option<aether_compositor::WaylandStdProtocolEvent>>
+    {
+        let next = self.events.pop_front();
+        Box::pin(async move { Ok(next) })
+    }
+
+    fn clone_listener(&self) -> Option<Box<dyn aether_compositor::WaylandStdTransport>> {
+        None
+    }
+}
+
+#[tokio::test]
+async fn labwc_wayland_std_reduces_workspace_toplevel_events_and_writes_themerc_override()
+-> Result<(), Box<dyn std::error::Error>> {
+    use aether_compositor::{
+        EXT_WORKSPACE_STATE_ACTIVE, ExtWorkspaceEvent, ForeignToplevelEvent, WaylandStdBackend,
+        WaylandStdCommand, WaylandStdFlavor, WaylandStdProtocolEvent,
+    };
+
+    let commands = Arc::new(Mutex::new(Vec::new()));
+    let events = std::collections::VecDeque::from([
+        WaylandStdProtocolEvent::Workspace(ExtWorkspaceEvent::GroupCreated {
+            group_id: "g0".to_owned(),
+        }),
+        WaylandStdProtocolEvent::Workspace(ExtWorkspaceEvent::WorkspaceCreated {
+            id: "ws-1".to_owned(),
+            group_id: "g0".to_owned(),
+        }),
+        WaylandStdProtocolEvent::Workspace(ExtWorkspaceEvent::WorkspaceName {
+            id: "ws-1".to_owned(),
+            name: "1".to_owned(),
+        }),
+        WaylandStdProtocolEvent::Workspace(ExtWorkspaceEvent::WorkspaceCreated {
+            id: "ws-2".to_owned(),
+            group_id: "g0".to_owned(),
+        }),
+        WaylandStdProtocolEvent::Workspace(ExtWorkspaceEvent::WorkspaceName {
+            id: "ws-2".to_owned(),
+            name: "2".to_owned(),
+        }),
+        WaylandStdProtocolEvent::Workspace(ExtWorkspaceEvent::WorkspaceState {
+            id: "ws-2".to_owned(),
+            state_mask: EXT_WORKSPACE_STATE_ACTIVE,
+        }),
+        WaylandStdProtocolEvent::Toplevel(ForeignToplevelEvent::Created {
+            handle: "101".to_owned(),
+        }),
+        WaylandStdProtocolEvent::Toplevel(ForeignToplevelEvent::AppId {
+            handle: "101".to_owned(),
+            app_id: "foot".to_owned(),
+        }),
+        WaylandStdProtocolEvent::Toplevel(ForeignToplevelEvent::Title {
+            handle: "101".to_owned(),
+            title: "Shell".to_owned(),
+        }),
+        WaylandStdProtocolEvent::Toplevel(ForeignToplevelEvent::Activated {
+            handle: "101".to_owned(),
+            active: true,
+        }),
+    ]);
+
+    let mut backend = WaylandStdBackend::with_transport(
+        WaylandStdFlavor::Labwc,
+        Box::new(MockWaylandStdTransport {
+            commands: Arc::clone(&commands),
+            events,
+        }),
+    );
+    assert_eq!(backend.name(), "labwc");
+    assert_eq!(
+        backend.next_event().await?,
+        Some(CompositorEvent::WorkspaceCreated { id: 1 })
+    );
+    assert_eq!(
+        backend.next_event().await?,
+        Some(CompositorEvent::WorkspaceCreated { id: 2 })
+    );
+    assert_eq!(
+        backend.next_event().await?,
+        Some(CompositorEvent::WorkspaceFocused { id: 2 })
+    );
+    assert_eq!(
+        backend.next_event().await?,
+        Some(CompositorEvent::ActiveWindowChanged {
+            class: Some("foot".to_owned()),
+            title: "Shell".to_owned(),
+        })
+    );
+    let snap = backend.current_snapshot();
+    assert_eq!(snap.active_workspace, 2);
+    assert_eq!(snap.occupied_workspaces, vec![1, 2]);
+    assert_eq!(snap.active_window_class.as_deref(), Some("foot"));
+
+    backend.switch_workspace(3).await?;
+    assert_eq!(
+        commands.lock().await.as_slice(),
+        &[WaylandStdCommand::ActivateWorkspace { id: 3 }]
+    );
+    Ok(())
+}
+
+#[test]
+fn labwc_writes_isolated_themerc_override_atomically() -> Result<(), Box<dyn std::error::Error>> {
+    use aether_compositor::{
+        LABWC_THEMERC_OVERRIDE_FILENAME, LabwcThemeConfig, write_labwc_themerc_override_atomic,
+    };
+
+    let tmp = TempDirGuard::new("labwc-themerc")?;
+    let rc_xml = tmp.path().join("rc.xml");
+    fs::write(&rc_xml, b"<labwc_config/>")?;
+    let out_dir = tmp.path().join("generated/labwc");
+    let cfg = LabwcThemeConfig {
+        border_width: 2,
+        active_border: HexColor::new("#7aa2f7")?,
+        inactive_border: HexColor::new("#414868")?,
+        active_title_bg: HexColor::new("#1a1b26")?,
+        inactive_title_bg: HexColor::new("#16161e")?,
+        active_text: HexColor::new("#c0caf5")?,
+        inactive_text: HexColor::new("#565f89")?,
+        titlebar_padding_x: 10,
+        titlebar_padding_y: 6,
+    };
+    let written = write_labwc_themerc_override_atomic(&out_dir, &cfg)?;
+    assert_eq!(written, out_dir.join(LABWC_THEMERC_OVERRIDE_FILENAME));
+    let text = fs::read_to_string(&written)?;
+    assert!(text.contains("border.width: 2"));
+    assert!(text.contains("window.active.border.color: #7aa2f7"));
+    assert_eq!(fs::read(&rc_xml)?, b"<labwc_config/>");
+    Ok(())
+}
+
+#[tokio::test]
+async fn mangowc_wayland_std_parses_dwl_ipc_tags_and_tracks_active_toplevel()
+-> Result<(), Box<dyn std::error::Error>> {
+    use aether_compositor::{
+        ForeignToplevelEvent, WaylandStdBackend, WaylandStdFlavor, WaylandStdProtocolEvent,
+        parse_dwl_ipc_tag_line,
+    };
+
+    let tag_ev = parse_dwl_ipc_tag_line("DP-1 tags 13 4 0").ok_or_else(|| {
+        CompositorError::ProtocolReply {
+            compositor: "mangowc",
+            detail: "expected valid dwl tag line".to_owned(),
+        }
+    })?;
+    let commands = Arc::new(Mutex::new(Vec::new()));
+    let events = std::collections::VecDeque::from([
+        WaylandStdProtocolEvent::DwlTag(tag_ev),
+        WaylandStdProtocolEvent::Toplevel(ForeignToplevelEvent::Created {
+            handle: "202".to_owned(),
+        }),
+        WaylandStdProtocolEvent::Toplevel(ForeignToplevelEvent::AppId {
+            handle: "202".to_owned(),
+            app_id: "kitty".to_owned(),
+        }),
+        WaylandStdProtocolEvent::Toplevel(ForeignToplevelEvent::Activated {
+            handle: "202".to_owned(),
+            active: true,
+        }),
+    ]);
+
+    let mut backend = WaylandStdBackend::with_transport(
+        WaylandStdFlavor::Mangowc,
+        Box::new(MockWaylandStdTransport { commands, events }),
+    );
+    assert_eq!(backend.name(), "mangowc");
+    assert_eq!(
+        backend.next_event().await?,
+        Some(CompositorEvent::WorkspaceFocused { id: 3 })
+    );
+    let snap = backend.current_snapshot();
+    assert_eq!(snap.active_workspace, 3);
+    assert_eq!(snap.occupied_workspaces, vec![1, 3, 4]);
+    assert_eq!(
+        backend.next_event().await?,
+        Some(CompositorEvent::ActiveWindowChanged {
+            class: Some("kitty".to_owned()),
+            title: String::new(),
+        })
+    );
+    assert!(backend.move_window_to_workspace(2).await.is_err());
+    Ok(())
+}
