@@ -9,6 +9,7 @@ mod files_p2_handlers;
 mod files_p3_handlers;
 mod files_p4_handlers;
 mod gaming_handlers;
+mod i3_runtime;
 mod lockscreen_handlers;
 mod media_widget_handlers;
 mod monitor_profiles_handlers;
@@ -190,6 +191,30 @@ pub(super) async fn sync_compositor_theme(
     let Some(backend) = compositor else {
         return;
     };
+    if backend.name() == "i3" {
+        let (output_dir, active, effects, batch) = state.lock().await.i3_sync_snapshot();
+        let theme_cfg = i3_runtime::build_i3_theme_config(&active);
+        let picom_cfg = i3_runtime::build_picom_config(&active, &effects);
+        let Ok(owner_uid) = current_process_uid() else {
+            return;
+        };
+        let runner = i3_runtime::SystemPicomReloadRunner;
+        if let Err(err) = i3_runtime::sync_i3_theme_and_picom(i3_runtime::I3SyncRequest {
+            output_dir: &output_dir,
+            theme_cfg: &theme_cfg,
+            picom_cfg: &picom_cfg,
+            batch: &batch,
+            backend: backend.as_ref(),
+            proc_dir: std::path::Path::new("/proc"),
+            owner_uid,
+            reload_runner: &runner,
+        })
+        .await
+        {
+            warn!(error = %err, "failed to sync i3 theme and picom state");
+        }
+        return;
+    }
     if !matches!(backend.name(), "niri" | "sway") {
         return;
     }

@@ -111,7 +111,7 @@ pub fn format_i3_batch(batch: &CompositorBatch) -> Result<Vec<String>, Composito
                 commands.push(format_i3_geometry(geom));
             }
             CompositorAction::SetActiveBorderColor(hex) => {
-                let c = hex.as_str();
+                let c = validate_i3_token(hex.as_str())?;
                 commands.push(format!("client.focused {c} {c} #ffffff {c} {c}"));
             }
             CompositorAction::SwitchWorkspace(id) => {

@@ -30,7 +30,7 @@ impl DaemonState {
     }
 
     #[must_use]
-    pub fn compositor_theme_batch(&self) -> CompositorBatch {
+    pub fn effective_compositor_effects(&self) -> EffectsConfig {
         let mut effects = read_active_theme_manifest(&self.themes_root, &self.active.active_theme)
             .map(|manifest| manifest.effects)
             .unwrap_or(EffectsConfig {
@@ -47,6 +47,12 @@ impl DaemonState {
         if blur_disabled {
             effects.blur_enabled = false;
         }
+        effects
+    }
+
+    #[must_use]
+    pub fn compositor_theme_batch(&self) -> CompositorBatch {
+        let effects = self.effective_compositor_effects();
         let mut batch = CompositorBatch::new();
         batch.push(CompositorAction::ApplyGeometry(
             self.active.geometry.clone(),
@@ -56,6 +62,21 @@ impl DaemonState {
             self.active.accent_color.clone(),
         ));
         batch
+    }
+
+    #[must_use]
+    pub fn i3_sync_snapshot(
+        &self,
+    ) -> (
+        std::path::PathBuf,
+        aether_protocol::ActiveState,
+        EffectsConfig,
+        CompositorBatch,
+    ) {
+        let out_dir = self.xdg.state_generated_dir().join("i3");
+        let effects = self.effective_compositor_effects();
+        let batch = self.compositor_theme_batch();
+        (out_dir, self.active.clone(), effects, batch)
     }
 
     pub fn notify_thumbnails_warmed(&mut self, theme_id: &ThemeId) {
