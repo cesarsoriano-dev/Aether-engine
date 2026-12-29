@@ -386,6 +386,7 @@ Every default keybinding is conflict-free and customizable in [`systemd/hyprland
 | <kbd>Super</kbd> + <kbd>Q</kbd> | Close active window | `killactive` |
 | <kbd>Super</kbd> + <kbd>D</kbd> | Maximize / Restore window (keeps bar &amp; dock) | `fullscreen, 1` toggle |
 | <kbd>Super</kbd> + <kbd>F</kbd> | True fullscreen (hides bar &amp; dock) | `fullscreen, 0` toggle |
+| <kbd>Super</kbd> + <kbd>Shift</kbd> + <kbd>F</kbd> | Toggle floating window | `togglefloating` |
 | <kbd>Super</kbd> + <kbd>J</kbd> / <kbd>Shift</kbd> + <kbd>J</kbd> | Toggle split / Swap split | Dwindle layout control |
 | <kbd>Super</kbd> + <kbd>1</kbd>–<kbd>9</kbd> | Switch to workspace `1–9` | Clickable pills in the bar too |
 | <kbd>Super</kbd> + <kbd>Shift</kbd> + <kbd>1</kbd>–<kbd>9</kbd> | Move active window to `1–9` | Follows window |

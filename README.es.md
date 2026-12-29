@@ -386,6 +386,7 @@ Todos los atajos vienen sin colisiones por defecto y son 100 % editables en [`sy
 | <kbd>Super</kbd> + <kbd>Q</kbd> | Cerrar ventana activa | `killactive` |
 | <kbd>Super</kbd> + <kbd>D</kbd> | Maximizar / Restaurar ventana (con barra y dock visibles) | Toggle `fullscreen, 1` |
 | <kbd>Super</kbd> + <kbd>F</kbd> | Pantalla completa total (oculta barra y dock) | Toggle `fullscreen, 0` |
+| <kbd>Super</kbd> + <kbd>Shift</kbd> + <kbd>F</kbd> | Alternar ventana flotante | `togglefloating` |
 | <kbd>Super</kbd> + <kbd>J</kbd> / <kbd>Shift</kbd> + <kbd>J</kbd> | Alternar / intercambiar división (*split*) | Control del layout *dwindle* |
 | <kbd>Super</kbd> + <kbd>1</kbd>–<kbd>9</kbd> | Cambiar al espacio `1–9` | También haciendo clic en la barra |
 | <kbd>Super</kbd> + <kbd>Shift</kbd> + <kbd>1</kbd>–<kbd>9</kbd> | Mover ventana activa al espacio `1–9` | Sigue a la ventana |
