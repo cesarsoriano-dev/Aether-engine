@@ -1337,6 +1337,14 @@ pub enum IpcCommand {
         id: String,
         enable: bool,
     },
+    ToggleVpn {
+        #[serde(default)]
+        target: String,
+    },
+    GetLocalDevPorts {
+        #[serde(default)]
+        ports: Vec<u16>,
+    },
     SetTailscaleActive {
         enable: bool,
     },
@@ -2469,6 +2477,10 @@ pub enum IpcEventPayload {
         #[serde(default = "crate::process_inspector::default_top_processes_limit")]
         limit: u8,
     },
+    LocalDevPortsSnapshot {
+        #[serde(default)]
+        ports: Vec<DevHudPortEntry>,
+    },
     Pong,
     Error {
         code: String,
@@ -2723,5 +2735,39 @@ mod monitor_manager_tests {
                 crate::settings::LauncherModularConfig::default()
             );
         }
+    }
+
+    #[test]
+    fn dev_ports_and_toggle_vpn_ipc_default_and_round_trip()
+    -> Result<(), crate::error::ProtocolError> {
+        let raw_ports = r#"{"protocol_version":1,"command":{"type":"get_local_dev_ports"}}"#;
+        let parsed_ports: super::IpcRequest = super::decode_ndjson(raw_ports)?;
+        assert_eq!(
+            parsed_ports.command,
+            super::IpcCommand::GetLocalDevPorts { ports: Vec::new() }
+        );
+
+        let raw_vpn = r#"{"protocol_version":1,"command":{"type":"toggle_vpn"}}"#;
+        let parsed_vpn: super::IpcRequest = super::decode_ndjson(raw_vpn)?;
+        assert_eq!(
+            parsed_vpn.command,
+            super::IpcCommand::ToggleVpn {
+                target: String::new()
+            }
+        );
+
+        let evt = super::IpcEvent::new(
+            3,
+            super::IpcEventPayload::LocalDevPortsSnapshot {
+                ports: vec![super::DevHudPortEntry {
+                    bind_addr: "127.0.0.1".to_owned(),
+                    port: 5173,
+                }],
+            },
+        );
+        let encoded = super::encode_ndjson(&evt)?;
+        let decoded: super::IpcEvent = super::decode_ndjson(&encoded)?;
+        assert_eq!(decoded, evt);
+        Ok(())
     }
 }

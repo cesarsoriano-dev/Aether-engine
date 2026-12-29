@@ -86,6 +86,21 @@ pub(super) async fn handle_set_dev_hud_watch(
     None
 }
 
+pub(super) async fn handle_get_local_dev_ports(
+    ctx: &ServerContext,
+    custom_ports: Vec<u16>,
+) -> Option<IpcEvent> {
+    let rev = ctx.state.lock().await.state_revision();
+    let ports =
+        tokio::task::spawn_blocking(move || aether_core::collect_local_dev_ports(&custom_ports))
+            .await
+            .unwrap_or_default();
+    Some(IpcEvent::new(
+        rev,
+        IpcEventPayload::LocalDevPortsSnapshot { ports },
+    ))
+}
+
 pub(super) fn shutdown_dev_hud(ctx: &ServerContext) {
     cancel_slot(&ctx.dev_hud_watch_cancel);
 }

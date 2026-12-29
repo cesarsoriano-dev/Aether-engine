@@ -163,6 +163,7 @@ QtObject {
     property var vpnProfiles: []
     property var tailscaleState: ({ available: false, active: false })
     property string vpnBusyId: ""
+    property var localDevPorts: []
     property string wifiQrSsid: ""
     property string wifiQrSvgUri: ""
     property string wifiQrError: ""
@@ -788,6 +789,18 @@ QtObject {
         store.emitCommand({ type: "set_tailscale_active", enable: Boolean(enable) })
     }
 
+    function requestToggleVpn(target) {
+        const clean = String(target || "").trim()
+        if (clean.length === 0) return
+        StateDiff.setScalar(store, "vpnBusyId", clean)
+        store.emitCommand({ type: "toggle_vpn", target: clean })
+    }
+
+    function requestGetLocalDevPorts(ports) {
+        const list = Array.isArray(ports) ? ports : []
+        store.emitCommand({ type: "get_local_dev_ports", ports: list })
+    }
+
     function requestPeripheralBatteries() {
         store.emitCommand({ type: "get_peripheral_batteries" })
     }
@@ -1340,6 +1353,10 @@ QtObject {
                 changed += StateDiff.setString(store, "netError", payload.error, "")
             }
             return { handled: true, mutations: changed }
+        }
+        if (payload.type === "local_dev_ports_snapshot") {
+            const list = Array.isArray(payload.ports) ? payload.ports : []
+            return { handled: true, mutations: StateDiff.setDeep(store, "localDevPorts", list) }
         }
         if (payload.type === "peripheral_batteries_updated") {
             const list = Array.isArray(payload.peripherals) ? payload.peripherals : []

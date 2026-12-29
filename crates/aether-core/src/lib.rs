@@ -148,8 +148,9 @@ pub use desktop_widgets::{
     validate_pet_asset_file,
 };
 pub use dev_hud::{
-    ContainerSocketInfo, DevHudSnapshot, ListeningPort, MAX_DEV_HUD_PORTS, SAFE_DEV_HUD_IPC_BYTES,
-    collect_dev_hud_snapshot, detect_container_sockets, parse_container_ps_count,
+    ContainerSocketInfo, DEFAULT_DEV_PORTS, DevHudSnapshot, ListeningPort, MAX_DEV_HUD_PORTS,
+    SAFE_DEV_HUD_IPC_BYTES, collect_dev_hud_snapshot, collect_local_dev_ports,
+    detect_container_sockets, filter_dev_ports, parse_container_ps_count,
     parse_git_status_porcelain_branch, parse_proc_net_tcp, truncate_dev_hud_for_ipc,
     validate_repo_dir,
 };
@@ -325,7 +326,7 @@ pub use net_bt_v2::{
     MAX_PERIPHERAL_BATTERIES, MAX_VPN_PROFILES, encode_svg_data_uri, escape_wifi_qr_field,
     format_wifi_qr_payload, merge_upower_batteries_into_bt, normalize_wifi_qr_security,
     parse_nmcli_vpn_profiles, parse_tailscale_status_json, upower_device_type_name,
-    validate_vpn_profile_id,
+    validate_vpn_profile_id, validate_vpn_toggle_target,
 };
 pub use notes_ics::{
     IcsCalendarEvent, MAX_ICS_EVENTS, MAX_ICS_FILE_BYTES, MAX_ICS_FILES, MAX_ICS_SCAN_DEPTH,

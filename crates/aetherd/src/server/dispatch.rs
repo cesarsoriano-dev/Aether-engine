@@ -21,7 +21,9 @@ use super::clipboard_handlers::{
     handle_pin_clipboard_text, handle_run_clipboard_image_ocr,
     handle_schedule_clipboard_secret_expiry, handle_unpin_clipboard_item,
 };
-use super::dev_hud_handlers::{handle_get_dev_hud_snapshot, handle_set_dev_hud_watch};
+use super::dev_hud_handlers::{
+    handle_get_dev_hud_snapshot, handle_get_local_dev_ports, handle_set_dev_hud_watch,
+};
 use super::files_handlers::{
     ListFilesDirParams, handle_create_files_dir, handle_delete_trash_entry, handle_empty_trash,
     handle_files_create_file, handle_files_trash_batch, handle_list_files_dir, handle_list_trash,
@@ -60,8 +62,8 @@ use super::net_bt_handlers::{
     handle_bluetooth_device_action, handle_bluetooth_scan, handle_cancel_network_scan,
     handle_get_bluetooth_state, handle_get_network_state, handle_get_peripheral_batteries,
     handle_get_wifi_qr, handle_open_external_manager, handle_set_tailscale_active,
-    handle_toggle_bluetooth_power, handle_toggle_vpn_profile, handle_toggle_wifi_power,
-    handle_wifi_connect, handle_wifi_disconnect,
+    handle_toggle_bluetooth_power, handle_toggle_vpn, handle_toggle_vpn_profile,
+    handle_toggle_wifi_power, handle_wifi_connect, handle_wifi_disconnect,
 };
 use super::notification_handlers::{
     handle_get_notification_rules, handle_remove_notification_rule,
@@ -640,6 +642,8 @@ async fn dispatch_net_bt_command(command: IpcCommand, ctx: &ServerContext) -> Op
         IpcCommand::ToggleVpnProfile { id, enable } => {
             handle_toggle_vpn_profile(ctx, id, enable).await
         }
+        IpcCommand::ToggleVpn { target } => handle_toggle_vpn(ctx, target).await,
+        IpcCommand::GetLocalDevPorts { ports } => handle_get_local_dev_ports(ctx, ports).await,
         IpcCommand::SetTailscaleActive { enable } => handle_set_tailscale_active(ctx, enable).await,
         IpcCommand::GetPeripheralBatteries => handle_get_peripheral_batteries(ctx).await,
         IpcCommand::OpenExternalManager { manager } => {

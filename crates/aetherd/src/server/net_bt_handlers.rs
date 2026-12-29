@@ -434,6 +434,70 @@ pub(super) async fn handle_set_tailscale_active(
     None
 }
 
+pub(super) async fn handle_toggle_vpn(ctx: &ServerContext, raw_target: String) -> Option<IpcEvent> {
+    let rev = ctx.state.lock().await.state_revision();
+    let target = match aether_core::validate_vpn_toggle_target(&raw_target) {
+        Ok(valid) => valid,
+        Err(err) => {
+            return Some(IpcEvent::new(
+                rev,
+                IpcEventPayload::VpnActionResult {
+                    id: raw_target.chars().take(64).collect(),
+                    kind: VpnTunnelKind::WireGuard,
+                    ok: false,
+                    error: Some(err.to_string()),
+                },
+            ));
+        }
+    };
+    let task_ctx = ctx.clone();
+    tokio::spawn(async move {
+        if target.eq_ignore_ascii_case("tailscale") {
+            let current = crate::net_bt_v2_runtime::query_tailscale_state().await;
+            let (ok, error) = if !current.available {
+                (false, Some("Tailscale is not available".to_owned()))
+            } else {
+                match set_tailscale_active(!current.active).await {
+                    Ok(()) => (true, None),
+                    Err(err) => (false, Some(err.to_string())),
+                }
+            };
+            task_ctx
+                .state
+                .lock()
+                .await
+                .broadcast_ephemeral(IpcEventPayload::VpnActionResult {
+                    id: "tailscale".to_owned(),
+                    kind: VpnTunnelKind::Tailscale,
+                    ok,
+                    error,
+                });
+        } else {
+            let profiles = crate::net_bt_v2_runtime::query_vpn_profiles().await;
+            let matched = profiles.iter().find(|p| p.id == target);
+            let (ok, error) = match matched {
+                Some(profile) => match toggle_vpn_profile(&profile.id, !profile.active).await {
+                    Ok(()) => (true, None),
+                    Err(err) => (false, Some(err.to_string())),
+                },
+                None => (false, Some(format!("VPN profile '{target}' not found"))),
+            };
+            task_ctx
+                .state
+                .lock()
+                .await
+                .broadcast_ephemeral(IpcEventPayload::VpnActionResult {
+                    id: target,
+                    kind: VpnTunnelKind::WireGuard,
+                    ok,
+                    error,
+                });
+        }
+        broadcast_net_state(&task_ctx, false).await;
+    });
+    None
+}
+
 pub(super) async fn handle_get_peripheral_batteries(ctx: &ServerContext) -> Option<IpcEvent> {
     let task_ctx = ctx.clone();
     tokio::spawn(async move {

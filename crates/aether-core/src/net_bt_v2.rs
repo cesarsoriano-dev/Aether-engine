@@ -113,6 +113,31 @@ pub fn validate_vpn_profile_id(raw: &str) -> Result<String, NetBtError> {
     Ok(trimmed.to_owned())
 }
 
+pub fn validate_vpn_toggle_target(raw: &str) -> Result<String, NetBtError> {
+    if raw.chars().any(char::is_control) {
+        return Err(NetBtError::InvalidInput(
+            "VPN target contains control characters".to_owned(),
+        ));
+    }
+    let base = validate_vpn_profile_id(raw)?;
+    if base.contains("..")
+        || base.contains('/')
+        || base.contains('\\')
+        || base.chars().any(|ch| {
+            ch.is_whitespace()
+                || matches!(
+                    ch,
+                    ';' | '`' | '$' | '|' | '&' | '<' | '>' | '(' | ')' | '\'' | '"'
+                )
+        })
+    {
+        return Err(NetBtError::InvalidInput(
+            "VPN target contains disallowed characters".to_owned(),
+        ));
+    }
+    Ok(base)
+}
+
 #[must_use]
 pub fn parse_nmcli_vpn_profiles(output: &str) -> Vec<VpnProfile> {
     let mut profiles = Vec::new();
@@ -378,5 +403,23 @@ mod tests {
         assert_eq!(bt.peripherals.len(), 1);
         assert_eq!(bt.peripherals[0].model, "MX Master 3S");
         assert!(bt.peripherals[0].charging);
+    }
+
+    #[test]
+    fn validates_vpn_toggle_target_identifiers() {
+        assert_eq!(
+            validate_vpn_toggle_target("tailscale").as_deref(),
+            Ok("tailscale")
+        );
+        assert_eq!(
+            validate_vpn_toggle_target("  123e4567-e89b-12d3-a456-426614174000  ").as_deref(),
+            Ok("123e4567-e89b-12d3-a456-426614174000")
+        );
+        assert!(validate_vpn_toggle_target("").is_err());
+        assert!(validate_vpn_toggle_target("-rf").is_err());
+        assert!(validate_vpn_toggle_target("wg0;rm").is_err());
+        assert!(validate_vpn_toggle_target("../etc/passwd").is_err());
+        assert!(validate_vpn_toggle_target("wg0 profile").is_err());
+        assert!(validate_vpn_toggle_target("wg0\n").is_err());
     }
 }

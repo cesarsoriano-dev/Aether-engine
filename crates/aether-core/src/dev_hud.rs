@@ -4,13 +4,15 @@ use std::net::{Ipv4Addr, Ipv6Addr};
 use std::path::{Path, PathBuf};
 
 use aether_protocol::{
-    DevHudGitStatus, DevHudPayload, IpcEvent, IpcEventPayload, MAX_IPC_FRAME_BYTES, encode_ndjson,
+    DevHudGitStatus, DevHudPayload, DevHudPortEntry, IpcEvent, IpcEventPayload,
+    MAX_IPC_FRAME_BYTES, encode_ndjson,
 };
 use serde::{Deserialize, Serialize};
 
 const TCP_LISTEN_STATE_HEX: &str = "0A";
 pub const MAX_DEV_HUD_PORTS: usize = 12;
 pub const SAFE_DEV_HUD_IPC_BYTES: usize = MAX_IPC_FRAME_BYTES - 4096;
+pub const DEFAULT_DEV_PORTS: &[u16] = &[3000, 4000, 5173, 8000, 8080, 8888, 9000];
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ListeningPort {
@@ -47,6 +49,40 @@ pub fn collect_dev_hud_snapshot() -> DevHudSnapshot {
         listening_ports,
         container_sockets: detect_container_sockets(),
     }
+}
+
+#[must_use]
+pub fn filter_dev_ports(entries: &[ListeningPort], custom_ports: &[u16]) -> Vec<DevHudPortEntry> {
+    let mut allowed: Vec<u16> = DEFAULT_DEV_PORTS.to_vec();
+    for &port in custom_ports {
+        if port > 0 && !allowed.contains(&port) {
+            allowed.push(port);
+        }
+    }
+    let mut out: Vec<DevHudPortEntry> = entries
+        .iter()
+        .filter(|entry| allowed.contains(&entry.port))
+        .map(|entry| DevHudPortEntry {
+            bind_addr: entry.bind_addr.clone(),
+            port: entry.port,
+        })
+        .collect();
+    out.sort_by_key(|entry| entry.port);
+    out.dedup_by_key(|entry| entry.port);
+    out.truncate(MAX_DEV_HUD_PORTS);
+    out
+}
+
+#[must_use]
+pub fn collect_local_dev_ports(custom_ports: &[u16]) -> Vec<DevHudPortEntry> {
+    let mut listening = Vec::new();
+    if let Ok(v4) = fs::read_to_string("/proc/net/tcp") {
+        listening.extend(parse_proc_net_tcp(&v4));
+    }
+    if let Ok(v6) = fs::read_to_string("/proc/net/tcp6") {
+        listening.extend(parse_proc_net_tcp(&v6));
+    }
+    filter_dev_ports(&listening, custom_ports)
 }
 
 #[must_use]
@@ -235,5 +271,45 @@ mod tests {
         ))?;
         assert!(frame.len() <= MAX_IPC_FRAME_BYTES);
         Ok(())
+    }
+
+    #[test]
+    fn decodes_proc_net_tcp_v4_and_v6_and_filters_dev_ports() {
+        let tcp4 = "\
+  sl  local_address rem_address   st tx_queue rx_queue tr tm->when retrnsmt   uid  timeout inode\n\
+   0: 0100007F:0BB8 00000000:0000 0A 00000000:00000000 00:00000000 00000000  1000        0 1001\n\
+   1: 00000000:1435 00000000:0000 0A 00000000:00000000 00:00000000 00000000  1000        0 1002\n\
+   2: 0100007F:1F90 00000000:0000 01 00000000:00000000 00:00000000 00000000  1000        0 1003\n\
+   3: 0100007F:0016 00000000:0000 0A 00000000:00000000 00:00000000 00000000     0        0 1004\n";
+        let tcp6 = "\
+  sl  local_address                         remote_address                        st tx_queue rx_queue tr tm->when retrnsmt   uid  timeout inode\n\
+   0: 00000000000000000000000001000000:1F90 00000000000000000000000000000000:0000 0A 00000000:00000000 00:00000000 00000000  1000        0 2001\n\
+   1: 00000000000000000000000001000000:1388 00000000000000000000000000000000:0000 0A 00000000:00000000 00:00000000 00000000  1000        0 2002\n";
+        let mut parsed = parse_proc_net_tcp(tcp4);
+        parsed.extend(parse_proc_net_tcp(tcp6));
+        assert!(
+            parsed
+                .iter()
+                .any(|p| p.bind_addr == "127.0.0.1" && p.port == 3000)
+        );
+        assert!(
+            parsed
+                .iter()
+                .any(|p| p.bind_addr == "0.0.0.0" && p.port == 5173)
+        );
+        assert!(
+            parsed
+                .iter()
+                .any(|p| p.bind_addr == "::1" && p.port == 8080)
+        );
+        assert!(!parsed.iter().any(|p| p.inode == 1003));
+
+        let defaults_only = filter_dev_ports(&parsed, &[]);
+        let default_ports: Vec<u16> = defaults_only.iter().map(|p| p.port).collect();
+        assert_eq!(default_ports, vec![3000, 5173, 8080]);
+
+        let with_custom = filter_dev_ports(&parsed, &[5000]);
+        let custom_ports: Vec<u16> = with_custom.iter().map(|p| p.port).collect();
+        assert_eq!(custom_ports, vec![3000, 5000, 5173, 8080]);
     }
 }
