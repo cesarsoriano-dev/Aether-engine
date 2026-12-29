@@ -14,6 +14,7 @@ pub mod ipc_sdk;
 pub mod manifest;
 pub mod monitor_profiles;
 pub mod net_bt;
+pub mod process_inspector;
 pub mod prune;
 pub mod scratchpad;
 pub mod screenshot;
@@ -95,6 +96,10 @@ pub use monitor_profiles::{
 pub use net_bt::{
     BluetoothDevice, BluetoothDeviceKind, BluetoothState, ExternalManagerKind, NetworkState,
     PeripheralBattery, TailscaleState, VpnProfile, VpnTunnelKind, WifiNetwork,
+};
+pub use process_inspector::{
+    DEFAULT_TOP_PROCESSES_LIMIT, MAX_TOP_PROCESSES_LIMIT, MIN_TOP_PROCESSES_LIMIT,
+    ProcessCulpritEntry, default_top_processes_limit,
 };
 pub use prune::{
     CachePruneSummary, PruneSkipReason, ThemePruneAction, ThemePruneDecision, ThemePrunePolicy,

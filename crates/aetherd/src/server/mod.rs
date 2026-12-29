@@ -16,6 +16,7 @@ mod monitor_profiles_handlers;
 mod net_bt_handlers;
 mod notification_handlers;
 mod pet_handlers;
+mod process_handlers;
 mod recorder_handlers;
 mod scratchpad_handlers;
 mod session_logout;

@@ -45,6 +45,7 @@ pub mod pet_reactions;
 pub mod pet_xp;
 pub mod portal_gen;
 pub mod power;
+pub mod process_inspector;
 pub mod profile_avatar;
 pub mod prompt_hook;
 pub mod prompt_theme;
@@ -377,6 +378,14 @@ pub use power::{
     DEFAULT_PLATFORM_PROFILE_PATH, DEFAULT_POWER_SUPPLY_ROOT, PowerControlError, TdpProfile,
     apply_tdp_profile_in, discover_battery_threshold_node, probe_power_control_state_in,
     validate_battery_threshold, validate_sysfs_power_node, write_battery_threshold_in,
+};
+pub use process_inspector::{
+    DEFAULT_PROC_PAGE_SIZE_KIB, DEFAULT_PROC_USER_HZ, MAX_PROCESS_COMM_LEN,
+    PROTECTED_PROCESS_NAMES, ProcStatSample, ProcStatmSample, ProcessSignalRejection,
+    ProcessSnapshotInput, TopProcessesRanking, compute_cpu_percent_tenths,
+    is_protected_process_name, normalize_top_limit, parse_proc_stat, parse_proc_statm,
+    parse_proc_status_uid, parse_proc_uptime_secs, rank_top_processes, sanitize_proc_comm,
+    validate_signal_target,
 };
 pub use profile_avatar::{
     AVATAR_ANIMATED_MAX_SIDE, AVATAR_DIR_MODE, AVATAR_FILE_MODE, AVATAR_OUTPUT_SIZE,

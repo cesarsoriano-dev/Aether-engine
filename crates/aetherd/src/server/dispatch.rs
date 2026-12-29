@@ -1083,6 +1083,12 @@ async fn dispatch_account_command(command: IpcCommand, ctx: &ServerContext) -> O
         IpcCommand::SetTerminalFetchHook { enabled, shell } => {
             handle_set_terminal_fetch_hook(ctx, enabled, shell).await
         }
+        IpcCommand::GetTopProcesses { limit } => {
+            super::process_handlers::handle_get_top_processes(ctx, limit).await
+        }
+        IpcCommand::SignalProcess { pid, force_kill } => {
+            super::process_handlers::handle_signal_process(ctx, pid, force_kill).await
+        }
         _ => None,
     }
 }

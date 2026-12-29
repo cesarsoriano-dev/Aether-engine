@@ -1704,6 +1704,15 @@ pub enum IpcCommand {
         #[serde(default)]
         shell: crate::settings::ShellHookTarget,
     },
+    GetTopProcesses {
+        #[serde(default = "crate::process_inspector::default_top_processes_limit")]
+        limit: u8,
+    },
+    SignalProcess {
+        pid: u32,
+        #[serde(default)]
+        force_kill: bool,
+    },
     Ping,
 }
 
@@ -2451,6 +2460,14 @@ pub enum IpcEventPayload {
     },
     TerminalFetchHookStatus {
         status: crate::settings::TerminalFetchHookStatusPayload,
+    },
+    TopProcessesSnapshot {
+        #[serde(default)]
+        top_cpu: Vec<crate::process_inspector::ProcessCulpritEntry>,
+        #[serde(default)]
+        top_mem: Vec<crate::process_inspector::ProcessCulpritEntry>,
+        #[serde(default = "crate::process_inspector::default_top_processes_limit")]
+        limit: u8,
     },
     Pong,
     Error {
