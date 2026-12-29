@@ -178,6 +178,22 @@ Most desktop setups stop at changing your wallpaper and bar color. **Aether Engi
 - **🗂️ 100% Respect for Your File Manager Choice** — Aether Engine includes **AetherFiles** out of the box—fast, native Qt6/QML, dual-pane, 50-step Undo/Redo, XDG Trash, and safe `Drag.Automatic` drag-and-drop—**styled automatically to melt into your active theme**. Already love Thunar, Dolphin, Nautilus, Nemo, or Yazi? Set your preferred file manager once and Aether Engine respects it completely—zero lock-in, ever.
 - **🎨 Total Cohesion, Zero Effort** — Open a terminal, browse files, hover a button, switch workspaces, or lock your screen: every surface, border, icon, cursor, mascot, and subtle UI sound moves together as one cohesive world.
 
+<br>
+
+### Animated Terminal (`AetherFetch v2`)
+
+Your terminal adapts automatically to dark and light themes with **animated transparent WebP mascots** rendered natively via Kitty Graphics, Sixel, or Unicode half-block:
+
+| Dark Terminal (`Ghostty` + Animated Mascot) | Light Terminal (`Kitty` + Animated Mascot) |
+| :---: | :---: |
+| <img src="docs/assets/demos/terminal-dark.jpg" width="430" alt="Dark terminal with animated AetherFetch v2 mascot"> | <img src="docs/assets/demos/terminal-light.jpg" width="430" alt="Light terminal with animated AetherFetch v2 mascot"> |
+
+<div align="center">
+  <img src="docs/assets/demos/mascot-obsidian-eden.webp" width="180" alt="Obsidian Eden animated terminal mascot">
+  <br>
+  <sub><em>Live animated mascot sample (<code>obsidian-eden_fetch.webp</code>) — every one of the 53 themes ships with its own unique companion.</em></sub>
+</div>
+
 <p align="center">
   <img src="docs/assets/divider.png" width="100%" alt="">
 </p>

@@ -178,6 +178,22 @@ La mayoría de entornos se quedan en cambiar el fondo y el color de la barra. **
 - **🗂️ Respetamos al 100 % tu elección de gestor de archivos** — Aether Engine incluye **AetherFiles** integrado —nativo en Qt6/QML, doble panel, Undo/Redo de 50 pasos, papelera XDG y arrastrar/soltar seguro `Drag.Automatic`— con un **acoplamiento total al tema activo**. ¿Prefieres Thunar, Dolphin, Nautilus, Nemo o Yazi? Elígelo como predeterminado y Aether Engine respeta tu decisión sin imponerte nada.
 - **🎨 Cohesión total sin esfuerzo** — Abre la terminal, explora tus carpetas, mueve el puntero, cambia de espacio o bloquea la sesión: cada borde, icono, cursor, mascota y sonido sutil se sincronizan como un solo mundo.
 
+<br>
+
+### Terminal animada (`AetherFetch v2`)
+
+Tu terminal se adapta automáticamente a temas oscuros y claros con **mascotas WebP animadas con transparencia** renderizadas de forma nativa mediante Kitty Graphics, Sixel o *half-block* Unicode:
+
+| Terminal oscura (`Ghostty` + mascota animada) | Terminal clara (`Kitty` + mascota animada) |
+| :---: | :---: |
+| <img src="docs/assets/demos/terminal-dark.jpg" width="430" alt="Terminal oscura con mascota animada AetherFetch v2"> | <img src="docs/assets/demos/terminal-light.jpg" width="430" alt="Terminal clara con mascota animada AetherFetch v2"> |
+
+<div align="center">
+  <img src="docs/assets/demos/mascot-obsidian-eden.webp" width="180" alt="Mascota animada de terminal Obsidian Eden">
+  <br>
+  <sub><em>Muestra de mascota animada en vivo (<code>obsidian-eden_fetch.webp</code>) — cada uno de los 53 temas trae su propia compañera única.</em></sub>
+</div>
+
 <p align="center">
   <img src="docs/assets/divider.png" width="100%" alt="">
 </p>
