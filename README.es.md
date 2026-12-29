@@ -17,6 +17,7 @@
   </p>
 
   <p>
+    <a href="https://github.com/cesarsoriano-dev/Aether-engine/actions/workflows/ci.yml"><img src="https://github.com/cesarsoriano-dev/Aether-engine/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
     <img src="https://img.shields.io/badge/Rust-2024%20Edition-orange?style=flat-square&logo=rust" alt="Rust 2024">
     <img src="https://img.shields.io/badge/UI-Qt6%2FQML%20(Quickshell)-41CD52?style=flat-square&logo=qt" alt="Qt6/QML">
     <img src="https://img.shields.io/badge/Idle-0.0%20wakeups%2Fs-00C853?style=flat-square" alt="Zero-Idle">
@@ -24,7 +25,7 @@
     <img src="https://img.shields.io/badge/tests-754%2F754%20passing-10B981?style=flat-square" alt="Tests en verde">
     <img src="https://img.shields.io/badge/themes-53%20nativos-8B5CF6?style=flat-square" alt="53 Temas Nativos">
     <img src="https://img.shields.io/badge/i18n-15%20idiomas%20%2B%20RTL-EC4899?style=flat-square" alt="15 Idiomas + RTL">
-    <img src="https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-3B82F6?style=flat-square" alt="Licencia">
+    <a href="LICENSE-MIT"><img src="https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-3B82F6?style=flat-square" alt="Licencia"></a>
   </p>
 
   <p>
@@ -33,7 +34,8 @@
     <a href="#vistas-previas-en-vivo">Vistas previas</a> ·
     <a href="#qué-lo-hace-diferente">Funciones</a> ·
     <a href="#arquitectura-y-soporte-de-compositores">Arquitectura</a> ·
-    <a href="#instalación">Instalación</a>
+    <a href="#instalación">Instalación</a> ·
+    <a href="#atajos-de-teclado">Atajos</a>
   </p>
 </div>
 
@@ -356,6 +358,44 @@ aetherctl bench --offline --report json --shell-dir shell --check-budgets
   <img src="docs/assets/divider.png" width="100%" alt="">
 </p>
 
+## Atajos de teclado
+
+Todos los atajos vienen sin colisiones por defecto y son 100 % editables en [`systemd/hyprland-aether-binds.conf`](./systemd/hyprland-aether-binds.conf), [`systemd/niri-aether-binds.kdl`](./systemd/niri-aether-binds.kdl) y [`systemd/sway-aether-binds.conf`](./systemd/sway-aether-binds.conf).
+
+### Overlays, apps y herramientas rápidas
+
+| Atajo | Acción | Comando |
+| :--- | :--- | :--- |
+| <kbd>Super</kbd> + <kbd>Espacio</kbd> | Launcher de aplicaciones (8 estilos) | `aetherctl launcher toggle` |
+| <kbd>Super</kbd> + <kbd>Shift</kbd> + <kbd>Enter</kbd> | Settings Hub unificado | `aetherctl settings toggle` |
+| <kbd>Super</kbd> + <kbd>V</kbd> | Historial del portapapeles (`cliphist`) | `aetherctl clipboard toggle` |
+| <kbd>Super</kbd> + <kbd>Enter</kbd> | Terminal Scratchpad desplegable | Espacio `special:magic` |
+| <kbd>Super</kbd> + <kbd>T</kbd> | Abrir terminal | `ghostty` |
+| <kbd>Super</kbd> + <kbd>W</kbd> | Siguiente fondo del tema activo (`< 15 ms`) | `aetherctl wallpaper next` |
+| <kbd>Super</kbd> + <kbd>Shift</kbd> + <kbd>W</kbd> | Fast Picker cinematográfico de temas y fondos | `aetherctl toggle-picker` |
+| <kbd>Print</kbd> / <kbd>Shift</kbd> + <kbd>Print</kbd> | Captura de pantalla (completa / región) | `aetherctl screenshot full\|region` |
+
+> [!TIP]
+> También puedes asignar `aetherctl palette toggle` (Paleta universal) y `aetherctl files open` (AetherFiles) a tus teclas favoritas —por ejemplo <kbd>Super</kbd> + <kbd>K</kbd> y <kbd>Super</kbd> + <kbd>E</kbd>— o abrirlos directo desde la barra superior y el launcher.
+
+### Ventanas, espacios de trabajo y sesión
+
+| Atajo | Acción | Notas |
+| :--- | :--- | :--- |
+| <kbd>Super</kbd> + <kbd>Q</kbd> / <kbd>F</kbd> | Cerrar ventana / Pantalla completa | `killactive` / `fullscreen` |
+| <kbd>Super</kbd> + <kbd>J</kbd> / <kbd>Shift</kbd> + <kbd>J</kbd> | Alternar / intercambiar división (*split*) | Control del layout *dwindle* |
+| <kbd>Super</kbd> + <kbd>1</kbd>–<kbd>9</kbd> | Cambiar al espacio `1–9` | También haciendo clic en la barra |
+| <kbd>Super</kbd> + <kbd>Shift</kbd> + <kbd>1</kbd>–<kbd>9</kbd> | Mover ventana activa al espacio `1–9` | Sigue a la ventana |
+| <kbd>Super</kbd> + <kbd>KP_1</kbd>–<kbd>KP_0</kbd> | Espacios extendidos `11–20` | Teclado numérico (`Bloq Num` activo) |
+| <kbd>Super</kbd> + <kbd>Shift</kbd>/<kbd>Alt</kbd> + <kbd>KP_1</kbd>–<kbd>KP_0</kbd> | Mover ventana a `11–20` (siguiendo / silencioso) | Flujo numérico estilo HyDE |
+| <kbd>Super</kbd> + <kbd>Rueda</kbd> · <kbd>Clic izq</kbd>/<kbd>der</kbd> | Ciclar espacios · Mover / redimensionar ventana | También rueda sobre la barra |
+| <kbd>Super</kbd> + <kbd>L</kbd> / <kbd>Super</kbd> + <kbd>S</kbd> | Bloquear pantalla / Menú de sesión y energía | `aetherctl lock` / `session toggle` |
+| <kbd>Super</kbd> + <kbd>Shift</kbd> + <kbd>R</kbd> | Restaurar snapshot atómico | `aetherctl restore` |
+
+<p align="center">
+  <img src="docs/assets/divider.png" width="100%" alt="">
+</p>
+
 ## Crea tu propio tema
 
 A Aether Engine solo le importan los archivos finales dentro de tu carpeta de tema: usa el flujo creativo que prefieras, **sin necesidad de saber Rust**.
@@ -400,6 +440,7 @@ aetherctl theme apply mi-tema
 - **Documentación (`mdBook`):** [`docs/book/src/SUMMARY.md`](./docs/book/src/SUMMARY.md)
 - **Kit para creadores de temas:** [English](./docs/creator-kit/README.md) · [Español](./docs/creator-kit/README.es.md)
 - **Guías técnicas:** [Efectos de barra](./docs/bar-effects.md) · [Personalidades del Launcher](./docs/launcher-personalities.md) · [Ventanas y multitarea](./docs/window-multitasking.md) · [SDK IPC (`aether-ipc`)](./docs/aether-ipc-sdk.md) · [Benchmarks](./docs/benchmarks.md) · [Empaquetado](./docs/packaging.md)
+- **Gobernanza del proyecto:** [Guía de contribución](./CONTRIBUTING.md) · [Política de seguridad](./SECURITY.md) · [Licencia MIT](./LICENSE-MIT) · [Licencia Apache-2.0](./LICENSE-APACHE)
 - **Antes de abrir un PR, ejecuta:**
   ```bash
   cargo fmt --check

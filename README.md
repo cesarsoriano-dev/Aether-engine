@@ -17,6 +17,7 @@
   </p>
 
   <p>
+    <a href="https://github.com/cesarsoriano-dev/Aether-engine/actions/workflows/ci.yml"><img src="https://github.com/cesarsoriano-dev/Aether-engine/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
     <img src="https://img.shields.io/badge/Rust-2024%20Edition-orange?style=flat-square&logo=rust" alt="Rust 2024">
     <img src="https://img.shields.io/badge/UI-Qt6%2FQML%20(Quickshell)-41CD52?style=flat-square&logo=qt" alt="Qt6/QML">
     <img src="https://img.shields.io/badge/Idle-0.0%20wakeups%2Fs-00C853?style=flat-square" alt="Zero-Idle">
@@ -24,7 +25,7 @@
     <img src="https://img.shields.io/badge/tests-754%2F754%20passing-10B981?style=flat-square" alt="Tests Passing">
     <img src="https://img.shields.io/badge/themes-53%20native-8B5CF6?style=flat-square" alt="53 Native Themes">
     <img src="https://img.shields.io/badge/i18n-15%20languages%20%2B%20RTL-EC4899?style=flat-square" alt="15 Languages + RTL">
-    <img src="https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-3B82F6?style=flat-square" alt="License">
+    <a href="LICENSE-MIT"><img src="https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-3B82F6?style=flat-square" alt="License"></a>
   </p>
 
   <p>
@@ -33,7 +34,8 @@
     <a href="#live-previews">Live Previews</a> ·
     <a href="#what-makes-it-different">Features</a> ·
     <a href="#architecture--compositor-support">Architecture</a> ·
-    <a href="#installation">Install</a>
+    <a href="#installation">Install</a> ·
+    <a href="#keyboard-shortcuts">Shortcuts</a>
   </p>
 </div>
 
@@ -356,6 +358,44 @@ aetherctl bench --offline --report json --shell-dir shell --check-budgets
   <img src="docs/assets/divider.png" width="100%" alt="">
 </p>
 
+## Keyboard Shortcuts
+
+Every default keybinding is conflict-free and customizable in [`systemd/hyprland-aether-binds.conf`](./systemd/hyprland-aether-binds.conf), [`systemd/niri-aether-binds.kdl`](./systemd/niri-aether-binds.kdl), and [`systemd/sway-aether-binds.conf`](./systemd/sway-aether-binds.conf).
+
+### Overlays, Apps &amp; Quick Tools
+
+| Shortcut | Action | Command |
+| :--- | :--- | :--- |
+| <kbd>Super</kbd> + <kbd>Space</kbd> | App Launcher (8 layouts) | `aetherctl launcher toggle` |
+| <kbd>Super</kbd> + <kbd>Shift</kbd> + <kbd>Enter</kbd> | Unified Settings Hub | `aetherctl settings toggle` |
+| <kbd>Super</kbd> + <kbd>V</kbd> | Clipboard History (`cliphist`) | `aetherctl clipboard toggle` |
+| <kbd>Super</kbd> + <kbd>Enter</kbd> | Dropdown Scratchpad Terminal | `special:magic` workspace |
+| <kbd>Super</kbd> + <kbd>T</kbd> | Open Terminal | `ghostty` |
+| <kbd>Super</kbd> + <kbd>W</kbd> | Next Wallpaper Variant (`< 15 ms`) | `aetherctl wallpaper next` |
+| <kbd>Super</kbd> + <kbd>Shift</kbd> + <kbd>W</kbd> | Cinematic Theme &amp; Wallpaper Fast Picker | `aetherctl toggle-picker` |
+| <kbd>Print</kbd> / <kbd>Shift</kbd> + <kbd>Print</kbd> | Screenshot (Fullscreen / Region) | `aetherctl screenshot full\|region` |
+
+> [!TIP]
+> You can also bind `aetherctl palette toggle` (Universal Palette) and `aetherctl files open` (AetherFiles) to your favorite keys—such as <kbd>Super</kbd> + <kbd>K</kbd> and <kbd>Super</kbd> + <kbd>E</kbd>—or launch them directly from the top bar and launcher.
+
+### Windows, Workspaces &amp; Session
+
+| Shortcut | Action | Notes |
+| :--- | :--- | :--- |
+| <kbd>Super</kbd> + <kbd>Q</kbd> / <kbd>F</kbd> | Close window / Toggle fullscreen | `killactive` / `fullscreen` |
+| <kbd>Super</kbd> + <kbd>J</kbd> / <kbd>Shift</kbd> + <kbd>J</kbd> | Toggle split / Swap split | Dwindle layout control |
+| <kbd>Super</kbd> + <kbd>1</kbd>–<kbd>9</kbd> | Switch to workspace `1–9` | Clickable pills in the bar too |
+| <kbd>Super</kbd> + <kbd>Shift</kbd> + <kbd>1</kbd>–<kbd>9</kbd> | Move active window to `1–9` | Follows window |
+| <kbd>Super</kbd> + <kbd>KP_1</kbd>–<kbd>KP_0</kbd> | Switch to extended workspaces `11–20` | Numpad (`Num Lock` on) |
+| <kbd>Super</kbd> + <kbd>Shift</kbd>/<kbd>Alt</kbd> + <kbd>KP_1</kbd>–<kbd>KP_0</kbd> | Move window to `11–20` (follow / silent) | HyDE-style numpad workflow |
+| <kbd>Super</kbd> + <kbd>Scroll</kbd> · <kbd>LMB</kbd>/<kbd>RMB</kbd> | Cycle workspaces · Drag move / resize | Also scroll over bar pills |
+| <kbd>Super</kbd> + <kbd>L</kbd> / <kbd>Super</kbd> + <kbd>S</kbd> | Lock screen / Session &amp; Power overlay | `aetherctl lock` / `session toggle` |
+| <kbd>Super</kbd> + <kbd>Shift</kbd> + <kbd>R</kbd> | Atomic Rollback Snapshot | `aetherctl restore` |
+
+<p align="center">
+  <img src="docs/assets/divider.png" width="100%" alt="">
+</p>
+
 ## Create Your Own Theme
 
 Aether Engine only cares about the final assets inside your theme directory—use whatever creative workflow you prefer, with **no Rust required**.
@@ -400,6 +440,7 @@ aetherctl theme apply my-theme
 - **Documentation (`mdBook`):** [`docs/book/src/SUMMARY.md`](./docs/book/src/SUMMARY.md)
 - **Theme Creator Kit:** [English](./docs/creator-kit/README.md) · [Español](./docs/creator-kit/README.es.md)
 - **Deep Dives:** [Bar Effects](./docs/bar-effects.md) · [Launcher Personalities](./docs/launcher-personalities.md) · [Window &amp; Multitasking](./docs/window-multitasking.md) · [Widget IPC SDK](./docs/aether-ipc-sdk.md) · [Benchmarks](./docs/benchmarks.md) · [Packaging](./docs/packaging.md)
+- **Project Governance:** [Contributing Guide](./CONTRIBUTING.md) · [Security Policy](./SECURITY.md) · [MIT License](./LICENSE-MIT) · [Apache-2.0 License](./LICENSE-APACHE)
 - **Before opening a PR, please run:**
   ```bash
   cargo fmt --check

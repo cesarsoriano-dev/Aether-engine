@@ -1,0 +1,46 @@
+name: Bug Report
+description: Report a bug in aetherd, aetherctl, Quickshell UI, or the installer
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Clear, concise description of the bug.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Run `...`
+        2. Click `...`
+        3. Observe `...`
+    validations:
+      required: true
+  - type: dropdown
+    id: compositor
+    attributes:
+      label: Compositor
+      options:
+        - Hyprland
+        - Niri
+        - Sway / SwayFX
+        - i3 (X11)
+        - TTY / Other
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Distro, Qt6/Quickshell & commit hash
+      placeholder: "e.g. CachyOS, Quickshell 0.3.2, Qt 6.12.1, main @ 7e07a33"
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs (`aetherctl doctor` / `journalctl --user -u aetherd -u aether-shell`)
+      render: shell

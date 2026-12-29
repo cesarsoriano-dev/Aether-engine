@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Security Vulnerability Report
+    url: https://github.com/cesarsoriano-dev/Aether-engine/security/advisories/new
+    about: Please report security issues privately via GitHub Security Advisories.
+  - name: Theme Creator Kit
+    url: https://github.com/cesarsoriano-dev/Aether-engine/blob/main/docs/creator-kit/README.md
+    about: Read the guide before submitting a new theme or asset pack.

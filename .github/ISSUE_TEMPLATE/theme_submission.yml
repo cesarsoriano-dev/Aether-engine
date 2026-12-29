@@ -1,0 +1,39 @@
+name: Theme Submission
+description: Propose or submit a new native theme for Aether Engine
+title: "[Theme]: "
+labels: ["theme"]
+body:
+  - type: input
+    id: theme_id
+    attributes:
+      label: Theme ID (kebab-case)
+      placeholder: "e.g. midnight-botanical"
+    validations:
+      required: true
+  - type: dropdown
+    id: mode
+    attributes:
+      label: Mode
+      options:
+        - Dark
+        - Light
+    validations:
+      required: true
+  - type: textarea
+    id: preview
+    attributes:
+      label: Screenshots & aesthetic notes
+      description: Attach a desktop screenshot and describe the mood, cursor, pet, or shader style.
+    validations:
+      required: true
+  - type: checkboxes
+    id: checklist
+    attributes:
+      label: Validation checklist
+      options:
+        - label: Passes `aetherctl validate themes/<id>/manifest.json`
+          required: true
+        - label: Passes `aetherctl theme audit themes/<id>` (APCA ≥ 75, ≤ 50 MiB, ≤ 50 files, 0 symlinks)
+          required: true
+        - label: All assets are original or properly licensed for MIT OR Apache-2.0 distribution
+          required: true
