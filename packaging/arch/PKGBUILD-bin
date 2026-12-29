@@ -1,0 +1,61 @@
+# Maintainer: Aether Engine Contributors
+pkgname=aether-engine-bin
+pkgver=0.1.0
+pkgrel=1
+pkgdesc="Zero-Idle Linux desktop engine and dynamic theme daemon (prebuilt binaries)"
+arch=('x86_64')
+url="https://github.com/cesarsoriano-dev/Aether-engine"
+license=('MIT' 'Apache-2.0')
+depends=('quickshell' 'qt6-declarative' 'qt6-shadertools')
+optdepends=(
+    'hyprland: primary Wayland compositor with native Lua/IPC integration'
+    'niri: scrollable-tiling Wayland compositor support'
+    'sway: i3-ipc Wayland compositor support'
+    'river: dynamic tiling Wayland compositor (riverctl bitmask tags)'
+    'labwc: stacking wlroots Wayland compositor (ext-workspace-v1)'
+    'i3-wm: X11 tiling window manager (Daemon & Theme Mode)'
+    'picom: X11 compositor for isolated theme blur/shadows under i3'
+    'grim: Wayland screenshot capture'
+    'slurp: Wayland interactive region selection'
+    'wl-clipboard: Wayland clipboard integration (wl-copy/wl-paste)'
+    'maim: X11 screenshot capture under i3'
+    'xclip: X11 clipboard integration under i3'
+    'i3lock-color: themed X11 lockscreen under i3'
+    'qt6-multimedia: hardware-friendly WebM/MP4 live wallpaper playback'
+    'qt6-multimedia-ffmpeg: FFmpeg backend for Qt6 Multimedia video wallpapers'
+    'ffmpeg: first-frame thumbnail generation for WebM/MP4 live wallpapers'
+    'hyprcursor: Hyprcursor runtime extraction for automatic XCursor fallback'
+    'librsvg: SVG rasterization for runtime XCursor fallback generation'
+)
+provides=('aether-engine')
+conflicts=('aether-engine')
+source=("aether-engine-v${pkgver}-x86_64-linux-gnu.tar.zst::https://github.com/cesarsoriano-dev/Aether-engine/releases/download/v${pkgver}/aether-engine-v${pkgver}-x86_64-linux-gnu.tar.zst")
+sha256sums=('SKIP')
+
+package() {
+    install -Dm755 "${srcdir}/bin/aetherd" "${pkgdir}/usr/bin/aetherd"
+    install -Dm755 "${srcdir}/bin/aetherctl" "${pkgdir}/usr/bin/aetherctl"
+
+    install -dm755 "${pkgdir}/usr/share/aether-engine/shell"
+    cp -a "${srcdir}/shell/." "${pkgdir}/usr/share/aether-engine/shell/"
+
+    install -dm755 "${pkgdir}/usr/share/aether-engine/systemd"
+    cp -a "${srcdir}/systemd/." "${pkgdir}/usr/share/aether-engine/systemd/"
+
+    if [[ -f "${srcdir}/systemd/aetherd.service" ]]; then
+        install -Dm644 "${srcdir}/systemd/aetherd.service" "${pkgdir}/usr/lib/systemd/user/aetherd.service"
+    fi
+    if [[ -f "${srcdir}/systemd/aether-shell.service" ]]; then
+        install -Dm644 "${srcdir}/systemd/aether-shell.service" "${pkgdir}/usr/lib/systemd/user/aether-shell.service"
+    fi
+
+    if [[ -f "${srcdir}/LICENSE-MIT" ]]; then
+        install -Dm644 "${srcdir}/LICENSE-MIT" "${pkgdir}/usr/share/licenses/${pkgname}/LICENSE-MIT"
+    fi
+    if [[ -f "${srcdir}/LICENSE-APACHE" ]]; then
+        install -Dm644 "${srcdir}/LICENSE-APACHE" "${pkgdir}/usr/share/licenses/${pkgname}/LICENSE-APACHE"
+    fi
+    if [[ -f "${srcdir}/README.md" ]]; then
+        install -Dm644 "${srcdir}/README.md" "${pkgdir}/usr/share/doc/${pkgname}/README.md"
+    fi
+}

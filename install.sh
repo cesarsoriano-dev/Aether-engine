@@ -20,6 +20,8 @@ source "${MODULES_DIR}/compositor.sh"
 source "${MODULES_DIR}/deps.sh"
 # shellcheck source=scripts/installer/backup.sh
 source "${MODULES_DIR}/backup.sh"
+# shellcheck source=scripts/installer/prebuilt.sh
+source "${MODULES_DIR}/prebuilt.sh"
 # shellcheck source=scripts/installer/actions.sh
 source "${MODULES_DIR}/actions.sh"
 
@@ -27,6 +29,7 @@ OPT_LANG=""
 OPT_DRY_RUN=0
 OPT_YES=0
 OPT_NO_COLOR=0
+OPT_PREBUILT=0
 OPT_SHOW_HELP=0
 OPT_SHOW_VERSION=0
 
@@ -54,6 +57,7 @@ print_help() {
     printf '%s\n' "$(i18n_t help_dryrun)"
     printf '%s\n' "$(i18n_t help_yes)"
     printf '%s\n' "$(i18n_t help_nocolor)"
+    printf '%s\n' "$(i18n_t help_prebuilt)"
     printf '%s\n' "$(i18n_t help_help)"
     printf '%s\n' "$(i18n_t help_version)"
 }
@@ -84,6 +88,10 @@ parse_args() {
                 ;;
             --no-color)
                 OPT_NO_COLOR=1
+                shift
+                ;;
+            --prebuilt)
+                OPT_PREBUILT=1
                 shift
                 ;;
             -h|--help)

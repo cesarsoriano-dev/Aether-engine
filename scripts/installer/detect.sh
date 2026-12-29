@@ -7,12 +7,93 @@ AETHER_PKG_HELPER=""
 AUR_HELPER_MISSING=0
 IS_NIXOS=0
 IS_TTY=0
+IS_APT_DISTRO=0
+APT_SUPPORT_STATUS="none"
+APT_SUPPORT_REASON=""
+AETHER_VERSION_ID=""
+AETHER_VERSION_CODENAME=""
+
+detect_apt_support_level() {
+    local id="${1:-}"
+    local version_id="${2:-}"
+    local codename="${3:-}"
+    local id_like="${4:-}"
+
+    APT_SUPPORT_STATUS="none"
+    APT_SUPPORT_REASON=""
+    IS_APT_DISTRO=0
+
+    case "${id}" in
+        linuxmint|elementary|zorin|pop)
+            IS_APT_DISTRO=1
+            APT_SUPPORT_STATUS="unsupported"
+            APT_SUPPORT_REASON="${id} ships older Qt6/Quickshell packages than required. Use Ubuntu 24.10+, Debian Testing/Sid, Arch/CachyOS, Fedora, openSUSE, or NixOS."
+            return 0
+            ;;
+        ubuntu)
+            IS_APT_DISTRO=1
+            local major="${version_id%%.*}"
+            local minor="${version_id#*.}"
+            minor="${minor%%.*}"
+            if [[ "${major}" =~ ^[0-9]+$ && "${minor}" =~ ^[0-9]+$ ]]; then
+                if (( major > 24 || (major == 24 && minor >= 10) )); then
+                    APT_SUPPORT_STATUS="supported"
+                    APT_SUPPORT_REASON="Ubuntu ${version_id} detected (assisted apt + --prebuilt mode)."
+                    return 0
+                fi
+            fi
+            APT_SUPPORT_STATUS="unsupported"
+            APT_SUPPORT_REASON="Ubuntu ${version_id:-unknown} is older than 24.10; Qt6/Quickshell packages are too old. Upgrade to Ubuntu 24.10+ or use Arch/CachyOS, Fedora, openSUSE, or NixOS."
+            return 0
+            ;;
+        debian)
+            IS_APT_DISTRO=1
+            case "${codename,,}" in
+                trixie|forky|sid|testing|unstable)
+                    APT_SUPPORT_STATUS="supported"
+                    APT_SUPPORT_REASON="Debian Testing/Sid (${codename}) detected (assisted apt + --prebuilt mode)."
+                    return 0
+                    ;;
+            esac
+            if [[ -z "${version_id}" ]]; then
+                APT_SUPPORT_STATUS="supported"
+                APT_SUPPORT_REASON="Debian Rolling/Testing detected (assisted apt + --prebuilt mode)."
+                return 0
+            fi
+            APT_SUPPORT_STATUS="unsupported"
+            APT_SUPPORT_REASON="Debian Stable (${version_id}${codename:+ / ${codename}}) ships older Qt6/Quickshell packages than required. Switch to Debian Testing/Sid or another supported distro."
+            return 0
+            ;;
+    esac
+
+    if [[ "${id_like}" == *debian* || "${id_like}" == *ubuntu* ]]; then
+        IS_APT_DISTRO=1
+        APT_SUPPORT_STATUS="unsupported"
+        APT_SUPPORT_REASON="Debian/Ubuntu derivative (${id:-unknown}) is not verified for Qt6/Quickshell versions. Install manually only if Qt 6.8+ and Quickshell are available."
+    fi
+}
+
+apt_check_qt6_quickshell_available() {
+    local has_qt6=0 has_qs=0
+    if command -v quickshell >/dev/null 2>&1; then
+        has_qs=1
+    fi
+    if command -v qsb >/dev/null 2>&1 || [[ -x /usr/lib/qt6/bin/qsb ]]; then
+        has_qt6=1
+    fi
+    if [[ "${has_qt6}" -eq 1 && "${has_qs}" -eq 1 ]]; then
+        return 0
+    fi
+    return 1
+}
 
 detect_distro_full() {
     local os_release="${AETHER_TEST_OS_RELEASE:-/etc/os-release}"
     local raw_id=""
     local raw_id_like=""
     local raw_pretty=""
+    local raw_version_id=""
+    local raw_codename=""
 
     if [[ -r "${os_release}" ]]; then
         while IFS='=' read -r k v; do
@@ -22,10 +103,14 @@ detect_distro_full() {
                 ID) raw_id="${v,,}" ;;
                 ID_LIKE) raw_id_like="${v,,}" ;;
                 PRETTY_NAME) raw_pretty="${v}" ;;
+                VERSION_ID) raw_version_id="${v}" ;;
+                VERSION_CODENAME) raw_codename="${v,,}" ;;
             esac
         done < "${os_release}"
     fi
 
+    AETHER_VERSION_ID="${raw_version_id}"
+    AETHER_VERSION_CODENAME="${raw_codename}"
     IS_NIXOS=0
     case "${raw_id}" in
         cachyos)
@@ -53,6 +138,21 @@ detect_distro_full() {
             AETHER_DISTRO_NAME="openSUSE"
             AETHER_DISTRO_FAMILY="opensuse"
             ;;
+        ubuntu)
+            AETHER_DISTRO_ID="ubuntu"
+            AETHER_DISTRO_NAME="${raw_pretty:-Ubuntu}"
+            AETHER_DISTRO_FAMILY="debian"
+            ;;
+        debian)
+            AETHER_DISTRO_ID="debian"
+            AETHER_DISTRO_NAME="${raw_pretty:-Debian}"
+            AETHER_DISTRO_FAMILY="debian"
+            ;;
+        linuxmint)
+            AETHER_DISTRO_ID="linuxmint"
+            AETHER_DISTRO_NAME="${raw_pretty:-Linux Mint}"
+            AETHER_DISTRO_FAMILY="debian"
+            ;;
         nixos)
             AETHER_DISTRO_ID="nixos"
             AETHER_DISTRO_NAME="NixOS"
@@ -72,6 +172,10 @@ detect_distro_full() {
                 AETHER_DISTRO_ID="opensuse"
                 AETHER_DISTRO_NAME="${raw_pretty:-openSUSE-based}"
                 AETHER_DISTRO_FAMILY="opensuse"
+            elif [[ "${raw_id_like}" == *debian* || "${raw_id_like}" == *ubuntu* ]]; then
+                AETHER_DISTRO_ID="${raw_id:-debian}"
+                AETHER_DISTRO_NAME="${raw_pretty:-Debian-based}"
+                AETHER_DISTRO_FAMILY="debian"
             else
                 AETHER_DISTRO_ID="other"
                 AETHER_DISTRO_NAME="${raw_pretty:-$(i18n_t distro_other)}"
@@ -80,6 +184,7 @@ detect_distro_full() {
             ;;
     esac
 
+    detect_apt_support_level "${raw_id}" "${raw_version_id}" "${raw_codename}" "${raw_id_like}"
     AETHER_DETECTED_DISTRO="${AETHER_DISTRO_NAME}"
 }
 
@@ -118,7 +223,7 @@ detect_pkg_helper_full() {
     fi
 
     local candidate
-    for candidate in dnf zypper nix paru yay pacman; do
+    for candidate in dnf zypper nix apt-get paru yay pacman; do
         if command -v "${candidate}" >/dev/null 2>&1; then
             AETHER_PKG_HELPER="${candidate}"
             AETHER_DETECTED_HELPER="${candidate}"
