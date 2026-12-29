@@ -18,6 +18,10 @@ source "${MODULES_DIR}/detect.sh"
 source "${MODULES_DIR}/compositor.sh"
 # shellcheck source=scripts/installer/deps.sh
 source "${MODULES_DIR}/deps.sh"
+# shellcheck source=scripts/installer/backup.sh
+source "${MODULES_DIR}/backup.sh"
+# shellcheck source=scripts/installer/actions.sh
+source "${MODULES_DIR}/actions.sh"
 
 OPT_LANG=""
 OPT_DRY_RUN=0
@@ -33,6 +37,7 @@ cleanup_and_exit() {
 }
 
 on_interrupt() {
+    actions_rollback_on_failure
     ui_restore_terminal
     printf '\n%s%s%s\n' "${UI_WARN}" "$(i18n_t msg_cancelled)" "${UI_RST}"
     exit 130
@@ -219,62 +224,6 @@ render_main_menu() {
     ui_render_footer footer_controls_main
 }
 
-show_stub_screen() {
-    local title="${1:-}"
-    local is_dryrun="${2:-0}"
-    local box_w=76
-    local cols
-    cols="$(ui_term_cols)"
-    (( cols < 80 )) && box_w=$(( cols - 4 ))
-    (( box_w < 40 )) && box_w=40
-
-    ui_clear
-    ui_render_banner "${AETHER_DETECTED_THEMES_COUNT}" "${OPT_DRY_RUN}"
-    ui_render_box_top "${title}" "${box_w}"
-
-    if [[ "${is_dryrun}" -eq 1 ]]; then
-        local disk_mib=0 disk_status net_status
-        if disk_mib="$(check_disk_space "${HOME}" "${AETHER_MIN_DISK_MIB}")"; then
-            disk_status="${UI_OK}${disk_mib} MiB — $(i18n_tf disk_ok "${AETHER_MIN_DISK_MIB}")${UI_RST}"
-        else
-            disk_status="${UI_WARN}${disk_mib:-?} MiB — $(i18n_tf disk_low "${AETHER_MIN_DISK_MIB}")${UI_RST}"
-        fi
-        if check_network "github.com" 2; then
-            net_status="${UI_OK}$(i18n_t net_ok)${UI_RST}"
-        else
-            net_status="${UI_WARN}$(i18n_t net_offline)${UI_RST}"
-        fi
-
-        ui_render_box_line "${UI_BOLD}$(i18n_t stub_dryrun_title)${UI_RST}" "${box_w}"
-        ui_render_box_line "${UI_MUTED}$(i18n_t stub_dryrun_body)${UI_RST}" "${box_w}"
-        ui_render_box_line "" "${box_w}"
-        ui_render_box_line "$(i18n_t stub_preflight_distro): ${UI_ACCENT}${AETHER_DETECTED_DISTRO}${UI_RST}" "${box_w}"
-        ui_render_box_line "$(i18n_t stub_preflight_helper): ${UI_ACCENT}${AETHER_DETECTED_HELPER}${UI_RST}" "${box_w}"
-        ui_render_box_line "$(i18n_t stub_preflight_comp): ${UI_ACCENT}${AETHER_DETECTED_COMPOSITOR}${UI_RST}" "${box_w}"
-        ui_render_box_line "$(i18n_t stub_preflight_themes): ${UI_ACCENT}${AETHER_DETECTED_THEMES_COUNT}${UI_RST}" "${box_w}"
-        ui_render_box_line "$(i18n_t stub_preflight_disk): ${disk_status}" "${box_w}"
-        ui_render_box_line "$(i18n_t stub_preflight_net): ${net_status}" "${box_w}"
-        ui_render_box_line "" "${box_w}"
-        ui_render_box_line "${UI_DIM}$(i18n_t stub_body)${UI_RST}" "${box_w}"
-    else
-        ui_render_box_line "${UI_ACCENT2}${UI_BOLD}[ $(i18n_t stub_badge) ]${UI_RST}" "${box_w}"
-        ui_render_box_line "" "${box_w}"
-        ui_render_box_line "${UI_MUTED}$(i18n_t stub_body)${UI_RST}" "${box_w}"
-    fi
-
-    ui_render_box_line "" "${box_w}"
-    ui_render_box_bottom "${box_w}"
-    ui_render_footer footer_controls_stub
-
-    local key
-    while true; do
-        key="$(ui_read_key)"
-        case "${key}" in
-            ENTER|ESC|QUIT|EOF) return 0 ;;
-        esac
-    done
-}
-
 run_main_menu() {
     local idx=0
     local total=6
@@ -307,59 +256,14 @@ run_main_menu() {
     done
 }
 
-run_phase2_wizard() {
-    local force_dryrun="${1:-0}"
-    local prev_dryrun="${OPT_DRY_RUN}"
-    if [[ "${force_dryrun}" -eq 1 ]]; then
-        OPT_DRY_RUN=1
-    fi
-
-    detect_environment_all
-    compositor_detect_active
-    compositor_detect_conflicts
-    deps_scan_system
-
-    local step=3
-    local rc=0
-    while true; do
-        set +e
-        case "${step}" in
-            3) run_distro_screen; rc=$? ;;
-            4) run_compositor_screen; rc=$? ;;
-            5) run_profile_and_deps_screen; rc=$? ;;
-            6) run_change_plan_screen; rc=$? ;;
-        esac
-        set -e
-
-        if [[ "${rc}" -eq 0 ]]; then
-            if (( step < 6 )); then
-                step=$((step + 1))
-            else
-                OPT_DRY_RUN="${prev_dryrun}"
-                return 0
-            fi
-        elif [[ "${rc}" -eq 2 ]]; then
-            if (( step > 3 )); then
-                step=$((step - 1))
-            else
-                OPT_DRY_RUN="${prev_dryrun}"
-                return 2
-            fi
-        else
-            OPT_DRY_RUN="${prev_dryrun}"
-            return 1
-        fi
-    done
-}
-
 handle_menu_choice() {
     local choice="${1}"
     case "${choice}" in
-        1) run_phase2_wizard 0; return 1 ;;
-        2) show_stub_screen "$(i18n_t opt_repair)" 0; return 1 ;;
-        3) show_stub_screen "$(i18n_t opt_update)" 0; return 1 ;;
-        4) show_stub_screen "$(i18n_t opt_restore)" 0; return 1 ;;
-        5) run_phase2_wizard 1; return 1 ;;
+        1) action_install "${SCRIPT_DIR}" 0; return 1 ;;
+        2) action_repair "${SCRIPT_DIR}"; return 1 ;;
+        3) action_update "${SCRIPT_DIR}"; return 1 ;;
+        4) action_restore_or_uninstall; return 1 ;;
+        5) action_install "${SCRIPT_DIR}" 1; return 1 ;;
         6) return 0 ;;
     esac
 }
