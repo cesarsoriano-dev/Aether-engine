@@ -1,4 +1,4 @@
-name: Aether Reproducible Release & SLSA Attestation
+name: Release
 
 on:
   push:
@@ -6,10 +6,10 @@ on:
       - "v*"
   workflow_dispatch:
     inputs:
-      release_name:
-        description: "Archive name for dry-run reproducible packaging (does not publish)"
+      tag:
+        description: "Dry-run version label for artifact packaging (does not publish)"
         required: false
-        default: "aether-engine-dry-run-linux-x86_64"
+        default: "v0.1.0-dryrun"
 
 permissions:
   contents: read
@@ -19,8 +19,35 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  build-reproducible:
-    runs-on: ubuntu-latest
+  quality-gate:
+    name: Quality Gate
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - uses: Swatinem/rust-cache@v2
+
+      - uses: taiki-e/install-action@nextest
+
+      - name: Check formatting
+        run: cargo fmt --check
+
+      - name: Run strict Clippy lints
+        run: cargo clippy --workspace --all-targets -- -D warnings
+
+      - name: Run workspace test suite
+        run: cargo nextest run --workspace --no-fail-fast
+
+  build-and-package:
+    name: Build & Package (x86_64-linux-gnu)
+    needs: quality-gate
+    runs-on: ubuntu-22.04
     permissions:
       contents: read
     steps:
@@ -30,93 +57,103 @@ jobs:
 
       - uses: dtolnay/rust-toolchain@stable
 
-      - name: Compute deterministic build metadata
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Install zstd packaging tool
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends zstd
+
+      - name: Resolve release metadata
         id: meta
         env:
-          INPUT_NAME: ${{ inputs.release_name }}
+          INPUT_TAG: ${{ inputs.tag }}
         run: |
           set -euo pipefail
-          EPOCH="$(git log -1 --format=%ct)"
-          TAG="${GITHUB_REF_NAME}"
           if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
-            ARCHIVE_NAME="aether-engine-${TAG}-linux-x86_64"
+            TAG="${GITHUB_REF_NAME}"
           else
-            ARCHIVE_NAME="${INPUT_NAME:-aether-engine-dry-run-linux-x86_64}"
+            TAG="${INPUT_TAG:-v0.1.0-dryrun}"
           fi
+          EPOCH="$(git log -1 --format=%ct)"
+          ARCHIVE="aether-engine-${TAG}-x86_64-linux-gnu.tar.zst"
+          echo "tag=${TAG}" >> "${GITHUB_OUTPUT}"
           echo "epoch=${EPOCH}" >> "${GITHUB_OUTPUT}"
-          echo "archive_name=${ARCHIVE_NAME}" >> "${GITHUB_OUTPUT}"
+          echo "archive=${ARCHIVE}" >> "${GITHUB_OUTPUT}"
           rustc --version --verbose
+          ldd --version | head -n 1
 
-      - name: Build locked release binaries with remapped source paths
+      - name: Build release binaries
         env:
           SOURCE_DATE_EPOCH: ${{ steps.meta.outputs.epoch }}
           RUSTFLAGS: --remap-path-prefix=${{ github.workspace }}=/build
           CARGO_TERM_COLOR: never
-        run: cargo build --release --locked --workspace
+        run: cargo build --release --locked --bin aetherd --bin aetherctl
 
-      - name: Package deterministic release tarball and SHA256SUMS
+      - name: Strip and package tar.zst archive + SHA256SUMS
         env:
           SOURCE_DATE_EPOCH: ${{ steps.meta.outputs.epoch }}
-          ARCHIVE_NAME: ${{ steps.meta.outputs.archive_name }}
+          ARCHIVE: ${{ steps.meta.outputs.archive }}
         run: |
           set -euo pipefail
           STAGE_DIR="$(mktemp -d)"
-          mkdir -p "${STAGE_DIR}/bin" "${STAGE_DIR}/packaging"
+          trap 'rm -rf "${STAGE_DIR}"' EXIT
+          mkdir -p "${STAGE_DIR}/bin" dist
+
           install -m 0755 target/release/aetherd "${STAGE_DIR}/bin/aetherd"
           install -m 0755 target/release/aetherctl "${STAGE_DIR}/bin/aetherctl"
-          install -m 0755 packaging/aether-setup.sh "${STAGE_DIR}/packaging/aether-setup.sh"
-          if [ -f README.md ]; then
-            install -m 0644 README.md "${STAGE_DIR}/README.md"
-          fi
-          bash scripts/package_release.sh \
-            --src-dir "${STAGE_DIR}" \
-            --out-dir dist \
-            --name "${ARCHIVE_NAME}" \
-            --epoch "${SOURCE_DATE_EPOCH}"
-          bash scripts/package_release.sh --verify dist
-          rm -rf "${STAGE_DIR}"
+          strip --strip-unneeded "${STAGE_DIR}/bin/aetherd" "${STAGE_DIR}/bin/aetherctl"
 
-      - name: Upload reproducible release bundle
+          cp -a shell "${STAGE_DIR}/shell"
+          cp -a systemd "${STAGE_DIR}/systemd"
+          install -m 0644 LICENSE-MIT "${STAGE_DIR}/LICENSE-MIT"
+          install -m 0644 LICENSE-APACHE "${STAGE_DIR}/LICENSE-APACHE"
+          install -m 0644 README.md "${STAGE_DIR}/README.md"
+
+          tar --sort=name \
+            --mtime="@${SOURCE_DATE_EPOCH}" \
+            --owner=0 --group=0 --numeric-owner \
+            -C "${STAGE_DIR}" \
+            -cf - bin shell systemd LICENSE-MIT LICENSE-APACHE README.md \
+            | zstd -T0 -19 -o "dist/${ARCHIVE}"
+
+          (
+            cd dist
+            sha256sum "${ARCHIVE}" > SHA256SUMS
+            sha256sum -c SHA256SUMS
+          )
+
+      - name: Upload release artifact
         uses: actions/upload-artifact@v4
         with:
           name: aether-release-dist
           path: dist/
           retention-days: 14
 
-  attest-and-publish:
-    needs: build-reproducible
+  publish-release:
+    name: Publish GitHub Release
+    needs: build-and-package
     if: startsWith(github.ref, 'refs/tags/v')
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-22.04
     permissions:
       contents: write
-      id-token: write
-      attestations: write
     steps:
-      - uses: actions/checkout@v4
-
       - name: Download release artifacts
         uses: actions/download-artifact@v4
         with:
           name: aether-release-dist
           path: dist
 
-      - name: Verify release SHA256SUMS
-        run: bash scripts/package_release.sh --verify dist
-
-      - name: Generate SLSA build provenance attestation
-        uses: actions/attest-build-provenance@v2
-        with:
-          subject-path: |
-            dist/*.tar.gz
-            dist/SHA256SUMS
-
-      - name: Publish GitHub Release
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TAG_NAME: ${{ github.ref_name }}
+      - name: Verify SHA256SUMS
         run: |
           set -euo pipefail
-          gh release create "${TAG_NAME}" \
-            dist/*.tar.gz \
-            dist/SHA256SUMS \
-            --generate-notes
+          cd dist
+          sha256sum -c SHA256SUMS
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: |
+            dist/*.tar.zst
+            dist/SHA256SUMS

@@ -1,0 +1,35 @@
+cff-version: 1.2.0
+title: Aether Engine
+message: If you use Aether Engine in your research, articles, or technical benchmarks, please cite it using this metadata.
+type: software
+authors:
+  - alias: cesarsoriano-dev
+    name: Cesar Soriano
+version: 0.1.0
+date-released: 2026-12-29
+license:
+  - MIT
+  - Apache-2.0
+repository-code: https://github.com/cesarsoriano-dev/Aether-engine
+url: https://github.com/cesarsoriano-dev/Aether-engine
+abstract: >-
+  A cohesive, Zero-Idle Linux desktop engine built with Rust 2024, Qt6/QML
+  (Quickshell), and GLSL 440, featuring a hardened Unix socket daemon, perceptual
+  OKLCH/APCA theming, 53 native themes, and multi-compositor support across
+  Wayland and X11.
+keywords:
+  - linux
+  - wayland
+  - x11
+  - rust
+  - qt6
+  - qml
+  - quickshell
+  - zero-idle
+  - hyprland
+  - niri
+  - sway
+  - river
+  - labwc
+  - mangowc
+  - i3
