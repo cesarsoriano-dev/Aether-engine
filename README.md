@@ -189,10 +189,17 @@ Your terminal adapts automatically to dark and light themes with **animated tran
 | <img src="docs/assets/demos/terminal-dark.jpg" width="430" alt="Dark terminal with animated AetherFetch v2 mascot"> | <img src="docs/assets/demos/terminal-light.jpg" width="430" alt="Light terminal with animated AetherFetch v2 mascot"> |
 
 <div align="center">
-  <img src="docs/assets/demos/mascot-obsidian-eden.webp" width="180" alt="Obsidian Eden animated terminal mascot">
-  <br>
-  <sub><em>Live animated mascot sample (<code>obsidian-eden_fetch.webp</code>) — every one of the 53 themes ships with its own unique companion.</em></sub>
+  <h4>Meet 10 of the 53 Animated Companions</h4>
+  <sub><em>Every theme brings its own living mascot on your desktop <strong>and</strong> inside your terminal (<code>AetherFetch v2</code>) — shown live below.</em></sub>
 </div>
+
+<br>
+
+| <img src="docs/assets/demos/mascots/obsidian-eden.webp" width="124" alt="Obsidian Eden"> | <img src="docs/assets/demos/mascots/polar-aurora.webp" width="124" alt="Polar Aurora"> | <img src="docs/assets/demos/mascots/event-horizon.webp" width="124" alt="Event Horizon"> | <img src="docs/assets/demos/mascots/prog-prism.webp" width="124" alt="Prog Prism"> | <img src="docs/assets/demos/mascots/pixel-dungeon.webp" width="124" alt="Pixel Dungeon"> |
+| :---: | :---: | :---: | :---: | :---: |
+| **`obsidian-eden`**<br><sub>Crystal Fox</sub> | **`polar-aurora`**<br><sub>Arctic Fox</sub> | **`event-horizon`**<br><sub>Cosmic Whale</sub> | **`prog-prism`**<br><sub>Prismatic Owl</sub> | **`pixel-dungeon`**<br><sub>Wizard Ghost</sub> |
+| <img src="docs/assets/demos/mascots/sakura-cherry.webp" width="124" alt="Sakura Cherry"> | <img src="docs/assets/demos/mascots/cottage-berry.webp" width="124" alt="Cottage Berry"> | <img src="docs/assets/demos/mascots/e-ink-paper.webp" width="124" alt="E-Ink Paper"> | <img src="docs/assets/demos/mascots/terracotta-dune.webp" width="124" alt="Terracotta Dune"> | <img src="docs/assets/demos/mascots/pixel-lofi.webp" width="124" alt="Pixel Lo-Fi"> |
+| **`sakura-cherry`**<br><sub>Blossom Kitsune</sub> | **`cottage-berry`**<br><sub>Berry Hedgehog</sub> | **`e-ink-paper`**<br><sub>Origami Cat</sub> | **`terracotta-dune`**<br><sub>Fennec Fox</sub> | **`pixel-lofi`**<br><sub>Lo-Fi Cat</sub> |
 
 <p align="center">
   <img src="docs/assets/divider.png" width="100%" alt="">

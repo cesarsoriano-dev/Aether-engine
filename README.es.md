@@ -189,10 +189,17 @@ Tu terminal se adapta automáticamente a temas oscuros y claros con **mascotas W
 | <img src="docs/assets/demos/terminal-dark.jpg" width="430" alt="Terminal oscura con mascota animada AetherFetch v2"> | <img src="docs/assets/demos/terminal-light.jpg" width="430" alt="Terminal clara con mascota animada AetherFetch v2"> |
 
 <div align="center">
-  <img src="docs/assets/demos/mascot-obsidian-eden.webp" width="180" alt="Mascota animada de terminal Obsidian Eden">
-  <br>
-  <sub><em>Muestra de mascota animada en vivo (<code>obsidian-eden_fetch.webp</code>) — cada uno de los 53 temas trae su propia compañera única.</em></sub>
+  <h4>Conoce a 10 de las 53 mascotas animadas</h4>
+  <sub><em>Cada tema trae su propia compañera viva en tu escritorio <strong>y</strong> dentro de tu terminal (<code>AetherFetch v2</code>) — animadas en vivo aquí abajo.</em></sub>
 </div>
+
+<br>
+
+| <img src="docs/assets/demos/mascots/obsidian-eden.webp" width="124" alt="Obsidian Eden"> | <img src="docs/assets/demos/mascots/polar-aurora.webp" width="124" alt="Polar Aurora"> | <img src="docs/assets/demos/mascots/event-horizon.webp" width="124" alt="Event Horizon"> | <img src="docs/assets/demos/mascots/prog-prism.webp" width="124" alt="Prog Prism"> | <img src="docs/assets/demos/mascots/pixel-dungeon.webp" width="124" alt="Pixel Dungeon"> |
+| :---: | :---: | :---: | :---: | :---: |
+| **`obsidian-eden`**<br><sub>Zorro de cristal</sub> | **`polar-aurora`**<br><sub>Zorro ártico</sub> | **`event-horizon`**<br><sub>Ballena cósmica</sub> | **`prog-prism`**<br><sub>Búho prismático</sub> | **`pixel-dungeon`**<br><sub>Mago fantasma</sub> |
+| <img src="docs/assets/demos/mascots/sakura-cherry.webp" width="124" alt="Sakura Cherry"> | <img src="docs/assets/demos/mascots/cottage-berry.webp" width="124" alt="Cottage Berry"> | <img src="docs/assets/demos/mascots/e-ink-paper.webp" width="124" alt="E-Ink Paper"> | <img src="docs/assets/demos/mascots/terracotta-dune.webp" width="124" alt="Terracotta Dune"> | <img src="docs/assets/demos/mascots/pixel-lofi.webp" width="124" alt="Pixel Lo-Fi"> |
+| **`sakura-cherry`**<br><sub>Kitsune sakura</sub> | **`cottage-berry`**<br><sub>Erizo de frutos</sub> | **`e-ink-paper`**<br><sub>Gato origami</sub> | **`terracotta-dune`**<br><sub>Zorro fénec</sub> | **`pixel-lofi`**<br><sub>Gato lo-fi</sub> |
 
 <p align="center">
   <img src="docs/assets/divider.png" width="100%" alt="">
