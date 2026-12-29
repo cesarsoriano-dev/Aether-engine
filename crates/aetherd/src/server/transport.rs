@@ -5,8 +5,8 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use aether_compositor::{
-    CompositorBackend, CompositorEvent, FeatureToggle, HyprlandBackend, HyprlandPaths, NiriBackend,
-    SurgicalWindowRule, SwayBackend,
+    CompositorBackend, CompositorEvent, FeatureToggle, HyprlandBackend, HyprlandPaths, I3Backend,
+    NiriBackend, SurgicalWindowRule, SwayBackend,
 };
 use aether_core::{
     DEFAULT_MEDIA_CACHE_QUOTA_BYTES, PreloadOutcome, XdgPaths,
@@ -88,17 +88,84 @@ pub(super) fn verify_peer_uid(stream: &UnixStream, expected_uid: u32) -> Result<
     Ok(())
 }
 
-pub(super) fn detect_compositor_backend() -> Option<Arc<dyn CompositorBackend>> {
-    if let Ok(hypr) = HyprlandBackend::from_env() {
-        return Some(Arc::new(hypr));
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum CompositorKind {
+    Hyprland,
+    Niri,
+    Sway,
+    I3,
+}
+
+fn has_non_empty(value: Option<&str>) -> bool {
+    value.is_some_and(|raw| !raw.trim().is_empty())
+}
+
+pub(super) fn select_compositor_kind(
+    hypr_sig: Option<&str>,
+    niri_sock: Option<&str>,
+    sway_sock: Option<&str>,
+    wayland_display: Option<&str>,
+    i3_sock: Option<&str>,
+) -> Option<CompositorKind> {
+    if has_non_empty(hypr_sig) {
+        return Some(CompositorKind::Hyprland);
     }
-    if let Ok(niri) = NiriBackend::from_env() {
-        return Some(Arc::new(niri));
+    if has_non_empty(niri_sock) {
+        return Some(CompositorKind::Niri);
     }
-    if let Ok(sway) = SwayBackend::from_env() {
-        return Some(Arc::new(sway));
+    if has_non_empty(sway_sock) {
+        return Some(CompositorKind::Sway);
+    }
+    if has_non_empty(wayland_display) {
+        return None;
+    }
+    if has_non_empty(i3_sock) {
+        return Some(CompositorKind::I3);
     }
     None
+}
+
+pub(super) fn display_backend_for_compositor(
+    compositor_name: Option<&str>,
+) -> Option<&'static str> {
+    match compositor_name {
+        Some("i3") => Some("x11"),
+        Some("hyprland" | "niri" | "sway" | "swayfx") => Some("wayland"),
+        _ => match crate::display_backend::detect_display_backend_from_env() {
+            Some(crate::display_backend::DisplayBackendKind::Wayland) => Some("wayland"),
+            Some(crate::display_backend::DisplayBackendKind::X11) => Some("x11"),
+            None => None,
+        },
+    }
+}
+
+pub(super) fn detect_compositor_backend() -> Option<Arc<dyn CompositorBackend>> {
+    let hypr_sig = std::env::var("HYPRLAND_INSTANCE_SIGNATURE").ok();
+    let niri_sock = std::env::var("NIRI_SOCKET").ok();
+    let sway_sock = std::env::var("SWAYSOCK").ok();
+    let wayland_display = std::env::var("WAYLAND_DISPLAY").ok();
+    let i3_sock = std::env::var("I3SOCK").ok();
+
+    match select_compositor_kind(
+        hypr_sig.as_deref(),
+        niri_sock.as_deref(),
+        sway_sock.as_deref(),
+        wayland_display.as_deref(),
+        i3_sock.as_deref(),
+    )? {
+        CompositorKind::Hyprland => HyprlandBackend::from_env()
+            .ok()
+            .map(|b| Arc::new(b) as Arc<dyn CompositorBackend>),
+        CompositorKind::Niri => NiriBackend::from_env()
+            .ok()
+            .map(|b| Arc::new(b) as Arc<dyn CompositorBackend>),
+        CompositorKind::Sway => SwayBackend::from_env()
+            .ok()
+            .map(|b| Arc::new(b) as Arc<dyn CompositorBackend>),
+        CompositorKind::I3 => I3Backend::from_env()
+            .ok()
+            .map(|b| Arc::new(b) as Arc<dyn CompositorBackend>),
+    }
 }
 
 pub(super) async fn handle_client(
@@ -454,6 +521,79 @@ pub(super) fn spawn_speculative_next_wallpaper_preload(
             debug!(wallpaper = %path_for_log.display(), "speculatively preloaded next wallpaper thumbnail");
         }
     });
+}
+
+#[cfg(test)]
+mod compositor_detection_tests {
+    use super::*;
+
+    #[test]
+    fn wayland_indicators_always_beat_i3_socket() {
+        assert_eq!(
+            select_compositor_kind(Some("sig"), None, None, None, Some("/tmp/i3.sock")),
+            Some(CompositorKind::Hyprland)
+        );
+        assert_eq!(
+            select_compositor_kind(
+                None,
+                Some("/tmp/niri.sock"),
+                None,
+                None,
+                Some("/tmp/i3.sock")
+            ),
+            Some(CompositorKind::Niri)
+        );
+        assert_eq!(
+            select_compositor_kind(
+                None,
+                None,
+                Some("/tmp/sway.sock"),
+                None,
+                Some("/tmp/i3.sock")
+            ),
+            Some(CompositorKind::Sway)
+        );
+        assert_eq!(
+            select_compositor_kind(None, None, None, Some("wayland-1"), Some("/tmp/i3.sock")),
+            None
+        );
+    }
+
+    #[test]
+    fn selects_i3_only_when_wayland_env_absent_or_whitespace() {
+        assert_eq!(
+            select_compositor_kind(
+                Some("  "),
+                Some(""),
+                Some("	"),
+                Some("   "),
+                Some("/tmp/i3.sock"),
+            ),
+            Some(CompositorKind::I3)
+        );
+        assert_eq!(
+            select_compositor_kind(None, None, None, None, Some("   ")),
+            None
+        );
+        assert_eq!(select_compositor_kind(None, None, None, None, None), None);
+    }
+
+    #[test]
+    fn maps_compositor_name_to_display_backend() {
+        assert_eq!(display_backend_for_compositor(Some("i3")), Some("x11"));
+        assert_eq!(
+            display_backend_for_compositor(Some("hyprland")),
+            Some("wayland")
+        );
+        assert_eq!(
+            display_backend_for_compositor(Some("niri")),
+            Some("wayland")
+        );
+        assert_eq!(
+            display_backend_for_compositor(Some("sway")),
+            Some("wayland")
+        );
+    }
 }
 
 #[cfg(test)]

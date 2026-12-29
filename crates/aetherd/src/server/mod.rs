@@ -43,9 +43,10 @@ use crate::settings_runtime::RuntimeControllers;
 use crate::state::DaemonState;
 
 use transport::{
-    bind_hardened_listener, current_process_uid, detect_compositor_backend, handle_client,
-    hydrate_initial_workspaces, register_compositor_shell_rules, spawn_compositor_event_loop,
-    spawn_metrics_publisher, spawn_thumbnail_warmup, spawn_weather_refresher,
+    bind_hardened_listener, current_process_uid, detect_compositor_backend,
+    display_backend_for_compositor, handle_client, hydrate_initial_workspaces,
+    register_compositor_shell_rules, spawn_compositor_event_loop, spawn_metrics_publisher,
+    spawn_thumbnail_warmup, spawn_weather_refresher,
 };
 
 type FilesWatchSlots = Arc<std::sync::Mutex<Vec<(PathBuf, watch::Sender<bool>)>>>;
@@ -227,27 +228,15 @@ pub async fn run_server(
     }
     let controllers = Arc::new(Mutex::new(RuntimeControllers::new()));
     let pet_reactions = crate::pet_reactions_runtime::PetReactionCoordinator::new();
-    let compositor = match config.compositor_mode {
-        CompositorDiscovery::AutoDetect => detect_compositor_backend(),
-        CompositorDiscovery::Headless => None,
-    };
-    if let Some(backend) = compositor.as_ref() {
-        hydrate_initial_workspaces(&state, backend).await;
-        if live_reloads_enabled {
-            register_compositor_shell_rules(backend).await;
-            sync_compositor_theme(&state, compositor.as_ref()).await;
-        }
-        if let Some(listener_backend) = backend.clone_event_listener() {
-            spawn_compositor_event_loop(
-                Arc::clone(&state),
-                Arc::clone(&controllers),
-                pet_reactions.clone(),
-                live_reloads_enabled,
-                listener_backend,
-                shutdown.clone(),
-            );
-        }
-    }
+    let compositor = initialize_compositor(
+        config.compositor_mode,
+        live_reloads_enabled,
+        &state,
+        &controllers,
+        &pet_reactions,
+        &shutdown,
+    )
+    .await;
     gaming_handlers::hydrate_and_recover_gaming(&state, compositor.as_ref()).await;
     monitor_profiles_handlers::hydrate_monitor_profiles(&state, compositor.as_ref()).await;
     let ctx = build_server_context(ServerContextInit {
@@ -302,6 +291,44 @@ pub async fn run_server(
     let _ = fs::remove_file(&config.socket_path);
     info!("aetherd IPC server shut down cleanly");
     Ok(())
+}
+
+async fn initialize_compositor(
+    mode: CompositorDiscovery,
+    live_reloads_enabled: bool,
+    state: &Arc<Mutex<DaemonState>>,
+    controllers: &Arc<Mutex<RuntimeControllers>>,
+    pet_reactions: &crate::pet_reactions_runtime::PetReactionCoordinator,
+    shutdown: &watch::Receiver<bool>,
+) -> Option<Arc<dyn CompositorBackend>> {
+    let compositor = match mode {
+        CompositorDiscovery::AutoDetect => detect_compositor_backend(),
+        CompositorDiscovery::Headless => None,
+    };
+    let comp_name = compositor.as_ref().map(|backend| backend.name());
+    let display_kind = display_backend_for_compositor(comp_name);
+    state
+        .lock()
+        .await
+        .set_compositor_info(comp_name, display_kind);
+    if let Some(backend) = compositor.as_ref() {
+        hydrate_initial_workspaces(state, backend).await;
+        if live_reloads_enabled {
+            register_compositor_shell_rules(backend).await;
+            sync_compositor_theme(state, compositor.as_ref()).await;
+        }
+        if let Some(listener_backend) = backend.clone_event_listener() {
+            spawn_compositor_event_loop(
+                Arc::clone(state),
+                Arc::clone(controllers),
+                pet_reactions.clone(),
+                live_reloads_enabled,
+                listener_backend,
+                shutdown.clone(),
+            );
+        }
+    }
+    compositor
 }
 
 struct ServerContextInit {

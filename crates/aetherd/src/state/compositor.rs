@@ -9,6 +9,11 @@ use super::DaemonState;
 use super::theme_assets::{recompute_resolved_bar_material, recompute_resolved_bar_surface};
 
 impl DaemonState {
+    pub fn set_compositor_info(&mut self, compositor: Option<&str>, display_backend: Option<&str>) {
+        self.active.compositor = compositor.map(str::to_owned);
+        self.active.display_backend = display_backend.map(str::to_owned);
+    }
+
     pub fn apply_workspace_snapshot(&mut self, snapshot: WorkspaceSnapshot) {
         self.active.active_workspace = snapshot.active_workspace.max(1);
         self.active.occupied_workspaces = snapshot.occupied_workspaces;

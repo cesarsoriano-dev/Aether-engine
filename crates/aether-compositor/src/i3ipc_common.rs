@@ -10,6 +10,7 @@ use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
 use tokio::net::UnixStream;
 use tokio::time::timeout;
 
+use crate::backend::{CompositorWindowInfo, WorkspaceSnapshot};
 use crate::error::CompositorError;
 
 pub const I3_IPC_MAGIC: &[u8; 6] = b"i3-ipc";
@@ -374,6 +375,177 @@ pub struct I3IpcEventStream {
 impl I3IpcEventStream {
     pub async fn next_frame(&mut self) -> Result<Option<I3IpcFrame>, I3IpcError> {
         read_i3_ipc_frame(&mut self.stream, &self.socket_path).await
+    }
+}
+
+#[derive(Debug, Deserialize)]
+pub struct RawI3Workspace {
+    pub num: i32,
+    #[serde(default)]
+    pub focused: bool,
+    #[serde(default)]
+    pub representation: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct RawI3TreeRect {
+    #[serde(default)]
+    pub x: i32,
+    #[serde(default)]
+    pub y: i32,
+    #[serde(default)]
+    pub width: i32,
+    #[serde(default)]
+    pub height: i32,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct RawI3TreeWindowProps {
+    #[serde(default)]
+    pub class: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct RawI3TreeNode {
+    #[serde(default)]
+    pub id: u64,
+    #[serde(default)]
+    pub name: Option<String>,
+    #[serde(rename = "type", default)]
+    pub node_type: String,
+    #[serde(default)]
+    pub focused: bool,
+    #[serde(default)]
+    pub sticky: bool,
+    #[serde(default)]
+    pub app_id: Option<String>,
+    #[serde(default)]
+    pub window_properties: Option<RawI3TreeWindowProps>,
+    #[serde(default)]
+    pub rect: Option<RawI3TreeRect>,
+    #[serde(default)]
+    pub nodes: Vec<RawI3TreeNode>,
+    #[serde(default)]
+    pub floating_nodes: Vec<RawI3TreeNode>,
+}
+
+#[must_use]
+pub fn tree_node_class(node: &RawI3TreeNode) -> Option<String> {
+    node.app_id
+        .as_deref()
+        .filter(|s| !s.trim().is_empty())
+        .map(str::to_owned)
+        .or_else(|| {
+            node.window_properties
+                .as_ref()
+                .and_then(|p| p.class.as_deref())
+                .filter(|s| !s.trim().is_empty())
+                .map(str::to_owned)
+        })
+}
+
+#[must_use]
+pub fn find_i3_scratchpad_target(
+    node: &RawI3TreeNode,
+    current_workspace: &str,
+    target: &str,
+) -> Option<(u64, bool)> {
+    let workspace = if node.node_type == "workspace" {
+        node.name.as_deref().unwrap_or(current_workspace)
+    } else {
+        current_workspace
+    };
+    if node.id > 0 && tree_node_class(node).is_some_and(|class| class.eq_ignore_ascii_case(target))
+    {
+        return Some((node.id, workspace == "__i3_scratch"));
+    }
+    for child in node.nodes.iter().chain(node.floating_nodes.iter()) {
+        if let Some(found) = find_i3_scratchpad_target(child, workspace, target) {
+            return Some(found);
+        }
+    }
+    None
+}
+
+pub fn collect_i3_tree_windows(
+    node: &RawI3TreeNode,
+    current_workspace: &str,
+    floating: bool,
+    out: &mut Vec<CompositorWindowInfo>,
+    focused_class: &mut Option<String>,
+    focused_window: &mut Option<CompositorWindowInfo>,
+) {
+    let ws = if node.node_type == "workspace" {
+        node.name.as_deref().unwrap_or(current_workspace)
+    } else {
+        current_workspace
+    };
+    let is_leaf = node.nodes.is_empty()
+        && node.floating_nodes.is_empty()
+        && matches!(node.node_type.as_str(), "con" | "floating_con");
+    if is_leaf && node.id > 0 {
+        let class = tree_node_class(node);
+        let rect = node.rect.as_ref();
+        let info = CompositorWindowInfo {
+            address: node.id.to_string(),
+            window_class: class.clone(),
+            title: node.name.clone().unwrap_or_default(),
+            workspace: ws.to_owned(),
+            floating: floating || node.node_type == "floating_con",
+            pinned: node.sticky,
+            x: rect.map_or(0, |r| r.x),
+            y: rect.map_or(0, |r| r.y),
+            width: rect.map_or(0, |r| r.width),
+            height: rect.map_or(0, |r| r.height),
+        };
+        if node.focused {
+            *focused_class = class;
+            *focused_window = Some(info.clone());
+        }
+        out.push(info);
+    }
+    for child in &node.nodes {
+        collect_i3_tree_windows(child, ws, floating, out, focused_class, focused_window);
+    }
+    for child in &node.floating_nodes {
+        collect_i3_tree_windows(child, ws, true, out, focused_class, focused_window);
+    }
+}
+
+#[must_use]
+pub fn build_i3_workspace_snapshot(
+    workspaces: &[RawI3Workspace],
+    active_window_class: Option<String>,
+) -> WorkspaceSnapshot {
+    let mut active_workspace = 1u32;
+    let mut occupied = Vec::new();
+    for ws in workspaces {
+        let Ok(num) = u32::try_from(ws.num) else {
+            continue;
+        };
+        if num == 0 {
+            continue;
+        }
+        if ws.focused {
+            active_workspace = num;
+        }
+        let has_content = ws
+            .representation
+            .as_deref()
+            .is_none_or(|r| !r.trim().is_empty() && r.trim() != "H[]" && r.trim() != "V[]");
+        if ws.focused || has_content {
+            occupied.push(num);
+        }
+    }
+    occupied.sort_unstable();
+    occupied.dedup();
+    if occupied.is_empty() {
+        occupied.push(active_workspace);
+    }
+    WorkspaceSnapshot {
+        active_workspace,
+        occupied_workspaces: occupied,
+        active_window_class,
     }
 }
 

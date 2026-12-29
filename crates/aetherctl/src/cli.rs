@@ -27,7 +27,10 @@ pub enum Command {
         action: WallpaperCommand,
     },
     /// Query current daemon state snapshot.
-    Status,
+    Status {
+        #[arg(long)]
+        json: bool,
+    },
     /// Benchmark hot-path IPC latency, cold/hot media + OKLCH/APCA, RSS, failover, and Zero-Idle audit.
     Bench {
         /// Number of IPC round-trip iterations for hot-path measurement.

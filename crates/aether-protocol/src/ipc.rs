@@ -431,6 +431,10 @@ pub struct ActiveState {
     pub mpris_dynamic_palette: bool,
     #[serde(default)]
     pub user_profile: crate::settings::UserProfileSettings,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub compositor: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub display_backend: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]

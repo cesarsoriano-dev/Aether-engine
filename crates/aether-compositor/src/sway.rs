@@ -17,7 +17,9 @@ use crate::error::CompositorError;
 use crate::i3ipc_common::{
     I3_EVENT_MODE, I3_EVENT_OUTPUT, I3_EVENT_SHUTDOWN, I3_EVENT_WINDOW, I3_EVENT_WORKSPACE,
     I3_MSG_GET_OUTPUTS, I3_MSG_GET_TREE, I3_MSG_GET_VERSION, I3_MSG_GET_WORKSPACES, I3IpcClient,
-    I3IpcEventStream, I3IpcFrame, resolve_i3_ipc_socket_from_env,
+    I3IpcEventStream, I3IpcFrame, RawI3TreeNode, RawI3TreeRect, RawI3TreeWindowProps,
+    RawI3Workspace, build_i3_workspace_snapshot, collect_i3_tree_windows,
+    find_i3_scratchpad_target, resolve_i3_ipc_socket_from_env,
 };
 
 const COMPOSITOR_NAME: &str = "sway";
@@ -306,136 +308,10 @@ pub fn format_sway_batch(
     Ok(commands)
 }
 
-#[derive(Debug, Deserialize)]
-struct RawSwayWorkspace {
-    num: i32,
-    #[serde(default)]
-    focused: bool,
-    #[serde(default)]
-    representation: Option<String>,
-}
-
-#[derive(Debug, Deserialize)]
-struct RawSwayRect {
-    #[serde(default)]
-    x: i32,
-    #[serde(default)]
-    y: i32,
-    #[serde(default)]
-    width: i32,
-    #[serde(default)]
-    height: i32,
-}
-
-#[derive(Debug, Deserialize)]
-struct RawSwayWindowProps {
-    #[serde(default)]
-    class: Option<String>,
-}
-
-#[derive(Debug, Deserialize)]
-struct RawSwayTreeNode {
-    #[serde(default)]
-    id: u64,
-    #[serde(default)]
-    name: Option<String>,
-    #[serde(rename = "type", default)]
-    node_type: String,
-    #[serde(default)]
-    focused: bool,
-    #[serde(default)]
-    sticky: bool,
-    #[serde(default)]
-    app_id: Option<String>,
-    #[serde(default)]
-    window_properties: Option<RawSwayWindowProps>,
-    #[serde(default)]
-    rect: Option<RawSwayRect>,
-    #[serde(default)]
-    nodes: Vec<RawSwayTreeNode>,
-    #[serde(default)]
-    floating_nodes: Vec<RawSwayTreeNode>,
-}
-
-fn node_class(node: &RawSwayTreeNode) -> Option<String> {
-    node.app_id
-        .as_deref()
-        .filter(|s| !s.trim().is_empty())
-        .map(str::to_owned)
-        .or_else(|| {
-            node.window_properties
-                .as_ref()
-                .and_then(|p| p.class.as_deref())
-                .filter(|s| !s.trim().is_empty())
-                .map(str::to_owned)
-        })
-}
-
-fn find_sway_scratchpad_target(
-    node: &RawSwayTreeNode,
-    current_workspace: &str,
-    target: &str,
-) -> Option<(u64, bool)> {
-    let workspace = if node.node_type == "workspace" {
-        node.name.as_deref().unwrap_or(current_workspace)
-    } else {
-        current_workspace
-    };
-    if node.id > 0 && node_class(node).is_some_and(|class| class.eq_ignore_ascii_case(target)) {
-        return Some((node.id, workspace == "__i3_scratch"));
-    }
-    for child in node.nodes.iter().chain(node.floating_nodes.iter()) {
-        if let Some(found) = find_sway_scratchpad_target(child, workspace, target) {
-            return Some(found);
-        }
-    }
-    None
-}
-
-fn collect_tree_windows(
-    node: &RawSwayTreeNode,
-    current_workspace: &str,
-    floating: bool,
-    out: &mut Vec<CompositorWindowInfo>,
-    focused_class: &mut Option<String>,
-    focused_window: &mut Option<CompositorWindowInfo>,
-) {
-    let ws = if node.node_type == "workspace" {
-        node.name.as_deref().unwrap_or(current_workspace)
-    } else {
-        current_workspace
-    };
-    let is_leaf = node.nodes.is_empty()
-        && node.floating_nodes.is_empty()
-        && matches!(node.node_type.as_str(), "con" | "floating_con");
-    if is_leaf && node.id > 0 {
-        let class = node_class(node);
-        let rect = node.rect.as_ref();
-        let info = CompositorWindowInfo {
-            address: node.id.to_string(),
-            window_class: class.clone(),
-            title: node.name.clone().unwrap_or_default(),
-            workspace: ws.to_owned(),
-            floating: floating || node.node_type == "floating_con",
-            pinned: node.sticky,
-            x: rect.map_or(0, |r| r.x),
-            y: rect.map_or(0, |r| r.y),
-            width: rect.map_or(0, |r| r.width),
-            height: rect.map_or(0, |r| r.height),
-        };
-        if node.focused {
-            *focused_class = class;
-            *focused_window = Some(info.clone());
-        }
-        out.push(info);
-    }
-    for child in &node.nodes {
-        collect_tree_windows(child, ws, floating, out, focused_class, focused_window);
-    }
-    for child in &node.floating_nodes {
-        collect_tree_windows(child, ws, true, out, focused_class, focused_window);
-    }
-}
+type RawSwayWorkspace = RawI3Workspace;
+type RawSwayRect = RawI3TreeRect;
+type RawSwayWindowProps = RawI3TreeWindowProps;
+type RawSwayTreeNode = RawI3TreeNode;
 
 #[derive(Debug, Deserialize)]
 struct RawSwayMode {
@@ -800,28 +676,6 @@ impl CompositorBackend for SwayBackend {
                 .request_json(I3_MSG_GET_WORKSPACES, b"")
                 .await
                 .map_err(|err| err.into_compositor_error(COMPOSITOR_NAME))?;
-            let mut active_workspace = 1u32;
-            let mut occupied = Vec::new();
-            for ws in &workspaces {
-                let Ok(num) = u32::try_from(ws.num) else {
-                    continue;
-                };
-                if ws.focused {
-                    active_workspace = num;
-                }
-                let has_content = ws.representation.as_deref().is_some_and(|r| {
-                    !r.trim().is_empty() && r.trim() != "H[]" && r.trim() != "V[]"
-                });
-                if ws.focused || has_content {
-                    occupied.push(num);
-                }
-            }
-            occupied.sort_unstable();
-            occupied.dedup();
-            if occupied.is_empty() {
-                occupied.push(active_workspace);
-            }
-
             let mut active_window_class = None;
             if let Ok(tree) = self
                 .client
@@ -830,7 +684,7 @@ impl CompositorBackend for SwayBackend {
             {
                 let mut windows = Vec::new();
                 let mut focused_win = None;
-                collect_tree_windows(
+                collect_i3_tree_windows(
                     &tree,
                     "",
                     false,
@@ -840,11 +694,10 @@ impl CompositorBackend for SwayBackend {
                 );
             }
 
-            Ok(Some(WorkspaceSnapshot {
-                active_workspace,
-                occupied_workspaces: occupied,
+            Ok(Some(build_i3_workspace_snapshot(
+                &workspaces,
                 active_window_class,
-            }))
+            )))
         })
     }
 
@@ -936,7 +789,7 @@ impl CompositorBackend for SwayBackend {
             let mut windows = Vec::new();
             let mut focused_class = None;
             let mut focused_win = None;
-            collect_tree_windows(
+            collect_i3_tree_windows(
                 &tree,
                 "",
                 false,
@@ -958,7 +811,7 @@ impl CompositorBackend for SwayBackend {
             let mut windows = Vec::new();
             let mut focused_class = None;
             let mut focused_win = None;
-            collect_tree_windows(
+            collect_i3_tree_windows(
                 &tree,
                 "",
                 false,
@@ -1010,7 +863,7 @@ impl CompositorBackend for SwayBackend {
                 .request_json(I3_MSG_GET_TREE, b"")
                 .await
                 .map_err(|err| err.into_compositor_error(COMPOSITOR_NAME))?;
-            if let Some((con_id, hidden)) = find_sway_scratchpad_target(&tree, "", &target) {
+            if let Some((con_id, hidden)) = find_i3_scratchpad_target(&tree, "", &target) {
                 let command = if hidden {
                     format!("[con_id={con_id}] scratchpad show")
                 } else {

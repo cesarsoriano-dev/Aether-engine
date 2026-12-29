@@ -87,7 +87,7 @@ async fn execute(cli: Cli) -> Result<ExitCode, CliError> {
     match cli.command {
         Command::Theme { action } => execute_theme_command(&socket_path, action).await?,
         Command::Wallpaper { action } => execute_wallpaper_command(&socket_path, action).await?,
-        Command::Status => {
+        Command::Status { json: _ } => {
             let reply =
                 send_ipc_request(&socket_path, &IpcRequest::new(IpcCommand::GetState)).await?;
             print_json(&reply)?;
@@ -294,6 +294,34 @@ pub(crate) fn print_json(event: &aether_protocol::IpcEvent) -> Result<(), CliErr
 mod tests {
     use super::*;
     use std::path::PathBuf;
+    #[test]
+    fn parses_status_json_flag_and_i3_state_without_wayland_fields() {
+        let parsed = Cli::try_parse_from(["aetherctl", "status", "--json"]);
+        assert!(matches!(
+            parsed,
+            Ok(Cli {
+                command: Command::Status { json: true },
+                ..
+            })
+        ));
+        let raw = serde_json::json!({
+            "protocol_version": aether_protocol::IPC_PROTOCOL_VERSION,
+            "state_revision": 1,
+            "active_theme": "evergreen",
+            "mode": "dark",
+            "accent_color": "#4c9a6e",
+            "wallpapers": {},
+            "compositor": "i3",
+            "display_backend": "x11"
+        });
+        let state: Result<aether_protocol::ActiveState, _> = serde_json::from_value(raw);
+        assert!(state.is_ok());
+        if let Ok(state) = state {
+            assert_eq!(state.compositor.as_deref(), Some("i3"));
+            assert_eq!(state.display_backend.as_deref(), Some("x11"));
+        }
+    }
+
     #[test]
     fn resolves_explicit_socket_override() {
         let explicit = PathBuf::from("/tmp/custom-aether.sock");

@@ -8,13 +8,15 @@ use serde::Deserialize;
 
 use crate::backend::{
     BackendFuture, CompositorAction, CompositorBackend, CompositorBatch, CompositorEvent,
-    FeatureToggle, MonitorTopologyEntry, SurgicalWindowRule, WorkspaceSnapshot,
+    CompositorWindowInfo, FeatureToggle, MonitorTopologyEntry, SurgicalWindowRule,
+    WorkspaceSnapshot,
 };
 use crate::error::CompositorError;
 use crate::i3ipc_common::{
-    I3_EVENT_MODE, I3_EVENT_OUTPUT, I3_EVENT_WINDOW, I3_EVENT_WORKSPACE, I3_MSG_GET_OUTPUTS,
-    I3_MSG_GET_WORKSPACES, I3IpcClient, I3IpcEventStream, I3IpcFrame,
-    resolve_i3_ipc_socket_from_env,
+    I3_EVENT_MODE, I3_EVENT_OUTPUT, I3_EVENT_SHUTDOWN, I3_EVENT_WINDOW, I3_EVENT_WORKSPACE,
+    I3_MSG_GET_OUTPUTS, I3_MSG_GET_TREE, I3_MSG_GET_WORKSPACES, I3IpcClient, I3IpcEventStream,
+    I3IpcFrame, RawI3TreeNode, RawI3Workspace, build_i3_workspace_snapshot,
+    collect_i3_tree_windows, find_i3_scratchpad_target, resolve_i3_ipc_socket_from_env,
 };
 
 const COMPOSITOR_NAME: &str = "i3";
@@ -127,13 +129,6 @@ pub fn format_i3_batch(batch: &CompositorBatch) -> Result<Vec<String>, Composito
         }
     }
     Ok(commands)
-}
-
-#[derive(Debug, Deserialize)]
-struct RawI3Workspace {
-    num: i32,
-    #[serde(default)]
-    focused: bool,
 }
 
 #[derive(Debug, Deserialize)]
@@ -321,8 +316,7 @@ fn parse_i3_window_event(payload: &str) -> Result<Option<CompositorEvent>, Compo
             title,
         })),
         "close" => Ok(Some(CompositorEvent::WindowClosed { window_id })),
-        "focus" => Ok(Some(CompositorEvent::WindowFocused { window_id })),
-        "title" => Ok(Some(CompositorEvent::ActiveWindowChanged { class, title })),
+        "focus" | "title" => Ok(Some(CompositorEvent::ActiveWindowChanged { class, title })),
         _ => Ok(None),
     }
 }
@@ -422,22 +416,114 @@ impl CompositorBackend for I3Backend {
                 .request_json(I3_MSG_GET_WORKSPACES, b"")
                 .await
                 .map_err(|err| err.into_compositor_error(COMPOSITOR_NAME))?;
-            let active_workspace = workspaces
-                .iter()
-                .find(|ws| ws.focused)
-                .and_then(|ws| u32::try_from(ws.num).ok())
-                .unwrap_or(1);
-            let mut occupied_workspaces: Vec<u32> = workspaces
-                .iter()
-                .filter_map(|ws| u32::try_from(ws.num).ok())
-                .collect();
-            occupied_workspaces.sort_unstable();
-            occupied_workspaces.dedup();
-            Ok(Some(WorkspaceSnapshot {
-                active_workspace,
-                occupied_workspaces,
-                active_window_class: None,
-            }))
+            let mut active_window_class = None;
+            if let Ok(tree) = client
+                .request_json::<RawI3TreeNode>(I3_MSG_GET_TREE, b"")
+                .await
+            {
+                let mut windows = Vec::new();
+                let mut focused_win = None;
+                collect_i3_tree_windows(
+                    &tree,
+                    "",
+                    false,
+                    &mut windows,
+                    &mut active_window_class,
+                    &mut focused_win,
+                );
+            }
+            Ok(Some(build_i3_workspace_snapshot(
+                &workspaces,
+                active_window_class,
+            )))
+        })
+    }
+
+    fn supports_scratchpads_and_pip(&self) -> bool {
+        true
+    }
+
+    fn query_clients<'a>(&'a self) -> BackendFuture<'a, Vec<CompositorWindowInfo>> {
+        Box::pin(async move {
+            let Some(client) = self.client.as_ref() else {
+                return Ok(Vec::new());
+            };
+            let tree: RawI3TreeNode = client
+                .request_json(I3_MSG_GET_TREE, b"")
+                .await
+                .map_err(|err| err.into_compositor_error(COMPOSITOR_NAME))?;
+            let mut windows = Vec::new();
+            let mut focused_class = None;
+            let mut focused_win = None;
+            collect_i3_tree_windows(
+                &tree,
+                "",
+                false,
+                &mut windows,
+                &mut focused_class,
+                &mut focused_win,
+            );
+            Ok(windows)
+        })
+    }
+
+    fn query_active_window<'a>(&'a self) -> BackendFuture<'a, Option<CompositorWindowInfo>> {
+        Box::pin(async move {
+            let Some(client) = self.client.as_ref() else {
+                return Ok(None);
+            };
+            let tree: RawI3TreeNode = client
+                .request_json(I3_MSG_GET_TREE, b"")
+                .await
+                .map_err(|err| err.into_compositor_error(COMPOSITOR_NAME))?;
+            let mut windows = Vec::new();
+            let mut focused_class = None;
+            let mut focused_win = None;
+            collect_i3_tree_windows(
+                &tree,
+                "",
+                false,
+                &mut windows,
+                &mut focused_class,
+                &mut focused_win,
+            );
+            Ok(focused_win)
+        })
+    }
+
+    fn toggle_special_workspace<'a>(&'a self, slug: &'a str) -> BackendFuture<'a, ()> {
+        Box::pin(async move {
+            let safe = validate_i3_token(slug)?;
+            let Some(client) = self.client.as_ref() else {
+                return Ok(());
+            };
+            let target = format!("aether-scratchpad-{safe}");
+            let tree: RawI3TreeNode = client
+                .request_json(I3_MSG_GET_TREE, b"")
+                .await
+                .map_err(|err| err.into_compositor_error(COMPOSITOR_NAME))?;
+            if let Some((con_id, hidden)) = find_i3_scratchpad_target(&tree, "", &target) {
+                let command = if hidden {
+                    format!("[con_id={con_id}] scratchpad show")
+                } else {
+                    format!("[con_id={con_id}] move scratchpad")
+                };
+                self.transport.run_command(&command).await?;
+            }
+            Ok(())
+        })
+    }
+
+    fn set_window_floating<'a>(
+        &'a self,
+        address: &'a str,
+        floating: bool,
+    ) -> BackendFuture<'a, ()> {
+        Box::pin(async move {
+            let con_id = validate_i3_con_id(address)?;
+            let action = if floating { "enable" } else { "disable" };
+            let cmd = format!("[con_id={con_id}] floating {action}");
+            self.transport.run_command(&cmd).await
         })
     }
 
@@ -471,7 +557,7 @@ impl CompositorBackend for I3Backend {
                     return Ok(None);
                 };
                 let stream = client
-                    .subscribe(&["workspace", "window", "output", "mode"])
+                    .subscribe(&["workspace", "window", "output", "mode", "shutdown"])
                     .await
                     .map_err(|err| err.into_compositor_error(COMPOSITOR_NAME))?;
                 self.event_stream = Some(stream);
@@ -480,13 +566,24 @@ impl CompositorBackend for I3Backend {
                 return Ok(None);
             };
             loop {
-                match stream
+                let frame_result = stream
                     .next_frame()
                     .await
-                    .map_err(|err| err.into_compositor_error(COMPOSITOR_NAME))?
-                {
-                    None => return Ok(None),
-                    Some(frame) => {
+                    .map_err(|err| err.into_compositor_error(COMPOSITOR_NAME));
+                match frame_result {
+                    Err(err) => {
+                        self.event_stream = None;
+                        return Err(err);
+                    }
+                    Ok(None) => {
+                        self.event_stream = None;
+                        return Ok(None);
+                    }
+                    Ok(Some(frame)) if frame.msg_type == I3_EVENT_SHUTDOWN => {
+                        self.event_stream = None;
+                        return Ok(None);
+                    }
+                    Ok(Some(frame)) => {
                         if let Some(ev) = parse_i3_event_frame(&frame)? {
                             return Ok(Some(ev));
                         }
@@ -647,6 +744,146 @@ mod tests {
         assert!(list[1].contains("client.focused #34d399"));
         assert!(list[2].contains("[con_id=99] floating enable"));
         assert_eq!(list[3], "workspace number 5");
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn dispatches_floating_move_and_window_focus_events() -> Result<(), CompositorError> {
+        let recorded = Arc::new(Mutex::new(Vec::new()));
+        let backend = I3Backend::with_transport(Box::new(RecordingTransport {
+            commands: Arc::clone(&recorded),
+        }));
+        backend.move_window_to_workspace(3).await?;
+        backend.set_window_floating("42", true).await?;
+        backend.set_window_floating("42", false).await?;
+
+        let list = recorded.lock().map(|g| g.clone()).unwrap_or_default();
+        assert_eq!(
+            list,
+            vec![
+                "move container to workspace number 3",
+                "[con_id=42] floating enable",
+                "[con_id=42] floating disable",
+            ]
+        );
+
+        let focus_frame = I3IpcFrame {
+            msg_type: I3_EVENT_WINDOW,
+            payload: br#"{"change":"focus","container":{"id":42,"name":"Terminal","window_properties":{"class":"Alacritty"}}}"#.to_vec(),
+        };
+        assert_eq!(
+            parse_i3_event_frame(&focus_frame)?,
+            Some(CompositorEvent::ActiveWindowChanged {
+                class: Some("Alacritty".to_owned()),
+                title: "Terminal".to_owned(),
+            })
+        );
+
+        let ws_frame = I3IpcFrame {
+            msg_type: I3_EVENT_WORKSPACE,
+            payload: br#"{"change":"focus","current":{"num":7}}"#.to_vec(),
+        };
+        assert_eq!(
+            parse_i3_event_frame(&ws_frame)?,
+            Some(CompositorEvent::WorkspaceFocused { id: 7 })
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn builds_i3_snapshot_and_scratchpad_lookup_from_tree() -> Result<(), serde_json::Error> {
+        let workspaces: Vec<RawI3Workspace> = serde_json::from_str(
+            r#"[
+                {"num":0,"focused":false},
+                {"num":1,"focused":false},
+                {"num":3,"focused":true}
+            ]"#,
+        )?;
+        let tree: RawI3TreeNode = serde_json::from_str(
+            r#"{
+                "id": 1, "type": "root", "nodes": [
+                    {"id": 2, "type": "workspace", "name": "__i3_scratch", "floating_nodes": [
+                        {"id": 55, "type": "floating_con", "name": "Scratch", "window_properties": {"class": "aether-scratchpad-notes"}}
+                    ]},
+                    {"id": 3, "type": "workspace", "name": "3", "nodes": [
+                        {"id": 88, "type": "con", "focused": true, "name": "Editor", "window_properties": {"class": "Neovide"}}
+                    ]}
+                ]
+            }"#,
+        )?;
+        let mut windows = Vec::new();
+        let mut focused_class = None;
+        let mut focused_win = None;
+        collect_i3_tree_windows(
+            &tree,
+            "",
+            false,
+            &mut windows,
+            &mut focused_class,
+            &mut focused_win,
+        );
+        let snapshot = build_i3_workspace_snapshot(&workspaces, focused_class);
+        assert_eq!(snapshot.active_workspace, 3);
+        assert_eq!(snapshot.occupied_workspaces, vec![1, 3]);
+        assert_eq!(snapshot.active_window_class.as_deref(), Some("Neovide"));
+        assert_eq!(
+            find_i3_scratchpad_target(&tree, "", "aether-scratchpad-notes"),
+            Some((55, true))
+        );
+        assert_eq!(windows.len(), 2);
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn recovers_cleanly_after_i3_event_stream_disconnect()
+    -> Result<(), Box<dyn std::error::Error>> {
+        use crate::i3ipc_common::{I3_MSG_SUBSCRIBE, read_i3_ipc_frame, write_i3_ipc_frame};
+        use std::path::Path;
+        use tokio::net::UnixListener;
+
+        let dir_path = std::env::temp_dir().join(format!(
+            "aether-i3-reconnect-test-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)?
+                .as_nanos()
+        ));
+        fs::create_dir_all(&dir_path)?;
+        let _tmp = TempDirGuard(dir_path.clone());
+        let sock_path = dir_path.join("i3.sock");
+        let listener = UnixListener::bind(&sock_path)?;
+
+        let server = tokio::spawn(async move {
+            let (mut s1, _) = listener.accept().await?;
+            let _ = read_i3_ipc_frame(&mut s1, Path::new("test")).await?;
+            let p = Path::new("test");
+            write_i3_ipc_frame(&mut s1, I3_MSG_SUBSCRIBE, br#"{"success":true}"#, p).await?;
+            let ev1 = br#"{"change":"focus","current":{"num":2}}"#;
+            write_i3_ipc_frame(&mut s1, I3_EVENT_WORKSPACE, ev1, p).await?;
+            write_i3_ipc_frame(&mut s1, I3_EVENT_SHUTDOWN, br#"{"change":"restart"}"#, p).await?;
+            drop(s1);
+
+            let (mut s2, _) = listener.accept().await?;
+            let _ = read_i3_ipc_frame(&mut s2, p).await?;
+            write_i3_ipc_frame(&mut s2, I3_MSG_SUBSCRIBE, br#"{"success":true}"#, p).await?;
+            let ev2 = br#"{"change":"focus","current":{"num":4}}"#;
+            write_i3_ipc_frame(&mut s2, I3_EVENT_WORKSPACE, ev2, p).await?;
+            Ok::<(), Box<dyn std::error::Error + Send + Sync>>(())
+        });
+
+        let mut backend = I3Backend::from_socket_path(sock_path);
+        let first = backend.next_event().await?;
+        assert_eq!(first, Some(CompositorEvent::WorkspaceFocused { id: 2 }));
+        let disconnected = backend.next_event().await?;
+        assert_eq!(disconnected, None);
+        let recovered = backend.next_event().await?;
+        assert_eq!(recovered, Some(CompositorEvent::WorkspaceFocused { id: 4 }));
+        server
+            .await?
+            .map_err(|err| CompositorError::ProtocolReply {
+                compositor: COMPOSITOR_NAME,
+                detail: err.to_string(),
+            })?;
         Ok(())
     }
 }
