@@ -373,7 +373,8 @@ Every default keybinding is conflict-free and customizable in [`systemd/hyprland
 | <kbd>Super</kbd> + <kbd>T</kbd> | Open Terminal | `ghostty` |
 | <kbd>Super</kbd> + <kbd>W</kbd> | Next Wallpaper Variant (`< 15 ms`) | `aetherctl wallpaper next` |
 | <kbd>Super</kbd> + <kbd>Shift</kbd> + <kbd>W</kbd> | Cinematic Theme &amp; Wallpaper Fast Picker | `aetherctl toggle-picker` |
-| <kbd>Print</kbd> / <kbd>Shift</kbd> + <kbd>Print</kbd> | Screenshot (Fullscreen / Region) | `aetherctl screenshot full\|region` |
+| <kbd>Super</kbd> + <kbd>Shift</kbd> + <kbd>S</kbd> | Region Screenshot (to clipboard) | `aetherctl screenshot region` |
+| <kbd>Print</kbd> | Fullscreen Screenshot (to clipboard) | `aetherctl screenshot full` |
 
 > [!TIP]
 > You can also bind `aetherctl palette toggle` (Universal Palette) and `aetherctl files open` (AetherFiles) to your favorite keys—such as <kbd>Super</kbd> + <kbd>K</kbd> and <kbd>Super</kbd> + <kbd>E</kbd>—or launch them directly from the top bar and launcher.
@@ -382,7 +383,9 @@ Every default keybinding is conflict-free and customizable in [`systemd/hyprland
 
 | Shortcut | Action | Notes |
 | :--- | :--- | :--- |
-| <kbd>Super</kbd> + <kbd>Q</kbd> / <kbd>F</kbd> | Close window / Toggle fullscreen | `killactive` / `fullscreen` |
+| <kbd>Super</kbd> + <kbd>Q</kbd> | Close active window | `killactive` |
+| <kbd>Super</kbd> + <kbd>D</kbd> | Maximize / Restore window (keeps bar &amp; dock) | `fullscreen, 1` toggle |
+| <kbd>Super</kbd> + <kbd>F</kbd> | True fullscreen (hides bar &amp; dock) | `fullscreen, 0` toggle |
 | <kbd>Super</kbd> + <kbd>J</kbd> / <kbd>Shift</kbd> + <kbd>J</kbd> | Toggle split / Swap split | Dwindle layout control |
 | <kbd>Super</kbd> + <kbd>1</kbd>–<kbd>9</kbd> | Switch to workspace `1–9` | Clickable pills in the bar too |
 | <kbd>Super</kbd> + <kbd>Shift</kbd> + <kbd>1</kbd>–<kbd>9</kbd> | Move active window to `1–9` | Follows window |

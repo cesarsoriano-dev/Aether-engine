@@ -373,7 +373,8 @@ Todos los atajos vienen sin colisiones por defecto y son 100 % editables en [`sy
 | <kbd>Super</kbd> + <kbd>T</kbd> | Abrir terminal | `ghostty` |
 | <kbd>Super</kbd> + <kbd>W</kbd> | Siguiente fondo del tema activo (`< 15 ms`) | `aetherctl wallpaper next` |
 | <kbd>Super</kbd> + <kbd>Shift</kbd> + <kbd>W</kbd> | Fast Picker cinematográfico de temas y fondos | `aetherctl toggle-picker` |
-| <kbd>Print</kbd> / <kbd>Shift</kbd> + <kbd>Print</kbd> | Captura de pantalla (completa / región) | `aetherctl screenshot full\|region` |
+| <kbd>Super</kbd> + <kbd>Shift</kbd> + <kbd>S</kbd> | Captura de región (al portapapeles) | `aetherctl screenshot region` |
+| <kbd>Print</kbd> | Captura de pantalla completa (al portapapeles) | `aetherctl screenshot full` |
 
 > [!TIP]
 > También puedes asignar `aetherctl palette toggle` (Paleta universal) y `aetherctl files open` (AetherFiles) a tus teclas favoritas —por ejemplo <kbd>Super</kbd> + <kbd>K</kbd> y <kbd>Super</kbd> + <kbd>E</kbd>— o abrirlos directo desde la barra superior y el launcher.
@@ -382,7 +383,9 @@ Todos los atajos vienen sin colisiones por defecto y son 100 % editables en [`sy
 
 | Atajo | Acción | Notas |
 | :--- | :--- | :--- |
-| <kbd>Super</kbd> + <kbd>Q</kbd> / <kbd>F</kbd> | Cerrar ventana / Pantalla completa | `killactive` / `fullscreen` |
+| <kbd>Super</kbd> + <kbd>Q</kbd> | Cerrar ventana activa | `killactive` |
+| <kbd>Super</kbd> + <kbd>D</kbd> | Maximizar / Restaurar ventana (con barra y dock visibles) | Toggle `fullscreen, 1` |
+| <kbd>Super</kbd> + <kbd>F</kbd> | Pantalla completa total (oculta barra y dock) | Toggle `fullscreen, 0` |
 | <kbd>Super</kbd> + <kbd>J</kbd> / <kbd>Shift</kbd> + <kbd>J</kbd> | Alternar / intercambiar división (*split*) | Control del layout *dwindle* |
 | <kbd>Super</kbd> + <kbd>1</kbd>–<kbd>9</kbd> | Cambiar al espacio `1–9` | También haciendo clic en la barra |
 | <kbd>Super</kbd> + <kbd>Shift</kbd> + <kbd>1</kbd>–<kbd>9</kbd> | Mover ventana activa al espacio `1–9` | Sigue a la ventana |
