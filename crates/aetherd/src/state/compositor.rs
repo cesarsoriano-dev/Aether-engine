@@ -26,6 +26,48 @@ impl DaemonState {
         self.sync_monitor_occlusion(false);
     }
 
+    pub fn apply_workspace_snapshot_live(
+        &mut self,
+        snapshot: WorkspaceSnapshot,
+    ) -> Option<Option<String>> {
+        let mut changed = false;
+        let next_ws = snapshot.active_workspace.max(1);
+        if self.active.active_workspace != next_ws {
+            self.active.active_workspace = next_ws;
+            changed = true;
+        }
+        if self.active.occupied_workspaces != snapshot.occupied_workspaces {
+            self.active.occupied_workspaces = snapshot.occupied_workspaces;
+            changed = true;
+        }
+        if self.ensure_active_workspace_occupied() {
+            changed = true;
+        }
+        let mut class_update = None;
+        if self.active.active_window_class != snapshot.active_window_class {
+            let next_game_mode = snapshot
+                .active_window_class
+                .as_deref()
+                .map(|c| classify_window_game(c, None, GameModeSignal::Inactive))
+                .map_or(GameModeState::Inactive, |kind| match kind {
+                    WindowGameClass::SurgicalGame => GameModeState::Active,
+                    WindowGameClass::StandardApp => GameModeState::Inactive,
+                });
+            self.active.active_window_class = snapshot.active_window_class.clone();
+            if self.active.game_mode != next_game_mode {
+                self.active.game_mode = next_game_mode;
+                self.broadcast_game_mode_side_effects();
+            }
+            self.sync_monitor_occlusion(true);
+            class_update = Some(snapshot.active_window_class);
+            changed = true;
+        }
+        if changed {
+            self.broadcast_workspace_state();
+        }
+        class_update
+    }
+
     fn sync_monitor_occlusion(&mut self, broadcast: bool) {
         let activity = if self.active.game_mode == GameModeState::Active {
             MonitorActivityState::FullscreenOrGame
@@ -287,5 +329,46 @@ impl DaemonState {
         let eco_event = IpcEvent::new(rev, IpcEventPayload::EcoModeChanged { enabled });
         self.broadcast(&eco_event);
         Ok(eco_event)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use aether_compositor::WorkspaceSnapshot;
+    use aether_core::XdgPaths;
+    use tempfile::tempdir;
+
+    use crate::state::DaemonState;
+
+    #[test]
+    fn live_workspace_snapshot_clears_active_window_on_empty_workspace()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let dir = tempdir()?;
+        let xdg = XdgPaths::from_roots(dir.path().join("state"), dir.path().join("cache"));
+        let config_home = dir.path().join("config");
+        let themes_root = dir.path().join("themes");
+        std::fs::create_dir_all(&themes_root)?;
+        let mut state = DaemonState::load_or_default(xdg, themes_root, config_home)?;
+
+        let occupied = state.apply_workspace_snapshot_live(WorkspaceSnapshot {
+            active_workspace: 1,
+            occupied_workspaces: vec![1],
+            active_window_class: Some("kitty".to_owned()),
+        });
+        assert_eq!(occupied, Some(Some("kitty".to_owned())));
+        assert_eq!(
+            state.active_state().active_window_class.as_deref(),
+            Some("kitty")
+        );
+
+        let cleared = state.apply_workspace_snapshot_live(WorkspaceSnapshot {
+            active_workspace: 2,
+            occupied_workspaces: vec![1, 2],
+            active_window_class: None,
+        });
+        assert_eq!(cleared, Some(None));
+        assert_eq!(state.active_state().active_workspace, 2);
+        assert!(state.active_state().active_window_class.is_none());
+        Ok(())
     }
 }

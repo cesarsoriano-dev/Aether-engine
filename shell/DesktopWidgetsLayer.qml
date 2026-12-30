@@ -2204,7 +2204,9 @@ PanelWindow {
         }
 
         x: {
-            const rawX = widgetsWindow.isPatrolling
+            const patrolLayout = AetherBridge.petMotionMode === "patrol_bottom"
+                || AetherBridge.petMotionMode === "patrol_wallpaper"
+            const rawX = patrolLayout
                 ? Math.round(widgetsWindow.petLaneMinX + (widgetsWindow.petLaneSpan * petContainer.petNormX))
                 : widgetsWindow.computeAnchorX(AetherBridge.petAnchor, width)
             return Math.max(

@@ -181,6 +181,22 @@ actions_wire_compositor_snippet() {
             ;;
         sway)
             local sway_cfg="${cfg_home}/sway/config"
+            if [[ "${OPT_DRY_RUN:-0}" -eq 0 && ! -f "${sway_cfg}" && -r /etc/sway/config ]]; then
+                mkdir -p "$(dirname -- "${sway_cfg}")"
+                cp /etc/sway/config "${sway_cfg}"
+                local detected_term=""
+                local cand
+                for cand in ghostty kitty alacritty foot konsole; do
+                    if command -v "${cand}" >/dev/null 2>&1; then
+                        detected_term="${cand}"
+                        break
+                    fi
+                done
+                if [[ -n "${detected_term}" ]]; then
+                    sed -i "s/^set \\\$term foot$/set \$term ${detected_term}/" "${sway_cfg}"
+                fi
+                backup_record_created_file "${sway_cfg}"
+            fi
             actions_append_line_idempotent "${sway_cfg}" "include ${repo_root}/systemd/sway-aether-binds.conf"
             ;;
         labwc)

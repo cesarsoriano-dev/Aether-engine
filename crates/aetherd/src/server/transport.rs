@@ -412,7 +412,6 @@ pub(super) fn spawn_compositor_event_loop(
     mut shutdown: watch::Receiver<bool>,
 ) {
     const RECONNECT_BACKOFF: std::time::Duration = std::time::Duration::from_secs(2);
-    const SETTINGS_HUB_WINDOW_TITLE: &str = "Aether Settings Hub";
 
     tokio::spawn(async move {
         loop {
@@ -425,78 +424,15 @@ pub(super) fn spawn_compositor_event_loop(
                 next = listener.next_event() => {
                     match next {
                         Ok(Some(event)) => {
-                            let hub_window_id = match &event {
-                                CompositorEvent::WindowOpened {
-                                    window_id, title, ..
-                                } if title == SETTINGS_HUB_WINDOW_TITLE => Some(window_id.clone()),
-                                _ => None,
-                            };
-                            let active_class_changed = match &event {
-                                CompositorEvent::ActiveWindowChanged { class, .. } => {
-                                    Some(class.clone())
-                                }
-                                _ => None,
-                            };
-                            let active_title_changed = match &event {
-                                CompositorEvent::ActiveWindowChanged { title, .. } => {
-                                    Some(title.clone())
-                                }
-                                _ => None,
-                            };
-                            let submap_changed = match &event {
-                                CompositorEvent::SubmapChanged { name } => Some(name.clone()),
-                                _ => None,
-                            };
-                            let monitor_hotplug = matches!(
-                                &event,
-                                CompositorEvent::MonitorAdded { .. }
-                                    | CompositorEvent::MonitorRemoved { .. }
-                            );
-                            let gate_input = {
-                                let mut guard = state.lock().await;
-                                guard.apply_compositor_event(event);
-                                guard.audio_gate_input()
-                            };
-                            if live_reloads_enabled {
-                                if monitor_hotplug {
-                                    super::monitor_profiles_handlers::handle_monitor_hotplug_event(
-                                        &state,
-                                        listener.as_ref(),
-                                    )
-                                    .await;
-                                }
-                                if let Some(name) = submap_changed {
-                                    super::gaming_handlers::handle_submap_changed(&state, &name)
-                                        .await;
-                                }
-                                if let Some(next_class) = active_class_changed {
-                                    super::gaming_handlers::handle_active_window_gaming_transition(
-                                        &state,
-                                        Some(listener.as_ref()),
-                                        next_class.as_deref(),
-                                    )
-                                    .await;
-                                }
-                                if let Some(title) = active_title_changed
-                                    && let Some(reaction) =
-                                        aether_core::reaction_for_window_title(&title)
-                                {
-                                    let _ = pet_reactions.trigger(&state, reaction).await;
-                                }
-                                if let Some(window_id) = hub_window_id {
-                                    let rule = SurgicalWindowRule::for_window(window_id)
-                                        .with_floating_centered(FeatureToggle::Enabled);
-                                    if let Err(err) = listener.apply_surgical_rule(&rule).await {
-                                        debug!(error = %err, "failed to float and center Aether Settings Hub");
-                                    }
-                                }
-                                controllers
-                                    .lock()
-                                    .await
-                                    .audio_visualizer
-                                    .sync_gate(gate_input, Arc::clone(&state))
-                                    .await;
-                            }
+                            handle_compositor_event_live(
+                                event,
+                                &state,
+                                &controllers,
+                                &pet_reactions,
+                                live_reloads_enabled,
+                                listener.as_ref(),
+                            )
+                            .await;
                         }
                         Ok(None) | Err(_) => {
                             tokio::time::sleep(RECONNECT_BACKOFF).await;
@@ -506,6 +442,131 @@ pub(super) fn spawn_compositor_event_loop(
             }
         }
     });
+}
+
+struct CompositorEventSideEffects {
+    hub_window_id: Option<aether_protocol::WindowId>,
+    active_class: Option<Option<String>>,
+    active_title: Option<String>,
+    submap: Option<String>,
+    monitor_hotplug: bool,
+    needs_snapshot_refresh: bool,
+}
+
+fn extract_event_side_effects(event: &CompositorEvent) -> CompositorEventSideEffects {
+    const SETTINGS_HUB_WINDOW_TITLE: &str = "Aether Settings Hub";
+
+    let mut out = CompositorEventSideEffects {
+        hub_window_id: None,
+        active_class: None,
+        active_title: None,
+        submap: None,
+        monitor_hotplug: false,
+        needs_snapshot_refresh: false,
+    };
+    match event {
+        CompositorEvent::WindowOpened {
+            window_id, title, ..
+        } if title == SETTINGS_HUB_WINDOW_TITLE => {
+            out.hub_window_id = Some(window_id.clone());
+        }
+        CompositorEvent::ActiveWindowChanged { class, title } => {
+            out.active_class = Some(class.clone());
+            out.active_title = Some(title.clone());
+        }
+        CompositorEvent::SubmapChanged { name } => {
+            out.submap = Some(name.clone());
+        }
+        CompositorEvent::MonitorAdded { .. } | CompositorEvent::MonitorRemoved { .. } => {
+            out.monitor_hotplug = true;
+        }
+        CompositorEvent::WorkspaceFocused { .. }
+        | CompositorEvent::WindowFocused { .. }
+        | CompositorEvent::WindowClosed { .. } => {
+            out.needs_snapshot_refresh = true;
+        }
+        _ => {}
+    }
+    out
+}
+
+async fn handle_compositor_event_live(
+    event: CompositorEvent,
+    state: &Arc<Mutex<DaemonState>>,
+    controllers: &Arc<Mutex<RuntimeControllers>>,
+    pet_reactions: &crate::pet_reactions_runtime::PetReactionCoordinator,
+    live_reloads_enabled: bool,
+    listener: &dyn CompositorBackend,
+) {
+    let mut fx = extract_event_side_effects(&event);
+    let mut gate_input = {
+        let mut guard = state.lock().await;
+        guard.apply_compositor_event(event);
+        guard.audio_gate_input()
+    };
+    if fx.needs_snapshot_refresh
+        && let Ok(Some(snapshot)) = listener.query_workspace_snapshot().await
+    {
+        let mut guard = state.lock().await;
+        if let Some(next_class) = guard.apply_workspace_snapshot_live(snapshot) {
+            fx.active_class = Some(next_class);
+        }
+        gate_input = guard.audio_gate_input();
+    }
+    if !live_reloads_enabled {
+        return;
+    }
+    dispatch_compositor_live_side_effects(
+        fx,
+        gate_input,
+        state,
+        controllers,
+        pet_reactions,
+        listener,
+    )
+    .await;
+}
+
+async fn dispatch_compositor_live_side_effects(
+    fx: CompositorEventSideEffects,
+    gate_input: aether_core::AudioGateInput,
+    state: &Arc<Mutex<DaemonState>>,
+    controllers: &Arc<Mutex<RuntimeControllers>>,
+    pet_reactions: &crate::pet_reactions_runtime::PetReactionCoordinator,
+    listener: &dyn CompositorBackend,
+) {
+    if fx.monitor_hotplug {
+        super::monitor_profiles_handlers::handle_monitor_hotplug_event(state, listener).await;
+    }
+    if let Some(name) = fx.submap {
+        super::gaming_handlers::handle_submap_changed(state, &name).await;
+    }
+    if let Some(next_class) = fx.active_class {
+        super::gaming_handlers::handle_active_window_gaming_transition(
+            state,
+            Some(listener),
+            next_class.as_deref(),
+        )
+        .await;
+    }
+    if let Some(title) = fx.active_title
+        && let Some(reaction) = aether_core::reaction_for_window_title(&title)
+    {
+        let _ = pet_reactions.trigger(state, reaction).await;
+    }
+    if let Some(window_id) = fx.hub_window_id {
+        let rule = SurgicalWindowRule::for_window(window_id)
+            .with_floating_centered(FeatureToggle::Enabled);
+        if let Err(err) = listener.apply_surgical_rule(&rule).await {
+            debug!(error = %err, "failed to float and center Aether Settings Hub");
+        }
+    }
+    controllers
+        .lock()
+        .await
+        .audio_visualizer
+        .sync_gate(gate_input, Arc::clone(state))
+        .await;
 }
 
 pub(super) fn spawn_metrics_publisher(
