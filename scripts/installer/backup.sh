@@ -66,6 +66,18 @@ backup_collect_target_paths() {
         sway)
             candidates+=("${cfg_home}/sway/config")
             ;;
+        river)
+            candidates+=("${cfg_home}/river/init")
+            ;;
+        labwc)
+            candidates+=("${cfg_home}/labwc/rc.xml")
+            ;;
+        mangowc)
+            candidates+=("${cfg_home}/mango/config.conf")
+            ;;
+        i3)
+            candidates+=("${cfg_home}/i3/config")
+            ;;
     esac
 
     if [[ "${AETHER_INTEGRATION_PROFILE:-recommended}" == "recommended" ]]; then

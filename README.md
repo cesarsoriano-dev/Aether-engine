@@ -324,16 +324,18 @@ The modular interactive wizard guides you through the whole setup with zero gues
 
 - **6-language TUI** (`es`, `en`, `ru`, `de`, `zh`, `ja`) with automatic monochrome/ASCII fallback on `TERM=linux`.
 - **Distro &amp; helper auto-detection** for **Arch / CachyOS / EndeavourOS**, **Fedora**, **openSUSE**, and **NixOS**.
-- **Compositor &amp; conflict awareness** — choose **Hyprland**, **Niri**, **Sway / SwayFX**, or **Base engine only**; passively detects conflicting bars/daemons (`waybar`, `swaync`, `mako`, `dunst`, `hyprpanel`, `ags`) before touching anything.
+- **Compositor &amp; conflict awareness** — choose **Hyprland**, **Niri**, **Sway / SwayFX**, **River**, **LabWC**, **MangoWC**, **i3 (X11 daemon &amp; theme mode)**, or **Base engine only**; passively detects conflicting bars/daemons (`waybar`, `swaync`, `mako`, `dunst`, `hyprpanel`, `ags`) before touching anything.
+- **Full 53-theme asset pack (`themes-v1`)** — heavy wallpapers, **101** `.webm` loops, mascots, and cursors live in the SHA-256-verified [**`𝐓𝐡𝐞𝐦𝐞𝐬_𝟎𝟏` (`themes-v1`)**](https://github.com/cesarsoriano-dev/Aether-engine/releases/tag/themes-v1) Release; `./install.sh` offers to download and verify them automatically (or pass `--fetch-themes`).
 - **Safe upgrades &amp; atomic rollback** — preview everything in `--dry-run`, update all **53 native themes** while keeping your custom themes intact, and roll back any snapshot from `~/.local/state/aether/backups/`.
 
 ### Useful Installer Flags
 
 ```bash
-./install.sh --dry-run      # Preview the full plan without writing a single file
-./install.sh --lang es      # Launch directly in es, en, ru, de, zh, or ja
-./install.sh --no-color     # Disable ANSI colors (also honors NO_COLOR=1)
-./install.sh --help         # Show all CLI flags and options
+./install.sh --dry-run       # Preview the full plan without writing a single file
+./install.sh --fetch-themes  # Download & SHA-256 verify all 53 themes (themes-v1 Release)
+./install.sh --lang es       # Launch directly in es, en, ru, de, zh, or ja
+./install.sh --no-color      # Disable ANSI colors (also honors NO_COLOR=1)
+./install.sh --help          # Show all CLI flags and options
 ```
 
 > [!NOTE]
@@ -342,7 +344,7 @@ The modular interactive wizard guides you through the whole setup with zero gues
 ### Prerequisites
 
 - **Rust** `1.85+` (Edition 2024) · **Qt 6** + **Quickshell** (`quickshell`, `qsb`)
-- **Wayland compositor:** Hyprland, Niri, or Sway/SwayFX
+- **Compositor:** Hyprland, Niri, Sway/SwayFX, River, LabWC, MangoWC, or i3 (X11 daemon &amp; theme mode)
 - **Optional runtime tools:** `wpctl`, `brightnessctl`, `cava`, `grim`, `slurp`, `wl-copy`, `ddcutil`, `hyprcursor-util`
 
 ### Verify, Repair &amp; Test

@@ -247,6 +247,10 @@ render_change_plan_summary() {
         hyprland) ui_render_box_line "  ${UI_MUTED}• ${cfg_home}/hypr/ (snippet + .aether.bak)${UI_RST}" "${box_w}" ;;
         niri) ui_render_box_line "  ${UI_MUTED}• ${cfg_home}/niri/ (niri_aether.kdl include + .aether.bak)${UI_RST}" "${box_w}" ;;
         sway) ui_render_box_line "  ${UI_MUTED}• ${cfg_home}/sway/ (sway-aether-binds include + .aether.bak)${UI_RST}" "${box_w}" ;;
+        river) ui_render_box_line "  ${UI_MUTED}• River: riverctl tag-bitmask backend (${state_home}/aether/generated/)${UI_RST}" "${box_w}" ;;
+        labwc) ui_render_box_line "  ${UI_MUTED}• LabWC: ${state_home}/aether/generated/labwc/themerc-override (rc.xml untouched)${UI_RST}" "${box_w}" ;;
+        mangowc) ui_render_box_line "  ${UI_MUTED}• MangoWC: ext-workspace-v1 / dwl-ipc-unstable-v2 backend${UI_RST}" "${box_w}" ;;
+        i3) ui_render_box_line "  ${UI_MUTED}• ${cfg_home}/i3/ (i3-aether-binds + isolated aether-theme.conf & picom.conf)${UI_RST}" "${box_w}" ;;
         *) ui_render_box_line "  ${UI_MUTED}• $(i18n_t plan_comp_manual)${UI_RST}" "${box_w}" ;;
     esac
     if [[ "${AETHER_INTEGRATION_PROFILE}" == "recommended" ]]; then

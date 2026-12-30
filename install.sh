@@ -30,6 +30,7 @@ OPT_DRY_RUN=0
 OPT_YES=0
 OPT_NO_COLOR=0
 OPT_PREBUILT=0
+OPT_FETCH_THEMES=0
 OPT_SHOW_HELP=0
 OPT_SHOW_VERSION=0
 
@@ -58,6 +59,7 @@ print_help() {
     printf '%s\n' "$(i18n_t help_yes)"
     printf '%s\n' "$(i18n_t help_nocolor)"
     printf '%s\n' "$(i18n_t help_prebuilt)"
+    printf '%s\n' "$(i18n_t help_fetch_themes)"
     printf '%s\n' "$(i18n_t help_help)"
     printf '%s\n' "$(i18n_t help_version)"
 }
@@ -92,6 +94,10 @@ parse_args() {
                 ;;
             --prebuilt)
                 OPT_PREBUILT=1
+                shift
+                ;;
+            --fetch-themes)
+                OPT_FETCH_THEMES=1
                 shift
                 ;;
             -h|--help)

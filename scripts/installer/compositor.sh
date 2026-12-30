@@ -4,9 +4,12 @@ AETHER_DETECTED_COMPOSITOR_ID="base"
 AETHER_SELECTED_COMPOSITOR=""
 declare -ga AETHER_CONFLICT_DAEMONS=()
 
-declare -gra AETHER_COMPOSITOR_ORDER=(hyprland niri sway base)
+declare -gra AETHER_COMPOSITOR_ORDER=(hyprland niri sway river labwc mangowc i3 base)
 
 compositor_detect_active() {
+    local desktop_lc
+    desktop_lc="$(printf '%s %s' "${XDG_CURRENT_DESKTOP:-}" "${DESKTOP_SESSION:-}" | tr '[:upper:]' '[:lower:]')"
+
     if [[ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ]]; then
         AETHER_DETECTED_COMPOSITOR_ID="hyprland"
         AETHER_DETECTED_COMPOSITOR="Hyprland"
@@ -16,8 +19,17 @@ compositor_detect_active() {
     elif [[ -n "${SWAYSOCK:-}" ]]; then
         AETHER_DETECTED_COMPOSITOR_ID="sway"
         AETHER_DETECTED_COMPOSITOR="Sway"
+    elif [[ "${desktop_lc}" == *river* ]]; then
+        AETHER_DETECTED_COMPOSITOR_ID="river"
+        AETHER_DETECTED_COMPOSITOR="River"
+    elif [[ "${desktop_lc}" == *labwc* ]]; then
+        AETHER_DETECTED_COMPOSITOR_ID="labwc"
+        AETHER_DETECTED_COMPOSITOR="LabWC"
+    elif [[ "${desktop_lc}" == *mango* ]]; then
+        AETHER_DETECTED_COMPOSITOR_ID="mangowc"
+        AETHER_DETECTED_COMPOSITOR="MangoWC"
     elif [[ -n "${I3SOCK:-}" ]]; then
-        AETHER_DETECTED_COMPOSITOR_ID="base"
+        AETHER_DETECTED_COMPOSITOR_ID="i3"
         AETHER_DETECTED_COMPOSITOR="i3 (X11)"
     elif [[ "${IS_TTY:-0}" -eq 1 || ( -z "${WAYLAND_DISPLAY:-}" && -z "${DISPLAY:-}" ) ]]; then
         AETHER_DETECTED_COMPOSITOR_ID="base"
@@ -54,6 +66,10 @@ compositor_label_for_id() {
         hyprland) i18n_t comp_opt_hyprland ;;
         niri) i18n_t comp_opt_niri ;;
         sway) i18n_t comp_opt_sway ;;
+        river) i18n_t comp_opt_river ;;
+        labwc) i18n_t comp_opt_labwc ;;
+        mangowc) i18n_t comp_opt_mangowc ;;
+        i3) i18n_t comp_opt_i3 ;;
         *) i18n_t comp_opt_base ;;
     esac
 }
@@ -70,12 +86,20 @@ render_compositor_screen() {
         "$(i18n_t comp_opt_hyprland)"
         "$(i18n_t comp_opt_niri)"
         "$(i18n_t comp_opt_sway)"
+        "$(i18n_t comp_opt_river)"
+        "$(i18n_t comp_opt_labwc)"
+        "$(i18n_t comp_opt_mangowc)"
+        "$(i18n_t comp_opt_i3)"
         "$(i18n_t comp_opt_base)"
     )
     local -a descs=(
         "$(i18n_t comp_desc_hyprland)"
         "$(i18n_t comp_desc_niri)"
         "$(i18n_t comp_desc_sway)"
+        "$(i18n_t comp_desc_river)"
+        "$(i18n_t comp_desc_labwc)"
+        "$(i18n_t comp_desc_mangowc)"
+        "$(i18n_t comp_desc_i3)"
         "$(i18n_t comp_desc_base)"
     )
 

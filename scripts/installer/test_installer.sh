@@ -61,6 +61,8 @@ load_installer_modules() {
     # shellcheck disable=SC1091
     source "${REPO_ROOT}/scripts/installer/backup.sh"
     # shellcheck disable=SC1091
+    source "${REPO_ROOT}/scripts/installer/prebuilt.sh"
+    # shellcheck disable=SC1091
     source "${REPO_ROOT}/scripts/installer/actions.sh"
 }
 
@@ -230,8 +232,36 @@ test_compositor_passive_detection() {
         HYPRLAND_INSTANCE_SIGNATURE="" NIRI_SOCKET="" SWAYSOCK="/tmp/sway.sock" I3SOCK="" compositor_detect_active
         [[ "${AETHER_DETECTED_COMPOSITOR_ID}" == "sway" ]] || return 1
 
-        HYPRLAND_INSTANCE_SIGNATURE="" NIRI_SOCKET="" SWAYSOCK="" I3SOCK="" WAYLAND_DISPLAY="" DISPLAY="" IS_TTY=1 compositor_detect_active
+        HYPRLAND_INSTANCE_SIGNATURE="" NIRI_SOCKET="" SWAYSOCK="" I3SOCK="" XDG_CURRENT_DESKTOP="river" compositor_detect_active
+        [[ "${AETHER_DETECTED_COMPOSITOR_ID}" == "river" ]] || return 1
+
+        HYPRLAND_INSTANCE_SIGNATURE="" NIRI_SOCKET="" SWAYSOCK="" I3SOCK="" XDG_CURRENT_DESKTOP="labwc" compositor_detect_active
+        [[ "${AETHER_DETECTED_COMPOSITOR_ID}" == "labwc" ]] || return 1
+
+        HYPRLAND_INSTANCE_SIGNATURE="" NIRI_SOCKET="" SWAYSOCK="" I3SOCK="" XDG_CURRENT_DESKTOP="MangoWC" compositor_detect_active
+        [[ "${AETHER_DETECTED_COMPOSITOR_ID}" == "mangowc" ]] || return 1
+
+        HYPRLAND_INSTANCE_SIGNATURE="" NIRI_SOCKET="" SWAYSOCK="" I3SOCK="/tmp/i3.sock" XDG_CURRENT_DESKTOP="" DESKTOP_SESSION="" compositor_detect_active
+        [[ "${AETHER_DETECTED_COMPOSITOR_ID}" == "i3" ]] || return 1
+
+        HYPRLAND_INSTANCE_SIGNATURE="" NIRI_SOCKET="" SWAYSOCK="" I3SOCK="" XDG_CURRENT_DESKTOP="" DESKTOP_SESSION="" WAYLAND_DISPLAY="" DISPLAY="" IS_TTY=1 compositor_detect_active
         [[ "${AETHER_DETECTED_COMPOSITOR_ID}" == "base" ]] || return 1
+    )
+}
+
+test_themes_release_helper() {
+    (
+        load_installer_modules
+        local meta archive url sha_url
+        meta="$(themes_release_urls "themes-v1")"
+        IFS='|' read -r archive url sha_url <<< "${meta}"
+        [[ "${archive}" == "aether-themes-v1.tar.zst" ]] || return 1
+        [[ "${url}" == *"/releases/download/themes-v1/aether-themes-v1.tar.zst" ]] || return 1
+        [[ "${sha_url}" == *".tar.zst.sha256" ]] || return 1
+        local dry_out
+        dry_out="$(download_and_verify_themes_release "themes-v1" "${TMP_ROOT}/themes_dry" 1)"
+        [[ "${dry_out}" == *"[dry-run] download"* ]] || return 1
+        [[ ! -e "${TMP_ROOT}/themes_dry" ]] || return 1
     )
 }
 
@@ -428,7 +458,8 @@ run_test "07. TERM=linux LC_ALL=C ASCII degradation" test_tty_ascii_degradation
 run_test "08. Simulation IS_NIXOS=1 declarative flake.nix flow" test_sim_nixos_declarative
 run_test "09. Simulation AUR_HELPER_MISSING=1 on Arch" test_sim_aur_helper_missing
 run_test "10. Simulation IS_TTY=1 session detection" test_sim_tty_session
-run_test "11. Passive compositor detection (hyprland/niri/sway/base)" test_compositor_passive_detection
+run_test "11. Passive compositor detection (hyprland/niri/sway/river/labwc/mangowc/i3/base)" test_compositor_passive_detection
+run_test "11b. Themes Release themes-v1 helper & dry-run" test_themes_release_helper
 run_test "12. --dry-run writes 0 files and 0 backups" test_dryrun_zero_writes
 run_test "13. Isolated install + valid manifest.json schema" test_real_install_and_manifest_json
 run_test "14. Idempotency (2nd install + snapshot dedup)" test_idempotency_second_install

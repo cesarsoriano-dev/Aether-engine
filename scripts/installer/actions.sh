@@ -143,6 +143,20 @@ actions_sync_shell_and_themes() {
             backup_record_created_file "${target_themes}"
         fi
     fi
+
+    if [[ "${AETHER_INSTALLER_SKIP_THEMES_FETCH:-0}" != "1" ]]; then
+        local wp_count=0
+        if [[ -d "${target_themes}" ]]; then
+            wp_count="$(find "${target_themes}" -path '*/wallpapers/*' -type f 2>/dev/null | wc -l)"
+        fi
+        if [[ "${OPT_FETCH_THEMES:-0}" -eq 1 ]]; then
+            download_and_verify_themes_release "${AETHER_THEMES_RELEASE_TAG}" "${data_home}/aether" "${OPT_DRY_RUN:-0}"
+        elif [[ "${wp_count}" -eq 0 && -t 0 ]]; then
+            if actions_confirm_yn "$(i18n_t prompt_fetch_themes)"; then
+                download_and_verify_themes_release "${AETHER_THEMES_RELEASE_TAG}" "${data_home}/aether" "${OPT_DRY_RUN:-0}"
+            fi
+        fi
+    fi
 }
 
 actions_wire_compositor_snippet() {
@@ -168,6 +182,14 @@ actions_wire_compositor_snippet() {
         sway)
             local sway_cfg="${cfg_home}/sway/config"
             actions_append_line_idempotent "${sway_cfg}" "include ${repo_root}/systemd/sway-aether-binds.conf"
+            ;;
+        labwc)
+            [[ "${OPT_DRY_RUN:-0}" -eq 0 ]] && mkdir -p "${state_home}/aether/generated/labwc"
+            ;;
+        i3)
+            local i3_cfg="${cfg_home}/i3/config"
+            [[ "${OPT_DRY_RUN:-0}" -eq 0 ]] && mkdir -p "${state_home}/aether/generated/i3"
+            actions_append_line_idempotent "${i3_cfg}" "include ${repo_root}/systemd/i3-aether-binds.conf"
             ;;
         *)
             return 0
