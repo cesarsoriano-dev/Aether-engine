@@ -349,14 +349,14 @@ fn system_standard_adapters() -> Vec<Box<dyn AppAdapter>> {
             config_rel: "gtk-3.0/gtk.css",
             generated_rel: "gtk-theme.css",
             policy: DetectionPolicy::AlwaysActive,
-            hint: None,
+            hint: Some("@import url(\"gtk.css\"); (isolated: generated/apps/gtk-theme.css)"),
         }),
         Box::new(SymlinkAppAdapter {
             target: AppIntegrationTarget::Gtk4,
             config_rel: "gtk-4.0/gtk.css",
             generated_rel: "gtk-theme.css",
             policy: DetectionPolicy::AlwaysActive,
-            hint: None,
+            hint: Some("@import url(\"gtk.css\"); (isolated: generated/apps/gtk-theme.css)"),
         }),
         Box::new(SymlinkAppAdapter {
             target: AppIntegrationTarget::Qt5ct,
@@ -366,7 +366,9 @@ fn system_standard_adapters() -> Vec<Box<dyn AppAdapter>> {
                 binaries: &["qt5ct"],
                 config_dir: "qt5ct",
             },
-            hint: None,
+            hint: Some(
+                "color_scheme_path=~/.config/qt5ct/colors/aether.conf (Kvantum: apps/aether.kvconfig)",
+            ),
         }),
         Box::new(SymlinkAppAdapter {
             target: AppIntegrationTarget::Qt6ct,
@@ -376,7 +378,9 @@ fn system_standard_adapters() -> Vec<Box<dyn AppAdapter>> {
                 binaries: &["qt6ct"],
                 config_dir: "qt6ct",
             },
-            hint: None,
+            hint: Some(
+                "color_scheme_path=~/.config/qt6ct/colors/aether.conf (Kvantum: apps/aether.kvconfig)",
+            ),
         }),
     ]
 }
@@ -444,7 +448,7 @@ impl AppAdapter for KonsoleColorSchemeAdapter {
             config_path: config_path.to_string_lossy().into_owned(),
             generated_path: generated_path.to_string_lossy().into_owned(),
             opt_in_only: false,
-            hint: None,
+            hint: Some("Select 'Aether' color scheme in Konsole Profile Appearance".to_owned()),
         }
     }
 
@@ -626,7 +630,7 @@ impl AppAdapter for GhosttyAppAdapter {
             config_path: config_path.to_string_lossy().into_owned(),
             generated_path: generated_path.to_string_lossy().into_owned(),
             opt_in_only: false,
-            hint: None,
+            hint: Some("theme = aether (isolated: generated/apps/ghostty.conf)".to_owned()),
         }
     }
 
@@ -703,7 +707,7 @@ fn detected_app_adapters() -> Vec<Box<dyn AppAdapter>> {
             "editors/kitty.conf",
             &["kitty"],
             "kitty",
-            None,
+            Some("include themes/aether.conf"),
         ),
         probe_symlink(
             AppIntegrationTarget::Alacritty,
@@ -711,7 +715,7 @@ fn detected_app_adapters() -> Vec<Box<dyn AppAdapter>> {
             "editors/alacritty.toml",
             &["alacritty"],
             "alacritty",
-            None,
+            Some("general.import = [\"~/.config/alacritty/themes/aether.toml\"]"),
         ),
         probe_symlink(
             AppIntegrationTarget::Foot,
@@ -736,7 +740,7 @@ fn detected_app_adapters() -> Vec<Box<dyn AppAdapter>> {
             "editors/neovim.lua",
             &["nvim"],
             "nvim",
-            None,
+            Some("vim.cmd.colorscheme('aether')"),
         ),
         probe_symlink(
             AppIntegrationTarget::Zed,
@@ -768,7 +772,7 @@ fn detected_app_adapters() -> Vec<Box<dyn AppAdapter>> {
             "editors/btop.theme",
             &["btop"],
             "btop",
-            None,
+            Some("color_theme = \"~/.config/btop/themes/aether.theme\""),
         ),
     ]
 }
@@ -877,6 +881,7 @@ pub fn sync_app_integrations_in(
     xdg: &XdgPaths,
     path_env: &str,
 ) -> Result<Vec<AppIntegrationEntry>, CoreError> {
+    let _ = crate::rollback::create_state_snapshot(xdg, "pre-app-sync");
     let adapters = default_adapters();
     let mut entries = Vec::with_capacity(adapters.len());
     for adapter in &adapters {
@@ -895,6 +900,7 @@ pub fn sync_app_integration_target_in(
     path_env: &str,
     target: AppIntegrationTarget,
 ) -> Result<Vec<AppIntegrationEntry>, CoreError> {
+    let _ = crate::rollback::create_state_snapshot(xdg, "pre-app-sync");
     let adapters = default_adapters();
     let mut entries = Vec::with_capacity(adapters.len());
     for adapter in &adapters {
@@ -923,6 +929,47 @@ pub fn rollback_app_integration_target_in(
         }
     }
     Ok(entries)
+}
+
+pub fn rollback_all_app_integrations_in(
+    config_home: &Path,
+    xdg: &XdgPaths,
+    path_env: &str,
+) -> Result<Vec<AppIntegrationEntry>, CoreError> {
+    let adapters = default_adapters();
+    let mut entries = Vec::with_capacity(adapters.len());
+    for adapter in &adapters {
+        entries.push(adapter.rollback(config_home, xdg, path_env)?);
+    }
+    Ok(entries)
+}
+
+pub fn prune_dangling_aether_symlinks_in(
+    config_home: &Path,
+    xdg: &XdgPaths,
+) -> Result<usize, CoreError> {
+    let generated_root = xdg.state_generated_dir();
+    let mut pruned = 0usize;
+    for entry in inspect_app_integrations_in(config_home, xdg, "") {
+        if entry.config_path.is_empty() {
+            continue;
+        }
+        let link_path = PathBuf::from(&entry.config_path);
+        let Ok(meta) = fs::symlink_metadata(&link_path) else {
+            continue;
+        };
+        if !meta.file_type().is_symlink() {
+            continue;
+        }
+        let Ok(target) = fs::read_link(&link_path) else {
+            continue;
+        };
+        if target.starts_with(generated_root) && !target.exists() {
+            let _ = rollback_atomic_symlink(&link_path, &target)?;
+            pruned = pruned.saturating_add(1);
+        }
+    }
+    Ok(pruned)
 }
 
 #[must_use]
@@ -1147,6 +1194,129 @@ mod terminal_integration_tests {
             konsole_after,
             Some(entry) if entry.presence == IntegrationPresence::InstalledPending
         ));
+        Ok(())
+    }
+
+    fn assert_isolated_app_exports(
+        xdg: &XdgPaths,
+        theme_slug: &str,
+        mode: aether_protocol::ThemeMode,
+    ) -> Result<(), Box<dyn std::error::Error>> {
+        let theme_id = aether_protocol::ThemeId::new(theme_slug)?;
+        let seed = if matches!(mode, aether_protocol::ThemeMode::Light) {
+            OklchColor::new(0.42, 0.04, 80.0)
+        } else {
+            OklchColor::new(0.62, 0.13, 150.0)
+        };
+        let palette = derive_palette_with_overrides(seed, mode, None)?;
+        let ctx = TemplateContext::from_palette(&theme_id, mode, &palette);
+        let rendered = render_all_templates(&ctx)?;
+        write_rendered_templates(xdg, &rendered)?;
+
+        let apps_dir = xdg.state_generated_dir().join("apps");
+        let checks = [
+            ("kitty.conf", "background "),
+            ("ghostty.conf", "background = "),
+            ("alacritty.toml", "[colors.primary]"),
+            ("neovim.lua", "vim.api.nvim_set_hl"),
+            ("btop.theme", "theme[main_bg]"),
+            ("starship.toml", "[palettes.aether]"),
+            ("gtk-theme.css", "@define-color"),
+            ("qtct.conf", "[ColorScheme]"),
+            ("aether.kvconfig", "[GeneralColors]"),
+        ];
+        for (file, token) in checks {
+            let content = fs::read_to_string(apps_dir.join(file))?;
+            assert!(content.contains(token), "{file} missing token '{token}'");
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn renders_all_eight_app_exports_dark_and_light_and_reverts_cleanly_without_dangling_symlinks()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let dir = tempdir()?;
+        let home = dir.path().join("home");
+        let config_home = home.join(".config");
+        let xdg = XdgPaths::from_roots(dir.path().join("state"), dir.path().join("cache"));
+
+        for sub in [
+            "kitty",
+            "ghostty",
+            "alacritty",
+            "nvim",
+            "btop",
+            "qt5ct",
+            "qt6ct",
+        ] {
+            fs::create_dir_all(config_home.join(sub))?;
+        }
+        fs::write(config_home.join("kitty/kitty.conf"), "font_size 11\n")?;
+        fs::write(
+            config_home.join("alacritty/alacritty.toml"),
+            "live_config_reload = true\n",
+        )?;
+        fs::write(config_home.join("nvim/init.lua"), "vim.opt.number = true\n")?;
+        fs::write(config_home.join("starship.toml"), "add_newline = false\n")?;
+
+        assert_isolated_app_exports(&xdg, "e-ink-paper", aether_protocol::ThemeMode::Light)?;
+        assert_isolated_app_exports(&xdg, "evergreen", aether_protocol::ThemeMode::Dark)?;
+
+        let status = inspect_app_integrations_in(&config_home, &xdg, "");
+        for target in [
+            AppIntegrationTarget::Kitty,
+            AppIntegrationTarget::Ghostty,
+            AppIntegrationTarget::Alacritty,
+            AppIntegrationTarget::Neovim,
+            AppIntegrationTarget::Btop,
+            AppIntegrationTarget::Starship,
+            AppIntegrationTarget::Gtk3,
+            AppIntegrationTarget::Gtk4,
+            AppIntegrationTarget::Qt5ct,
+            AppIntegrationTarget::Qt6ct,
+        ] {
+            let entry = status
+                .iter()
+                .find(|e| e.target == target)
+                .ok_or("missing audited target in status")?;
+            assert!(!entry.generated_path.is_empty());
+            assert!(entry.hint.is_some());
+        }
+
+        let _ = sync_app_integrations_in(&config_home, &xdg, "")?;
+        assert!(crate::rollback::find_latest_snapshot(&xdg)?.is_some());
+        assert_eq!(
+            fs::read_to_string(config_home.join("kitty/kitty.conf"))?,
+            "font_size 11\n"
+        );
+        assert_eq!(
+            fs::read_to_string(config_home.join("alacritty/alacritty.toml"))?,
+            "live_config_reload = true\n"
+        );
+        assert_eq!(
+            fs::read_to_string(config_home.join("nvim/init.lua"))?,
+            "vim.opt.number = true\n"
+        );
+        assert_eq!(
+            fs::read_to_string(config_home.join("starship.toml"))?,
+            "add_newline = false\n"
+        );
+
+        let _ = rollback_all_app_integrations_in(&config_home, &xdg, "")?;
+        let pruned = prune_dangling_aether_symlinks_in(&config_home, &xdg)?;
+        assert_eq!(pruned, 0);
+        for rel in [
+            "kitty/themes/aether.conf",
+            "alacritty/themes/aether.toml",
+            "nvim/colors/aether.lua",
+            "btop/themes/aether.theme",
+            "gtk-3.0/gtk.css",
+            "gtk-4.0/gtk.css",
+            "qt5ct/colors/aether.conf",
+            "qt6ct/colors/aether.conf",
+        ] {
+            assert!(fs::symlink_metadata(config_home.join(rel)).is_err());
+        }
         Ok(())
     }
 }

@@ -89,7 +89,8 @@ pub mod welcome;
 
 pub use app_integrations::{
     AppAdapter, build_backup_path, ensure_atomic_symlink, inspect_app_integrations,
-    inspect_app_integrations_in, resolve_config_home, rollback_app_integration_target,
+    inspect_app_integrations_in, prune_dangling_aether_symlinks_in, resolve_config_home,
+    rollback_all_app_integrations_in, rollback_app_integration_target,
     rollback_app_integration_target_in, rollback_atomic_symlink, sync_app_integration_target,
     sync_app_integration_target_in, sync_app_integrations, sync_app_integrations_in,
 };

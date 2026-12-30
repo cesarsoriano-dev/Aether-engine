@@ -358,8 +358,12 @@ pub fn run_restore(snapshot_override: Option<&Path>) -> Result<(), CliError> {
     };
 
     let restored_count = restore_state_snapshot(&xdg, &target_snapshot)?;
+    let pruned_links = aether_core::resolve_config_home()
+        .ok()
+        .and_then(|cfg| aether_core::prune_dangling_aether_symlinks_in(&cfg, &xdg).ok())
+        .unwrap_or(0);
     println!(
-        "restored {restored_count} files atomically from {}",
+        "restored {restored_count} files atomically from {} (pruned {pruned_links} dangling links)",
         target_snapshot.display()
     );
     Ok(())
