@@ -14,6 +14,17 @@ Item {
         const s = String(silhouetteRoot.silhouetteStyle || "none").trim().toLowerCase()
         return s === "scallop" || s === "seal" || s === "prism" || s === "pixel_bubble"
     }
+    readonly property int contentInsetX: {
+        const s = String(silhouetteRoot.silhouetteStyle || "none").trim().toLowerCase()
+        if (s === "prism" || s === "seal") return 34
+        if (s === "scallop" || s === "pixel_bubble") return 26
+        return 12
+    }
+    readonly property int contentInsetY: {
+        const s = String(silhouetteRoot.silhouetteStyle || "none").trim().toLowerCase()
+        if (s === "prism" || s === "seal" || s === "scallop" || s === "pixel_bubble") return 18
+        return 12
+    }
     readonly property bool bypassPulse: AetherBridge.ecoMode
         || String(AetherBridge.motionPreference || "") === "reduce"
         || AetherBridge.effectiveMotionMs <= 0
@@ -64,7 +75,7 @@ Item {
         if (s === "pixel_bubble") {
             return "M 16,6 L 260,6 L 260,14 L 268,14 L 268,22 L 274,22 L 274,92 L 268,92 L 268,100 L 260,100 L 260,108 L 16,108 L 16,100 L 8,100 L 8,92 L 2,92 L 2,22 L 8,22 L 8,14 L 16,14 Z"
         }
-        return "M 28,6 L 258,6 L 274,28 L 250,108 L 20,108 L 2,84 Z"
+        return "M 24,4 L 260,4 L 274,24 L 254,110 L 16,110 L 2,90 Z"
     }
 
     Shape {

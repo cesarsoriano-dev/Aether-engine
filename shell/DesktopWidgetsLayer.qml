@@ -1325,8 +1325,14 @@ PanelWindow {
         safeTop: widgetsWindow.safeTopInset
         safeWidth: widgetsWindow.safeWidth
         safeHeight: widgetsWindow.safeHeight
-        baseWidth: 276
-        baseHeight: Math.max(108, clockWidget.implicitHeight + 24)
+        baseWidth: Math.max(
+            296,
+            Math.ceil(clockWidget.implicitWidth + clockSilhouette.contentInsetX * 2)
+        )
+        baseHeight: Math.max(
+            114,
+            Math.ceil(clockWidget.implicitHeight + clockSilhouette.contentInsetY * 2)
+        )
         onGeometrySettled: widgetsWindow.syncInteractiveMask()
 
         property string lastMinuteDisplayed: ""
@@ -1366,14 +1372,11 @@ PanelWindow {
 
         ColumnLayout {
             id: clockWidget
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.top: parent.top
-            anchors.margins: 12
+            anchors.centerIn: parent
             spacing: 4
 
             RowLayout {
-                Layout.alignment: Qt.AlignRight
+                Layout.alignment: clockSilhouette.isVisibleSilhouette ? Qt.AlignHCenter : Qt.AlignRight
                 spacing: 2
 
                 Text {
@@ -1419,7 +1422,7 @@ PanelWindow {
             }
 
             Text {
-                Layout.alignment: Qt.AlignRight
+                Layout.alignment: clockSilhouette.isVisibleSilhouette ? Qt.AlignHCenter : Qt.AlignRight
                 text: widgetsWindow.formattedClockDate()
                 color: AetherBridge.onSurface
                 font.pixelSize: Math.round(13 * (AetherBridge.clockWidgetScale / 100.0))
@@ -1429,7 +1432,7 @@ PanelWindow {
             }
 
             Rectangle {
-                Layout.alignment: Qt.AlignRight
+                Layout.alignment: clockSilhouette.isVisibleSilhouette ? Qt.AlignHCenter : Qt.AlignRight
                 implicitWidth: 64
                 implicitHeight: 2
                 radius: 1
@@ -1442,7 +1445,7 @@ PanelWindow {
 
             Text {
                 visible: AetherBridge.clockWidgetQuote.length > 0
-                Layout.alignment: Qt.AlignRight
+                Layout.alignment: clockSilhouette.isVisibleSilhouette ? Qt.AlignHCenter : Qt.AlignRight
                 text: AetherBridge.clockWidgetQuote
                 color: AetherBridge.onSurface
                 font.pixelSize: 12
