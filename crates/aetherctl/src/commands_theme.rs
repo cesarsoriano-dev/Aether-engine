@@ -1,15 +1,17 @@
 use aether_core::{
-    ChameleonModeRequest, ChameleonRequest, derive_chameleon_theme_id, generate_chameleon_theme,
-    humanize_theme_name, install_verified_theme_package, theme_audit_limits,
+    ChameleonModeRequest, ChameleonRequest, ThemeVariant, WallpaperThemeRequest,
+    derive_chameleon_theme_id, generate_chameleon_theme, generate_theme_from_wallpaper,
+    humanize_theme_name, install_verified_theme_package, pack_audited_theme_directory,
+    resolve_config_home, theme_audit_limits,
 };
 use aether_protocol::{
-    IpcCommand, IpcRequest, MonitorName, PaletteHarmony, SafeRelativePath, SoundEffectsMode,
-    SystemSoundEvent, ThemeId, WallpaperTransition,
+    IpcCommand, IpcRequest, MonitorName, PaletteHarmony, PanelTransitionPreset, SafeRelativePath,
+    SoundEffectsMode, SurfaceGrainPreset, SystemSoundEvent, ThemeId, WallpaperTransition,
 };
 
 use crate::cli::{
-    ChameleonHarmonyArg, ChameleonModeArg, SoundCommand, SoundEventArg, SoundModeArg, ThemeCommand,
-    WallpaperCommand,
+    ChameleonHarmonyArg, ChameleonModeArg, PanelTransitionArg, SoundCommand, SoundEventArg,
+    SoundModeArg, SurfaceGrainArg, ThemeCommand, ThemeVariantArg, WallpaperCommand,
 };
 use crate::client::{CliError, send_ipc_request};
 use crate::downloader_http::{
@@ -135,6 +137,12 @@ pub(crate) async fn execute_theme_command(
         action @ ThemeCommand::Chameleon { .. } => {
             execute_theme_chameleon_command(socket_path, action).await?;
         }
+        action @ ThemeCommand::FromWallpaper { .. } => {
+            execute_theme_from_wallpaper_command(socket_path, action).await?;
+        }
+        action @ ThemeCommand::Pack { .. } => {
+            execute_theme_pack_command(action)?;
+        }
         other => execute_theme_distribution_command(other).await?,
     }
     Ok(())
@@ -239,6 +247,118 @@ async fn execute_theme_chameleon_command(
             let request = IpcRequest::new(IpcCommand::ApplyTheme { theme_id });
             let reply = send_ipc_request(socket_path, &request).await?;
             print_json(&reply)?;
+        }
+    }
+    Ok(())
+}
+
+async fn execute_theme_from_wallpaper_command(
+    socket_path: &std::path::Path,
+    action: ThemeCommand,
+) -> Result<(), CliError> {
+    if let ThemeCommand::FromWallpaper {
+        image,
+        id,
+        name,
+        mode,
+        variant,
+        mascot,
+        panel_transition,
+        surface_grain,
+        apply,
+        json,
+    } = action
+    {
+        let theme_id = match id {
+            Some(raw) => ThemeId::new(raw)?,
+            None => derive_chameleon_theme_id(&image)?,
+        };
+        let display_name = name.unwrap_or_else(|| humanize_theme_name(&theme_id));
+        let mode_req = match mode {
+            ChameleonModeArg::Auto => ChameleonModeRequest::Auto,
+            ChameleonModeArg::Dark => ChameleonModeRequest::Dark,
+            ChameleonModeArg::Light => ChameleonModeRequest::Light,
+        };
+        let variant_req = match variant {
+            ThemeVariantArg::Balanced => ThemeVariant::Balanced,
+            ThemeVariantArg::Vibrant => ThemeVariant::Vibrant,
+            ThemeVariantArg::Soft => ThemeVariant::Soft,
+        };
+        let mascot_theme = match mascot {
+            Some(raw) => Some(ThemeId::new(raw)?),
+            None => None,
+        };
+        let panel_req = panel_transition.map(|p| match p {
+            PanelTransitionArg::PixelDissolve => PanelTransitionPreset::PixelDissolve,
+            PanelTransitionArg::InkWipe => PanelTransitionPreset::InkWipe,
+            PanelTransitionArg::OrigamiFold => PanelTransitionPreset::OrigamiFold,
+            PanelTransitionArg::HoloScan => PanelTransitionPreset::HoloScan,
+        });
+        let grain_req = surface_grain.map(|g| match g {
+            SurfaceGrainArg::None => SurfaceGrainPreset::None,
+            SurfaceGrainArg::BayerDither => SurfaceGrainPreset::BayerDither,
+            SurfaceGrainArg::PaperFiber => SurfaceGrainPreset::PaperFiber,
+            SurfaceGrainArg::FilmSubtle => SurfaceGrainPreset::FilmSubtle,
+        });
+        let output_root = resolve_config_home()?
+            .join("aether")
+            .join("themes")
+            .join("generated");
+        let result = generate_theme_from_wallpaper(&WallpaperThemeRequest {
+            image_path: image,
+            theme_id: theme_id.clone(),
+            name: display_name,
+            mode: mode_req,
+            variant: variant_req,
+            mascot_theme,
+            panel_transition: panel_req,
+            surface_grain: grain_req,
+            output_root,
+        })?;
+        if json {
+            let rendered = serde_json::to_string_pretty(&result)
+                .map_err(aether_protocol::ProtocolError::from)?;
+            println!("{rendered}");
+        } else {
+            println!(
+                "generated '{}' at {} ({:?}, variant={:?}, apca={:.1})",
+                result.theme_id,
+                result.theme_dir.display(),
+                result.mode,
+                result.selected_variant,
+                result.apca_lc
+            );
+        }
+        if apply {
+            let request = IpcRequest::new(IpcCommand::ApplyTheme { theme_id });
+            let reply = send_ipc_request(socket_path, &request).await?;
+            print_json(&reply)?;
+        }
+    }
+    Ok(())
+}
+
+fn execute_theme_pack_command(action: ThemeCommand) -> Result<(), CliError> {
+    if let ThemeCommand::Pack {
+        theme_dir,
+        out,
+        json,
+    } = action
+    {
+        let report = pack_audited_theme_directory(&theme_dir, &out)?;
+        if json {
+            let rendered = serde_json::to_string_pretty(&report)
+                .map_err(aether_protocol::ProtocolError::from)?;
+            println!("{rendered}");
+        } else {
+            println!(
+                "packed '{}' -> {} (files={}, unpacked={}B, sha256={})",
+                report.theme_id,
+                report.archive_path.display(),
+                report.file_count,
+                report.unpacked_bytes,
+                report.sha256_hex
+            );
         }
     }
     Ok(())

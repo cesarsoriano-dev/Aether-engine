@@ -517,9 +517,13 @@ pub use streamer::{
     resolve_streamer_transition,
 };
 pub use studio::{
-    COMPOSITOR_GEOMETRY_MIN_INTERVAL, ExportedThemeBundle, GeometryThrottleGate, StudioApcaReport,
-    ThemeBundleEntry, ThrottleDecision, build_verified_theme_bundle, evaluate_studio_apca,
-    sha256_hex, write_verified_theme_bundle,
+    COMPOSITOR_GEOMETRY_MIN_INTERVAL, ExportedThemeBundle, GeometryThrottleGate,
+    PACK_MAX_FILE_COUNT, PACK_MAX_UNCOMPRESSED_BYTES, PackThemeReport, StudioApcaReport,
+    ThemeBundleEntry, ThemeVariant, ThrottleDecision, WallpaperPaletteCandidate,
+    WallpaperThemeRequest, WallpaperThemeResult, build_verified_theme_bundle,
+    enforce_apca_foreground_contrast, evaluate_studio_apca, extract_wallpaper_candidates,
+    generate_theme_from_wallpaper, pack_audited_theme_directory, sha256_hex,
+    write_verified_theme_bundle,
 };
 pub use supply_chain::{
     MAX_ARCHIVE_FILE_COUNT, MAX_ARCHIVE_UNCOMPRESSED_BYTES, PROG_PRISM_MAX_FILE_COUNT,

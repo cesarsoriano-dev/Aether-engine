@@ -1012,6 +1012,57 @@ pub enum ThemeCommand {
         #[arg(long)]
         json: bool,
     },
+    FromWallpaper {
+        image: PathBuf,
+        #[arg(long)]
+        id: Option<String>,
+        #[arg(long)]
+        name: Option<String>,
+        #[arg(long, value_enum, default_value_t = ChameleonModeArg::Auto)]
+        mode: ChameleonModeArg,
+        #[arg(long, value_enum, default_value_t = ThemeVariantArg::Balanced)]
+        variant: ThemeVariantArg,
+        #[arg(long)]
+        mascot: Option<String>,
+        #[arg(long, value_enum)]
+        panel_transition: Option<PanelTransitionArg>,
+        #[arg(long, value_enum)]
+        surface_grain: Option<SurfaceGrainArg>,
+        #[arg(long)]
+        apply: bool,
+        #[arg(long)]
+        json: bool,
+    },
+    Pack {
+        theme_dir: PathBuf,
+        #[arg(long, default_value = ".")]
+        out: PathBuf,
+        #[arg(long)]
+        json: bool,
+    },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+pub enum ThemeVariantArg {
+    Balanced,
+    Vibrant,
+    Soft,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+pub enum PanelTransitionArg {
+    PixelDissolve,
+    InkWipe,
+    OrigamiFold,
+    HoloScan,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+pub enum SurfaceGrainArg {
+    None,
+    BayerDither,
+    PaperFiber,
+    FilmSubtle,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
