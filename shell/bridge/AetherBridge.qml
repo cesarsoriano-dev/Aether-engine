@@ -100,6 +100,12 @@ Singleton {
     property alias glassModeOverride: themeStore.glassModeOverride
     property alias effectiveGlassMode: themeStore.effectiveGlassMode
     property alias studioMotion: themeStore.studioMotion
+    property alias studioExtractedMode: themeStore.studioExtractedMode
+    property alias studioCandidates: themeStore.studioCandidates
+    property alias studioApcaStatus: themeStore.studioApcaStatus
+    property alias studioQuotaReport: themeStore.studioQuotaReport
+    property alias studioLivePreviewState: themeStore.studioLivePreviewState
+    property alias studioLastActionReport: themeStore.studioLastActionReport
     property alias customBarSurface: themeStore.customBarSurface
     property alias resolvedBarSurface: themeStore.resolvedBarSurface
     property alias resolvedCustomBarShaderPath: themeStore.resolvedCustomBarShaderPath
@@ -445,6 +451,13 @@ Singleton {
     function requestSetCursorCustomTheme(themeName) { themeStore.requestSetCursorCustomTheme(themeName) }
     function requestGetStudioMotion() { themeStore.requestGetStudioMotion() }
     function requestApplyStudioMotion(motionPayload) { themeStore.requestApplyStudioMotion(motionPayload) }
+    function requestStudioExtractFromWallpaper(imagePath, modeStr) { themeStore.requestStudioExtractFromWallpaper(imagePath, modeStr) }
+    function requestStudioAutoFixApca(fgHex, surfaceHex, modeStr) { themeStore.requestStudioAutoFixApca(fgHex, surfaceHex, modeStr) }
+    function requestStudioAuditQuota(draftPayload) { themeStore.requestStudioAuditQuota(draftPayload) }
+    function requestStudioLivePreviewStart(draftPayload, durationSecs) { themeStore.requestStudioLivePreviewStart(draftPayload, durationSecs) }
+    function requestStudioLivePreviewRevert(keepPreview) { themeStore.requestStudioLivePreviewRevert(keepPreview) }
+    function requestStudioSaveLocal(draftPayload) { themeStore.requestStudioSaveLocal(draftPayload) }
+    function requestStudioExportPackage(draftPayload, outDir) { themeStore.requestStudioExportPackage(draftPayload, outDir) }
 
     function placementFor(kind) { return widgetsStore.placementFor(kind) }
     function isWidgetVisible(kind) { return widgetsStore.isWidgetVisible(kind) }

@@ -301,16 +301,18 @@ pub(super) fn refresh_cursor_metadata(themes_root: &Path, active: &mut ActiveSta
 
 #[must_use]
 pub fn resolve_theme_root(theme_id: &ThemeId, configured_themes_dir: &Path) -> Option<PathBuf> {
-    let mut candidates = vec![configured_themes_dir.join(theme_id.as_str())];
+    let mut candidates = vec![
+        configured_themes_dir.join(theme_id.as_str()),
+        configured_themes_dir
+            .join("generated")
+            .join(theme_id.as_str()),
+    ];
     if let Ok(xdg_cfg) = std::env::var("XDG_CONFIG_HOME")
         && !xdg_cfg.is_empty()
     {
-        candidates.push(
-            PathBuf::from(xdg_cfg)
-                .join("aether")
-                .join("themes")
-                .join(theme_id.as_str()),
-        );
+        let cfg_themes = PathBuf::from(xdg_cfg).join("aether").join("themes");
+        candidates.push(cfg_themes.join("generated").join(theme_id.as_str()));
+        candidates.push(cfg_themes.join(theme_id.as_str()));
     }
     if let Ok(xdg_data) = std::env::var("XDG_DATA_HOME")
         && !xdg_data.is_empty()
@@ -326,13 +328,9 @@ pub fn resolve_theme_root(theme_id: &ThemeId, configured_themes_dir: &Path) -> O
         && !home.is_empty()
     {
         let home_path = PathBuf::from(home);
-        candidates.push(
-            home_path
-                .join(".config")
-                .join("aether")
-                .join("themes")
-                .join(theme_id.as_str()),
-        );
+        let home_cfg_themes = home_path.join(".config").join("aether").join("themes");
+        candidates.push(home_cfg_themes.join("generated").join(theme_id.as_str()));
+        candidates.push(home_cfg_themes.join(theme_id.as_str()));
         candidates.push(
             home_path
                 .join(".local")

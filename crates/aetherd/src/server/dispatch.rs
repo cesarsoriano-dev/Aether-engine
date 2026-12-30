@@ -396,9 +396,51 @@ async fn dispatch_telemetry_power_command(
             )
             .await
         }
+        other => dispatch_studio_command(other, ctx).await,
+    }
+}
+
+async fn dispatch_studio_command(command: IpcCommand, ctx: &ServerContext) -> Option<IpcEvent> {
+    match command {
         IpcCommand::GetStudioMotion => super::studio_handlers::handle_get_studio_motion(ctx).await,
         IpcCommand::ApplyStudioMotion { motion } => {
             super::studio_handlers::handle_apply_studio_motion(ctx, motion).await
+        }
+        IpcCommand::StudioExtractFromWallpaper { image_path, mode } => {
+            super::studio_handlers::handle_studio_extract_from_wallpaper(ctx, image_path, mode)
+                .await
+        }
+        IpcCommand::StudioAutoFixApca {
+            foreground_hex,
+            surface_hex,
+            mode,
+        } => {
+            super::studio_handlers::handle_studio_auto_fix_apca(
+                ctx,
+                foreground_hex,
+                surface_hex,
+                mode,
+            )
+            .await
+        }
+        IpcCommand::StudioAuditQuota { draft } => {
+            super::studio_handlers::handle_studio_audit_quota(ctx, *draft).await
+        }
+        IpcCommand::StudioLivePreviewStart {
+            draft,
+            duration_secs,
+        } => {
+            super::studio_handlers::handle_studio_live_preview_start(ctx, *draft, duration_secs)
+                .await
+        }
+        IpcCommand::StudioLivePreviewRevert { keep_preview } => {
+            super::studio_handlers::handle_studio_live_preview_revert(ctx, keep_preview).await
+        }
+        IpcCommand::StudioSaveLocal { draft } => {
+            super::studio_handlers::handle_studio_save_local(ctx, *draft).await
+        }
+        IpcCommand::StudioExportPackage { draft, out_dir } => {
+            super::studio_handlers::handle_studio_export_package(ctx, *draft, out_dir).await
         }
         other => dispatch_studio_and_widget_layout_command(other, ctx).await,
     }

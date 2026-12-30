@@ -5,9 +5,12 @@ use std::path::{Component, Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use aether_protocol::{
-    ColorStrategy, EffectsConfig, GeometryConfig, HexColor, MANIFEST_SCHEMA_VERSION,
-    PaletteHarmony, PaletteOverrides, PanelTransitionPreset, PetAssetPath, PhysicsConfig,
-    RenderingStyle, SafeRelativePath, SurfaceGrainPreset, ThemeId, ThemeManifest, ThemeMode,
+    ColorStrategy, EffectsConfig, FetchConfig, FetchLoopMode, GeometryConfig, HexColor,
+    MANIFEST_SCHEMA_VERSION, PaletteHarmony, PaletteOverrides, PanelTransitionPreset, PetAssetPath,
+    PhysicsConfig, RenderingStyle, STUDIO_APCA_PASS_TENTHS, SafeRelativePath,
+    StudioActionReportPayload, StudioApcaStatusPayload, StudioPaletteCandidatePayload,
+    StudioPaletteVariant, StudioQuotaReportPayload, StudioThemeDraft, SurfaceGrainPreset, ThemeId,
+    ThemeManifest, ThemeMode,
 };
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -698,6 +701,471 @@ pub fn pack_audited_theme_directory(
         file_count: total_files,
         unpacked_bytes: total_bytes,
         compressed_bytes: bundle.archive_bytes.len(),
+    })
+}
+
+const STUDIO_BASE_METADATA_BYTES: u64 = 2_048;
+
+#[must_use]
+pub fn studio_apca_tenths(lc: f64) -> u32 {
+    if !lc.is_finite() {
+        return 0;
+    }
+    (lc.abs() * 10.0).round().clamp(0.0, 2_000.0) as u32
+}
+
+#[must_use]
+pub const fn studio_variant_to_theme_variant(variant: StudioPaletteVariant) -> ThemeVariant {
+    match variant {
+        StudioPaletteVariant::Balanced => ThemeVariant::Balanced,
+        StudioPaletteVariant::Vibrant => ThemeVariant::Vibrant,
+        StudioPaletteVariant::Soft => ThemeVariant::Soft,
+    }
+}
+
+#[must_use]
+pub const fn theme_variant_to_studio_variant(variant: ThemeVariant) -> StudioPaletteVariant {
+    match variant {
+        ThemeVariant::Balanced => StudioPaletteVariant::Balanced,
+        ThemeVariant::Vibrant => StudioPaletteVariant::Vibrant,
+        ThemeVariant::Soft => StudioPaletteVariant::Soft,
+    }
+}
+
+pub fn normalize_studio_theme_id(raw: &str) -> Result<ThemeId, CoreError> {
+    let mut slug = String::new();
+    let mut prev_dash = false;
+    for ch in raw.trim().chars() {
+        let lower = ch.to_ascii_lowercase();
+        if lower.is_ascii_lowercase() || lower.is_ascii_digit() {
+            slug.push(lower);
+            prev_dash = false;
+        } else if !prev_dash && !slug.is_empty() {
+            slug.push('-');
+            prev_dash = true;
+        }
+    }
+    while slug.ends_with('-') {
+        slug.pop();
+    }
+    if slug.is_empty() {
+        slug.push_str("custom-studio-theme");
+    }
+    Ok(ThemeId::new(slug)?)
+}
+
+fn read_non_symlink_asset_bytes(path: &Path, label: &str) -> Result<Vec<u8>, CoreError> {
+    let meta = fs::symlink_metadata(path).map_err(|source| CoreError::Io {
+        path: path.to_path_buf(),
+        source,
+    })?;
+    if meta.file_type().is_symlink() {
+        return Err(CoreError::UnsafeThemeArchive(format!(
+            "disallowed symlink for {label}: {}",
+            path.display()
+        )));
+    }
+    if !meta.is_file() {
+        return Err(CoreError::UnsafeThemeArchive(format!(
+            "expected regular file for {label}: {}",
+            path.display()
+        )));
+    }
+    if meta.len() > PACK_MAX_UNCOMPRESSED_BYTES {
+        return Err(CoreError::UnsafeThemeArchive(format!(
+            "{label} exceeds {} MiB limit",
+            PACK_MAX_UNCOMPRESSED_BYTES / (1024 * 1024)
+        )));
+    }
+    fs::read(path).map_err(|source| CoreError::Io {
+        path: path.to_path_buf(),
+        source,
+    })
+}
+
+pub fn studio_extract_candidates_from_path(
+    image_path: &Path,
+    mode: Option<ThemeMode>,
+) -> Result<(ThemeMode, Vec<StudioPaletteCandidatePayload>), CoreError> {
+    let bytes = read_non_symlink_asset_bytes(image_path, "wallpaper")?;
+    let req_mode = match mode {
+        Some(ThemeMode::Dark) => ChameleonModeRequest::Dark,
+        Some(ThemeMode::Light) => ChameleonModeRequest::Light,
+        None => ChameleonModeRequest::Auto,
+    };
+    let (resolved_mode, candidates) = extract_wallpaper_candidates(&bytes, req_mode)?;
+    let mapped = candidates
+        .into_iter()
+        .map(|candidate| StudioPaletteCandidatePayload {
+            variant: theme_variant_to_studio_variant(candidate.variant),
+            seed_hex: candidate.seed_hex.as_str().to_owned(),
+            primary_hex: candidate.primary_hex.as_str().to_owned(),
+            surface_hex: candidate.surface_hex.as_str().to_owned(),
+            foreground_hex: candidate.foreground_hex.as_str().to_owned(),
+            apca_lc_tenths: studio_apca_tenths(candidate.apca_lc),
+        })
+        .collect();
+    Ok((resolved_mode, mapped))
+}
+
+pub fn auto_fix_studio_apca(
+    foreground_hex: &str,
+    surface_hex: &str,
+    mode: ThemeMode,
+) -> Result<StudioApcaStatusPayload, CoreError> {
+    let fg_rgb = parse_hex_rgb(&HexColor::new(foreground_hex.trim())?)?;
+    let surface_rgb = parse_hex_rgb(&HexColor::new(surface_hex.trim())?)?;
+    let initial_lc = ApcaContrast::calculate(fg_rgb, surface_rgb).abs_lc();
+    let (fixed_rgb, final_lc) =
+        enforce_apca_foreground_contrast(fg_rgb.to_oklch(), surface_rgb, mode);
+    let fixed_hex = fixed_rgb.to_hex_color()?;
+    let tenths = studio_apca_tenths(final_lc);
+    Ok(StudioApcaStatusPayload {
+        foreground_hex: fixed_hex.as_str().to_owned(),
+        surface_hex: surface_rgb.to_hex_color()?.as_str().to_owned(),
+        apca_lc_tenths: tenths,
+        passes: tenths >= STUDIO_APCA_PASS_TENTHS,
+        fixed: initial_lc < MIN_APCA_BASE_TEXT,
+    })
+}
+
+fn inspect_draft_asset(
+    raw: &str,
+    file_count: &mut u32,
+    total_bytes: &mut u64,
+    symlink_count: &mut u32,
+    first_error: &mut Option<String>,
+) {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return;
+    }
+    let path = Path::new(trimmed);
+    match fs::symlink_metadata(path) {
+        Ok(meta) => {
+            if meta.file_type().is_symlink() {
+                *symlink_count = symlink_count.saturating_add(1);
+                if first_error.is_none() {
+                    *first_error = Some(format!("symlink disallowed: {}", path.display()));
+                }
+            } else if meta.is_file() {
+                *file_count = file_count.saturating_add(1);
+                *total_bytes = total_bytes.saturating_add(meta.len());
+            } else if first_error.is_none() {
+                *first_error = Some(format!("not a regular file: {}", path.display()));
+            }
+        }
+        Err(err) => {
+            if first_error.is_none() {
+                *first_error = Some(format!("{}: {err}", path.display()));
+            }
+        }
+    }
+}
+
+#[must_use]
+pub fn audit_studio_draft_quota(draft: &StudioThemeDraft) -> StudioQuotaReportPayload {
+    let mut file_count = 2u32;
+    let mut total_bytes = STUDIO_BASE_METADATA_BYTES;
+    let mut symlink_count = 0u32;
+    let mut first_error = None;
+
+    if draft.wallpaper_path.trim().is_empty() {
+        first_error = Some("static wallpaper is required".to_owned());
+    } else {
+        inspect_draft_asset(
+            &draft.wallpaper_path,
+            &mut file_count,
+            &mut total_bytes,
+            &mut symlink_count,
+            &mut first_error,
+        );
+    }
+    if let Some(ref live) = draft.live_wallpaper_path {
+        inspect_draft_asset(
+            live,
+            &mut file_count,
+            &mut total_bytes,
+            &mut symlink_count,
+            &mut first_error,
+        );
+    }
+    if let Some(ref pet) = draft.pet_path {
+        inspect_draft_asset(
+            pet,
+            &mut file_count,
+            &mut total_bytes,
+            &mut symlink_count,
+            &mut first_error,
+        );
+        if draft.reuse_pet_for_fetch && !pet.trim().is_empty() {
+            inspect_draft_asset(
+                pet,
+                &mut file_count,
+                &mut total_bytes,
+                &mut symlink_count,
+                &mut first_error,
+            );
+        }
+    }
+    if !draft.reuse_pet_for_fetch
+        && let Some(ref fetch) = draft.fetch_path
+    {
+        inspect_draft_asset(
+            fetch,
+            &mut file_count,
+            &mut total_bytes,
+            &mut symlink_count,
+            &mut first_error,
+        );
+    }
+
+    let max_files = PACK_MAX_FILE_COUNT as u32;
+    let within_budget = first_error.is_none()
+        && symlink_count == 0
+        && file_count <= max_files
+        && total_bytes <= PACK_MAX_UNCOMPRESSED_BYTES;
+    if first_error.is_none() && total_bytes > PACK_MAX_UNCOMPRESSED_BYTES {
+        first_error = Some("bundle exceeds 50 MiB limit".to_owned());
+    } else if first_error.is_none() && file_count > max_files {
+        first_error = Some("bundle exceeds 50 files limit".to_owned());
+    }
+
+    StudioQuotaReportPayload {
+        total_bytes,
+        max_bytes: PACK_MAX_UNCOMPRESSED_BYTES,
+        file_count,
+        max_files,
+        symlink_count,
+        within_budget,
+        error: first_error,
+    }
+}
+
+fn resolve_studio_palette(
+    draft: &StudioThemeDraft,
+    wallpaper_bytes: &[u8],
+) -> Result<(HexColor, crate::color::ThemePalette), CoreError> {
+    let req_mode = match draft.mode {
+        ThemeMode::Dark => ChameleonModeRequest::Dark,
+        ThemeMode::Light => ChameleonModeRequest::Light,
+    };
+    let (_, candidates) = extract_wallpaper_candidates(wallpaper_bytes, req_mode)?;
+    let target_variant = studio_variant_to_theme_variant(draft.variant);
+    let selected = candidates
+        .iter()
+        .find(|c| c.variant == target_variant)
+        .or_else(|| candidates.first())
+        .ok_or_else(|| CoreError::EncodeFailed("missing palette candidate".to_owned()))?;
+    let seed_hex = if draft.seed_hex.trim().is_empty() {
+        selected.seed_hex.clone()
+    } else {
+        HexColor::new(draft.seed_hex.trim())?
+    };
+    let primary_hex = if draft.primary_hex.trim().is_empty() {
+        selected.primary_hex.clone()
+    } else {
+        HexColor::new(draft.primary_hex.trim())?
+    };
+    let surface_hex = if draft.surface_hex.trim().is_empty() {
+        selected.surface_hex.clone()
+    } else {
+        HexColor::new(draft.surface_hex.trim())?
+    };
+    let seed_oklch = parse_hex_rgb(&seed_hex)?.to_oklch();
+    let palette = derive_palette_with_overrides(
+        seed_oklch,
+        draft.mode,
+        Some(&PaletteOverrides {
+            seed: Some(seed_hex.clone()),
+            primary: Some(primary_hex),
+            secondary: None,
+            tertiary: None,
+            surface: Some(surface_hex),
+            accents: None,
+            harmony: PaletteHarmony::Analogous,
+        }),
+    )?;
+    Ok((seed_hex, palette))
+}
+
+fn stage_optional_studio_assets(
+    draft: &StudioThemeDraft,
+    theme_id: &ThemeId,
+    theme_dir: &Path,
+) -> Result<(Option<PetAssetPath>, Option<FetchConfig>), CoreError> {
+    if let Some(ref live_raw) = draft.live_wallpaper_path
+        && !live_raw.trim().is_empty()
+    {
+        let live_path = Path::new(live_raw.trim());
+        let bytes = read_non_symlink_asset_bytes(live_path, "live wallpaper")?;
+        write_atomic(&theme_dir.join("wallpapers/live.webm"), &bytes)?;
+    }
+
+    let mut default_pet = None;
+    let mut pet_bytes_cache: Option<Vec<u8>> = None;
+    if let Some(ref pet_raw) = draft.pet_path
+        && !pet_raw.trim().is_empty()
+    {
+        let pet_path = Path::new(pet_raw.trim());
+        let bytes = read_non_symlink_asset_bytes(pet_path, "desktop mascot")?;
+        let rel = format!("pets/{}_pet.webp", theme_id.as_str());
+        write_atomic(&theme_dir.join(&rel), &bytes)?;
+        default_pet = Some(PetAssetPath::new(rel)?);
+        pet_bytes_cache = Some(bytes);
+    }
+
+    let mut fetch_config = None;
+    let fetch_rel = format!("fetch/{}_fetch.webp", theme_id.as_str());
+    if draft.reuse_pet_for_fetch {
+        if let Some(bytes) = pet_bytes_cache {
+            write_atomic(&theme_dir.join(&fetch_rel), &bytes)?;
+            fetch_config = Some(FetchConfig {
+                asset: SafeRelativePath::new(fetch_rel)?,
+                loop_mode: FetchLoopMode::Loop,
+            });
+        }
+    } else if let Some(ref fetch_raw) = draft.fetch_path
+        && !fetch_raw.trim().is_empty()
+    {
+        let fetch_path = Path::new(fetch_raw.trim());
+        let bytes = read_non_symlink_asset_bytes(fetch_path, "fetch mascot")?;
+        write_atomic(&theme_dir.join(&fetch_rel), &bytes)?;
+        fetch_config = Some(FetchConfig {
+            asset: SafeRelativePath::new(fetch_rel)?,
+            loop_mode: FetchLoopMode::Loop,
+        });
+    }
+
+    Ok((default_pet, fetch_config))
+}
+
+pub fn save_studio_draft_theme(
+    draft: &StudioThemeDraft,
+    generated_root: &Path,
+) -> Result<StudioActionReportPayload, CoreError> {
+    let quota = audit_studio_draft_quota(draft);
+    if !quota.within_budget {
+        return Err(CoreError::UnsafeThemeArchive(quota.error.unwrap_or_else(
+            || "theme draft exceeds anti-zip-bomb budget".to_owned(),
+        )));
+    }
+
+    let raw_id = if draft.theme_id.trim().is_empty() {
+        draft.name.as_str()
+    } else {
+        draft.theme_id.as_str()
+    };
+    let theme_id = normalize_studio_theme_id(raw_id)?;
+    let display_name = if draft.name.trim().is_empty() {
+        theme_id.as_str().to_owned()
+    } else {
+        draft.name.trim().to_owned()
+    };
+
+    let wallpaper_path = Path::new(draft.wallpaper_path.trim());
+    let wallpaper_bytes = read_non_symlink_asset_bytes(wallpaper_path, "wallpaper")?;
+    let decoder = select_decoder(&wallpaper_bytes)?;
+    let ext = wallpaper_ext_for_image(wallpaper_path, decoder.format_name());
+    let wallpaper_rel = SafeRelativePath::new(format!("wallpapers/cover.{ext}"))?;
+    let (seed_hex, palette) = resolve_studio_palette(draft, &wallpaper_bytes)?;
+
+    let theme_dir = generated_root.join(theme_id.as_str());
+    write_atomic(&theme_dir.join(wallpaper_rel.as_str()), &wallpaper_bytes)?;
+    let (default_pet, fetch) = stage_optional_studio_assets(draft, &theme_id, &theme_dir)?;
+
+    let rendering_style = if draft.pixel_art {
+        RenderingStyle::PixelArt
+    } else {
+        RenderingStyle::Standard
+    };
+    let manifest = ThemeManifest {
+        schema_version: MANIFEST_SCHEMA_VERSION,
+        id: theme_id.clone(),
+        name: display_name,
+        author: "AetherThemeStudio".to_owned(),
+        version: "1.0.0".to_owned(),
+        mode: draft.mode,
+        rendering_style,
+        panel_transition: Some(draft.panel_transition),
+        surface_grain: Some(draft.surface_grain),
+        surface_grain_opacity: None,
+        bar_material: None,
+        bar_material_intensity: None,
+        bar_surface: None,
+        color_strategy: ColorStrategy::OklchApca,
+        default_wallpaper: wallpaper_rel,
+        dynamic_wallpapers: None,
+        palette_overrides: Some(PaletteOverrides {
+            seed: Some(seed_hex),
+            primary: Some(palette.material.primary.clone()),
+            secondary: Some(palette.material.secondary.clone()),
+            tertiary: Some(palette.material.tertiary.clone()),
+            surface: Some(palette.material.surface.clone()),
+            accents: None,
+            harmony: PaletteHarmony::Analogous,
+        }),
+        geometry: GeometryConfig {
+            rounding: if draft.pixel_art { 2 } else { 16 },
+            border_size: 2,
+            gaps_in: 6,
+            gaps_out: 12,
+        },
+        physics: PhysicsConfig {
+            bezier: [0.05, 0.9, 0.1, 1.05],
+            duration_ms: 280,
+        },
+        effects: EffectsConfig {
+            blur_enabled: !draft.pixel_art,
+            blur_size: if draft.pixel_art { 0 } else { 8 },
+            blur_passes: if draft.pixel_art { 0 } else { 3 },
+            wallpaper_transition: None,
+            screen_shader: None,
+        },
+        fetch,
+        default_pet,
+        default_cursor: None,
+        widgets: None,
+    };
+    manifest.validate()?;
+
+    let manifest_bytes =
+        serde_json::to_vec_pretty(&manifest).map_err(aether_protocol::ProtocolError::from)?;
+    let palette_bytes = serde_json::to_vec_pretty(&palette.material)
+        .map_err(|err| CoreError::EncodeFailed(err.to_string()))?;
+    write_atomic(&theme_dir.join("manifest.json"), &manifest_bytes)?;
+    write_atomic(&theme_dir.join("palette_m3.json"), &palette_bytes)?;
+
+    let audit = audit_theme_directory(&theme_dir)?;
+    Ok(StudioActionReportPayload {
+        ok: true,
+        theme_id: theme_id.as_str().to_owned(),
+        output_path: Some(theme_dir.to_string_lossy().into_owned()),
+        sha256_path: None,
+        sha256_hex: None,
+        file_count: audit.file_count as u32,
+        unpacked_bytes: audit.total_bytes,
+        error: None,
+    })
+}
+
+pub fn export_studio_draft_package(
+    draft: &StudioThemeDraft,
+    generated_root: &Path,
+    out_dir: &Path,
+) -> Result<StudioActionReportPayload, CoreError> {
+    let saved = save_studio_draft_theme(draft, generated_root)?;
+    let theme_dir = generated_root.join(&saved.theme_id);
+    let report = pack_audited_theme_directory(&theme_dir, out_dir)?;
+    Ok(StudioActionReportPayload {
+        ok: true,
+        theme_id: report.theme_id,
+        output_path: Some(report.archive_path.to_string_lossy().into_owned()),
+        sha256_path: Some(report.sha256_path.to_string_lossy().into_owned()),
+        sha256_hex: Some(report.sha256_hex),
+        file_count: report.file_count as u32,
+        unpacked_bytes: report.unpacked_bytes,
+        error: None,
     })
 }
 

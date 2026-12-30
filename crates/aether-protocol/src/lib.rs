@@ -21,6 +21,7 @@ pub mod screenshot;
 pub mod settings;
 pub mod store;
 pub mod streamer;
+pub mod studio;
 pub mod types;
 pub mod welcome;
 
@@ -140,6 +141,12 @@ pub use settings::{
 };
 pub use store::{StoreActionOutcome, StoreThemeItem};
 pub use streamer::{StreamerModeBaseline, StreamerPrivacyConfig};
+pub use studio::{
+    STUDIO_APCA_PASS_TENTHS, STUDIO_LIVE_PREVIEW_DEFAULT_SECS, STUDIO_LIVE_PREVIEW_MAX_SECS,
+    StudioActionReportPayload, StudioApcaStatusPayload, StudioLivePreviewStatePayload,
+    StudioPaletteCandidatePayload, StudioPaletteVariant, StudioQuotaReportPayload,
+    StudioThemeDraft,
+};
 pub use types::{HexColor, MonitorName, SafeRelativePath, ThemeId, WidgetId, WindowId};
 pub use welcome::{
     CURRENT_WELCOME_VERSION, DetectedDesktopApp, HostCapabilityItem, HostCapabilityStatus,

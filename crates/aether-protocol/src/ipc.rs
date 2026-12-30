@@ -1088,6 +1088,36 @@ pub enum IpcCommand {
     ApplyStudioMotion {
         motion: StudioMotionPayload,
     },
+    StudioExtractFromWallpaper {
+        image_path: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        mode: Option<ThemeMode>,
+    },
+    StudioAutoFixApca {
+        foreground_hex: String,
+        surface_hex: String,
+        mode: ThemeMode,
+    },
+    StudioAuditQuota {
+        draft: Box<crate::studio::StudioThemeDraft>,
+    },
+    StudioLivePreviewStart {
+        draft: Box<crate::studio::StudioThemeDraft>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        duration_secs: Option<u8>,
+    },
+    StudioLivePreviewRevert {
+        #[serde(default)]
+        keep_preview: bool,
+    },
+    StudioSaveLocal {
+        draft: Box<crate::studio::StudioThemeDraft>,
+    },
+    StudioExportPackage {
+        draft: Box<crate::studio::StudioThemeDraft>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        out_dir: Option<String>,
+    },
     TriggerOsd {
         kind: OsdKind,
         value: u8,
@@ -2386,6 +2416,25 @@ pub enum IpcEventPayload {
     },
     StudioMotionChanged {
         motion: StudioMotionPayload,
+    },
+    StudioPaletteExtracted {
+        mode: ThemeMode,
+        candidates: Vec<crate::studio::StudioPaletteCandidatePayload>,
+    },
+    StudioApcaEvaluated {
+        status: crate::studio::StudioApcaStatusPayload,
+    },
+    StudioQuotaAudited {
+        report: crate::studio::StudioQuotaReportPayload,
+    },
+    StudioLivePreviewUpdated {
+        state: crate::studio::StudioLivePreviewStatePayload,
+    },
+    StudioSaved {
+        report: crate::studio::StudioActionReportPayload,
+    },
+    StudioExported {
+        report: crate::studio::StudioActionReportPayload,
     },
     AudioMixerStateUpdated {
         state: AudioMixerState,

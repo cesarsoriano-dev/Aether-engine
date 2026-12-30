@@ -172,6 +172,41 @@ QtObject {
         mass_tenths: 10,
         duration_ms: 420
     })
+    property string studioExtractedMode: "dark"
+    property var studioCandidates: []
+    property var studioApcaStatus: ({
+        foreground_hex: "",
+        surface_hex: "",
+        apca_lc_tenths: 0,
+        passes: true,
+        fixed: false
+    })
+    property var studioQuotaReport: ({
+        total_bytes: 2048,
+        max_bytes: 52428800,
+        file_count: 2,
+        max_files: 50,
+        symlink_count: 0,
+        within_budget: false,
+        error: ""
+    })
+    property var studioLivePreviewState: ({
+        active: false,
+        preview_theme_id: "",
+        previous_theme_id: "",
+        remaining_secs: 0,
+        reverted: false
+    })
+    property var studioLastActionReport: ({
+        ok: false,
+        theme_id: "",
+        output_path: "",
+        sha256_path: "",
+        sha256_hex: "",
+        file_count: 0,
+        unpacked_bytes: 0,
+        error: ""
+    })
     property int geometryBorderSize: 2
     property int geometryGapsOut: 12
 
@@ -906,6 +941,28 @@ QtObject {
         if (payload.type === "studio_motion_changed" && payload.motion) {
             return { handled: true, mutations: StateDiff.setDeep(store, "studioMotion", payload.motion) }
         }
+        if (payload.type === "studio_palette_extracted") {
+            let changed = 0
+            if (payload.mode) {
+                changed += StateDiff.setString(store, "studioExtractedMode", payload.mode, "dark")
+            }
+            if (payload.candidates) {
+                changed += StateDiff.setDeep(store, "studioCandidates", payload.candidates)
+            }
+            return { handled: true, mutations: changed }
+        }
+        if (payload.type === "studio_apca_evaluated" && payload.status) {
+            return { handled: true, mutations: StateDiff.setDeep(store, "studioApcaStatus", payload.status) }
+        }
+        if (payload.type === "studio_quota_audited" && payload.report) {
+            return { handled: true, mutations: StateDiff.setDeep(store, "studioQuotaReport", payload.report) }
+        }
+        if (payload.type === "studio_live_preview_updated" && payload.state) {
+            return { handled: true, mutations: StateDiff.setDeep(store, "studioLivePreviewState", payload.state) }
+        }
+        if ((payload.type === "studio_saved" || payload.type === "studio_exported") && payload.report) {
+            return { handled: true, mutations: StateDiff.setDeep(store, "studioLastActionReport", payload.report) }
+        }
         return { handled: false, mutations: 0 }
     }
 
@@ -919,5 +976,60 @@ QtObject {
         if (store.sendCommandFn && motionPayload) {
             store.sendCommandFn({ type: "apply_studio_motion", motion: motionPayload })
         }
+    }
+
+    function requestStudioExtractFromWallpaper(imagePath, modeStr) {
+        if (!store.sendCommandFn) return
+        const cmd = { type: "studio_extract_from_wallpaper", image_path: String(imagePath || "") }
+        if (modeStr === "dark" || modeStr === "light") {
+            cmd.mode = modeStr
+        }
+        store.sendCommandFn(cmd)
+    }
+
+    function requestStudioAutoFixApca(fgHex, surfaceHex, modeStr) {
+        if (!store.sendCommandFn) return
+        store.sendCommandFn({
+            type: "studio_auto_fix_apca",
+            foreground_hex: String(fgHex || ""),
+            surface_hex: String(surfaceHex || ""),
+            mode: modeStr === "light" ? "light" : "dark"
+        })
+    }
+
+    function requestStudioAuditQuota(draftPayload) {
+        if (store.sendCommandFn && draftPayload) {
+            store.sendCommandFn({ type: "studio_audit_quota", draft: draftPayload })
+        }
+    }
+
+    function requestStudioLivePreviewStart(draftPayload, durationSecs) {
+        if (!store.sendCommandFn || !draftPayload) return
+        const cmd = { type: "studio_live_preview_start", draft: draftPayload }
+        if (durationSecs !== undefined && durationSecs !== null) {
+            cmd.duration_secs = Number(durationSecs)
+        }
+        store.sendCommandFn(cmd)
+    }
+
+    function requestStudioLivePreviewRevert(keepPreview) {
+        if (store.sendCommandFn) {
+            store.sendCommandFn({ type: "studio_live_preview_revert", keep_preview: !!keepPreview })
+        }
+    }
+
+    function requestStudioSaveLocal(draftPayload) {
+        if (store.sendCommandFn && draftPayload) {
+            store.sendCommandFn({ type: "studio_save_local", draft: draftPayload })
+        }
+    }
+
+    function requestStudioExportPackage(draftPayload, outDir) {
+        if (!store.sendCommandFn || !draftPayload) return
+        const cmd = { type: "studio_export_package", draft: draftPayload }
+        if (outDir && String(outDir).length > 0) {
+            cmd.out_dir = String(outDir)
+        }
+        store.sendCommandFn(cmd)
     }
 }
