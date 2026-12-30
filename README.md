@@ -22,7 +22,7 @@
     <img src="https://img.shields.io/badge/UI-Qt6%2FQML%20(Quickshell)-41CD52?style=flat-square&logo=qt" alt="Qt6/QML">
     <img src="https://img.shields.io/badge/Idle-0.0%20wakeups%2Fs-00C853?style=flat-square" alt="Zero-Idle">
     <img src="https://img.shields.io/badge/unsafe__code-forbid-0284C7?style=flat-square" alt="No Unsafe">
-    <img src="https://img.shields.io/badge/tests-754%2F754%20passing-10B981?style=flat-square" alt="Tests Passing">
+    <img src="https://img.shields.io/badge/tests-808%2F808%20passing-10B981?style=flat-square" alt="Tests Passing">
     <img src="https://img.shields.io/badge/themes-53%20native-8B5CF6?style=flat-square" alt="53 Native Themes">
     <img src="https://img.shields.io/badge/i18n-15%20languages%20%2B%20RTL-EC4899?style=flat-square" alt="15 Languages + RTL">
     <a href="LICENSE-MIT"><img src="https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-3B82F6?style=flat-square" alt="License"></a>
@@ -219,12 +219,13 @@ Your terminal adapts automatically to dark and light themes with **animated tran
 
 ## What Makes It Different
 
-- **True Zero-Idle Discipline (`0.0 wakeups/s`)** — Statically audited across all `131` QML files: **0 `FrameAnimation` loops** and **0 unconditional timers**. Heavy overlays (*Settings Hub, Launcher, Palette, Files*) mount lazily via asynchronous `Loader` and release memory on close. Solar light/dark automation sleeps until the exact astronomical sunrise or sunset via `tokio::time::sleep_until`.
+- **True Zero-Idle Discipline (`0.0 wakeups/s`)** — Statically audited across all `137` QML files: **0 `FrameAnimation` loops** and **0 unconditional timers**. Heavy overlays (*Settings Hub, Launcher, Palette, Files, Theme Studio*) mount lazily via asynchronous `Loader` and release memory on close. Even audio reactivity is strictly event-gated—tearing down to `0 FPS` in silence when no MPRIS player or Zen Focus sound is active. Solar light/dark automation sleeps until the exact astronomical sunrise or sunset via `tokio::time::sleep_until`.
 - **Perceptual Color Engine (`OKLCH` + `APCA`)** — No muddy sRGB grays mid-transition. Palettes are derived in OKLCH and verified with APCA contrast thresholds (`|Lc| ≥ 75` base text, `≥ 60` syntax tokens, `≥ 90` high contrast), including color-vision accessibility profiles (*Deuteranopia, Protanopia, Tritanopia*).
-- **3 Parametric GLSL 440 Shaders = 27 Bar &amp; Dock Materials** — Precompiled to `.frag.qsb` for Qt6 RHI: frosted glass, prism, kintsugi, aurora, ocean caustics, rain glass, CRT, pixel dither, and more—automatically degrading to clean glass in Eco or GameMode.
+- **GLSL 440 Shaders, Surface Grain &amp; Chameleon Craft** — Precompiled `.frag.qsb` shaders power 27 bar &amp; dock materials **plus 4 one-shot panel entrance transitions** (*Pixel Dissolve, Ink Wipe, Origami Fold, Holo Scan*), all auto-degrading cleanly in Eco or GameMode. Glass cards add zero-CPU static `64×64` surface grain (*Bayer Dither, Paper Fiber, Film Subtle*) and a subtle one-shot focus rim sweep. The desktop clock ships 4 parametric silhouettes (*Prism, Seal, Scallop, Pixel Bubble*) with dynamic safe-zone framing so your time always sits balanced inside the border, paired with small, bounded pet micro-hops when things happen.
+- **Built-In 3-Column Theme Studio &amp; CLI Generator** — Drop in a wallpaper (plus optional `.webm` loop and `.webp` desktop/fetch mascot), pick one of 3 Rust-extracted OKLCH variants (*Balanced, Vibrant, Soft*), hit the 1-click APCA Auto-Fix if contrast dips, watch the live anti-zip-bomb quota bar, and test it with a **15-second safe live preview** that auto-reverts if you change your mind. Prefer the terminal? `aetherctl theme from-wallpaper` and `aetherctl theme pack` run the exact same Rust pipeline.
 - **8 Launcher Personalities (`Super + A`) &amp; Universal Palette (`Super + K`)** — Switch instantly between *Classic, Spotlight, Categories, Dock, SmartList, Carousel, Compact,* and *Modular* layouts. The palette bundles a safe recursive math parser (zero `eval()`), live HEX/RGB/HSL/OKLCH converter, local `tr:` technical dictionary, and `@` window/workspace/theme jumping.
-- **Built-In Daily Suite** — Native dual-pane file manager (**AetherFiles**) with 50-step Undo/Redo, XDG Trash, archive safety quotas, and native `Drag.Automatic` `text/uri-list` drag-and-drop; pure-Rust **44.1 kHz PCM** UI sound profiles &amp; Zen Focus (brown noise/rain + Pomodoro, zero WAV bloat); GPU screen recorder (`NVENC`/`VAAPI`); **AetherFetch v2** (Kitty / Sixel / Unicode half-block); hardware **DDC/CI** brightness; tablet profiles; and **15 languages** (`1,053` keys each) with full Arabic **RTL** mirroring.
-- **Defense-in-Depth Security** — `unsafe_code = "forbid"` across `111,381` lines of Rust, `0` `unwrap()`/`expect()`/`panic!` in production, `SO_PEERCRED` UID-verified Unix socket (`64 KiB` NDJSON cap), `Zeroizing` / `RedactedSecret` memory hygiene, 2-step PAM + PTY password changes (`120 s` single-use token), **Ed25519** signed theme bundles, and an isolated supervised lockscreen with `< 500 ms` fail-safe fallback (`0.030 ms` simulated).
+- **Daily Suite &amp; Dev Ergonomics** — Native dual-pane file manager (**AetherFiles**) with 50-step Undo/Redo, XDG Trash, archive safety quotas, and native `Drag.Automatic` `text/uri-list` drag-and-drop; Control Center **Quick Dev &amp; Power** card (power profile switcher, on-demand VPN toggle, copyable local dev ports) plus a zero-polling `/proc` top-3 CPU/RAM culprit inspector; bidirectional **Markdown checklist sync** (`- [ ]` ↔ `- [x]`) for Quick Notes via event-driven `inotify`; pure-Rust **44.1 kHz PCM** UI sound profiles &amp; Zen Focus; GPU screen recorder (`NVENC`/`VAAPI`); **AetherFetch v2** (Kitty / Sixel / Unicode half-block); hardware **DDC/CI** brightness; tablet profiles; reversible isolated palette exports for 8 apps (*Kitty, Ghostty, Alacritty, Neovim, btop, Starship, GTK3/4, Qt5/6 + Kvantum*); and **15 languages** (`1,115` keys each) with full Arabic **RTL** mirroring.
+- **Defense-in-Depth Security** — `unsafe_code = "forbid"` across the entire Rust workspace, `0` `unwrap()`/`expect()`/`panic!` in production, `SO_PEERCRED` UID-verified Unix socket (`64 KiB` NDJSON cap), `Zeroizing` / `RedactedSecret` memory hygiene, 2-step PAM + PTY password changes (`120 s` single-use token), **Ed25519** signed theme bundles, and an isolated supervised lockscreen with `< 500 ms` fail-safe fallback (`0.025 ms` simulated).
 
 <p align="center">
   <img src="docs/assets/divider.png" width="100%" alt="">
@@ -240,13 +241,14 @@ flowchart LR
   classDef core fill:#db2777,stroke:#f9a8d4,stroke-width:2px,color:#ffffff
   classDef comp fill:#d97706,stroke:#fcd34d,stroke-width:2px,color:#ffffff
   classDef target fill:#0f172a,stroke:#38bdf8,stroke-width:1.5px,color:#f8fafc
-  classDef pending fill:#1e293b,stroke:#f59e0b,stroke-width:1.5px,stroke-dasharray: 5 5,color:#fde68a
+  classDef optin fill:#1e293b,stroke:#f59e0b,stroke-width:1.5px,stroke-dasharray: 5 5,color:#fde68a
 
   CLI["aetherctl (CLI)"]:::client
   SDK["aether-ipc SDK"]:::client
   UI["Quickshell (Qt6/QML)\n4 sub-stores + StateDiff.js"]:::client
 
   SOCK(("Unix Socket\n0600 · SO_PEERCRED\nNDJSON ≤ 64 KiB")):::socket
+  API(("Loopback API (opt-in)\n127.0.0.1 · Bearer\nREST / WS")):::optin
 
   DAEMON["aetherd (Tokio)\nstate · zbus · PTY\nSmartPauseEngine"]:::daemon
   CORE["aether-core (pure)\nOKLCH/APCA · BLAKE3\nEd25519 · PCM audio"]:::core
@@ -255,17 +257,20 @@ flowchart LR
   HYPR["Hyprland (Lua / IPC)"]:::target
   NIRI["Niri (KDL / socket)"]:::target
   SWAY["Sway / SwayFX (i3-ipc)"]:::target
-  I3["i3 X11 (backend ready)"]:::pending
+  WLR["River · LabWC · MangoWC"]:::target
+  I3["i3 X11 (daemon + theme)"]:::optin
 
   CLI <--> SOCK
   SDK <--> SOCK
   UI <--> SOCK
   SOCK <--> DAEMON
+  API -.-> DAEMON
   DAEMON --> CORE
   DAEMON --> COMP
   COMP --> HYPR
   COMP --> NIRI
   COMP --> SWAY
+  COMP --> WLR
   COMP -.-> I3
 ```
 
@@ -288,13 +293,13 @@ flowchart LR
 | :--- | :---: | :---: | :--- |
 | `crates/aether-protocol` | 37 | 10,704 | NDJSON IPC contracts, `manifest.json` v2 schema, settings, `aether-ipc` widget SDK |
 | `crates/aether-core` | 91 | 46,776 | Pure domain: OKLCH/APCA color, BLAKE3 LRU cache, Ed25519, PCM audio, file ops |
-| `crates/aether-compositor` | 11 | 6,559 | `CompositorBackend` trait for Hyprland, Niri, Sway/SwayFX, and i3 |
+| `crates/aether-compositor` | 11 | 6,559 | `CompositorBackend` trait for Hyprland, Niri, Sway/SwayFX, River, LabWC, MangoWC &amp; i3 |
 | `crates/aetherd` | 89 | 33,652 | Async Tokio daemon, state manager, D-Bus (`zbus`), PTY, lockscreen supervisor |
 | `crates/aetherctl` | 40 | 13,690 | CLI, theme validator/builder, offline benchmark suite, `doctor --fix`, TUI |
 | `shell/` (QML + JS + GLSL) | 151 | 64,612 | Quickshell UI, 4 reactive sub-stores + `StateDiff.js`, 9 GLSL 440 shaders |
 
 > [!NOTE]
-> **Honest status note:** `crates/aether-core/src/wasm_sandbox.rs` (plugin sandboxing) and `crates/aether-core/src/local_api.rs` (loopback REST/WS API) are implemented and unit-tested as pure-domain contracts today; no `wasmtime` runtime or HTTP/WS server listener is linked in `aetherd` yet.
+> **Opt-in extras without bloat:** The loopback REST/WebSocket API (`/v1/status`, `/v1/theme`, `/v1/ws`) is wired in `aetherd` and **disabled by default** (`enabled: false`, strict `127.0.0.1`/`::1` bind, constant-time Bearer token, `0` sockets/tasks when off). The `wasmi` plugin sandbox (`crates/aether-core/src/wasm_sandbox.rs`) is behind optional `--features wasm-plugins` (**OFF** in default builds, zero `wasmtime`, fuel-metered &amp; memory-capped). To reproduce real `/proc` idle numbers on your own machine, run `./scripts/bench-idle.sh` (see [`docs/benchmarks.md`](./docs/benchmarks.md)).
 
 </details>
 
@@ -450,14 +455,17 @@ themes/my-theme/
 4. **Optional Starter Templates:** Grab safe-zone SVGs, cursor grids, and `manifest.template.json` inside [`docs/creator-kit/`](./docs/creator-kit/README.md).
 
 ```bash
-# 1. Validate manifest schema, quotas, and APCA contrast
+# Option A: Generate a theme directly from any wallpaper (OKLCH + APCA >= 75)
+aetherctl theme from-wallpaper ~/Pictures/wallpaper.png --name "My Theme" --variant balanced
+
+# Option B: Validate & audit a hand-crafted theme directory
 aetherctl validate themes/my-theme/manifest.json
 aetherctl theme audit themes/my-theme
 
-# 2. Package into a .aether.tar.zst bundle (+ SHA-256)
-aetherctl theme build themes/my-theme
+# Package into an audited .aether.tar.zst bundle (+ SHA-256)
+aetherctl theme pack themes/my-theme
 
-# 3. Test it live on your desktop
+# Test it live on your desktop (or use Theme Studio for a 15 s auto-revert preview)
 aetherctl theme apply my-theme
 ```
 
