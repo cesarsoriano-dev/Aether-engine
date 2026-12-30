@@ -23,6 +23,61 @@ Item {
     property int cardRadius: Math.max(8, AetherBridge.geometryRounding - 2)
     property int padding: 14
     property color customBorderColor: "transparent"
+    property bool focusHighlightActive: false
+    property real focusSweepProgress: -0.35
+    property bool focusSweepRunning: false
+
+    readonly property bool bypassFocusSweep: AetherBridge.ecoMode
+        || String(AetherBridge.motionPreference || "") === "reduce"
+        || AetherBridge.effectiveMotionMs <= 0
+
+    readonly property url grainTextureSource: {
+        const key = String(AetherBridge.surfaceGrainPreset || "film_subtle").trim().toLowerCase()
+        if (key === "none") {
+            return ""
+        }
+        if (key === "bayer_dither") {
+            return Qt.resolvedUrl("../assets/textures/grain_bayer_dither.png")
+        }
+        if (key === "paper_fiber") {
+            return Qt.resolvedUrl("../assets/textures/grain_paper_fiber.png")
+        }
+        return Qt.resolvedUrl("../assets/textures/grain_film_subtle.png")
+    }
+    readonly property real effectiveGrainOpacity: {
+        if (card.grainTextureSource.toString().length === 0) {
+            return 0.0
+        }
+        const v = Number(AetherBridge.surfaceGrainOpacity || 0.0)
+        return isFinite(v) ? Math.max(0.0, Math.min(0.06, v)) : 0.0
+    }
+
+    onFocusHighlightActiveChanged: {
+        focusSweepAnim.stop()
+        if (!card.focusHighlightActive || card.bypassFocusSweep) {
+            card.focusSweepRunning = false
+            card.focusSweepProgress = -0.35
+            return
+        }
+        card.focusSweepProgress = -0.35
+        card.focusSweepRunning = true
+        focusSweepAnim.restart()
+    }
+
+    NumberAnimation {
+        id: focusSweepAnim
+        target: card
+        property: "focusSweepProgress"
+        from: -0.35
+        to: 1.35
+        duration: 450
+        loops: 1
+        easing.type: Easing.InOutCubic
+        onStopped: {
+            card.focusSweepRunning = false
+            card.focusSweepProgress = -0.35
+        }
+    }
 
     signal clicked()
 
@@ -161,6 +216,17 @@ Item {
             }
         }
 
+        Image {
+            visible: card.effectiveGrainOpacity > 0.001 && card.grainTextureSource.toString().length > 0
+            anchors.fill: parent
+            source: card.grainTextureSource
+            fillMode: Image.Tile
+            smooth: !AetherBridge.isPixelArtTheme
+            cache: true
+            asynchronous: false
+            opacity: card.effectiveGrainOpacity
+        }
+
         Rectangle {
             anchors.fill: parent
             radius: glassFrame.radius
@@ -176,7 +242,28 @@ Item {
             anchors.leftMargin: Math.max(8, card.effectiveRadius * 0.42)
             anchors.rightMargin: Math.max(8, card.effectiveRadius * 0.42)
             height: 1
-            color: card.crystalTopHighlight
+            opacity: card.focusHighlightActive ? 0.92 : 0.62
+            gradient: Gradient {
+                orientation: Gradient.Horizontal
+                GradientStop { position: 0.0; color: Qt.rgba(AetherBridge.primary.r, AetherBridge.primary.g, AetherBridge.primary.b, 0.15) }
+                GradientStop { position: 0.35; color: AetherBridge.primary }
+                GradientStop { position: 0.65; color: AetherBridge.secondary }
+                GradientStop { position: 1.0; color: Qt.rgba(AetherBridge.tertiary.r, AetherBridge.tertiary.g, AetherBridge.tertiary.b, 0.25) }
+            }
+        }
+
+        Rectangle {
+            visible: card.focusSweepRunning
+            y: 0
+            x: (glassFrame.width + width) * card.focusSweepProgress - width
+            width: Math.max(48, Math.round(glassFrame.width * 0.32))
+            height: 2
+            gradient: Gradient {
+                orientation: Gradient.Horizontal
+                GradientStop { position: 0.0; color: "transparent" }
+                GradientStop { position: 0.5; color: AetherBridge.primary }
+                GradientStop { position: 1.0; color: "transparent" }
+            }
         }
 
         Rectangle {

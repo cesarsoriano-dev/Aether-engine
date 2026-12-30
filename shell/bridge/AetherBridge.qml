@@ -90,6 +90,8 @@ Singleton {
     property alias wallpaperTransitionShader: themeStore.wallpaperTransitionShader
     property alias wallpaperTransitionMode: themeStore.wallpaperTransitionMode
     property alias panelTransitionPreset: themeStore.panelTransitionPreset
+    property alias surfaceGrainPreset: themeStore.surfaceGrainPreset
+    property alias surfaceGrainOpacity: themeStore.surfaceGrainOpacity
     readonly property alias transitionPreviewNonce: themeStore.transitionPreviewNonce
     property alias barMaterialMode: themeStore.barMaterialMode
     property alias resolvedBarMaterial: themeStore.resolvedBarMaterial

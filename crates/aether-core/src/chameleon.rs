@@ -159,6 +159,8 @@ fn build_chameleon_manifest(
         mode,
         rendering_style: RenderingStyle::Standard,
         panel_transition: None,
+        surface_grain: None,
+        surface_grain_opacity: None,
         bar_material: None,
         bar_material_intensity: None,
         bar_surface: None,

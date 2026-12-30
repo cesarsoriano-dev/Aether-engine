@@ -70,6 +70,7 @@ pub mod store;
 pub mod streamer;
 pub mod studio;
 pub mod supply_chain;
+pub mod surface_grain;
 pub mod sync;
 pub mod tablet_profiles;
 pub mod telemetry;
@@ -519,6 +520,10 @@ pub use supply_chain::{
     theme_audit_limits, verify_and_unpack_signed_theme_archive,
     verify_and_unpack_signed_with_limits, verify_and_unpack_theme_archive,
     verify_and_unpack_with_limits, verify_sha256_digest,
+};
+pub use surface_grain::{
+    MAX_SURFACE_GRAIN_OPACITY, MAX_SURFACE_GRAIN_OPACITY_MILLI, MIN_SURFACE_GRAIN_OPACITY,
+    clamp_surface_grain_opacity, resolve_surface_grain, surface_grain_opacity_milli,
 };
 pub use sync::{
     DEFAULT_SYNC_ALLOWLIST, SYNC_DEFAULT_BRANCH, SYNC_ENCRYPTED_BUNDLE_NAME, SYNC_MAX_FILE_COUNT,

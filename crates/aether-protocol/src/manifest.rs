@@ -349,6 +349,28 @@ impl PanelTransitionPreset {
     }
 }
 
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum SurfaceGrainPreset {
+    None,
+    BayerDither,
+    PaperFiber,
+    #[default]
+    FilmSubtle,
+}
+
+impl SurfaceGrainPreset {
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::None => "none",
+            Self::BayerDither => "bayer_dither",
+            Self::PaperFiber => "paper_fiber",
+            Self::FilmSubtle => "film_subtle",
+        }
+    }
+}
+
 /// Strict declarative contract for `manifest.json` (schema v2).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -363,6 +385,10 @@ pub struct ThemeManifest {
     pub rendering_style: RenderingStyle,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub panel_transition: Option<PanelTransitionPreset>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub surface_grain: Option<SurfaceGrainPreset>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub surface_grain_opacity: Option<f32>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub bar_material: Option<BarMaterial>,
     #[serde(default, skip_serializing_if = "Option::is_none")]

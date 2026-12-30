@@ -91,6 +91,8 @@ QtObject {
     property string themeMode: "dark"
     property string renderingStyle: "standard"
     property string panelTransitionPreset: "origami_fold"
+    property string surfaceGrainPreset: "film_subtle"
+    property real surfaceGrainOpacity: 0.03
 
     property color fromSurfaceColor: "#141816"
     property color targetSurfaceColor: "#141816"
@@ -746,6 +748,14 @@ QtObject {
         }
         if (state.panel_transition) {
             changed += StateDiff.setString(store, "panelTransitionPreset", state.panel_transition, "origami_fold")
+        }
+        if (state.surface_grain) {
+            changed += StateDiff.setString(store, "surfaceGrainPreset", state.surface_grain, "film_subtle")
+        }
+        if (state.surface_grain_opacity_milli !== undefined) {
+            const rawMilli = Number(state.surface_grain_opacity_milli)
+            const clamped = isFinite(rawMilli) ? Math.max(0.0, Math.min(0.06, rawMilli / 1000.0)) : 0.03
+            changed += StateDiff.setScalar(store, "surfaceGrainOpacity", clamped)
         }
         if (state.bar_material_mode) {
             changed += StateDiff.setString(store, "barMaterialMode", state.bar_material_mode, "theme")

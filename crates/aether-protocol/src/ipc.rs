@@ -358,6 +358,10 @@ pub struct ActiveState {
     #[serde(default)]
     pub panel_transition: crate::manifest::PanelTransitionPreset,
     #[serde(default)]
+    pub surface_grain: crate::manifest::SurfaceGrainPreset,
+    #[serde(default = "default_surface_grain_opacity_milli")]
+    pub surface_grain_opacity_milli: u16,
+    #[serde(default)]
     pub bar_style: BarStyle,
     #[serde(default)]
     pub bar_position: BarPosition,
@@ -603,6 +607,10 @@ pub struct LockscreenPublicPayload {
 
 const fn default_effective_motion_ms() -> u32 {
     MotionPreference::FULL_DURATION_MS
+}
+
+const fn default_surface_grain_opacity_milli() -> u16 {
+    30
 }
 
 #[must_use]

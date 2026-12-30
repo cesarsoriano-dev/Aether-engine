@@ -86,8 +86,9 @@ pub use manifest::{
     ACCENT_SLOT_COUNT, AccentMode, BarMaterial, BarMaterialIntensity, ColorStrategy, DayPhase,
     DynamicWallpapersConfig, EffectsConfig, FetchConfig, FetchLoopMode, GeometryConfig,
     MANIFEST_SCHEMA_VERSION, MAX_PALETTE_ACCENTS, PaletteHarmony, PaletteOverrides,
-    PanelTransitionPreset, PhysicsConfig, RenderingStyle, ThemeManifest, ThemeMode,
-    is_retro_pixel_art_theme_id, resolve_effective_bar_material, resolve_runtime_bar_material,
+    PanelTransitionPreset, PhysicsConfig, RenderingStyle, SurfaceGrainPreset, ThemeManifest,
+    ThemeMode, is_retro_pixel_art_theme_id, resolve_effective_bar_material,
+    resolve_runtime_bar_material,
 };
 pub use monitor_profiles::{
     MAX_MONITOR_PROFILE_LABEL_LEN, MAX_MONITOR_PROFILES, MonitorFingerprint,

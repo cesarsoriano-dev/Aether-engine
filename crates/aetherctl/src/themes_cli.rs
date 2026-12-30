@@ -51,6 +51,8 @@ pub fn run_theme_new(theme_id: &str, output_root: &Path) -> Result<(), CliError>
         mode: ThemeMode::Dark,
         rendering_style: aether_protocol::RenderingStyle::Standard,
         panel_transition: None,
+        surface_grain: None,
+        surface_grain_opacity: None,
         bar_material: None,
         bar_material_intensity: None,
         bar_surface: None,

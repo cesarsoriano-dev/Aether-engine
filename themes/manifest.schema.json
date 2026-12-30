@@ -147,6 +147,23 @@
       "format": "uint32",
       "minimum": 0.0
     },
+    "surface_grain": {
+      "anyOf": [
+        {
+          "$ref": "#/definitions/SurfaceGrainPreset"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "surface_grain_opacity": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "format": "float"
+    },
     "version": {
       "type": "string"
     },
@@ -651,6 +668,15 @@
     "SafeRelativePath": {
       "description": "Validated relative asset path guaranteed to be free of path traversal (`..`), absolute roots, backslashes, or control characters.",
       "type": "string"
+    },
+    "SurfaceGrainPreset": {
+      "type": "string",
+      "enum": [
+        "none",
+        "bayer_dither",
+        "paper_fiber",
+        "film_subtle"
+      ]
     },
     "ThemeId": {
       "description": "Validated theme identifier (e.g., `evergreen`, `catppuccin-mocha`).",
