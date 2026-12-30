@@ -65,6 +65,46 @@ ColumnLayout {
                 }
             }
 
+            ColumnLayout {
+                Layout.fillWidth: true
+                spacing: 6
+
+                Text {
+                    text: AetherI18n.t("clock_silhouette_label")
+                    color: AetherBridge.onSurfaceMuted
+                    font.pixelSize: 11
+                }
+
+                Flow {
+                    Layout.fillWidth: true
+                    spacing: 6
+
+                    Repeater {
+                        model: [
+                            { key: "auto", label: AetherI18n.t("clock_silhouette_auto") },
+                            { key: "none", label: AetherI18n.t("clock_silhouette_none") },
+                            { key: "scallop", label: AetherI18n.t("clock_silhouette_scallop") },
+                            { key: "seal", label: AetherI18n.t("clock_silhouette_seal") },
+                            { key: "prism", label: AetherI18n.t("clock_silhouette_prism") },
+                            { key: "pixel_bubble", label: AetherI18n.t("clock_silhouette_pixel_bubble") }
+                        ]
+
+                        AetherButton {
+                            id: silBtn
+                            required property var modelData
+                            text: silBtn.modelData.label
+                            active: AetherBridge.clockWidgetSilhouette === silBtn.modelData.key
+                            implicitHeight: 28
+                            fontSize: 10
+                            horizontalPadding: 10
+                            onClicked: AetherBridge.requestUpdateDesktopWidgets({
+                                clock_silhouette: silBtn.modelData.key
+                            })
+                        }
+                    }
+                }
+            }
+
             RowLayout {
                 Layout.fillWidth: true
                 spacing: 8

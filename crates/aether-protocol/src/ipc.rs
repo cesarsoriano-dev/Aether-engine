@@ -362,6 +362,8 @@ pub struct ActiveState {
     #[serde(default = "default_surface_grain_opacity_milli")]
     pub surface_grain_opacity_milli: u16,
     #[serde(default)]
+    pub resolved_clock_silhouette: crate::settings::ClockSilhouetteStyle,
+    #[serde(default)]
     pub bar_style: BarStyle,
     #[serde(default)]
     pub bar_position: BarPosition,

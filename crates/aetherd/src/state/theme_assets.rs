@@ -53,6 +53,12 @@ fn apply_manifest_style_and_transition(manifest: Option<&ThemeManifest>, active:
     );
     active.surface_grain = grain_preset;
     active.surface_grain_opacity_milli = grain_milli;
+    active.resolved_clock_silhouette = aether_core::resolve_clock_silhouette(
+        active.active_theme.as_str(),
+        active.desktop_widgets.clock_widget.silhouette,
+        active.rendering_style,
+        active.mode == aether_protocol::ThemeMode::Light,
+    );
 }
 
 pub(super) fn refresh_theme_metadata(themes_root: &Path, xdg: &XdgPaths, active: &mut ActiveState) {

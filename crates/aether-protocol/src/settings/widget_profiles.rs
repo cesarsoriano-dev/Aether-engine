@@ -61,6 +61,32 @@ pub struct ResolvedWidgetAppearance {
     pub visualizer_style: VisualizerStyle,
 }
 
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum ClockSilhouetteStyle {
+    #[default]
+    Auto,
+    None,
+    Scallop,
+    Seal,
+    Prism,
+    PixelBubble,
+}
+
+impl ClockSilhouetteStyle {
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Auto => "auto",
+            Self::None => "none",
+            Self::Scallop => "scallop",
+            Self::Seal => "seal",
+            Self::Prism => "prism",
+            Self::PixelBubble => "pixel_bubble",
+        }
+    }
+}
+
 /// Configuration for the wallpaper typographic clock widget.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -75,6 +101,8 @@ pub struct ClockWidgetConfig {
     pub format: ClockFormat,
     #[serde(default)]
     pub quote_source: ClockQuoteSource,
+    #[serde(default)]
+    pub silhouette: ClockSilhouetteStyle,
 }
 
 const fn default_clock_anchor() -> WidgetAnchor {
@@ -89,6 +117,7 @@ impl Default for ClockWidgetConfig {
             scale: WidgetScale::default(),
             format: ClockFormat::Hour24,
             quote_source: ClockQuoteSource::ThemeDefault,
+            silhouette: ClockSilhouetteStyle::Auto,
         }
     }
 }

@@ -116,6 +116,8 @@ Singleton {
     property alias clockWidgetAnchor: widgetsStore.clockWidgetAnchor
     property alias clockWidgetScale: widgetsStore.clockWidgetScale
     property alias clockWidgetFormat: widgetsStore.clockWidgetFormat
+    property alias clockWidgetSilhouette: widgetsStore.clockWidgetSilhouette
+    property alias resolvedClockSilhouette: widgetsStore.resolvedClockSilhouette
     property alias widgetStyleSourceKind: widgetsStore.widgetStyleSourceKind
     property alias resolvedWidgetStyle: widgetsStore.resolvedWidgetStyle
     property alias resolvedGaugeStyle: widgetsStore.resolvedGaugeStyle

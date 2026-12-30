@@ -4,6 +4,7 @@ pub mod audio_mixer;
 pub mod calendar_math;
 pub mod chameleon;
 pub mod cli_i18n;
+pub mod clock_silhouette;
 pub mod color;
 pub mod ddcci;
 pub mod demo;
@@ -121,6 +122,7 @@ pub use cli_i18n::{
     ALL_CLI_MESSAGES, ALL_UI_LANGUAGES, CliMessage, cli_text, current_env_cli_language,
     format_profile_not_found, format_unknown_app_target, resolve_cli_language,
 };
+pub use clock_silhouette::resolve_clock_silhouette;
 pub use color::{
     ApcaContrast, COLOR_SAMPLE_SIDE, ColorVisionProfile, FONT_SCALE_DEFAULT_PERCENT,
     FONT_SCALE_MAX_PERCENT, FONT_SCALE_MIN_PERCENT, HarmonicAccentSlots, MIN_APCA_BASE_TEXT,

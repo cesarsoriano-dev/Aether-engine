@@ -197,6 +197,12 @@ impl DaemonState {
         self.active.resolved_clock_quote = appearance.clock_quote;
         self.active.resolved_glow_level = appearance.glow_level;
         self.active.resolved_visualizer_style = appearance.visualizer_style;
+        self.active.resolved_clock_silhouette = aether_core::resolve_clock_silhouette(
+            self.active.active_theme.as_str(),
+            self.active.desktop_widgets.clock_widget.silhouette,
+            self.active.rendering_style,
+            self.active.mode == aether_protocol::ThemeMode::Light,
+        );
     }
 
     pub fn set_audio_playback_state(&mut self, state: AudioPlaybackState) -> AudioSpectrumState {

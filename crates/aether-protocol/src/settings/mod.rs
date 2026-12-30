@@ -52,6 +52,7 @@ pub use widget_primitives::{
     WidgetSurfaceStyle, WidgetToggle,
 };
 pub use widget_profiles::{
-    ClockQuoteSource, ClockWidgetConfig, HardwareWidgetConfig, PetAssetSource, PetWidgetConfig,
-    ResolvedWidgetAppearance, ThemeWidgetsProfile, WidgetStyleSource,
+    ClockQuoteSource, ClockSilhouetteStyle, ClockWidgetConfig, HardwareWidgetConfig,
+    PetAssetSource, PetWidgetConfig, ResolvedWidgetAppearance, ThemeWidgetsProfile,
+    WidgetStyleSource,
 };

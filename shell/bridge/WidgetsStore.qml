@@ -17,6 +17,8 @@ QtObject {
     property string clockWidgetAnchor: "top_right"
     property int clockWidgetScale: 100
     property string clockWidgetFormat: "hour24"
+    property string clockWidgetSilhouette: "auto"
+    property string resolvedClockSilhouette: "prism"
     property string widgetStyleSourceKind: "theme_default"
     property string resolvedWidgetStyle: "luminous_glass"
     property string resolvedGaugeStyle: "radial_arc"
@@ -386,6 +388,7 @@ QtObject {
             ? Math.max(50, Math.min(200, Math.round(Number(patch.clock_scale))))
             : store.clockWidgetScale
         const nextClockFormat = patch.clock_format !== undefined ? String(patch.clock_format) : store.clockWidgetFormat
+        const nextClockSilhouette = patch.clock_silhouette !== undefined ? String(patch.clock_silhouette) : store.clockWidgetSilhouette
         let nextStyleKind = patch.style_source_kind !== undefined ? String(patch.style_source_kind) : store.widgetStyleSourceKind
         const nextSurface = patch.surface_style !== undefined ? String(patch.surface_style) : store.resolvedWidgetStyle
         const nextGauge = patch.gauge_style !== undefined ? String(patch.gauge_style) : store.resolvedGaugeStyle
@@ -451,7 +454,8 @@ QtObject {
                 anchor: nextClockAnchor,
                 scale: nextClockScale,
                 format: nextClockFormat,
-                quote_source: nextQuoteSource
+                quote_source: nextQuoteSource,
+                silhouette: nextClockSilhouette
             },
             hardware_widget: {
                 enabled: nextHwEnabled ? "enabled" : "disabled",
@@ -547,6 +551,10 @@ QtObject {
             changed += StateDiff.setString(store, "clockWidgetAnchor", cfg.clock_widget.anchor, "top_right")
             changed += StateDiff.setInt(store, "clockWidgetScale", cfg.clock_widget.scale, 100)
             changed += StateDiff.setString(store, "clockWidgetFormat", cfg.clock_widget.format, "hour24")
+            changed += StateDiff.setString(store, "clockWidgetSilhouette", cfg.clock_widget.silhouette, "auto")
+            if (cfg.clock_widget.silhouette && String(cfg.clock_widget.silhouette) !== "auto") {
+                changed += StateDiff.setString(store, "resolvedClockSilhouette", cfg.clock_widget.silhouette, "prism")
+            }
             const qs = cfg.clock_widget.quote_source
             if (qs && String(qs.kind) === "custom_override") {
                 const quoteStr = String(qs.quote || "")
@@ -650,6 +658,9 @@ QtObject {
         }
         if (state.resolved_clock_quote !== undefined) {
             changed += StateDiff.setString(store, "clockWidgetQuote", state.resolved_clock_quote, "")
+        }
+        if (state.resolved_clock_silhouette) {
+            changed += StateDiff.setString(store, "resolvedClockSilhouette", state.resolved_clock_silhouette, "prism")
         }
         if (Array.isArray(state.quick_notes)) {
             changed += StateDiff.setDeep(store, "quickNotes", state.quick_notes)

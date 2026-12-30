@@ -1329,12 +1329,39 @@ PanelWindow {
         baseHeight: Math.max(108, clockWidget.implicitHeight + 24)
         onGeometrySettled: widgetsWindow.syncInteractiveMask()
 
+        property string lastMinuteDisplayed: ""
+        readonly property string effectiveClockSilhouette: AetherBridge.clockWidgetSilhouette === "auto"
+            ? AetherBridge.resolvedClockSilhouette
+            : AetherBridge.clockWidgetSilhouette
+        readonly property string displayedMinuteText: widgetsWindow.formattedClockMinute()
+        onDisplayedMinuteTextChanged: {
+            if (clockSlot.lastMinuteDisplayed.length > 0 && clockSlot.lastMinuteDisplayed !== clockSlot.displayedMinuteText) {
+                clockSilhouette.pulse()
+            }
+            clockSlot.lastMinuteDisplayed = clockSlot.displayedMinuteText
+        }
+
+        AetherClockSilhouette {
+            id: clockSilhouette
+            anchors.fill: parent
+            silhouetteStyle: clockSlot.effectiveClockSilhouette
+        }
+
         Rectangle {
+            visible: !clockSilhouette.isVisibleSilhouette
             anchors.fill: parent
             radius: AetherBridge.geometryRounding
-            color: Qt.rgba(0, 0, 0, 0.24)
+            color: Qt.rgba(AetherBridge.surfaceColor.r, AetherBridge.surfaceColor.g, AetherBridge.surfaceColor.b, 0.42)
             border.width: 1
-            border.color: Qt.rgba(255, 255, 255, 0.08)
+            border.color: AetherBridge.outline
+        }
+
+        HoverHandler {
+            onHoveredChanged: {
+                if (hovered) {
+                    clockSilhouette.pulse()
+                }
+            }
         }
 
         ColumnLayout {
@@ -2045,8 +2072,68 @@ PanelWindow {
         property real petNormX: 0.5
         property bool petFacingLeft: false
         property real reactionOffsetY: 0.0
+        property real microHopY: 0.0
+        property real microGlowOpacity: 0.0
         width: widgetsWindow.petBasePx
         height: widgetsWindow.petBasePx
+
+        readonly property bool bypassMicroHop: AetherBridge.ecoMode
+            || String(AetherBridge.motionPreference || "") === "reduce"
+            || AetherBridge.effectiveMotionMs <= 0
+            || !petContainer.visible
+
+        function triggerLocalMicroHop() {
+            petMicroHopAnim.stop()
+            if (petContainer.bypassMicroHop) {
+                petContainer.microHopY = 0.0
+                petContainer.microGlowOpacity = 0.0
+                return
+            }
+            petMicroHopAnim.restart()
+        }
+
+        ParallelAnimation {
+            id: petMicroHopAnim
+            loops: 1
+
+            SequentialAnimation {
+                NumberAnimation {
+                    target: petContainer
+                    property: "microHopY"
+                    from: 0.0
+                    to: -8.0
+                    duration: 130
+                    easing.type: Easing.OutQuad
+                }
+                NumberAnimation {
+                    target: petContainer
+                    property: "microHopY"
+                    from: -8.0
+                    to: 0.0
+                    duration: 150
+                    easing.type: Easing.InOutQuad
+                }
+            }
+
+            SequentialAnimation {
+                NumberAnimation {
+                    target: petContainer
+                    property: "microGlowOpacity"
+                    from: 0.0
+                    to: 0.42
+                    duration: 120
+                    easing.type: Easing.OutQuad
+                }
+                NumberAnimation {
+                    target: petContainer
+                    property: "microGlowOpacity"
+                    from: 0.42
+                    to: 0.0
+                    duration: 160
+                    easing.type: Easing.InQuad
+                }
+            }
+        }
 
         function reactionBadgeText() {
             const r = AetherBridge.petReaction
@@ -2084,12 +2171,31 @@ PanelWindow {
                     petContainer.reactionOffsetY = 0.0
                 }
             }
+            function onActiveThemeChanged() {
+                petContainer.triggerLocalMicroHop()
+            }
+            function onLauncherVisibleChanged() {
+                if (AetherBridge.launcherVisible) {
+                    petContainer.triggerLocalMicroHop()
+                }
+            }
+            function onSettingsHubVisibleChanged() {
+                if (AetherBridge.settingsHubVisible) {
+                    petContainer.triggerLocalMicroHop()
+                }
+            }
+            function onFilesVisibleChanged() {
+                if (AetherBridge.filesVisible) {
+                    petContainer.triggerLocalMicroHop()
+                }
+            }
         }
 
         Component.onCompleted: petContainer.reloadPetSprite()
         Component.onDestruction: {
             petPatrolAnim.stop()
             petReactionBounceAnim.stop()
+            petMicroHopAnim.stop()
             petAnimatedImage.playing = false
             petAnimatedImage.source = ""
         }
@@ -2166,11 +2272,20 @@ PanelWindow {
             }
         }
 
+        Rectangle {
+            visible: petContainer.microGlowOpacity > 0.01
+            anchors.fill: parent
+            radius: Math.round(parent.width * 0.5)
+            color: Qt.rgba(AetherBridge.primary.r, AetherBridge.primary.g, AetherBridge.primary.b, petContainer.microGlowOpacity * 0.35)
+            border.width: 2
+            border.color: Qt.rgba(AetherBridge.primary.r, AetherBridge.primary.g, AetherBridge.primary.b, petContainer.microGlowOpacity)
+        }
+
         Item {
             id: petSpriteHost
             anchors.fill: parent
-            anchors.topMargin: Math.round(petContainer.reactionOffsetY)
-            anchors.bottomMargin: -Math.round(petContainer.reactionOffsetY)
+            anchors.topMargin: Math.round(petContainer.reactionOffsetY + petContainer.microHopY)
+            anchors.bottomMargin: -Math.round(petContainer.reactionOffsetY + petContainer.microHopY)
 
             AnimatedImage {
                 id: petAnimatedImage
