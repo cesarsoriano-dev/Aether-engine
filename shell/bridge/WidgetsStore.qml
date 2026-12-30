@@ -59,6 +59,7 @@ QtObject {
     property string resolvedVisualizerStyle: "liquid_wave"
     property var audioSpectrumBands: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
     property bool audioSpectrumActive: false
+    property real audioEnergy: 0.0
 
     property bool petWidgetEnabled: true
     property string petAssetSourceKind: "theme_default"
@@ -721,7 +722,13 @@ QtObject {
             if (Array.isArray(payload.bands)) {
                 changed += StateDiff.setDeep(store, "audioSpectrumBands", payload.bands)
             }
-            changed += StateDiff.setBool(store, "audioSpectrumActive", String(payload.state || "idle") === "active")
+            const active = String(payload.state || "idle") === "active"
+            changed += StateDiff.setBool(store, "audioSpectrumActive", active)
+            const rawMilli = Number(payload.audio_energy_milli || 0)
+            const nextEnergy = active && isFinite(rawMilli)
+                ? Math.max(0.0, Math.min(1.0, rawMilli / 1000.0))
+                : 0.0
+            changed += StateDiff.setScalar(store, "audioEnergy", nextEnergy)
             return { handled: true, mutations: changed }
         }
         if (payload.type === "desktop_widgets_runtime_state_changed" && payload.state) {

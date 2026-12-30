@@ -86,6 +86,26 @@ AetherGlassCard {
     surfaceVariant: AetherBridge.resolvedWidgetStyle
     glowIntensity: focusCard.timerRunning ? AetherBridge.resolvedGlowLevel : "none"
 
+    readonly property bool audioReactiveActive: AetherBridge.audioSpectrumActive
+        && AetherBridge.audioEnergy > 0.01
+        && !AetherBridge.ecoMode
+
+    Rectangle {
+        visible: focusCard.audioReactiveActive
+        anchors.fill: parent
+        anchors.margins: -focusCard.padding + 2
+        radius: focusCard.effectiveRadius
+        color: "transparent"
+        border.width: 2
+        border.color: AetherBridge.primary
+        opacity: focusCard.audioReactiveActive
+            ? Math.min(0.55, 0.12 + AetherBridge.audioEnergy * 0.43)
+            : 0.0
+        scale: focusCard.audioReactiveActive
+            ? (1.0 + AetherBridge.audioEnergy * 0.014)
+            : 1.0
+    }
+
     Timer {
         id: countdownTimer
         interval: 1000

@@ -111,7 +111,12 @@ pub(super) async fn handle_set_zen_focus_ambient(
         volume_percent: clamped_vol,
     };
     let event = IpcEvent::new(rev, payload);
-    ctx.state.lock().await.broadcast(&event);
+    {
+        let mut guard = ctx.state.lock().await;
+        guard.set_zen_focus_active(active);
+        guard.broadcast(&event);
+    }
+    sync_audio_visualizer(ctx).await;
     None
 }
 
@@ -175,11 +180,11 @@ pub(super) async fn handle_set_audio_playback_state(
     ctx: &ServerContext,
     playback: AudioPlaybackState,
 ) -> Option<IpcEvent> {
-    let (prev, desired, rev) = {
+    let (prev, gate_input, rev) = {
         let mut guard = ctx.state.lock().await;
         let prev = guard.audio_playback_state();
-        let desired = guard.set_audio_playback_state(playback);
-        (prev, desired, guard.state_revision())
+        let _ = guard.set_audio_playback_state(playback);
+        (prev, guard.audio_gate_input(), guard.state_revision())
     };
     if let Some(reaction) = aether_core::reaction_for_audio_playback_transition(prev, playback) {
         let _ = ctx.pet_reactions.trigger(&ctx.state, reaction).await;
@@ -189,7 +194,7 @@ pub(super) async fn handle_set_audio_playback_state(
             .lock()
             .await
             .audio_visualizer
-            .sync_state(desired, Arc::clone(&ctx.state))
+            .sync_gate(gate_input, Arc::clone(&ctx.state))
             .await;
     }
     Some(IpcEvent::new(rev, IpcEventPayload::Pong))
@@ -688,12 +693,12 @@ pub(super) async fn sync_audio_visualizer(ctx: &ServerContext) {
     if !ctx.live_reloads_enabled {
         return;
     }
-    let desired = ctx.state.lock().await.desired_audio_visualizer_state();
+    let gate_input = ctx.state.lock().await.audio_gate_input();
     ctx.controllers
         .lock()
         .await
         .audio_visualizer
-        .sync_state(desired, Arc::clone(&ctx.state))
+        .sync_gate(gate_input, Arc::clone(&ctx.state))
         .await;
 }
 

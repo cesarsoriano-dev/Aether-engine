@@ -210,6 +210,35 @@ impl DaemonState {
         self.desired_audio_visualizer_state()
     }
 
+    pub fn set_zen_focus_active(&mut self, active: bool) {
+        self.zen_focus_active = active;
+    }
+
+    #[must_use]
+    pub const fn zen_focus_active(&self) -> bool {
+        self.zen_focus_active
+    }
+
+    #[must_use]
+    pub const fn audio_gate_input(&self) -> aether_core::AudioGateInput {
+        aether_core::AudioGateInput {
+            mpris_playing: matches!(self.audio_playback, AudioPlaybackState::Playing),
+            zen_focus_active: self.zen_focus_active,
+            eco_mode: matches!(
+                self.active.performance_profile,
+                aether_protocol::PerformanceProfile::PowerSaver
+            ),
+            game_mode: matches!(
+                self.active.game_mode,
+                aether_protocol::GameModeState::Active
+            ),
+            widgets_suspended: !matches!(
+                self.active.desktop_widgets_state,
+                DesktopWidgetsSuspendReason::Active
+            ),
+        }
+    }
+
     #[must_use]
     pub const fn audio_playback_state(&self) -> AudioPlaybackState {
         self.audio_playback

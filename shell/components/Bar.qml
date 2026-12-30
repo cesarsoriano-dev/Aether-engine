@@ -675,6 +675,25 @@ PanelWindow {
                 fullEdge: "bottom"
                 pauseAmbient: barWindow.hasFullscreenToplevel
             }
+
+            Rectangle {
+                visible: AetherBridge.audioSpectrumActive
+                    && AetherBridge.audioEnergy > 0.01
+                    && !AetherBridge.ecoMode
+                    && !barWindow.hasFullscreenToplevel
+                anchors.bottom: parent.bottom
+                anchors.horizontalCenter: parent.horizontalCenter
+                height: 2
+                width: Math.max(48, Math.round(parent.width * Math.min(1.0, 0.25 + AetherBridge.audioEnergy * 0.75)))
+                opacity: Math.min(0.85, 0.22 + AetherBridge.audioEnergy * 0.63)
+                gradient: Gradient {
+                    orientation: Gradient.Horizontal
+                    GradientStop { position: 0.0; color: "transparent" }
+                    GradientStop { position: 0.25; color: AetherBridge.primary }
+                    GradientStop { position: 0.75; color: AetherBridge.secondary }
+                    GradientStop { position: 1.0; color: "transparent" }
+                }
+            }
         }
 
         Rectangle {

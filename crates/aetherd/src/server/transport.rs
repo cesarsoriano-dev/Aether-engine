@@ -452,10 +452,10 @@ pub(super) fn spawn_compositor_event_loop(
                                 CompositorEvent::MonitorAdded { .. }
                                     | CompositorEvent::MonitorRemoved { .. }
                             );
-                            let desired = {
+                            let gate_input = {
                                 let mut guard = state.lock().await;
                                 guard.apply_compositor_event(event);
-                                guard.desired_audio_visualizer_state()
+                                guard.audio_gate_input()
                             };
                             if live_reloads_enabled {
                                 if monitor_hotplug {
@@ -494,7 +494,7 @@ pub(super) fn spawn_compositor_event_loop(
                                     .lock()
                                     .await
                                     .audio_visualizer
-                                    .sync_state(desired, Arc::clone(&state))
+                                    .sync_gate(gate_input, Arc::clone(&state))
                                     .await;
                             }
                         }

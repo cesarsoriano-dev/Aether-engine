@@ -1,5 +1,6 @@
 pub mod app_integrations;
 pub mod asset_quality;
+pub mod audio_gate;
 pub mod audio_mixer;
 pub mod calendar_math;
 pub mod chameleon;
@@ -96,6 +97,11 @@ pub use asset_quality::{
     AssetQualitySpec, AssetVariantCandidate, LITE_TARGET_THEME_MIB, ULTRA_TARGET_THEME_MIB,
     asset_quality_spec, estimate_profile_footprint_bytes, estimate_profile_footprint_mib,
     parse_asset_quality_profile, select_asset_for_profile,
+};
+pub use audio_gate::{
+    AudioGateDirective, AudioGateInput, AudioReactivityGate, AudioReactivityState,
+    DEFAULT_SILENCE_GRACE_MS, MAX_AUDIO_SPECTRUM_FPS, MIN_AUDIO_BROADCAST_INTERVAL_MS,
+    compute_audio_energy_milli,
 };
 pub use audio_mixer::{
     AudioMixerError, BAR_MAX_VOLUME_PERCENT, BAR_VOLUME_STEP_PERCENT, CoalescedQuickAudioBatch,

@@ -144,6 +144,7 @@ Singleton {
     property alias resolvedVisualizerStyle: widgetsStore.resolvedVisualizerStyle
     property alias audioSpectrumBands: widgetsStore.audioSpectrumBands
     property alias audioSpectrumActive: widgetsStore.audioSpectrumActive
+    property alias audioEnergy: widgetsStore.audioEnergy
     property alias petWidgetEnabled: widgetsStore.petWidgetEnabled
     property alias petAssetSourceKind: widgetsStore.petAssetSourceKind
     property alias petCustomPath: widgetsStore.petCustomPath

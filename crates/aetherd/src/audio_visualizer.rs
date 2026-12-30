@@ -4,6 +4,11 @@ use std::process::Stdio;
 use std::sync::{Arc, Mutex as StdMutex, MutexGuard};
 use std::time::{Duration, Instant};
 
+use aether_core::{
+    AudioGateDirective, AudioGateInput, AudioReactivityGate, AudioReactivityState,
+    DEFAULT_SILENCE_GRACE_MS, MAX_AUDIO_SPECTRUM_FPS, MIN_AUDIO_BROADCAST_INTERVAL_MS,
+    compute_audio_energy_milli,
+};
 use aether_protocol::{AUDIO_SPECTRUM_BANDS, AudioSpectrumState, IpcEvent, IpcEventPayload};
 use tokio::io::{AsyncBufReadExt, AsyncReadExt, BufReader};
 use tokio::process::Command;
@@ -13,8 +18,9 @@ use tracing::{debug, info};
 
 use crate::state::DaemonState;
 
-pub const DEFAULT_STOP_HOLDOFF: Duration = Duration::from_secs(4);
+pub const DEFAULT_STOP_HOLDOFF: Duration = Duration::from_millis(DEFAULT_SILENCE_GRACE_MS);
 pub const DEFAULT_RESTART_COOLDOWN: Duration = Duration::from_secs(3);
+const MIN_BROADCAST_INTERVAL: Duration = Duration::from_millis(MIN_AUDIO_BROADCAST_INTERVAL_MS);
 
 type ReaderSpawner = Arc<dyn Fn(Arc<Mutex<DaemonState>>) -> JoinHandle<()> + Send + Sync>;
 
@@ -34,6 +40,7 @@ impl Default for AudioVisualizerTimings {
 }
 
 struct VisualizerInner {
+    gate: AudioReactivityGate,
     desired: AudioSpectrumState,
     state: AudioSpectrumState,
     active_task: Option<JoinHandle<()>>,
@@ -43,8 +50,9 @@ struct VisualizerInner {
 }
 
 impl VisualizerInner {
-    const fn new() -> Self {
+    const fn new(grace_ms: u64) -> Self {
         Self {
+            gate: AudioReactivityGate::new(grace_ms),
             desired: AudioSpectrumState::Idle,
             state: AudioSpectrumState::Idle,
             active_task: None,
@@ -78,11 +86,58 @@ impl AudioVisualizerController {
 
     #[must_use]
     fn with_spawner_and_timings(spawner: ReaderSpawner, timings: AudioVisualizerTimings) -> Self {
+        let grace_ms = u64::try_from(timings.stop_holdoff.as_millis()).unwrap_or(u64::MAX);
         Self {
-            inner: Arc::new(StdMutex::new(VisualizerInner::new())),
+            inner: Arc::new(StdMutex::new(VisualizerInner::new(grace_ms))),
             timings,
             spawner,
         }
+    }
+
+    pub async fn sync_gate(&mut self, input: AudioGateInput, daemon: Arc<Mutex<DaemonState>>) {
+        let directive = {
+            let mut guard = lock_inner(&self.inner);
+            guard.gate.on_inputs(input)
+        };
+        match directive {
+            AudioGateDirective::SpawnOrKeep => self.schedule_active(daemon),
+            AudioGateDirective::ScheduleGrace { .. } => self.schedule_idle(daemon).await,
+            AudioGateDirective::TeardownImmediate { emit_zero_frame } => {
+                let stopped = {
+                    let mut guard = lock_inner(&self.inner);
+                    guard.desired = AudioSpectrumState::Idle;
+                    if let Some(handle) = guard.pending_start.take() {
+                        handle.abort();
+                    }
+                    stop_reader_now(&mut guard)
+                };
+                if emit_zero_frame || stopped {
+                    emit_idle_event(&daemon).await;
+                }
+            }
+            AudioGateDirective::RemainSilent => {
+                let emit_idle = {
+                    let mut guard = lock_inner(&self.inner);
+                    guard.desired = AudioSpectrumState::Idle;
+                    if let Some(handle) = guard.pending_start.take() {
+                        handle.abort();
+                    }
+                    if guard.active_task.is_some() {
+                        stop_reader_now(&mut guard)
+                    } else {
+                        false
+                    }
+                };
+                if emit_idle {
+                    emit_idle_event(&daemon).await;
+                }
+            }
+        }
+    }
+
+    #[must_use]
+    pub fn gate_state(&self) -> AudioReactivityState {
+        lock_inner(&self.inner).gate.state()
     }
 
     pub async fn sync_state(
@@ -135,6 +190,7 @@ impl AudioVisualizerController {
                             let mut inner_guard = lock_inner(&inner);
                             inner_guard.pending_stop = None;
                             if matches!(inner_guard.desired, AudioSpectrumState::Idle) {
+                                let _ = inner_guard.gate.on_grace_elapsed();
                                 stop_reader_now(&mut inner_guard)
                             } else {
                                 false
@@ -258,6 +314,7 @@ async fn emit_idle_event(daemon: &Arc<Mutex<DaemonState>>) {
         IpcEventPayload::AudioSpectrumUpdated {
             bands: vec![0; AUDIO_SPECTRUM_BANDS],
             state: AudioSpectrumState::Idle,
+            audio_energy_milli: 0,
         },
     );
     guard.broadcast(&event);
@@ -303,7 +360,7 @@ fn build_cava_config_path() -> PathBuf {
 async fn run_cava_stream(daemon: &Arc<Mutex<DaemonState>>) -> bool {
     let config_path = build_cava_config_path();
     let config_body = format!(
-        "[general]\nframerate = 30\nbars = {AUDIO_SPECTRUM_BANDS}\nsleep_timer = 1\n\
+        "[general]\nframerate = {MAX_AUDIO_SPECTRUM_FPS}\nbars = {AUDIO_SPECTRUM_BANDS}\nsleep_timer = 1\n\
          [output]\nmethod = raw\nraw_target = /dev/stdout\ndata_format = ascii\nascii_max_range = 100\n\
          [smoothing]\nintegral = 62\nmonstercat = 1\ngravity = 115\n"
     );
@@ -330,14 +387,21 @@ async fn run_cava_stream(daemon: &Arc<Mutex<DaemonState>>) -> bool {
 
     info!("started Zero-Idle cava audio spectrum reader");
     let mut reader = BufReader::new(stdout).lines();
+    let mut last_broadcast: Option<Instant> = None;
     while let Ok(Some(line)) = reader.next_line().await {
+        if last_broadcast.is_some_and(|prev| prev.elapsed() < MIN_BROADCAST_INTERVAL) {
+            continue;
+        }
+        last_broadcast = Some(Instant::now());
         let bands = parse_cava_ascii_frame(&line);
+        let audio_energy_milli = compute_audio_energy_milli(&bands);
         let mut guard = daemon.lock().await;
         let event = IpcEvent::new(
             guard.state_revision(),
             IpcEventPayload::AudioSpectrumUpdated {
                 bands,
                 state: AudioSpectrumState::Active,
+                audio_energy_milli,
             },
         );
         guard.broadcast(&event);
@@ -373,7 +437,12 @@ async fn run_pw_cat_fallback(daemon: &Arc<Mutex<DaemonState>>) {
 
     info!("started Zero-Idle pw-cat audio spectrum fallback");
     let mut buf = [0u8; 1080];
+    let mut last_broadcast: Option<Instant> = None;
     while stdout.read_exact(&mut buf).await.is_ok() {
+        if last_broadcast.is_some_and(|prev| prev.elapsed() < MIN_BROADCAST_INTERVAL) {
+            continue;
+        }
+        last_broadcast = Some(Instant::now());
         let mut bands = Vec::with_capacity(AUDIO_SPECTRUM_BANDS);
         let chunk_bytes = buf.len() / AUDIO_SPECTRUM_BANDS;
         for chunk in buf.chunks_exact(chunk_bytes) {
@@ -388,12 +457,14 @@ async fn run_pw_cat_fallback(daemon: &Arc<Mutex<DaemonState>>) {
             let scaled = (avg.saturating_mul(100) / 6000).min(100);
             bands.push(u8::try_from(scaled).unwrap_or(100));
         }
+        let audio_energy_milli = compute_audio_energy_milli(&bands);
         let mut guard = daemon.lock().await;
         let event = IpcEvent::new(
             guard.state_revision(),
             IpcEventPayload::AudioSpectrumUpdated {
                 bands,
                 state: AudioSpectrumState::Active,
+                audio_energy_milli,
             },
         );
         guard.broadcast(&event);
@@ -589,6 +660,71 @@ mod tests {
         tokio::time::sleep(Duration::from_millis(90)).await;
         assert_eq!(spawns.load(Ordering::SeqCst), 2);
         assert_eq!(controller.state(), AudioSpectrumState::Active);
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn sync_gate_handles_mpris_zen_focus_and_eco_immediate_kill()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let (_dir, daemon) = build_test_daemon()?;
+        let mut rx = {
+            let mut guard = daemon.lock().await;
+            guard.subscribe().1
+        };
+        let spawns = Arc::new(AtomicUsize::new(0));
+        let mut controller = AudioVisualizerController::with_spawner_and_timings(
+            counting_spawner(Arc::clone(&spawns)),
+            AudioVisualizerTimings {
+                stop_holdoff: Duration::from_millis(80),
+                restart_cooldown: Duration::from_millis(20),
+            },
+        );
+
+        controller
+            .sync_gate(AudioGateInput::default(), Arc::clone(&daemon))
+            .await;
+        assert_eq!(spawns.load(Ordering::SeqCst), 0);
+        assert_eq!(controller.gate_state(), AudioReactivityState::Silent);
+
+        controller
+            .sync_gate(
+                AudioGateInput {
+                    zen_focus_active: true,
+                    ..AudioGateInput::default()
+                },
+                Arc::clone(&daemon),
+            )
+            .await;
+        assert_eq!(spawns.load(Ordering::SeqCst), 1);
+        assert_eq!(
+            controller.gate_state(),
+            AudioReactivityState::ActiveZenFocus
+        );
+
+        controller
+            .sync_gate(
+                AudioGateInput {
+                    zen_focus_active: true,
+                    eco_mode: true,
+                    ..AudioGateInput::default()
+                },
+                Arc::clone(&daemon),
+            )
+            .await;
+        assert_eq!(controller.gate_state(), AudioReactivityState::Silent);
+        assert_eq!(controller.state(), AudioSpectrumState::Idle);
+        let raw = tokio::time::timeout(Duration::from_millis(120), rx.recv())
+            .await?
+            .ok_or("expected immediate zero frame on eco mode")?;
+        let event: IpcEvent = serde_json::from_str(&raw)?;
+        assert!(matches!(
+            event.payload,
+            IpcEventPayload::AudioSpectrumUpdated {
+                state: AudioSpectrumState::Idle,
+                audio_energy_milli: 0,
+                ..
+            }
+        ));
         Ok(())
     }
 }

@@ -2154,6 +2154,8 @@ pub enum IpcEventPayload {
     AudioSpectrumUpdated {
         bands: Vec<u8>,
         state: AudioSpectrumState,
+        #[serde(default)]
+        audio_energy_milli: u16,
     },
     WidgetEditModeChanged {
         state: EditModeState,
