@@ -14,6 +14,10 @@ impl DaemonState {
         self.active.display_backend = display_backend.map(str::to_owned);
     }
 
+    pub fn set_local_api_enabled(&mut self, enabled: bool) {
+        self.active.local_api_enabled = enabled;
+    }
+
     pub fn apply_workspace_snapshot(&mut self, snapshot: WorkspaceSnapshot) {
         self.active.active_workspace = snapshot.active_workspace.max(1);
         self.active.occupied_workspaces = snapshot.occupied_workspaces;

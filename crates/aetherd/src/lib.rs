@@ -15,6 +15,7 @@ pub mod files_runtime;
 pub mod files_system;
 pub mod gaming_runtime;
 pub mod inhibitor;
+pub mod local_api_server;
 pub mod lockscreen;
 pub mod monitor_guard;
 pub mod monitor_profiles_runtime;
@@ -40,6 +41,12 @@ pub mod weather;
 pub mod welcome_runtime;
 pub mod x11_shell;
 pub mod x11_wallpaper;
+
+#[cfg(feature = "wasm-plugins")]
+#[must_use]
+pub const fn build_wasm_plugin_runtime() -> aether_core::WasmiSandboxRuntime {
+    aether_core::WasmiSandboxRuntime::new()
+}
 
 #[cfg(test)]
 mod tests {

@@ -445,6 +445,8 @@ pub struct ActiveState {
     pub compositor: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub display_backend: Option<String>,
+    #[serde(default)]
+    pub local_api_enabled: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]

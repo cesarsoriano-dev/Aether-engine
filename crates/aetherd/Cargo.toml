@@ -12,6 +12,7 @@ description = "Async Zero-Idle Rust daemon for Aether Engine v2.1: hardened NDJS
 aether-compositor.workspace = true
 aether-core.workspace = true
 aether-protocol.workspace = true
+base64.workspace = true
 png.workspace = true
 pty-process.workspace = true
 rustix.workspace = true
@@ -24,6 +25,10 @@ tracing-journald.workspace = true
 tracing-subscriber.workspace = true
 zbus.workspace = true
 zeroize.workspace = true
+
+[features]
+default = []
+wasm-plugins = ["aether-core/wasm-plugins"]
 
 [dev-dependencies]
 tempfile.workspace = true

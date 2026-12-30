@@ -281,6 +281,18 @@ pub async fn run_server(
         live_reloads_enabled,
     });
     notes_md_handlers::sync_notes_markdown_watcher(&ctx).await;
+    if let Some(local_api_runtime) =
+        crate::local_api_server::load_local_api_runtime_from_config_home(&config.config_home)
+        && let Err(err) = crate::local_api_server::spawn_local_api_server(
+            local_api_runtime,
+            Arc::clone(&ctx.state),
+            ctx.compositor.clone(),
+            shutdown.clone(),
+        )
+        .await
+    {
+        warn!(error = %err, "failed to start opt-in local API listener");
+    }
 
     info!(
         socket = %config.socket_path.display(),

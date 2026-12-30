@@ -253,6 +253,11 @@ impl DaemonState {
     }
 
     #[must_use]
+    pub fn active_state(&self) -> aether_protocol::ActiveState {
+        self.active.clone()
+    }
+
+    #[must_use]
     pub fn active_theme_id(&self) -> ThemeId {
         self.active.active_theme.clone()
     }
