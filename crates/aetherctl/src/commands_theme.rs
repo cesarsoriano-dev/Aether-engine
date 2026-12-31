@@ -816,6 +816,7 @@ mod tests {
                     fix: true,
                     dry_run: true,
                     yes: false,
+                    scan_conflicts: false,
                     json: true,
                 },
                 ..

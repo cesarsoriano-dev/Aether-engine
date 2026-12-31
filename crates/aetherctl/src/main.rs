@@ -62,7 +62,9 @@ use crate::commands_theme::{
 use crate::commands_widgets::{
     execute_cursor_command, execute_desktop_widgets_command, execute_widget_command,
 };
-use crate::dev_commands::{run_doctor, run_inspect, run_validate, run_watch};
+use crate::dev_commands::{
+    run_doctor, run_doctor_scan_conflicts, run_inspect, run_validate, run_watch,
+};
 use crate::fetch_hook_cli::{FetchCliArgs, execute_fetch_cli};
 use crate::themes_cli::{run_restore, run_showcase};
 
@@ -80,6 +82,33 @@ async fn main() -> ExitCode {
             ExitCode::FAILURE
         }
     }
+}
+
+async fn execute_doctor_command(
+    socket_path: &std::path::Path,
+    command: Command,
+) -> Result<(), CliError> {
+    let Command::Doctor {
+        fix,
+        dry_run,
+        yes,
+        scan_conflicts,
+        json,
+    } = command
+    else {
+        return Ok(());
+    };
+    if scan_conflicts {
+        run_doctor_scan_conflicts()?;
+    } else if fix {
+        let opts =
+            doctor_fix::DoctorFixOptions::from_env_with_ipc(dry_run, yes, socket_path).await?;
+        let report = doctor_fix::run_doctor_fix_with_ipc(&opts, socket_path).await?;
+        doctor_fix::print_doctor_fix_report(&report, json)?;
+    } else {
+        run_doctor(socket_path).await?;
+    }
+    Ok(())
 }
 
 async fn execute(cli: Cli) -> Result<ExitCode, CliError> {
@@ -140,22 +169,7 @@ async fn execute(cli: Cli) -> Result<ExitCode, CliError> {
             )
             .await?;
         }
-        Command::Doctor {
-            fix,
-            dry_run,
-            yes,
-            json,
-        } => {
-            if fix {
-                let opts =
-                    doctor_fix::DoctorFixOptions::from_env_with_ipc(dry_run, yes, &socket_path)
-                        .await?;
-                let report = doctor_fix::run_doctor_fix_with_ipc(&opts, &socket_path).await?;
-                doctor_fix::print_doctor_fix_report(&report, json)?;
-            } else {
-                run_doctor(&socket_path).await?;
-            }
-        }
+        cmd @ Command::Doctor { .. } => execute_doctor_command(&socket_path, cmd).await?,
         Command::Validate { manifest } => run_validate(&manifest)?,
         Command::Watch { command } => {
             let code = run_watch(&socket_path, &command).await?;

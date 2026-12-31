@@ -2,7 +2,9 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
 
-use aether_core::{XdgPaths, collect_dev_hud_snapshot};
+use aether_core::{
+    XdgPaths, collect_conflict_scan_input, collect_dev_hud_snapshot, scan_conflicts,
+};
 use aether_protocol::{BuildStatus, IpcCommand, IpcEventPayload, IpcRequest, ThemeManifest};
 use serde_json::json;
 use tokio::process::Command;
@@ -139,6 +141,24 @@ where
         );
     }
     report
+}
+
+pub fn run_doctor_scan_conflicts() -> Result<(), CliError> {
+    let home_dir = std::env::var_os("HOME")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from("."));
+    let config_home = std::env::var_os("XDG_CONFIG_HOME")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| home_dir.join(".config"));
+    let state_home = std::env::var_os("XDG_STATE_HOME")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| home_dir.join(".local/state"));
+    let input = collect_conflict_scan_input(&home_dir, &config_home, &state_home);
+    let report = scan_conflicts(&input);
+    let rendered =
+        serde_json::to_string_pretty(&report).map_err(aether_protocol::ProtocolError::from)?;
+    println!("{rendered}");
+    Ok(())
 }
 
 pub fn run_validate(manifest_path: &Path) -> Result<(), CliError> {

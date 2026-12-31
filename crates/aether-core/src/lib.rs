@@ -8,6 +8,7 @@ pub mod chameleon;
 pub mod cli_i18n;
 pub mod clock_silhouette;
 pub mod color;
+pub mod conflict_scanner;
 pub mod ddcci;
 pub mod demo;
 pub mod desktop_widgets;
@@ -149,6 +150,11 @@ pub use color::{
     derive_palette_with_overrides, ensure_apca_contrast, extract_mpris_album_art_palette,
     extract_palette_from_rgb, interpolate_oklch, interpolate_rgb_oklch, quantize_dominant_oklch,
     should_apply_mpris_dynamic_palette, simulate_color_vision, validate_multi_accent_palette,
+};
+pub use conflict_scanner::{
+    ConflictItem, ConflictReport, ConflictScanInput, ConflictSeverity, QUARANTINE_SUBDIR,
+    QuarantineMove, QuarantinePlan, RESTORE_SCRIPT_FILENAME, collect_conflict_scan_input,
+    render_restore_script, sanitize_quarantine_timestamp, scan_conflicts,
 };
 pub use ddcci::{
     DDC_BRIGHTNESS_MAX, DDC_BRIGHTNESS_MIN, parse_ddcutil_brightness, parse_ddcutil_detect_brief,

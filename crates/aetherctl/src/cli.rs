@@ -123,6 +123,11 @@ pub enum Command {
         /// Apply planned safe user-space repairs without interactive confirmation.
         #[arg(long)]
         yes: bool,
+        #[arg(
+            long,
+            help = "Scan for rival dotfile suites and conflicting daemons (read-only)."
+        )]
+        scan_conflicts: bool,
         /// Emit structured JSON report.
         #[arg(long)]
         json: bool,
