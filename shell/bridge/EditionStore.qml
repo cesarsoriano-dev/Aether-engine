@@ -49,14 +49,14 @@ QtObject {
         ? 0
         : (store._motionLanguage === "subtle_fade"
             ? 160
-            : (store._motionLanguage === "horizontal_glide" ? 220 : 260))
+            : (store._motionLanguage === "horizontal_glide" ? 150 : 260))
     readonly property string resolvedBarStyle: {
         const raw = String(store.userBarStyle || "").trim().toLowerCase()
         if (raw.length > 0 && raw !== "auto" && raw !== "edition_default") {
             return raw
         }
         if (store._barPhilosophy === "floating_islands") return "floating_islands"
-        if (store._barPhilosophy === "stacking_panel") return "full_glass"
+        if (store._barPhilosophy === "stacking_panel" || store._barPhilosophy === "edge_ribbon") return "full_glass"
         return "minimal_pill"
     }
     readonly property string resolvedDockMode: {

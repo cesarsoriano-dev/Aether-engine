@@ -154,6 +154,15 @@ PanelWindow {
         barWindow.togglePopover("control")
     }
 
+    Connections {
+        target: AetherBridge
+        function onNiriStripChanged() {
+            if (AetherBridge.niriStrip && AetherBridge.niriStrip.overviewOpen && barWindow.activePopover.length > 0) {
+                barWindow.closeAllPopovers()
+            }
+        }
+    }
+
     function closeAllPopovers() {
         barWindow.stopBtScanIfNeeded()
         barWindow.stopNetScanIfNeeded()

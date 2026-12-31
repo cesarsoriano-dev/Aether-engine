@@ -270,9 +270,8 @@ pub fn resolve_edition_bar_style(user_bar_style: &str, profile: &EditionProfile)
     {
         return match profile.bar {
             BarPhilosophy::FloatingIslands => "floating_islands",
-            BarPhilosophy::StackingPanel => "full_glass",
-            BarPhilosophy::EdgeRibbon
-            | BarPhilosophy::CompactKeyboardFirst
+            BarPhilosophy::StackingPanel | BarPhilosophy::EdgeRibbon => "full_glass",
+            BarPhilosophy::CompactKeyboardFirst
             | BarPhilosophy::UltraMinimalTags
             | BarPhilosophy::ExternalNative => "minimal_pill",
         }
@@ -469,6 +468,10 @@ mod tests {
         assert!(!resolve_edition_blur_enabled(true, &hy));
 
         let niri = profile_for_edition(EditionId::Niri);
+        assert_eq!(
+            resolve_edition_bar_style("edition_default", &niri),
+            "full_glass"
+        );
         assert_eq!(resolve_edition_dock_mode("auto", &niri), "disabled");
         assert_eq!(
             resolve_edition_dock_mode("always_visible", &niri),

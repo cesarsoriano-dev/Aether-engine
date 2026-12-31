@@ -46,7 +46,10 @@ PanelWindow {
     readonly property int safeRightInset: AetherBridge.barPosition === "right"
         ? Math.max(88, 50 + barGap + 22)
         : 32
-    readonly property int safeBottomInset: AetherBridge.dockMode === "always_visible" ? 96 : 32
+    readonly property bool niriOverviewOpen: Boolean(AetherBridge.niriStrip && AetherBridge.niriStrip.overviewOpen)
+    readonly property real overviewOpacity: (widgetsWindow.niriOverviewOpen && !AetherBridge.widgetEditModeActive) ? 0.25 : 1.0
+    readonly property int overviewFadeMs: (AetherBridge.ecoMode || AetherBridge.effectiveMotionMs <= 0) ? 0 : 160
+    readonly property int safeBottomInset: AetherBridge.edition.resolvedDockMode === "always_visible" ? 96 : 32
     readonly property int safeWidth: Math.max(360, widgetsWindow.width - widgetsWindow.safeLeftInset - widgetsWindow.safeRightInset)
     readonly property int safeHeight: Math.max(240, widgetsWindow.height - widgetsWindow.safeTopInset - widgetsWindow.safeBottomInset)
 
@@ -767,6 +770,8 @@ PanelWindow {
 
     Loader {
         id: mediaLoader
+        opacity: widgetsWindow.overviewOpacity
+        Behavior on opacity { NumberAnimation { duration: widgetsWindow.overviewFadeMs; easing.type: Easing.OutCubic } }
         readonly property Item slotItem: item as Item
         active: AetherBridge.isWidgetVisible("media_player")
         z: slotItem ? slotItem.z : 5
@@ -1314,6 +1319,8 @@ PanelWindow {
 
     Loader {
         id: clockLoader
+        opacity: widgetsWindow.overviewOpacity
+        Behavior on opacity { NumberAnimation { duration: widgetsWindow.overviewFadeMs; easing.type: Easing.OutCubic } }
         readonly property Item slotItem: item as Item
         active: AetherBridge.isWidgetVisible("clock")
         z: slotItem ? slotItem.z : 5
@@ -1460,6 +1467,8 @@ PanelWindow {
 
     Loader {
         id: weatherLoader
+        opacity: widgetsWindow.overviewOpacity
+        Behavior on opacity { NumberAnimation { duration: widgetsWindow.overviewFadeMs; easing.type: Easing.OutCubic } }
         readonly property Item slotItem: item as Item
         active: AetherBridge.isWidgetVisible("weather")
         z: slotItem ? slotItem.z : 5
@@ -1629,6 +1638,8 @@ PanelWindow {
 
     Loader {
         id: notesLoader
+        opacity: widgetsWindow.overviewOpacity
+        Behavior on opacity { NumberAnimation { duration: widgetsWindow.overviewFadeMs; easing.type: Easing.OutCubic } }
         readonly property Item slotItem: item as Item
         active: AetherBridge.isWidgetVisible("quick_notes")
         z: slotItem ? slotItem.z : 5
@@ -1980,6 +1991,8 @@ PanelWindow {
 
     Loader {
         id: calendarLoader
+        opacity: widgetsWindow.overviewOpacity
+        Behavior on opacity { NumberAnimation { duration: widgetsWindow.overviewFadeMs; easing.type: Easing.OutCubic } }
         readonly property Item slotItem: item as Item
         active: AetherBridge.isWidgetVisible("calendar")
         z: slotItem ? slotItem.z : 5
@@ -2014,6 +2027,8 @@ PanelWindow {
 
     Loader {
         id: focusTimerLoader
+        opacity: widgetsWindow.overviewOpacity
+        Behavior on opacity { NumberAnimation { duration: widgetsWindow.overviewFadeMs; easing.type: Easing.OutCubic } }
         readonly property Item slotItem: item as Item
         active: AetherBridge.isWidgetVisible("focus_timer")
         z: slotItem ? slotItem.z : 5
@@ -2040,6 +2055,8 @@ PanelWindow {
 
     Loader {
         id: devHudLoader
+        opacity: widgetsWindow.overviewOpacity
+        Behavior on opacity { NumberAnimation { duration: widgetsWindow.overviewFadeMs; easing.type: Easing.OutCubic } }
         readonly property Item slotItem: item as Item
         active: AetherBridge.isWidgetVisible("dev_hud")
         z: slotItem ? slotItem.z : 5
@@ -2067,6 +2084,8 @@ PanelWindow {
 
     Loader {
         id: petLoader
+        opacity: widgetsWindow.overviewOpacity
+        Behavior on opacity { NumberAnimation { duration: widgetsWindow.overviewFadeMs; easing.type: Easing.OutCubic } }
         active: widgetsWindow.petEnabledOnMonitor
         z: AetherBridge.widgetEditModeActive ? 25 : 8
         sourceComponent: Component {
