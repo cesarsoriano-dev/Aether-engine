@@ -2,6 +2,7 @@ pub mod app_integrations;
 pub mod asset_quality;
 pub mod audio_gate;
 pub mod audio_mixer;
+pub mod boot_hydration;
 pub mod calendar_math;
 pub mod chameleon;
 pub mod cli_i18n;
@@ -113,6 +114,13 @@ pub use audio_mixer::{
     parse_pactl_default_mute, parse_pactl_default_volume, parse_pactl_devices_json,
     parse_pactl_sink_inputs_json, render_rnnoise_filter_chain_conf, truncate_audio_mixer_for_ipc,
     validate_audio_node_name,
+};
+pub use boot_hydration::{
+    BootCompositorKind, BootCursorAction, BootDisplayBackend, BootEnvAssignment,
+    BootHydrationInput, BootHydrationPlan, DEFAULT_FALLBACK_CURSOR_THEME,
+    MAX_CURSOR_THEME_TOKEN_LEN, build_boot_cursor_actions, build_boot_env_vars,
+    format_default_index_theme, is_valid_cursor_theme_token, plan_boot_hydration,
+    sanitize_cursor_theme_token,
 };
 pub use calendar_math::{
     AgendaEntry, AgendaEntrySource, CALENDAR_MAX_YEAR, CALENDAR_MIN_YEAR, CalendarGridCell,
