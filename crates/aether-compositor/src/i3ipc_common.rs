@@ -30,6 +30,7 @@ pub const I3_MSG_GET_VERSION: u32 = 7;
 pub const I3_MSG_GET_BINDING_MODES: u32 = 8;
 pub const I3_MSG_GET_CONFIG: u32 = 9;
 pub const I3_MSG_SEND_TICK: u32 = 10;
+pub const I3_MSG_GET_BINDING_STATE: u32 = 12;
 pub const I3_MSG_GET_INPUTS: u32 = 100;
 pub const I3_MSG_GET_SEATS: u32 = 101;
 

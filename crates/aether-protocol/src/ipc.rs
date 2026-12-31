@@ -459,6 +459,8 @@ pub struct ActiveState {
     pub edition_profile: Option<crate::edition::EditionProfile>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub niri_strip: Option<crate::niri_strip::NiriStripState>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sway_state: Option<crate::sway_state::SwayTreeState>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -2102,6 +2104,9 @@ pub enum IpcEventPayload {
         special_workspace_name: Option<String>,
         #[serde(default)]
         special_workspace_window_count: u16,
+    },
+    SwayStateChanged {
+        state: crate::sway_state::SwayTreeState,
     },
     UiLanguageChanged {
         language: UiLanguage,

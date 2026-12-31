@@ -100,6 +100,9 @@ pub enum CompositorEvent {
     OverviewChanged {
         is_open: bool,
     },
+    BindingModeChanged {
+        mode: String,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -379,6 +382,10 @@ pub trait CompositorBackend: Send + Sync {
 
     fn query_blur_capability<'a>(&'a self) -> BackendFuture<'a, (bool, bool)> {
         Box::pin(async move { Ok((false, false)) })
+    }
+
+    fn query_sway_state<'a>(&'a self) -> BackendFuture<'a, Option<aether_protocol::SwayTreeState>> {
+        Box::pin(async move { Ok(None) })
     }
 
     fn sync_niri_theme<'a>(

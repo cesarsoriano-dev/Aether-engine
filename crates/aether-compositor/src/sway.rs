@@ -4,7 +4,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use aether_protocol::{
     EffectsConfig, GeometryConfig, KeyboardLayout, MonitorName, MonitorProfileOutputRule,
-    MonitorVrrMode, PointerAccelProfile, SwayContainerLayout, SwayScratchpadEntry,
+    MonitorVrrMode, PointerAccelProfile, SwayContainerLayout, SwayScratchpadEntry, SwayTreeState,
     SwayWorkspaceItem, WindowId,
 };
 use serde::Deserialize;
@@ -18,9 +18,9 @@ use crate::backend::{
 use crate::error::CompositorError;
 use crate::i3ipc_common::{
     I3_EVENT_MODE, I3_EVENT_OUTPUT, I3_EVENT_SHUTDOWN, I3_EVENT_WINDOW, I3_EVENT_WORKSPACE,
-    I3_MSG_GET_OUTPUTS, I3_MSG_GET_TREE, I3_MSG_GET_VERSION, I3_MSG_GET_WORKSPACES, I3IpcClient,
-    I3IpcEventStream, I3IpcFrame, RawI3TreeNode, RawI3TreeRect, RawI3TreeWindowProps,
-    RawI3Workspace, build_i3_workspace_snapshot, collect_i3_tree_windows,
+    I3_MSG_GET_BINDING_STATE, I3_MSG_GET_OUTPUTS, I3_MSG_GET_TREE, I3_MSG_GET_VERSION,
+    I3_MSG_GET_WORKSPACES, I3IpcClient, I3IpcEventStream, I3IpcFrame, RawI3TreeNode, RawI3TreeRect,
+    RawI3TreeWindowProps, RawI3Workspace, build_i3_workspace_snapshot, collect_i3_tree_windows,
     find_i3_scratchpad_target, resolve_i3_ipc_socket_from_env,
 };
 
@@ -626,12 +626,6 @@ pub fn parse_sway_binding_mode_event(event_json: &Value) -> Option<String> {
         .map(str::to_owned)
 }
 
-#[derive(Debug, Deserialize)]
-struct RawModeEvent {
-    #[serde(default)]
-    change: String,
-}
-
 pub fn parse_sway_event_frame(
     frame: &I3IpcFrame,
 ) -> Result<Option<CompositorEvent>, CompositorError> {
@@ -711,12 +705,14 @@ pub fn parse_sway_event_frame(
             }
         }
         I3_EVENT_MODE => {
-            let ev: RawModeEvent =
+            let parsed: Value =
                 serde_json::from_str(payload).map_err(|_| CompositorError::InvalidEventLine {
                     compositor: COMPOSITOR_NAME,
                     line: payload.to_owned(),
                 })?;
-            Ok(Some(CompositorEvent::SubmapChanged { name: ev.change }))
+            let mode =
+                parse_sway_binding_mode_event(&parsed).unwrap_or_else(|| "default".to_owned());
+            Ok(Some(CompositorEvent::BindingModeChanged { mode }))
         }
         _ => Ok(None),
     }
@@ -764,6 +760,16 @@ impl SwayBackend {
             *guard = Some(detected);
         }
         detected
+    }
+
+    #[must_use]
+    pub fn parse_binding_state_json(binding_json: &Value) -> Option<String> {
+        binding_json
+            .get("name")
+            .and_then(Value::as_str)
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(str::to_owned)
     }
 
     async fn run_cmd(&self, cmd: &str) -> Result<(), CompositorError> {
@@ -1100,6 +1106,46 @@ impl CompositorBackend for SwayBackend {
             let is_swayfx = self.probe_swayfx().await;
             let enabled = is_swayfx && self.blur_enabled.load(Ordering::Relaxed);
             Ok((is_swayfx, enabled))
+        })
+    }
+
+    fn query_sway_state<'a>(&'a self) -> BackendFuture<'a, Option<SwayTreeState>> {
+        Box::pin(async move {
+            let is_swayfx = self.probe_swayfx().await;
+            let workspaces = self
+                .client
+                .request(I3_MSG_GET_WORKSPACES, b"")
+                .await
+                .ok()
+                .and_then(|frame| frame.parse_json::<Value>().ok())
+                .map(|val| parse_sway_workspaces_detail(&val))
+                .unwrap_or_default();
+            let tree_summary = self
+                .client
+                .request(I3_MSG_GET_TREE, b"")
+                .await
+                .ok()
+                .and_then(|frame| frame.parse_json::<Value>().ok())
+                .map(|val| parse_sway_tree_summary(&val))
+                .unwrap_or_default();
+            let binding_mode = self
+                .client
+                .request(I3_MSG_GET_BINDING_STATE, b"")
+                .await
+                .ok()
+                .and_then(|frame| frame.parse_json::<Value>().ok())
+                .and_then(|val| Self::parse_binding_state_json(&val))
+                .unwrap_or_else(|| "default".to_owned());
+            let scratchpad_count =
+                u16::try_from(tree_summary.scratchpad_entries.len()).unwrap_or(u16::MAX);
+            Ok(Some(SwayTreeState {
+                binding_mode,
+                focused_layout: tree_summary.focused_layout,
+                focused_marks: tree_summary.focused_marks,
+                workspaces,
+                scratchpad_count,
+                is_swayfx,
+            }))
         })
     }
 
@@ -1538,5 +1584,38 @@ mod tests {
             parse_sway_binding_mode_event(&serde_json::json!({ "change": 99 })),
             None
         );
+    }
+
+    #[test]
+    fn translates_mode_event_frame_and_binding_state_json() -> Result<(), CompositorError> {
+        let frame = I3IpcFrame {
+            msg_type: I3_EVENT_MODE,
+            payload: br#"{"change":"resize"}"#.to_vec(),
+        };
+        assert_eq!(
+            parse_sway_event_frame(&frame)?,
+            Some(CompositorEvent::BindingModeChanged {
+                mode: "resize".to_owned(),
+            })
+        );
+        let default_frame = I3IpcFrame {
+            msg_type: I3_EVENT_MODE,
+            payload: br#"{"change":"default"}"#.to_vec(),
+        };
+        assert_eq!(
+            parse_sway_event_frame(&default_frame)?,
+            Some(CompositorEvent::BindingModeChanged {
+                mode: "default".to_owned(),
+            })
+        );
+        assert_eq!(
+            SwayBackend::parse_binding_state_json(&serde_json::json!({ "name": "resize" })),
+            Some("resize".to_owned())
+        );
+        assert_eq!(
+            SwayBackend::parse_binding_state_json(&serde_json::json!({ "name": "" })),
+            None
+        );
+        Ok(())
     }
 }

@@ -29,6 +29,24 @@ impl DaemonState {
         self.active.niri_strip = strip;
     }
 
+    pub fn set_sway_state(&mut self, sway_state: Option<aether_protocol::SwayTreeState>) {
+        self.active.sway_state = sway_state;
+    }
+
+    pub fn apply_sway_state_live(&mut self, next: aether_protocol::SwayTreeState) -> bool {
+        if self.active.sway_state.as_ref() == Some(&next) {
+            return false;
+        }
+        self.active.sway_state = Some(next.clone());
+        let rev = self.active.state_revision.saturating_add(1);
+        self.active.state_revision = rev;
+        self.broadcast(&IpcEvent::new(
+            rev,
+            IpcEventPayload::SwayStateChanged { state: next },
+        ));
+        true
+    }
+
     pub fn set_local_api_enabled(&mut self, enabled: bool) {
         self.active.local_api_enabled = enabled;
     }
@@ -155,6 +173,13 @@ impl DaemonState {
                     self.active.special_workspace_active = next_active;
                     self.active.special_workspace_name = name;
                     changed = true;
+                }
+            }
+            CompositorEvent::BindingModeChanged { mode } => {
+                let mut next = self.active.sway_state.clone().unwrap_or_default();
+                if next.binding_mode != mode {
+                    next.binding_mode = mode;
+                    let _ = self.apply_sway_state_live(next);
                 }
             }
             CompositorEvent::ActiveWindowChanged { class, .. }
@@ -397,6 +422,83 @@ mod tests {
         assert_eq!(cleared, Some(None));
         assert_eq!(state.active_state().active_workspace, 2);
         assert!(state.active_state().active_window_class.is_none());
+        Ok(())
+    }
+
+    #[test]
+    fn sway_state_broadcasts_are_diff_guarded_and_track_mode_transitions()
+    -> Result<(), Box<dyn std::error::Error>> {
+        use aether_compositor::CompositorEvent;
+        use aether_protocol::{IpcEventPayload, SwayContainerLayout, SwayTreeState};
+
+        let dir = tempdir()?;
+        let xdg = XdgPaths::from_roots(dir.path().join("state"), dir.path().join("cache"));
+        let config_home = dir.path().join("config");
+        let themes_root = dir.path().join("themes");
+        std::fs::create_dir_all(&themes_root)?;
+        let mut state = DaemonState::load_or_default(xdg, themes_root, config_home)?;
+        let (_sub_id, mut rx) = state.subscribe();
+
+        let base = SwayTreeState {
+            binding_mode: "default".to_owned(),
+            focused_layout: SwayContainerLayout::SplitH,
+            focused_marks: vec!["dev".to_owned()],
+            workspaces: Vec::new(),
+            scratchpad_count: 1,
+            is_swayfx: false,
+        };
+        assert!(state.apply_sway_state_live(base.clone()));
+        assert!(!state.apply_sway_state_live(base));
+        let ev1: aether_protocol::IpcEvent = aether_protocol::decode_ndjson(&rx.try_recv()?)?;
+        assert!(matches!(
+            ev1.payload,
+            IpcEventPayload::SwayStateChanged { .. }
+        ));
+        assert!(rx.try_recv().is_err());
+
+        state.apply_compositor_event(CompositorEvent::BindingModeChanged {
+            mode: "resize".to_owned(),
+        });
+        assert_eq!(
+            state
+                .active_state()
+                .sway_state
+                .as_ref()
+                .map(|s| s.binding_mode.as_str()),
+            Some("resize")
+        );
+        let ev2: aether_protocol::IpcEvent = aether_protocol::decode_ndjson(&rx.try_recv()?)?;
+        assert!(matches!(
+            ev2.payload,
+            IpcEventPayload::SwayStateChanged { state } if state.binding_mode == "resize"
+        ));
+
+        state.apply_compositor_event(CompositorEvent::BindingModeChanged {
+            mode: "default".to_owned(),
+        });
+        let ev3: aether_protocol::IpcEvent = aether_protocol::decode_ndjson(&rx.try_recv()?)?;
+        assert!(matches!(
+            ev3.payload,
+            IpcEventPayload::SwayStateChanged { state } if state.binding_mode == "default"
+        ));
+        Ok(())
+    }
+
+    #[test]
+    fn active_state_deserializes_without_sway_state_field() -> Result<(), Box<dyn std::error::Error>>
+    {
+        let dir = tempdir()?;
+        let xdg = XdgPaths::from_roots(dir.path().join("state"), dir.path().join("cache"));
+        let config_home = dir.path().join("config");
+        let themes_root = dir.path().join("themes");
+        std::fs::create_dir_all(&themes_root)?;
+        let state = DaemonState::load_or_default(xdg, themes_root, config_home)?;
+        let mut json = serde_json::to_value(state.active_state())?;
+        if let Some(map) = json.as_object_mut() {
+            map.remove("sway_state");
+        }
+        let decoded: aether_protocol::ActiveState = serde_json::from_value(json)?;
+        assert!(decoded.sway_state.is_none());
         Ok(())
     }
 }

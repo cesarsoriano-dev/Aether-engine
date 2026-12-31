@@ -369,6 +369,11 @@ pub(super) async fn hydrate_initial_workspaces(
             debug!(error = %err, "initial compositor workspace hydration skipped");
         }
     }
+    if matches!(backend.name(), "sway" | "swayfx")
+        && let Ok(Some(sway_state)) = backend.query_sway_state().await
+    {
+        state.lock().await.set_sway_state(Some(sway_state));
+    }
 }
 
 const HYPR_LUA_SHELL_RULES_PAYLOAD: &str = "eval hl.window_rule({ name = \"aether_settings_hub\", match = { title = \"^Aether Settings Hub$\" }, float = true, center = true, border_size = 0 }); hl.window_rule({ name = \"aether_screenshot_pin\", match = { title = \"^Aether Screenshot Pin$\" }, float = true, pin = true, border_size = 0 }); hl.layer_rule({ name = \"aether_layer_blur\", match = { namespace = \"^(aether:bar|aether:picker|aether:hub|aether:popover|aether:widget-popover|aether:osd|aether:launcher|aether:dock|aether:notifications|aether:clipboard|aether:welcome|aether:screenshot-bar)$\" }, blur = true, ignore_alpha = 0.25 }); hl.layer_rule({ name = \"aether_screenshot_no_anim\", match = { namespace = \"^(aether:screenshot-bar|aether:screenshot)$\" }, no_anim = true })";
@@ -479,6 +484,7 @@ struct CompositorEventSideEffects {
     submap: Option<String>,
     monitor_hotplug: bool,
     needs_snapshot_refresh: bool,
+    needs_sway_refresh: bool,
 }
 
 fn extract_event_side_effects(event: &CompositorEvent) -> CompositorEventSideEffects {
@@ -491,19 +497,31 @@ fn extract_event_side_effects(event: &CompositorEvent) -> CompositorEventSideEff
         submap: None,
         monitor_hotplug: false,
         needs_snapshot_refresh: false,
+        needs_sway_refresh: false,
     };
     match event {
         CompositorEvent::WindowOpened {
             window_id, title, ..
         } if title == SETTINGS_HUB_WINDOW_TITLE => {
             out.hub_window_id = Some(window_id.clone());
+            out.needs_sway_refresh = true;
+        }
+        CompositorEvent::WindowOpened { .. }
+        | CompositorEvent::WorkspaceCreated { .. }
+        | CompositorEvent::WorkspaceDestroyed { .. }
+        | CompositorEvent::WindowMovedToWorkspace { .. } => {
+            out.needs_sway_refresh = true;
         }
         CompositorEvent::ActiveWindowChanged { class, title } => {
             out.active_class = Some(class.clone());
             out.active_title = Some(title.clone());
+            out.needs_sway_refresh = true;
         }
         CompositorEvent::SubmapChanged { name } => {
             out.submap = Some(name.clone());
+        }
+        CompositorEvent::BindingModeChanged { .. } => {
+            out.needs_sway_refresh = true;
         }
         CompositorEvent::MonitorAdded { .. } | CompositorEvent::MonitorRemoved { .. } => {
             out.monitor_hotplug = true;
@@ -512,6 +530,7 @@ fn extract_event_side_effects(event: &CompositorEvent) -> CompositorEventSideEff
         | CompositorEvent::WindowFocused { .. }
         | CompositorEvent::WindowClosed { .. } => {
             out.needs_snapshot_refresh = true;
+            out.needs_sway_refresh = true;
         }
         _ => {}
     }
@@ -540,6 +559,13 @@ async fn handle_compositor_event_live(
             fx.active_class = Some(next_class);
         }
         gate_input = guard.audio_gate_input();
+    }
+    if fx.needs_sway_refresh
+        && matches!(listener.name(), "sway" | "swayfx")
+        && let Ok(Some(sway_state)) = listener.query_sway_state().await
+    {
+        let mut guard = state.lock().await;
+        let _ = guard.apply_sway_state_live(sway_state);
     }
     if !live_reloads_enabled {
         return;

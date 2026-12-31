@@ -34,12 +34,13 @@ pub use i3_config::{
 pub use i3ipc_common::{
     DEFAULT_I3_IPC_TIMEOUT, I3_EVENT_MODE, I3_EVENT_OUTPUT, I3_EVENT_SHUTDOWN, I3_EVENT_TICK,
     I3_EVENT_WINDOW, I3_EVENT_WORKSPACE, I3_IPC_EVENT_MASK, I3_IPC_HEADER_LEN, I3_IPC_MAGIC,
-    I3_MSG_GET_BAR_CONFIG, I3_MSG_GET_BINDING_MODES, I3_MSG_GET_CONFIG, I3_MSG_GET_INPUTS,
-    I3_MSG_GET_MARKS, I3_MSG_GET_OUTPUTS, I3_MSG_GET_SEATS, I3_MSG_GET_TREE, I3_MSG_GET_VERSION,
-    I3_MSG_GET_WORKSPACES, I3_MSG_RUN_COMMAND, I3_MSG_SEND_TICK, I3_MSG_SUBSCRIBE, I3IpcClient,
-    I3IpcError, I3IpcEventStream, I3IpcFrame, MAX_I3_IPC_PAYLOAD_BYTES, SWAY_EVENT_INPUT,
-    decode_i3_ipc_frame, decode_i3_ipc_header, encode_i3_ipc_frame, read_i3_ipc_frame,
-    resolve_i3_ipc_socket_from_env, validate_run_command_reply, write_i3_ipc_frame,
+    I3_MSG_GET_BAR_CONFIG, I3_MSG_GET_BINDING_MODES, I3_MSG_GET_BINDING_STATE, I3_MSG_GET_CONFIG,
+    I3_MSG_GET_INPUTS, I3_MSG_GET_MARKS, I3_MSG_GET_OUTPUTS, I3_MSG_GET_SEATS, I3_MSG_GET_TREE,
+    I3_MSG_GET_VERSION, I3_MSG_GET_WORKSPACES, I3_MSG_RUN_COMMAND, I3_MSG_SEND_TICK,
+    I3_MSG_SUBSCRIBE, I3IpcClient, I3IpcError, I3IpcEventStream, I3IpcFrame,
+    MAX_I3_IPC_PAYLOAD_BYTES, SWAY_EVENT_INPUT, decode_i3_ipc_frame, decode_i3_ipc_header,
+    encode_i3_ipc_frame, read_i3_ipc_frame, resolve_i3_ipc_socket_from_env,
+    validate_run_command_reply, write_i3_ipc_frame,
 };
 pub use niri::format_niri_action_json;
 pub use niri::{
