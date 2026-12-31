@@ -9,6 +9,7 @@ pub mod niri_kdl;
 pub mod niri_strip;
 pub mod river;
 pub mod sway;
+pub mod sway_config;
 pub mod wayland_std;
 
 pub use backend::{
@@ -64,6 +65,11 @@ pub use sway::{
     format_sway_effects, format_sway_geometry, format_sway_surgical_rule, is_swayfx_version_value,
     parse_sway_binding_mode_event, parse_sway_event_frame, parse_sway_outputs_json,
     parse_sway_tree_summary, parse_sway_workspaces_detail, validate_sway_token,
+};
+pub use sway_config::{
+    SWAY_THEME_CONF_FILENAME, SwayThemeConfigInput, default_sway_generated_dir,
+    ensure_sway_theme_conf_materialized, render_sway_theme_conf, sanitize_sway_cursor_theme,
+    write_sway_theme_conf_atomic,
 };
 pub use wayland_std::{
     DwlIpcTagEvent, EXT_WORKSPACE_STATE_ACTIVE, EXT_WORKSPACE_STATE_HIDDEN,

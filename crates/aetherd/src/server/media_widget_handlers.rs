@@ -189,6 +189,10 @@ pub(super) async fn handle_set_cursor_theme(
             ctx.compositor.as_deref(),
         )
         .await;
+        if matches!(comp_name.as_deref(), Some("sway" | "swayfx")) {
+            let (out_dir, input, _) = ctx.state.lock().await.sway_sync_snapshot();
+            let _ = aether_compositor::write_sway_theme_conf_atomic(&out_dir, &input);
+        }
     }
     map_mutation_error(result, rev, "set_cursor_theme_failed")
 }

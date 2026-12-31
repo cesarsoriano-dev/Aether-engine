@@ -89,6 +89,38 @@ impl DaemonState {
     }
 
     #[must_use]
+    pub fn sway_sync_snapshot(
+        &self,
+    ) -> (
+        std::path::PathBuf,
+        aether_compositor::SwayThemeConfigInput,
+        CompositorBatch,
+    ) {
+        let out_dir = self.xdg.state_generated_dir().join("sway");
+        let effects = self.effective_compositor_effects();
+        let batch = self.compositor_theme_batch();
+        let (cursor_theme, cursor_size) = self.effective_cursor_target();
+        let is_swayfx = self.active.sway_state.as_ref().is_some_and(|s| s.is_swayfx)
+            || self.active.active_edition == Some(aether_protocol::EditionId::SwayFx);
+        let solid_glass = self.active.bar_material_mode == BarMaterialMode::Clean
+            || self.active.glass.override_mode == GlassModeOverride::Solid
+            || self.active.glass.effective_mode == EffectiveGlassMode::SolidApcaFallback;
+        let input = aether_compositor::SwayThemeConfigInput {
+            theme_mode: self.active.mode,
+            accent_color: self.active.accent_color.clone(),
+            secondary_color: self.active.secondary_color.clone(),
+            geometry: self.active.geometry.clone(),
+            effects,
+            cursor_theme,
+            cursor_size: u16::try_from(cursor_size.value()).unwrap_or(24),
+            is_swayfx,
+            eco_mode: self.active.eco_mode,
+            solid_glass,
+        };
+        (out_dir, input, batch)
+    }
+
+    #[must_use]
     pub fn i3_sync_snapshot(
         &self,
     ) -> (

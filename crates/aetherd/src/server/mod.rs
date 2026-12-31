@@ -204,6 +204,13 @@ async fn ensure_niri_kdl_on_boot(state: &Arc<Mutex<DaemonState>>) {
     }
 }
 
+async fn ensure_sway_theme_conf_on_boot(state: &Arc<Mutex<DaemonState>>) {
+    let (out_dir, input, _) = state.lock().await.sway_sync_snapshot();
+    if let Err(err) = aether_compositor::ensure_sway_theme_conf_materialized(&out_dir, &input) {
+        warn!(error = %err, path = %out_dir.display(), "failed to materialize sway/aether-theme.conf on boot");
+    }
+}
+
 pub(super) async fn sync_compositor_theme(
     state: &Arc<Mutex<DaemonState>>,
     compositor: Option<&Arc<dyn CompositorBackend>>,
@@ -245,7 +252,10 @@ pub(super) async fn sync_compositor_theme(
     if backend.name() != "sway" {
         return;
     }
-    let batch = state.lock().await.compositor_theme_batch();
+    let (out_dir, input, batch) = state.lock().await.sway_sync_snapshot();
+    if let Err(err) = aether_compositor::write_sway_theme_conf_atomic(&out_dir, &input) {
+        warn!(error = %err, path = %out_dir.display(), "failed to write sway/aether-theme.conf");
+    }
     if let Err(err) = backend.dispatch_batch(&batch).await {
         warn!(error = %err, "failed to sync compositor theme state");
     }
@@ -394,6 +404,9 @@ async fn initialize_compositor(
     }
     if live_reloads_enabled && comp_name == Some("niri") {
         ensure_niri_kdl_on_boot(state).await;
+    }
+    if live_reloads_enabled && matches!(comp_name, Some("sway" | "swayfx")) {
+        ensure_sway_theme_conf_on_boot(state).await;
     }
     if let Some(backend) = compositor.as_ref() {
         hydrate_initial_workspaces(state, backend).await;
