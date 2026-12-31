@@ -106,7 +106,9 @@ WantedBy=graphical-session.target
 EOF
 
     actions_install_file_atomic "${tmp_d}" "${unit_dir}/aetherd.service" 0644
-    actions_install_file_atomic "${tmp_s}" "${unit_dir}/aether-shell.service" 0644
+    if [[ "${AETHER_EDITION_WAYLAND_SHELL:-true}" == "true" ]]; then
+        actions_install_file_atomic "${tmp_s}" "${unit_dir}/aether-shell.service" 0644
+    fi
     rm -f -- "${tmp_d}" "${tmp_s}"
 }
 
@@ -287,6 +289,7 @@ action_install() {
 
     detect_environment_all
     compositor_detect_active
+    edition_resolve_selected "${repo_root}" "${OPT_EDITION:-auto}"
     compositor_detect_conflicts
     deps_scan_system
 
@@ -419,8 +422,15 @@ action_install() {
     if [[ "${coexist_only}" -eq 0 && "${OPT_DRY_RUN:-0}" -eq 0 && "${IS_TTY}" -eq 0 && "${AETHER_INSTALLER_SKIP_SYSTEMD:-0}" != "1" ]]; then
         if command -v systemctl >/dev/null 2>&1; then
             systemctl --user daemon-reload >/dev/null 2>&1 || true
-            systemctl --user enable aetherd.service aether-shell.service >/dev/null 2>&1 || true
+            if [[ "${AETHER_EDITION_WAYLAND_SHELL:-true}" == "true" ]]; then
+                systemctl --user enable aetherd.service aether-shell.service >/dev/null 2>&1 || true
+            else
+                systemctl --user enable aetherd.service >/dev/null 2>&1 || true
+            fi
         fi
+    fi
+    if [[ "${AETHER_EDITION_WAYLAND_SHELL:-true}" != "true" && -n "${AETHER_EDITION_BRIDGE:-}" ]]; then
+        result_lines+=("${UI_ACCENT}Bridge include: ${AETHER_EDITION_BRIDGE}${UI_RST}")
     fi
 
     AETHER_INSTALL_IN_PROGRESS=0

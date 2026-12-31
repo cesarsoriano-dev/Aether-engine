@@ -1,0 +1,16 @@
+{
+  "id": "aether-openbox",
+  "edition": "openbox",
+  "display_name": "Aether-Openbox",
+  "tier": "tier3_theme_bridge",
+  "requires_wayland_shell": false,
+  "recommended_packages": [
+    "openbox",
+    "picom",
+    "maim",
+    "xclip"
+  ],
+  "config_snippets": [],
+  "bridge_include": "Include ~/.local/state/aether/generated/openbox/themerc-override",
+  "philosophy_summary": "Daemon & Theme Bridge mode preserving your native panel and stacking menus."
+}

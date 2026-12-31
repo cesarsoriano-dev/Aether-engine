@@ -1,0 +1,16 @@
+{
+  "id": "aether-awesome",
+  "edition": "awesome",
+  "display_name": "Aether-Awesome",
+  "tier": "tier3_theme_bridge",
+  "requires_wayland_shell": false,
+  "recommended_packages": [
+    "awesome",
+    "picom",
+    "maim",
+    "xclip"
+  ],
+  "config_snippets": [],
+  "bridge_include": "dofile(os.getenv('HOME') .. '/.local/state/aether/generated/awesome/theme.lua')",
+  "philosophy_summary": "Daemon & Theme Bridge mode feeding live OKLCH palettes into your AwesomeWM wibar."
+}

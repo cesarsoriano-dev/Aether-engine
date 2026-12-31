@@ -1,0 +1,128 @@
+#!/usr/bin/env bash
+
+declare -gra AETHER_EDITION_ORDER=(
+    hyprland niri sway river labwc mangowc i3 bspwm openbox qtile awesome
+)
+
+AETHER_SELECTED_EDITION="auto"
+AETHER_EDITION_ID=""
+AETHER_EDITION_DISPLAY=""
+AETHER_EDITION_TIER=""
+AETHER_EDITION_WAYLAND_SHELL="true"
+AETHER_EDITION_BRIDGE=""
+AETHER_EDITION_SUMMARY=""
+declare -ga AETHER_EDITION_SNIPPETS=()
+
+edition_validate_arg() {
+    local candidate="${1:-}"
+    if [[ -z "${candidate}" || "${candidate}" == "auto" ]]; then
+        return 0
+    fi
+    local item
+    for item in "${AETHER_EDITION_ORDER[@]}"; do
+        [[ "${item}" == "${candidate}" ]] && return 0
+    done
+    return 1
+}
+
+edition_detect_auto() {
+    local desktop_lc
+    desktop_lc="$(printf '%s %s %s' "${XDG_CURRENT_DESKTOP:-}" "${XDG_SESSION_DESKTOP:-}" "${DESKTOP_SESSION:-}" | tr '[:upper:]' '[:lower:]')"
+    if [[ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" || "${desktop_lc}" == *hyprland* ]]; then
+        printf 'hyprland\n'
+    elif [[ -n "${NIRI_SOCKET:-}" || "${desktop_lc}" == *niri* ]]; then
+        printf 'niri\n'
+    elif [[ -n "${SWAYSOCK:-}" || "${desktop_lc}" == *sway* ]]; then
+        printf 'sway\n'
+    elif [[ -n "${RIVER_SOCKET:-}" || "${desktop_lc}" == *river* ]]; then
+        printf 'river\n'
+    elif [[ -n "${LABWC_PID:-}" || "${desktop_lc}" == *labwc* ]]; then
+        printf 'labwc\n'
+    elif [[ -n "${MANGOWC_SOCKET:-}" || "${desktop_lc}" == *mango* ]]; then
+        printf 'mangowc\n'
+    elif [[ -n "${I3SOCK:-}" || "${desktop_lc}" == *i3* ]]; then
+        printf 'i3\n'
+    elif [[ -n "${BSPWM_SOCKET:-}" || "${desktop_lc}" == *bspwm* ]]; then
+        printf 'bspwm\n'
+    elif [[ "${desktop_lc}" == *openbox* ]]; then
+        printf 'openbox\n'
+    elif [[ "${desktop_lc}" == *qtile* ]]; then
+        printf 'qtile\n'
+    elif [[ "${desktop_lc}" == *awesome* ]]; then
+        printf 'awesome\n'
+    else
+        printf 'hyprland\n'
+    fi
+}
+
+edition_load_manifest() {
+    local repo_root="$1"
+    local ed_name="$2"
+    local manifest="${repo_root}/editions/${ed_name}/edition.json"
+    AETHER_EDITION_SNIPPETS=()
+    [[ -f "${manifest}" ]] || return 1
+    command -v python3 >/dev/null 2>&1 || return 1
+
+    local parsed
+    parsed="$(python3 -c '
+import json, sys
+with open(sys.argv[1], "r", encoding="utf-8") as fh:
+    doc = json.load(fh)
+print("ID\t" + doc["id"])
+print("DISPLAY\t" + doc["display_name"])
+print("TIER\t" + doc["tier"])
+print("WAYLAND\t" + str(doc["requires_wayland_shell"]).lower())
+print("BRIDGE\t" + doc["bridge_include"])
+print("SUMMARY\t" + doc["philosophy_summary"])
+for sn in doc.get("config_snippets", []):
+    print("SNIPPET\t" + sn)
+' "${manifest}")" || return 1
+
+    local k v
+    while IFS=$'\t' read -r k v; do
+        case "${k}" in
+            ID) AETHER_EDITION_ID="${v}" ;;
+            DISPLAY) AETHER_EDITION_DISPLAY="${v}" ;;
+            TIER) AETHER_EDITION_TIER="${v}" ;;
+            WAYLAND) AETHER_EDITION_WAYLAND_SHELL="${v}" ;;
+            BRIDGE) AETHER_EDITION_BRIDGE="${v}" ;;
+            SUMMARY) AETHER_EDITION_SUMMARY="${v}" ;;
+            SNIPPET) AETHER_EDITION_SNIPPETS+=("${v}") ;;
+        esac
+    done <<< "${parsed}"
+    return 0
+}
+
+edition_resolve_selected() {
+    local repo_root="$1"
+    local requested="${2:-auto}"
+    if [[ -z "${requested}" || "${requested}" == "auto" ]]; then
+        AETHER_SELECTED_EDITION="$(edition_detect_auto)"
+    else
+        AETHER_SELECTED_EDITION="${requested}"
+    fi
+    AETHER_SELECTED_COMPOSITOR="${AETHER_SELECTED_EDITION}"
+    edition_load_manifest "${repo_root}" "${AETHER_SELECTED_EDITION}" || true
+}
+
+edition_print_install_plan() {
+    printf '\n=== Selected Edition Plan: %s (%s) ===\n' \
+        "${AETHER_EDITION_DISPLAY:-${AETHER_SELECTED_EDITION}}" \
+        "${AETHER_EDITION_ID:-aether-${AETHER_SELECTED_EDITION}}"
+    printf '  Tier:                   %s\n' "${AETHER_EDITION_TIER:-unknown}"
+    printf '  Philosophy:             %s\n' "${AETHER_EDITION_SUMMARY:-}"
+    if [[ "${AETHER_EDITION_WAYLAND_SHELL}" == "true" ]]; then
+        printf '  Services:               aetherd.service + aether-shell.service (Wayland)\n'
+    else
+        printf '  Services:               aetherd.service ONLY (skips Wayland aether-shell.service)\n'
+    fi
+    if (( ${#AETHER_EDITION_SNIPPETS[@]} > 0 )); then
+        local sn
+        for sn in "${AETHER_EDITION_SNIPPETS[@]}"; do
+            printf '  Config snippet:         %s\n' "${sn}"
+        done
+    else
+        printf '  Config snippet:         (none; isolated runtime overrides only)\n'
+    fi
+    printf '  1-line bridge include:  %s\n' "${AETHER_EDITION_BRIDGE:-}"
+}

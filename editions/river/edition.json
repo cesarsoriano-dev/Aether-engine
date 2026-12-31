@@ -1,0 +1,17 @@
+{
+  "id": "aether-river",
+  "edition": "river",
+  "display_name": "Aether-River",
+  "tier": "tier2_wlroots_wayland",
+  "requires_wayland_shell": true,
+  "recommended_packages": [
+    "river",
+    "quickshell",
+    "wl-clipboard",
+    "grim",
+    "slurp"
+  ],
+  "config_snippets": [],
+  "bridge_include": "riverctl border-color-focused 0xRRGGBB (managed by aetherd)",
+  "philosophy_summary": "Compact keyboard-first bar, 32-bit bitmask tags, dock off, crisp instant flat surfaces."
+}

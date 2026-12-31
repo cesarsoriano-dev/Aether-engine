@@ -1,0 +1,17 @@
+{
+  "id": "aether-mangowc",
+  "edition": "mangowc",
+  "display_name": "Aether-MangoWC",
+  "tier": "tier2_wlroots_wayland",
+  "requires_wayland_shell": true,
+  "recommended_packages": [
+    "mangowc",
+    "quickshell",
+    "wl-clipboard",
+    "grim",
+    "slurp"
+  ],
+  "config_snippets": [],
+  "bridge_include": "aetherd Wayland ext-workspace-v1 / foreign-toplevel bridge",
+  "philosophy_summary": "Ultra-minimal tags bar, master-stack tags, dock off, crisp instant flat surfaces."
+}

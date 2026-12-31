@@ -1,0 +1,17 @@
+{
+  "id": "aether-bspwm",
+  "edition": "bspwm",
+  "display_name": "Aether-bspwm",
+  "tier": "tier3_theme_bridge",
+  "requires_wayland_shell": false,
+  "recommended_packages": [
+    "bspwm",
+    "sxhkd",
+    "picom",
+    "maim",
+    "xclip"
+  ],
+  "config_snippets": [],
+  "bridge_include": "source ~/.local/state/aether/generated/bspwm/aether-colors.sh",
+  "philosophy_summary": "Daemon & Theme Bridge mode preserving your native bar and sxhkd workflow."
+}

@@ -1,0 +1,19 @@
+{
+  "id": "aether-sway",
+  "edition": "sway",
+  "display_name": "Aether-Sway",
+  "tier": "tier1_full_wayland",
+  "requires_wayland_shell": true,
+  "recommended_packages": [
+    "sway",
+    "quickshell",
+    "wl-clipboard",
+    "grim",
+    "slurp"
+  ],
+  "config_snippets": [
+    "systemd/sway-aether-binds.conf"
+  ],
+  "bridge_include": "include ~/.local/state/aether/generated/sway-theme.conf",
+  "philosophy_summary": "Compact keyboard-first bar, binding modes & layouts, dock off, crisp instant flat surfaces."
+}

@@ -1,0 +1,19 @@
+{
+  "id": "aether-niri",
+  "edition": "niri",
+  "display_name": "Aether-Niri",
+  "tier": "tier1_full_wayland",
+  "requires_wayland_shell": true,
+  "recommended_packages": [
+    "niri",
+    "quickshell",
+    "wl-clipboard",
+    "grim",
+    "slurp"
+  ],
+  "config_snippets": [
+    "systemd/niri-aether-binds.kdl"
+  ],
+  "bridge_include": "include \"~/.local/state/aether/generated/niri_aether.kdl\"",
+  "philosophy_summary": "Edge ribbon bar, scrollable columns, dock disabled by default, horizontal glide, adaptive glass."
+}

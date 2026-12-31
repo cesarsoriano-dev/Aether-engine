@@ -1,0 +1,16 @@
+{
+  "id": "aether-qtile",
+  "edition": "qtile",
+  "display_name": "Aether-Qtile",
+  "tier": "tier3_theme_bridge",
+  "requires_wayland_shell": false,
+  "recommended_packages": [
+    "qtile",
+    "picom",
+    "maim",
+    "xclip"
+  ],
+  "config_snippets": [],
+  "bridge_include": "import json; palette = json.load(open('~/.local/state/aether/generated/palette.json'))",
+  "philosophy_summary": "Daemon & Theme Bridge mode feeding live OKLCH palettes into your Qtile bar."
+}

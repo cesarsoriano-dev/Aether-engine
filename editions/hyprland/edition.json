@@ -1,0 +1,20 @@
+{
+  "id": "aether-hy",
+  "edition": "hyprland",
+  "display_name": "Aether-HY",
+  "tier": "tier1_full_wayland",
+  "requires_wayland_shell": true,
+  "recommended_packages": [
+    "hyprland",
+    "quickshell",
+    "wl-clipboard",
+    "grim",
+    "slurp",
+    "hyprcursor"
+  ],
+  "config_snippets": [
+    "systemd/hyprland-aether-binds.conf"
+  ],
+  "bridge_include": "source = ~/.local/state/aether/generated/hyprland-theme.conf",
+  "philosophy_summary": "Floating islands bar, numeric pills, intellihide dock, cinematic springs, glass blur."
+}

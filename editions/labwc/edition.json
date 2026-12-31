@@ -1,0 +1,17 @@
+{
+  "id": "aether-labwc",
+  "edition": "labwc",
+  "display_name": "Aether-Labwc",
+  "tier": "tier2_wlroots_wayland",
+  "requires_wayland_shell": true,
+  "recommended_packages": [
+    "labwc",
+    "quickshell",
+    "wl-clipboard",
+    "grim",
+    "slurp"
+  ],
+  "config_snippets": [],
+  "bridge_include": "~/.local/state/aether/generated/labwc/themerc-override",
+  "philosophy_summary": "Stacking panel bar, stacking taskbar, minimal taskbar dock, subtle fade, adaptive glass."
+}

@@ -22,6 +22,8 @@ source "${MODULES_DIR}/deps.sh"
 source "${MODULES_DIR}/backup.sh"
 # shellcheck source=scripts/installer/quarantine.sh
 source "${MODULES_DIR}/quarantine.sh"
+# shellcheck source=scripts/installer/edition.sh
+source "${MODULES_DIR}/edition.sh"
 # shellcheck source=scripts/installer/prebuilt.sh
 source "${MODULES_DIR}/prebuilt.sh"
 # shellcheck source=scripts/installer/actions.sh
@@ -34,6 +36,7 @@ OPT_NO_COLOR=0
 OPT_PREBUILT=0
 OPT_FETCH_THEMES=0
 OPT_QUARANTINE_MODE=""
+OPT_EDITION="auto"
 OPT_SHOW_HELP=0
 OPT_SHOW_VERSION=0
 
@@ -64,6 +67,7 @@ print_help() {
     printf '%s\n' "$(i18n_t help_prebuilt)"
     printf '%s\n' "$(i18n_t help_fetch_themes)"
     printf '%s\n' "$(i18n_t help_quarantine_mode)"
+    printf '%s\n' "$(i18n_t help_edition)"
     printf '%s\n' "$(i18n_t help_help)"
     printf '%s\n' "$(i18n_t help_version)"
 }
@@ -115,6 +119,19 @@ parse_args() {
                 ;;
             --quarantine-mode=*)
                 OPT_QUARANTINE_MODE="${1#--quarantine-mode=}"
+                shift
+                ;;
+            --edition)
+                if [[ $# -lt 2 ]]; then
+                    ui_detect_capabilities "${OPT_NO_COLOR}"
+                    ui_error_banner "Error" "$(i18n_tf err_missing_arg "$1")"
+                    exit 2
+                fi
+                OPT_EDITION="$2"
+                shift 2
+                ;;
+            --edition=*)
+                OPT_EDITION="${1#--edition=}"
                 shift
                 ;;
             -h|--help)
@@ -316,6 +333,11 @@ main() {
         exit 2
     fi
 
+    if ! edition_validate_arg "${OPT_EDITION}"; then
+        ui_error_banner "Error" "Invalid --edition '${OPT_EDITION}' (expected auto|hyprland|niri|sway|river|labwc|mangowc|i3|bspwm|openbox|qtile|awesome)"
+        exit 2
+    fi
+
     if [[ "${OPT_SHOW_HELP}" -eq 1 ]]; then
         print_help
         exit 0
@@ -334,12 +356,14 @@ main() {
     preflight_collect_summary "${SCRIPT_DIR}"
     detect_environment_all
     compositor_detect_active
+    edition_resolve_selected "${SCRIPT_DIR}" "${OPT_EDITION}"
     compositor_detect_conflicts
     deps_scan_system
 
     if [[ ! -t 0 || ! -t 1 ]]; then
         if [[ "${OPT_DRY_RUN}" -eq 1 ]]; then
             render_change_plan_summary
+            edition_print_install_plan
             quarantine_scan "${SCRIPT_DIR}"
             quarantine_print_summary
             if quarantine_has_conflicts; then
