@@ -21,6 +21,7 @@ PanelWindow {
         ? 4
         : Math.min(20, Math.max(12, AetherBridge.geometryRounding))
     readonly property bool isAlwaysVisible: AetherBridge.edition.resolvedDockMode === "always_visible"
+    readonly property int dockMotionMs: AetherBridge.edition.resolvedMotionDurationMs
     readonly property bool hasFullscreenOrActiveWindow: {
         const list = ToplevelManager.toplevels.values
         for (let i = 0; i < list.length; i++) {
@@ -447,10 +448,12 @@ PanelWindow {
         color: "transparent"
 
         Behavior on y {
-            NumberAnimation { duration: AetherBridge.effectiveMotionMs; easing.type: Easing.OutCubic }
+            enabled: dockWindow.dockMotionMs > 0
+            NumberAnimation { duration: dockWindow.dockMotionMs; easing.type: Easing.OutCubic }
         }
         Behavior on opacity {
-            NumberAnimation { duration: AetherBridge.effectiveMotionMs }
+            enabled: dockWindow.dockMotionMs > 0
+            NumberAnimation { duration: dockWindow.dockMotionMs }
         }
 
         AetherSurfaceMaterial {

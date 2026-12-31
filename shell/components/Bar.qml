@@ -22,6 +22,9 @@ PanelWindow {
     readonly property bool isFullGlass: AetherBridge.barStyle === "full_glass"
     readonly property bool isMinimalPill: AetherBridge.barStyle === "minimal_pill"
     readonly property bool isFloatingIslands: !isFullGlass && !isMinimalPill
+    readonly property bool isCompactKeyboard: AetherBridge.edition.isCompactKeyboardBar
+    readonly property bool isCrispFlat: AetherBridge.edition.prefersFlatSurface
+    readonly property int barMotionMs: AetherBridge.edition.resolvedMotionDurationMs
     readonly property bool hasFullscreenToplevel: {
         const list = ToplevelManager.toplevels.values
         for (let i = 0; i < list.length; i++) {
@@ -87,12 +90,16 @@ PanelWindow {
     property bool controlCenterFocusAudio: false
 
     screen: targetScreen
-    implicitHeight: barWindow.isVertical ? 0 : (barWindow.isFullGlass ? 40 : (40 + barWindow.barGap))
-    implicitWidth: barWindow.isVertical ? (barWindow.isFullGlass ? 50 : (50 + barWindow.barGap)) : 0
+    implicitHeight: barWindow.isVertical
+        ? 0
+        : (barWindow.isCompactKeyboard ? 30 : (barWindow.isFullGlass ? 40 : (40 + barWindow.barGap)))
+    implicitWidth: barWindow.isVertical
+        ? (barWindow.isCompactKeyboard ? 42 : (barWindow.isFullGlass ? 50 : (50 + barWindow.barGap)))
+        : 0
     WlrLayershell.layer: WlrLayer.Top
     WlrLayershell.namespace: "aether:bar"
     BackgroundEffect.blurRegion: Region {
-        item: barRootItem
+        item: AetherBridge.edition.supportsBlur ? barRootItem : null
     }
     color: "transparent"
 
@@ -654,6 +661,24 @@ PanelWindow {
         LayoutMirroring.enabled: AetherBridge.isRtl
         LayoutMirroring.childrenInherit: true
 
+        Rectangle {
+            visible: barWindow.isCompactKeyboard
+            z: 20
+            color: AetherBridge.outline
+            anchors {
+                top: barWindow.isVertical ? parent.top : undefined
+                bottom: parent.bottom
+                left: barWindow.isVertical
+                    ? (AetherBridge.barPosition === "right" ? parent.left : undefined)
+                    : parent.left
+                right: barWindow.isVertical
+                    ? (AetherBridge.barPosition === "left" ? parent.right : undefined)
+                    : parent.right
+            }
+            height: barWindow.isVertical ? 0 : 1
+            width: barWindow.isVertical ? 1 : 0
+        }
+
         readonly property int hOuterMargin: barWindow.isFullGlass ? 12 : barWindow.barGap
         readonly property int hCenterGap: 12
         readonly property int islandPadX: barWindow.isFullGlass ? 8 : 12
@@ -722,14 +747,17 @@ PanelWindow {
                 barRootItem.width - 24,
                 minCenterClock.implicitWidth + (minimalHorizontalPill.minSideWidth + 14 + 12) * 2
             )
-            height: 36
-            radius: 18
-            color: "transparent"
+            height: barWindow.isCompactKeyboard ? 28 : 36
+            radius: barWindow.isCompactKeyboard ? 4 : 18
+            color: barWindow.isCrispFlat ? AetherBridge.surfaceColor : "transparent"
+            border.width: barWindow.isCompactKeyboard ? 1 : 0
+            border.color: AetherBridge.outline
             clip: true
 
             AetherSurfaceMaterial {
+                visible: !barWindow.isCrispFlat
                 anchors.fill: parent
-                surfaceRadius: 18
+                surfaceRadius: barWindow.isCompactKeyboard ? 4 : 18
                 orientation: "horizontal"
                 compact: true
                 pauseAmbient: barWindow.hasFullscreenToplevel
@@ -1516,7 +1544,7 @@ PanelWindow {
             id: verticalMinimalPill
             visible: barWindow.isVertical && barWindow.isMinimalPill
             anchors.centerIn: parent
-            width: 42
+            width: barWindow.isCompactKeyboard ? 38 : 42
             readonly property int vMinSideMax: Math.max(
                 80,
                 Math.floor((barRootItem.height - 24 - vMinClock.implicitHeight) / 2) - 24
@@ -1529,11 +1557,14 @@ PanelWindow {
                 barRootItem.height - 24,
                 vMinClock.implicitHeight + (verticalMinimalPill.vMinSideHeight + 12 + 12) * 2
             )
-            radius: 21
-            color: "transparent"
+            radius: barWindow.isCompactKeyboard ? 4 : 21
+            color: barWindow.isCrispFlat ? AetherBridge.surfaceColor : "transparent"
+            border.width: barWindow.isCompactKeyboard ? 1 : 0
+            border.color: AetherBridge.outline
             clip: true
 
             AetherSurfaceMaterial {
+                visible: !barWindow.isCrispFlat
                 anchors.fill: parent
                 surfaceRadius: 21
                 orientation: "vertical"

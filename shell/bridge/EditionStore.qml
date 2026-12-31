@@ -40,6 +40,13 @@ QtObject {
 
     readonly property bool supportsBlur: store._blurCapability && !store.ecoMode
     readonly property bool prefersFlatSurface: store._surfacePhilosophy === "crisp_flat"
+    readonly property bool isCrispInstantMotion: store._motionLanguage === "crisp_instant"
+        || store._motionLanguage === "none"
+    readonly property bool isCompactKeyboardBar: {
+        const raw = String(store.userBarStyle || "").trim().toLowerCase()
+        const usingDefault = raw.length === 0 || raw === "auto" || raw === "edition_default"
+        return usingDefault && store._barPhilosophy === "compact_keyboard_first"
+    }
     readonly property bool prefersDockEnabled: store._dockPhilosophy !== "disabled_by_default"
         && store._dockPhilosophy !== "external_native"
     readonly property bool prefersHorizontalMotion: store._motionLanguage === "horizontal_glide"

@@ -28,9 +28,23 @@ Item {
     property bool focusSweepRunning: false
 
     readonly property bool editionSupportsBlur: AetherBridge.edition.supportsBlur
+    readonly property bool isCrispFlat: AetherBridge.edition.prefersFlatSurface
+    readonly property int cardMotionMs: AetherBridge.edition.resolvedMotionDurationMs
+    readonly property Gradient flatFreeGlassGradient: Gradient {
+        GradientStop {
+            position: 0.0
+            color: card.active
+                ? AetherBridge.primaryGlow
+                : (card.popoverSurface ? AetherBridge.glassPopoverTop : AetherBridge.glassSurfaceTop)
+        }
+        GradientStop {
+            position: 1.0
+            color: card.popoverSurface ? AetherBridge.glassPopoverBottom : AetherBridge.glassSurfaceBottom
+        }
+    }
     readonly property bool bypassFocusSweep: AetherBridge.ecoMode
         || String(AetherBridge.motionPreference || "") === "reduce"
-        || AetherBridge.edition.resolvedMotionDurationMs <= 0
+        || card.cardMotionMs <= 0
 
     readonly property url grainTextureSource: {
         const key = String(AetherBridge.surfaceGrainPreset || "film_subtle").trim().toLowerCase()
@@ -99,12 +113,20 @@ Item {
         if (AetherBridge.isPixelArtTheme) {
             return Math.min(4, card.cardRadius)
         }
+        if (card.isCrispFlat) {
+            return Math.min(6, card.cardRadius)
+        }
         return card.surfaceVariant === "technical_frame"
             ? Math.min(6, card.cardRadius)
             : card.cardRadius
     }
-    readonly property int effectiveBorderWidth: (card.active || card.surfaceVariant === "technical_frame") ? 2 : 1
+    readonly property int effectiveBorderWidth: card.isCrispFlat
+        ? 1
+        : ((card.active || card.surfaceVariant === "technical_frame") ? 2 : 1)
     readonly property real borderGradientOpacity: {
+        if (card.isCrispFlat) {
+            return 0.0
+        }
         if (card.customBorderColor.a > 0.01) {
             return 0.0
         }
@@ -127,7 +149,7 @@ Item {
         : Qt.rgba(1.0, 1.0, 1.0, 0.07)
 
     RectangularShadow {
-        visible: card.glowIntensity !== "none" && (card.showGlow || card.active || card.glowIntensity === "vivid")
+        visible: !card.isCrispFlat && card.glowIntensity !== "none" && (card.showGlow || card.active || card.glowIntensity === "vivid")
         anchors.fill: glassFrame
         radius: card.effectiveRadius
         blur: card.glowIntensity === "vivid" ? 22 : 16
@@ -157,7 +179,8 @@ Item {
         }
 
         Behavior on opacity {
-            NumberAnimation { duration: AetherBridge.effectiveMotionMs }
+            enabled: card.cardMotionMs > 0
+            NumberAnimation { duration: card.cardMotionMs }
         }
     }
 
@@ -174,24 +197,17 @@ Item {
             : card.resolvedBorderColor
 
         Behavior on border.color {
-            ColorAnimation { duration: AetherBridge.effectiveMotionMs }
+            enabled: card.cardMotionMs > 0
+            ColorAnimation { duration: card.cardMotionMs }
         }
 
         Rectangle {
             anchors.fill: parent
-            opacity: card.surfaceVariant === "frosted_minimal" ? 0.78 : 1.0
-            gradient: Gradient {
-                GradientStop {
-                    position: 0.0
-                    color: card.active
-                        ? AetherBridge.primaryGlow
-                        : (card.popoverSurface ? AetherBridge.glassPopoverTop : AetherBridge.glassSurfaceTop)
-                }
-                GradientStop {
-                    position: 1.0
-                    color: card.popoverSurface ? AetherBridge.glassPopoverBottom : AetherBridge.glassSurfaceBottom
-                }
-            }
+            opacity: card.isCrispFlat ? 0.98 : (card.surfaceVariant === "frosted_minimal" ? 0.78 : 1.0)
+            color: card.isCrispFlat
+                ? (card.popoverSurface ? AetherBridge.surfaceContainer : AetherBridge.surfaceColor)
+                : "transparent"
+            gradient: card.isCrispFlat ? null : card.flatFreeGlassGradient
         }
 
         Image {
@@ -218,7 +234,7 @@ Item {
         }
 
         Image {
-            visible: card.effectiveGrainOpacity > 0.001 && card.grainTextureSource.toString().length > 0
+            visible: !card.isCrispFlat && card.effectiveGrainOpacity > 0.001 && card.grainTextureSource.toString().length > 0
             anchors.fill: parent
             source: card.grainTextureSource
             fillMode: Image.Tile
@@ -229,6 +245,7 @@ Item {
         }
 
         Rectangle {
+            visible: !card.isCrispFlat
             anchors.fill: parent
             radius: glassFrame.radius
             color: "transparent"
@@ -237,6 +254,7 @@ Item {
         }
 
         Rectangle {
+            visible: !card.isCrispFlat
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.top: parent.top
@@ -275,7 +293,8 @@ Item {
                 : 0.0
 
             Behavior on opacity {
-                NumberAnimation { duration: AetherBridge.effectiveMotionMs }
+                enabled: card.cardMotionMs > 0
+                NumberAnimation { duration: card.cardMotionMs }
             }
         }
 
