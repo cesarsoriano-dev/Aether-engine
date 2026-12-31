@@ -58,9 +58,10 @@ pub use river::{
     plan_river_border_width, plan_set_focused_tags, plan_toggle_focused_tags,
 };
 pub use sway::{
-    SwayBackend, SwayVersionInfo, detect_swayfx_from_version_json, format_sway_batch,
-    format_sway_effects, format_sway_geometry, format_sway_surgical_rule, parse_sway_event_frame,
-    parse_sway_outputs_json, validate_sway_token,
+    SwayBackend, SwayTreeSummary, SwayVersionInfo, detect_swayfx_from_version_json,
+    format_sway_batch, format_sway_effects, format_sway_geometry, format_sway_surgical_rule,
+    parse_sway_binding_mode_event, parse_sway_event_frame, parse_sway_outputs_json,
+    parse_sway_tree_summary, parse_sway_workspaces_detail, validate_sway_token,
 };
 pub use wayland_std::{
     DwlIpcTagEvent, EXT_WORKSPACE_STATE_ACTIVE, EXT_WORKSPACE_STATE_HIDDEN,

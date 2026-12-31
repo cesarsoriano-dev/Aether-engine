@@ -24,6 +24,7 @@ pub mod settings;
 pub mod store;
 pub mod streamer;
 pub mod studio;
+pub mod sway_state;
 pub mod types;
 pub mod welcome;
 
@@ -154,6 +155,7 @@ pub use studio::{
     StudioPaletteCandidatePayload, StudioPaletteVariant, StudioQuotaReportPayload,
     StudioThemeDraft,
 };
+pub use sway_state::{SwayContainerLayout, SwayScratchpadEntry, SwayTreeState, SwayWorkspaceItem};
 pub use types::{HexColor, MonitorName, SafeRelativePath, ThemeId, WidgetId, WindowId};
 pub use welcome::{
     CURRENT_WELCOME_VERSION, DetectedDesktopApp, HostCapabilityItem, HostCapabilityStatus,

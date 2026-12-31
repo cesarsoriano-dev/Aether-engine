@@ -4,9 +4,11 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use aether_protocol::{
     EffectsConfig, GeometryConfig, KeyboardLayout, MonitorName, MonitorProfileOutputRule,
-    MonitorVrrMode, PointerAccelProfile, WindowId,
+    MonitorVrrMode, PointerAccelProfile, SwayContainerLayout, SwayScratchpadEntry,
+    SwayWorkspaceItem, WindowId,
 };
 use serde::Deserialize;
+use serde_json::Value;
 
 use crate::backend::{
     BackendFuture, CompositorAction, CompositorBackend, CompositorBatch, CompositorEvent,
@@ -445,6 +447,183 @@ struct RawOutputEventTarget {
     name: String,
     #[serde(default)]
     active: Option<bool>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct SwayTreeSummary {
+    pub focused_layout: SwayContainerLayout,
+    pub focused_marks: Vec<String>,
+    pub scratchpad_entries: Vec<SwayScratchpadEntry>,
+}
+
+#[must_use]
+pub fn parse_sway_tree_summary(tree_json: &Value) -> SwayTreeSummary {
+    let mut summary = SwayTreeSummary::default();
+    walk_sway_tree_summary(tree_json, SwayContainerLayout::Unknown, false, &mut summary);
+    summary
+}
+
+fn walk_sway_tree_summary(
+    node: &Value,
+    parent_layout: SwayContainerLayout,
+    in_scratchpad: bool,
+    summary: &mut SwayTreeSummary,
+) {
+    let Some(obj) = node.as_object() else {
+        return;
+    };
+    let node_type = obj.get("type").and_then(Value::as_str).unwrap_or_default();
+    let node_name = obj.get("name").and_then(Value::as_str).unwrap_or_default();
+    let own_layout = obj.get("layout").and_then(Value::as_str).map_or(
+        SwayContainerLayout::Unknown,
+        SwayContainerLayout::from_ipc_str,
+    );
+    let inside_scratch = in_scratchpad || (node_type == "workspace" && node_name == "__i3_scratch");
+
+    if obj.get("focused").and_then(Value::as_bool).unwrap_or(false) {
+        summary.focused_layout = if parent_layout != SwayContainerLayout::Unknown {
+            parent_layout
+        } else {
+            own_layout
+        };
+        summary.focused_marks = extract_sway_marks(obj.get("marks"));
+    }
+
+    let is_scratch_window = inside_scratch
+        && node_type != "workspace"
+        && obj.get("id").and_then(Value::as_i64).is_some()
+        && is_sway_leaf_or_window(node);
+    if is_scratch_window && let Some(entry) = extract_scratchpad_entry(node) {
+        summary.scratchpad_entries.push(entry);
+        return;
+    }
+
+    let next_parent_layout = if matches!(
+        own_layout,
+        SwayContainerLayout::SplitH
+            | SwayContainerLayout::SplitV
+            | SwayContainerLayout::Tabbed
+            | SwayContainerLayout::Stacked
+            | SwayContainerLayout::Output
+    ) {
+        own_layout
+    } else {
+        parent_layout
+    };
+
+    for key in ["nodes", "floating_nodes"] {
+        if let Some(children) = obj.get(key).and_then(Value::as_array) {
+            for child in children {
+                walk_sway_tree_summary(child, next_parent_layout, inside_scratch, summary);
+            }
+        }
+    }
+}
+
+fn is_sway_leaf_or_window(node: &Value) -> bool {
+    let has_app = node
+        .get("app_id")
+        .and_then(Value::as_str)
+        .is_some_and(|s| !s.is_empty());
+    let has_win_props = node.get("window_properties").is_some_and(Value::is_object);
+    let no_tiled = node
+        .get("nodes")
+        .and_then(Value::as_array)
+        .is_none_or(Vec::is_empty);
+    let no_floating = node
+        .get("floating_nodes")
+        .and_then(Value::as_array)
+        .is_none_or(Vec::is_empty);
+    has_app || has_win_props || (no_tiled && no_floating)
+}
+
+fn extract_scratchpad_entry(node: &Value) -> Option<SwayScratchpadEntry> {
+    let con_id = node.get("id").and_then(Value::as_i64)?;
+    let app_id = node
+        .get("app_id")
+        .and_then(Value::as_str)
+        .filter(|s| !s.trim().is_empty())
+        .map(str::to_owned)
+        .or_else(|| {
+            node.get("window_properties")
+                .and_then(|props| props.get("class"))
+                .and_then(Value::as_str)
+                .filter(|s| !s.trim().is_empty())
+                .map(str::to_owned)
+        });
+    let title = node
+        .get("name")
+        .and_then(Value::as_str)
+        .unwrap_or_default()
+        .to_owned();
+    let marks = extract_sway_marks(node.get("marks"));
+    Some(SwayScratchpadEntry {
+        con_id,
+        app_id,
+        title,
+        marks,
+    })
+}
+
+fn extract_sway_marks(raw: Option<&Value>) -> Vec<String> {
+    raw.and_then(Value::as_array)
+        .map(|items| {
+            items
+                .iter()
+                .filter_map(Value::as_str)
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .map(str::to_owned)
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+#[must_use]
+pub fn parse_sway_workspaces_detail(ws_json: &Value) -> Vec<SwayWorkspaceItem> {
+    let Some(items) = ws_json.as_array() else {
+        return Vec::new();
+    };
+    items
+        .iter()
+        .filter_map(|item| {
+            let obj = item.as_object()?;
+            let name = obj
+                .get("name")
+                .and_then(Value::as_str)
+                .map(str::trim)
+                .filter(|s| !s.is_empty())?
+                .to_owned();
+            let num = obj
+                .get("num")
+                .and_then(Value::as_i64)
+                .and_then(|v| i32::try_from(v).ok())
+                .unwrap_or(-1);
+            let output = obj
+                .get("output")
+                .and_then(Value::as_str)
+                .filter(|s| !s.trim().is_empty())
+                .map(str::to_owned);
+            Some(SwayWorkspaceItem {
+                num,
+                name,
+                focused: obj.get("focused").and_then(Value::as_bool).unwrap_or(false),
+                visible: obj.get("visible").and_then(Value::as_bool).unwrap_or(false),
+                urgent: obj.get("urgent").and_then(Value::as_bool).unwrap_or(false),
+                output,
+            })
+        })
+        .collect()
+}
+
+#[must_use]
+pub fn parse_sway_binding_mode_event(event_json: &Value) -> Option<String> {
+    event_json
+        .get("change")
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(str::to_owned)
 }
 
 #[derive(Debug, Deserialize)]
@@ -1163,5 +1342,201 @@ mod tests {
             srv.abort();
         }
         Ok(())
+    }
+
+    #[test]
+    fn parses_nested_tabbed_and_stacked_parent_layouts() {
+        let tabbed_tree = serde_json::json!({
+            "id": 1,
+            "type": "root",
+            "layout": "splith",
+            "nodes": [{
+                "id": 2,
+                "type": "output",
+                "layout": "output",
+                "nodes": [{
+                    "id": 3,
+                    "type": "workspace",
+                    "name": "1:code",
+                    "layout": "splith",
+                    "nodes": [{
+                        "id": 10,
+                        "type": "con",
+                        "layout": "tabbed",
+                        "nodes": [{
+                            "id": 42,
+                            "type": "con",
+                            "layout": "none",
+                            "focused": true,
+                            "app_id": "foot",
+                            "name": "nvim",
+                            "marks": ["editor", "focus"]
+                        }]
+                    }]
+                }]
+            }]
+        });
+        let tabbed = parse_sway_tree_summary(&tabbed_tree);
+        assert_eq!(tabbed.focused_layout, SwayContainerLayout::Tabbed);
+        assert_eq!(tabbed.focused_marks, vec!["editor", "focus"]);
+
+        let stacked_tree = serde_json::json!({
+            "id": 1,
+            "type": "root",
+            "layout": "splith",
+            "nodes": [{
+                "id": 20,
+                "type": "con",
+                "layout": "stacked",
+                "nodes": [{
+                    "id": 55,
+                    "type": "con",
+                    "layout": "none",
+                    "focused": true,
+                    "app_id": "firefox",
+                    "name": "Docs"
+                }]
+            }]
+        });
+        let stacked = parse_sway_tree_summary(&stacked_tree);
+        assert_eq!(stacked.focused_layout, SwayContainerLayout::Stacked);
+        assert!(stacked.focused_marks.is_empty());
+    }
+
+    #[test]
+    fn extracts_i3_scratchpad_entries_and_window_class_fallback() {
+        let tree = serde_json::json!({
+            "id": 1,
+            "type": "root",
+            "layout": "splith",
+            "nodes": [{
+                "id": 2,
+                "type": "output",
+                "name": "__i3",
+                "layout": "output",
+                "nodes": [{
+                    "id": 3,
+                    "type": "workspace",
+                    "name": "__i3_scratch",
+                    "layout": "splith",
+                    "nodes": [],
+                    "floating_nodes": [
+                        {
+                            "id": 101,
+                            "type": "floating_con",
+                            "layout": "none",
+                            "app_id": "ghostty",
+                            "name": "scratch-term",
+                            "marks": ["magic", " "]
+                        },
+                        {
+                            "id": 202,
+                            "type": "floating_con",
+                            "layout": "none",
+                            "window_properties": { "class": "KeePassXC" },
+                            "name": "Vault",
+                            "marks": ["vault"]
+                        }
+                    ]
+                }]
+            }]
+        });
+        let summary = parse_sway_tree_summary(&tree);
+        assert_eq!(summary.scratchpad_entries.len(), 2);
+        assert_eq!(summary.scratchpad_entries[0].con_id, 101);
+        assert_eq!(
+            summary.scratchpad_entries[0].app_id.as_deref(),
+            Some("ghostty")
+        );
+        assert_eq!(summary.scratchpad_entries[0].title, "scratch-term");
+        assert_eq!(summary.scratchpad_entries[0].marks, vec!["magic"]);
+        assert_eq!(summary.scratchpad_entries[1].con_id, 202);
+        assert_eq!(
+            summary.scratchpad_entries[1].app_id.as_deref(),
+            Some("KeePassXC")
+        );
+        assert_eq!(summary.scratchpad_entries[1].marks, vec!["vault"]);
+    }
+
+    #[test]
+    fn parses_sway_workspaces_detail_preserving_names_and_urgent_flags() {
+        let ws_json = serde_json::json!([
+            {
+                "num": 1,
+                "name": "1:term",
+                "focused": true,
+                "visible": true,
+                "urgent": false,
+                "output": "DP-1"
+            },
+            {
+                "num": -1,
+                "name": "music",
+                "focused": false,
+                "visible": true,
+                "urgent": true,
+                "output": "HDMI-A-1"
+            },
+            {
+                "num": 2,
+                "name": "   ",
+                "focused": false
+            }
+        ]);
+        let parsed = parse_sway_workspaces_detail(&ws_json);
+        assert_eq!(parsed.len(), 2);
+        assert_eq!(parsed[0].num, 1);
+        assert_eq!(parsed[0].name, "1:term");
+        assert!(parsed[0].focused);
+        assert!(!parsed[0].urgent);
+        assert_eq!(parsed[0].output.as_deref(), Some("DP-1"));
+        assert_eq!(parsed[1].num, -1);
+        assert_eq!(parsed[1].name, "music");
+        assert!(parsed[1].urgent);
+        assert_eq!(parsed[1].output.as_deref(), Some("HDMI-A-1"));
+    }
+
+    #[test]
+    fn parses_binding_mode_events_and_default_state() -> Result<(), serde_json::Error> {
+        assert_eq!(
+            parse_sway_binding_mode_event(&serde_json::json!({ "change": "resize" })),
+            Some("resize".to_owned())
+        );
+        assert_eq!(
+            parse_sway_binding_mode_event(&serde_json::json!({ "change": "   " })),
+            None
+        );
+        let decoded: aether_protocol::SwayTreeState = serde_json::from_str("{}")?;
+        assert_eq!(decoded.binding_mode, "default");
+        assert_eq!(decoded.focused_layout, SwayContainerLayout::Unknown);
+        assert!(decoded.focused_marks.is_empty());
+        assert!(decoded.workspaces.is_empty());
+        assert_eq!(decoded.scratchpad_count, 0);
+        assert!(!decoded.is_swayfx);
+        Ok(())
+    }
+
+    #[test]
+    fn handles_malformed_json_shapes_without_panicking() {
+        let empty = parse_sway_tree_summary(&serde_json::json!("not-an-object"));
+        assert_eq!(empty.focused_layout, SwayContainerLayout::Unknown);
+        assert!(empty.focused_marks.is_empty());
+        assert!(empty.scratchpad_entries.is_empty());
+
+        let nested_bad = serde_json::json!({
+            "type": "root",
+            "layout": "weird_layout",
+            "nodes": [123, null, { "focused": true, "marks": [42, "ok"] }]
+        });
+        let summary = parse_sway_tree_summary(&nested_bad);
+        assert_eq!(summary.focused_layout, SwayContainerLayout::Unknown);
+        assert_eq!(summary.focused_marks, vec!["ok"]);
+
+        assert!(parse_sway_workspaces_detail(&serde_json::json!({ "bad": true })).is_empty());
+        assert_eq!(parse_sway_binding_mode_event(&serde_json::json!({})), None);
+        assert_eq!(
+            parse_sway_binding_mode_event(&serde_json::json!({ "change": 99 })),
+            None
+        );
     }
 }
