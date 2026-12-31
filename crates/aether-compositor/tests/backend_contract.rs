@@ -930,3 +930,168 @@ async fn hyprland_mock_socket_tracks_activespecial_events() -> Result<(), Box<dy
     evt_task.abort();
     Ok(())
 }
+
+async fn handle_sway_tier1_mock_conn(
+    mut stream: tokio::net::UnixStream,
+    sock_inner: PathBuf,
+    rec_inner: Arc<Mutex<Vec<String>>>,
+) {
+    use aether_compositor::{I3_EVENT_MODE, I3_MSG_GET_BINDING_STATE};
+    let Ok(Some(req)) = read_i3_ipc_frame(&mut stream, &sock_inner).await else {
+        return;
+    };
+    match req.msg_type {
+        I3_MSG_GET_VERSION => {
+            let body = br#"{"human_readable":"1.12","variant":"sway"}"#;
+            let _ = write_i3_ipc_frame(&mut stream, I3_MSG_GET_VERSION, body, &sock_inner).await;
+        }
+        I3_MSG_GET_WORKSPACES => {
+            let body = br#"[{"num":1,"name":"1:code","focused":true,"visible":true,"urgent":true,"output":"DP-1"}]"#;
+            let _ = write_i3_ipc_frame(&mut stream, I3_MSG_GET_WORKSPACES, body, &sock_inner).await;
+        }
+        I3_MSG_GET_TREE => {
+            let body = br#"{"id":1,"type":"root","layout":"splith","nodes":[{"id":2,"type":"output","name":"__i3","layout":"output","nodes":[{"id":3,"type":"workspace","name":"__i3_scratch","layout":"splith","nodes":[],"floating_nodes":[{"id":77,"type":"floating_con","app_id":"foot","name":"term","marks":["sp"]}]}]},{"id":10,"type":"con","layout":"tabbed","nodes":[{"id":11,"type":"con","focused":true,"app_id":"kitty","name":"nvim","marks":["dev"]}]}]}"#;
+            let _ = write_i3_ipc_frame(&mut stream, I3_MSG_GET_TREE, body, &sock_inner).await;
+        }
+        I3_MSG_GET_BINDING_STATE => {
+            let body = br#"{"name":"resize"}"#;
+            let _ =
+                write_i3_ipc_frame(&mut stream, I3_MSG_GET_BINDING_STATE, body, &sock_inner).await;
+        }
+        I3_MSG_RUN_COMMAND => {
+            if let Ok(cmd) = req.payload_str() {
+                rec_inner.lock().await.push(cmd.to_owned());
+            }
+            let _ = write_i3_ipc_frame(
+                &mut stream,
+                I3_MSG_RUN_COMMAND,
+                br#"[{"success":true}]"#,
+                &sock_inner,
+            )
+            .await;
+        }
+        I3_MSG_SUBSCRIBE => {
+            let _ = write_i3_ipc_frame(
+                &mut stream,
+                I3_MSG_SUBSCRIBE,
+                br#"{"success":true}"#,
+                &sock_inner,
+            )
+            .await;
+            let _ = write_i3_ipc_frame(
+                &mut stream,
+                I3_EVENT_MODE,
+                br#"{"change":"resize"}"#,
+                &sock_inner,
+            )
+            .await;
+            let _ = write_i3_ipc_frame(
+                &mut stream,
+                I3_EVENT_MODE,
+                br#"{"change":"default"}"#,
+                &sock_inner,
+            )
+            .await;
+            let _ = write_i3_ipc_frame(
+                &mut stream,
+                I3_EVENT_SHUTDOWN,
+                br#"{"change":"exit"}"#,
+                &sock_inner,
+            )
+            .await;
+        }
+        _ => {}
+    }
+}
+
+#[tokio::test]
+async fn sway_mock_i3_ipc_tracks_mode_tree_actions_and_config_isolation()
+-> Result<(), Box<dyn std::error::Error>> {
+    use aether_compositor::{SwayThemeConfigInput, render_sway_theme_conf};
+    use aether_protocol::{SwayAction, SwayContainerLayout, SwayLayoutTarget};
+
+    let tempdir = TempDirGuard::new("sway-tier1")?;
+    let sock_path = tempdir.path().join("sway.sock");
+    let listener = UnixListener::bind(&sock_path)?;
+    let recorded = Arc::new(Mutex::new(Vec::new()));
+    let sock_srv = sock_path.clone();
+    let rec_cmd = Arc::clone(&recorded);
+
+    let server_task = tokio::spawn(async move {
+        while let Ok((stream, _)) = listener.accept().await {
+            tokio::spawn(handle_sway_tier1_mock_conn(
+                stream,
+                sock_srv.clone(),
+                Arc::clone(&rec_cmd),
+            ));
+        }
+    });
+
+    let backend = SwayBackend::from_socket_path(sock_path);
+    let sway_state = backend
+        .query_sway_state()
+        .await?
+        .ok_or("expected sway_state from SwayBackend")?;
+    assert_eq!(sway_state.binding_mode, "resize");
+    assert_eq!(sway_state.focused_layout, SwayContainerLayout::Tabbed);
+    assert_eq!(sway_state.focused_marks, vec!["dev"]);
+    assert_eq!(sway_state.scratchpad_count, 1);
+    assert!(!sway_state.is_swayfx);
+    assert_eq!(sway_state.workspaces.len(), 1);
+    assert!(sway_state.workspaces[0].urgent);
+
+    backend
+        .dispatch_sway_action(SwayAction::SetLayout {
+            target: SwayLayoutTarget::Tabbed,
+        })
+        .await?;
+    backend
+        .dispatch_sway_action(SwayAction::FocusParent)
+        .await?;
+    backend
+        .dispatch_sway_action(SwayAction::ExitBindingMode)
+        .await?;
+
+    let mut listener_backend = backend
+        .clone_event_listener()
+        .ok_or("sway backend must provide an event listener")?;
+    assert_eq!(
+        listener_backend.next_event().await?,
+        Some(CompositorEvent::BindingModeChanged {
+            mode: "resize".to_owned(),
+        })
+    );
+    assert_eq!(
+        listener_backend.next_event().await?,
+        Some(CompositorEvent::BindingModeChanged {
+            mode: "default".to_owned(),
+        })
+    );
+
+    assert_eq!(
+        recorded.lock().await.as_slice(),
+        &[
+            "layout tabbed".to_owned(),
+            "focus parent".to_owned(),
+            "mode \"default\"".to_owned(),
+        ]
+    );
+
+    let vanilla_input = SwayThemeConfigInput::default_dark(HexColor::new("#7aa2f7")?);
+    let vanilla_conf = render_sway_theme_conf(&vanilla_input);
+    assert!(!vanilla_conf.contains("corner_radius"));
+    assert!(!vanilla_conf.contains("blur"));
+    assert!(!vanilla_conf.contains("shadows"));
+    assert!(!vanilla_conf.contains("layer_effects"));
+
+    let mut fx_input = vanilla_input;
+    fx_input.is_swayfx = true;
+    let fx_conf = render_sway_theme_conf(&fx_input);
+    assert!(fx_conf.contains("corner_radius 8"));
+    assert!(fx_conf.contains("blur enable"));
+    assert!(fx_conf.contains("shadows enable"));
+    assert!(fx_conf.contains("layer_effects \"quickshell\""));
+
+    server_task.abort();
+    Ok(())
+}

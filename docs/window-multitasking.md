@@ -1,18 +1,18 @@
 # Multitarea ergonómica entre compositores
 
-## Comparativa de ediciones Tier 1: `Aether-HY` (Hyprland) vs. `Aether-Niri` (Niri)
+## Matriz de filosofía Tier 1 (`Aether-HY` · `Aether-Niri` · `Aether-Sway` / `Aether-SwayFX`)
 
-| Dimensión | `Aether-HY` (`aether-hy`, Hyprland) | `Aether-Niri` (`aether-niri`, Niri) |
-| :--- | :--- | :--- |
-| **Nivel / Tier** | `tier1_full_wayland` | `tier1_full_wayland` |
-| **Barra (`BarPhilosophy`)** | `FloatingIslands` (`floating_islands` por defecto) | `EdgeRibbon` (`full_glass` por defecto) |
-| **Navegación (`WorkspacePhilosophy`)** | `NumericPills` (`HyprlandNavCapsule`: `1..5`, ocupados `6..99`, badge de *Special Workspace*) | `ScrollableColumns` (`NiriRibbonNav`: cinta horizontal proporcional, pip *tabbed*, scroll con rueda, puntos verticales y botón *Overview*) |
-| **Dock (`DockPhilosophy`)** | `IntellihideFloating` (`intelli_hide` por defecto) | `DisabledByDefault` (descargado a `0 MB / 0 FPS` salvo activación explícita) |
-| **Movimiento (`MotionLanguage`)** | `CinematicSpring` (`180 ms` `OutBack` acotado, bypass en `eco_mode`) | `HorizontalGlide` (`150 ms` `OutCubic` acotado, bypass en `eco_mode`) |
-| **Superficie (`SurfacePhilosophy`)** | `GlassBlur` (OKLCH + blur/glass, bypass en `eco_mode`) | `AdaptiveGlass` (`niri_aether.kdl` con blur/xray solo si `blur_supported && !eco_mode`) |
-| **Vista especial / Overview** | `Special Workspace` reactivo (`activespecial`) + toggle IPC | `Overview` reactivo (`OverviewOpenedOrClosed`): cierra popovers y atenúa widgets a `0.25` |
-| **Atajos ergonómicos clave** | `SUPER+J` (`togglesplit`), `SUPER+F` (`fullscreen, 1`), `SUPER+Shift+F` (flotante), `SUPER+Shift+Return` (scratchpad) | `Mod+H/L` (columnas), `Mod+J/K` (ventana en columna), `Mod+O` / `Mod+Tab` (Overview), `Mod+R` / `Mod+Shift+R` (presets), `Mod+C` (centrar), `Mod+Alt+W` (tabbed), `Mod+Comma/Period` o `[`/`]` (consume/expel), `Mod+F` (maximizar columna) / `Mod+Shift+F` (fullscreen) |
-| **Overrides del usuario** | Prevalecen siempre sobre `"auto"` / `"edition_default"` | Prevalecen siempre sobre `"auto"` / `"edition_default"` |
+| Dimensión | `Aether-HY` (`aether-hy`, Hyprland) | `Aether-Niri` (`aether-niri`, Niri) | `Aether-Sway` / `Aether-SwayFX` (`aether-sway` / `aether-swayfx`) |
+| :--- | :--- | :--- | :--- |
+| **Nivel / Tier** | `tier1_full_wayland` | `tier1_full_wayland` | `tier1_full_wayland` |
+| **Barra (`BarPhilosophy`)** | `FloatingIslands` (`floating_islands`) | `EdgeRibbon` (`full_glass`) | `CompactKeyboardFirst` (`30 px`/`42 px`, hairline `1 px`, `minimal_pill`) |
+| **Navegación (`WorkspacePhilosophy`)** | `NumericPills` (`HyprlandNavCapsule`: `1..5`, ocupados `6..99`, badge de *Special Workspace*) | `ScrollableColumns` (`NiriRibbonNav`: cinta horizontal proporcional, pip *tabbed*, scroll rueda, puntos verticales y *Overview*) | `BindingModeAndLayouts` (`SwayKeyboardNav`: workspaces con *urgent* estático, badge `RESIZE`, pill `H`/`V`/`TAB`/`STK`, contador scratchpad + `[mark]` chip y `SwayScratchpadPopover` lazy) |
+| **Dock (`DockPhilosophy`)** | `IntellihideFloating` (`intelli_hide`) | `DisabledByDefault` (`0 MB / 0 FPS` salvo override) | `DisabledByDefault` (`0 MB / 0 FPS` salvo override) |
+| **Movimiento (`MotionLanguage`)** | `CinematicSpring` (`180 ms` `OutBack`, bypass en `eco_mode`) | `HorizontalGlide` (`150 ms` `OutCubic`, bypass en `eco_mode`) | `CrispInstant` (`0 ms` en vanilla) / `SubtleFade` (`160 ms` en SwayFX, bypass en `eco_mode`) |
+| **Superficie (`SurfacePhilosophy`)** | `GlassBlur` (OKLCH + blur/glass) | `AdaptiveGlass` (`niri_aether.kdl` con blur/xray solo si `blur_supported && !eco_mode`) | `CrispFlat` (matte opaco `0.98`, borde `1 px`, 0 FX en vanilla) / `GlassBlur` (auto-promovido en SwayFX) |
+| **Configuración generada** | `hyprland-theme.conf` | `$XDG_STATE_HOME/aether/generated/niri_aether.kdl` (pre-sembrado) | `$XDG_STATE_HOME/aether/generated/sway/aether-theme.conf` (pre-sembrado) |
+| **Atajos ergonómicos clave** | `SUPER+J` (`togglesplit`), `SUPER+F` (`fullscreen, 1`), `SUPER+Shift+F` (flotante), `SUPER+Shift+Return` (scratchpad) | `Mod+H/L` (columnas), `Mod+J/K` (ventana en columna), `Mod+O`/`Mod+Tab` (Overview), `Mod+R`/`Shift+R` (presets), `Mod+C` (centrar), `Mod+Alt+W` (tabbed), `Mod+Comma/Period` o `[`/`]` (consume/expel), `Mod+F`/`Shift+F` | `$mod+V` (Clipboard), `$mod+Shift+V` (`splitv`), `$mod+W` (wallpaper), `$mod+Alt+W` (`tabbed`), `$mod+S` (Session), `$mod+Alt+S` (`stacking`), `$mod+B` (`splith`), `$mod+Shift+B` (navegador), `$mod+R` (resize mode), `$mod+Shift+P` (`focus parent`), `$mod+Ctrl+M` (salir modo) |
+| **Overrides del usuario** | Prevalecen siempre sobre `"auto"` / `"edition_default"` | Prevalecen siempre sobre `"auto"` / `"edition_default"` | Prevalecen siempre sobre `"auto"` / `"edition_default"` |
 
 ## Hyprland 0.57+
 
