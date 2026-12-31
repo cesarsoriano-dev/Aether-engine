@@ -381,6 +381,14 @@ pub trait CompositorBackend: Send + Sync {
         Box::pin(async move { Ok((false, false)) })
     }
 
+    fn sync_niri_theme<'a>(
+        &'a self,
+        _tokens: &'a crate::niri_kdl::NiriThemeTokens,
+        _batch: &'a CompositorBatch,
+    ) -> BackendFuture<'a, bool> {
+        Box::pin(async move { Ok(false) })
+    }
+
     fn set_xcursor_theme<'a>(&'a self, _theme: &'a str, _size: u16) -> BackendFuture<'a, ()> {
         Box::pin(async { Ok(()) })
     }

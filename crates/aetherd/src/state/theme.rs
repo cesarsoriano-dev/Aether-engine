@@ -1,6 +1,6 @@
 use std::path::{Path, PathBuf};
 
-use aether_compositor::{CompositorAction, CompositorBatch};
+use aether_compositor::{CompositorAction, CompositorBatch, NiriTabPosition, NiriThemeTokens};
 use aether_core::{
     XdgPaths, classify_wallpaper_extension, classify_wallpaper_file, inspect_app_integrations,
     rollback_app_integration_target, select_next_wallpaper_variant, sync_app_integration_target,
@@ -62,6 +62,30 @@ impl DaemonState {
             self.active.accent_color.clone(),
         ));
         batch
+    }
+
+    #[must_use]
+    pub fn niri_theme_tokens(&self) -> NiriThemeTokens {
+        let profile = self.active.edition_profile.as_ref();
+        NiriThemeTokens {
+            theme_mode: self.active.mode,
+            active_color: Some(self.active.accent_color.clone()),
+            secondary_color: self.active.secondary_color.clone(),
+            inactive_color: None,
+            urgent_color: None,
+            tab_position: NiriTabPosition::Left,
+            surface_philosophy: profile
+                .map_or(aether_protocol::SurfacePhilosophy::AdaptiveGlass, |p| {
+                    p.surface
+                }),
+            eco_mode: self.active.eco_mode,
+            blur_supported: profile.is_none_or(|p| p.capabilities.blur),
+        }
+    }
+
+    #[must_use]
+    pub fn niri_sync_snapshot(&self) -> (NiriThemeTokens, CompositorBatch) {
+        (self.niri_theme_tokens(), self.compositor_theme_batch())
     }
 
     #[must_use]

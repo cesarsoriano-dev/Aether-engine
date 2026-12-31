@@ -45,7 +45,10 @@ pub use niri::format_niri_action_json;
 pub use niri::{
     NiriBackend, format_niri_actions, parse_niri_event_line, parse_niri_workspace_snapshot,
 };
-pub use niri_kdl::{NiriKdlState, default_niri_kdl_path, render_niri_kdl, write_niri_kdl_atomic};
+pub use niri_kdl::{
+    NiriKdlState, NiriTabPosition, NiriThemeTokens, default_niri_kdl_path,
+    ensure_niri_kdl_materialized, render_niri_kdl, write_niri_kdl_atomic,
+};
 pub use niri_strip::{NiriStripReducer, parse_niri_strip_state};
 pub use river::{
     RiverBackend, RiverWorkspaceState, RiverctlCommandPlan, RiverctlTransport,

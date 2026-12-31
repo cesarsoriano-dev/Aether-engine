@@ -8,6 +8,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 use aether_protocol::{
     EffectsConfig, GeometryConfig, HexColor, KeyboardLayout, PointerAccelProfile,
+    SurfacePhilosophy, ThemeMode,
 };
 
 use crate::backend::{CompositorAction, FeatureToggle, SurgicalWindowRule};
@@ -16,12 +17,21 @@ use crate::error::CompositorError;
 const KDL_FILENAME: &str = "niri_aether.kdl";
 const DEFAULT_ACCENT: &str = "#4c9a6e";
 const DEFAULT_INACTIVE_ALPHA: &str = "aa";
+const DEFAULT_LIGHT_INACTIVE_COLOR: &str = "#52525b";
+const DEFAULT_DARK_URGENT_COLOR: &str = "#f7768e";
+const DEFAULT_LIGHT_URGENT_COLOR: &str = "#dc2626";
+const INSERT_HINT_ALPHA: &str = "66";
+const GRADIENT_ANGLE: u16 = 45;
 const DEFAULT_COLUMN_PROPORTION: &str = "0.5";
 const PRESET_PROPORTIONS: [&str; 4] = ["0.33333", "0.5", "0.66667", "1.0"];
-const SHADOW_SOFTNESS: u16 = 30;
-const SHADOW_SPREAD: u16 = 5;
-const SHADOW_OFFSET_Y: i32 = 5;
-const SHADOW_COLOR: &str = "#00000070";
+const DARK_SHADOW_SOFTNESS: u16 = 30;
+const DARK_SHADOW_SPREAD: u16 = 5;
+const DARK_SHADOW_OFFSET_Y: i32 = 5;
+const DARK_SHADOW_COLOR: &str = "#00000070";
+const LIGHT_SHADOW_SOFTNESS: u16 = 16;
+const LIGHT_SHADOW_SPREAD: u16 = 2;
+const LIGHT_SHADOW_OFFSET_Y: i32 = 4;
+const LIGHT_SHADOW_COLOR: &str = "#00000024";
 const TAB_INDICATOR_WIDTH: u16 = 4;
 const TAB_INDICATOR_GAP: u16 = 4;
 const SETTINGS_HUB_WIDTH: &str = "0.55";
@@ -77,14 +87,82 @@ struct FloatingWindowRuleSpec<'a> {
     height: Option<&'a str>,
 }
 
-#[derive(Debug, Clone, Default, PartialEq)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum NiriTabPosition {
+    #[default]
+    Left,
+    Top,
+}
+
+impl NiriTabPosition {
+    #[must_use]
+    pub const fn as_kdl_str(self) -> &'static str {
+        match self {
+            Self::Left => "left",
+            Self::Top => "top",
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NiriThemeTokens {
+    pub theme_mode: ThemeMode,
+    pub active_color: Option<HexColor>,
+    pub secondary_color: Option<HexColor>,
+    pub inactive_color: Option<HexColor>,
+    pub urgent_color: Option<HexColor>,
+    pub tab_position: NiriTabPosition,
+    pub surface_philosophy: SurfacePhilosophy,
+    pub eco_mode: bool,
+    pub blur_supported: bool,
+}
+
+impl Default for NiriThemeTokens {
+    fn default() -> Self {
+        Self {
+            theme_mode: ThemeMode::Dark,
+            active_color: None,
+            secondary_color: None,
+            inactive_color: None,
+            urgent_color: None,
+            tab_position: NiriTabPosition::Left,
+            surface_philosophy: SurfacePhilosophy::AdaptiveGlass,
+            eco_mode: false,
+            blur_supported: true,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy)]
+struct ShadowProfile {
+    softness: u16,
+    spread: u16,
+    offset_y: i32,
+    color: &'static str,
+}
+
+#[derive(Debug, Clone, PartialEq)]
 pub struct NiriKdlState {
     pub geometry: Option<GeometryConfig>,
     pub active_border_color: Option<HexColor>,
+    pub secondary_border_color: Option<HexColor>,
+    pub inactive_border_color: Option<HexColor>,
+    pub urgent_border_color: Option<HexColor>,
+    pub theme_mode: ThemeMode,
+    pub tab_position: NiriTabPosition,
+    pub surface_philosophy: SurfacePhilosophy,
+    pub eco_mode: bool,
+    pub blur_supported: bool,
     pub keyboard_layout: Option<KeyboardLayout>,
     pub pointer_accel: Option<PointerAccelProfile>,
     pub effects: Option<EffectsConfig>,
     pub surgical_rules: BTreeMap<String, SurgicalWindowRule>,
+}
+
+impl Default for NiriKdlState {
+    fn default() -> Self {
+        Self::new()
+    }
 }
 
 impl NiriKdlState {
@@ -93,11 +171,53 @@ impl NiriKdlState {
         Self {
             geometry: None,
             active_border_color: None,
+            secondary_border_color: None,
+            inactive_border_color: None,
+            urgent_border_color: None,
+            theme_mode: ThemeMode::Dark,
+            tab_position: NiriTabPosition::Left,
+            surface_philosophy: SurfacePhilosophy::AdaptiveGlass,
+            eco_mode: false,
+            blur_supported: true,
             keyboard_layout: None,
             pointer_accel: None,
             effects: None,
             surgical_rules: BTreeMap::new(),
         }
+    }
+
+    pub fn apply_theme_tokens(&mut self, tokens: &NiriThemeTokens) -> bool {
+        let mut mutated = false;
+        mutated |= set_if_changed(&mut self.theme_mode, tokens.theme_mode);
+        mutated |= set_if_changed(&mut self.tab_position, tokens.tab_position);
+        mutated |= set_if_changed(&mut self.surface_philosophy, tokens.surface_philosophy);
+        mutated |= set_if_changed(&mut self.eco_mode, tokens.eco_mode);
+        mutated |= set_if_changed(&mut self.blur_supported, tokens.blur_supported);
+        mutated |= set_if_changed(
+            &mut self.secondary_border_color,
+            tokens.secondary_color.clone(),
+        );
+        mutated |= set_if_changed(
+            &mut self.inactive_border_color,
+            tokens.inactive_color.clone(),
+        );
+        mutated |= set_if_changed(&mut self.urgent_border_color, tokens.urgent_color.clone());
+        if let Some(active) = &tokens.active_color {
+            mutated |= set_if_changed(&mut self.active_border_color, Some(active.clone()));
+        }
+        mutated
+    }
+
+    #[must_use]
+    pub fn effective_blur_enabled(&self) -> bool {
+        let effects_on = self
+            .effects
+            .as_ref()
+            .is_none_or(|effects| effects.blur_enabled);
+        effects_on
+            && self.blur_supported
+            && !self.eco_mode
+            && self.surface_philosophy != SurfacePhilosophy::CrispFlat
     }
 
     pub fn apply_action(&mut self, action: &CompositorAction) -> bool {
@@ -202,6 +322,17 @@ pub fn render_niri_kdl(state: &NiriKdlState) -> String {
     out
 }
 
+pub fn ensure_niri_kdl_materialized(
+    path: &Path,
+    state: &NiriKdlState,
+) -> Result<bool, CompositorError> {
+    if path.is_file() {
+        return Ok(false);
+    }
+    write_niri_kdl_atomic(path, state)?;
+    Ok(true)
+}
+
 pub fn write_niri_kdl_atomic(path: &Path, state: &NiriKdlState) -> Result<(), CompositorError> {
     let rendered = render_niri_kdl(state);
     let parent = path.parent().unwrap_or_else(|| Path::new("."));
@@ -288,12 +419,21 @@ fn append_input_block(out: &mut String, state: &NiriKdlState) {
     out.push_str("}\n");
 }
 
+fn set_if_changed<T: PartialEq>(slot: &mut T, next: T) -> bool {
+    if *slot == next {
+        false
+    } else {
+        *slot = next;
+        true
+    }
+}
+
 fn append_layout_block(out: &mut String, state: &NiriKdlState) {
     let geometry = state.geometry.as_ref().unwrap_or(&DEFAULT_NIRI_GEOMETRY);
     let accent = active_accent_hex(state);
-    let inactive = muted_accent_hex(accent);
-    let escaped_accent = escape_kdl_string(accent);
-    let escaped_inactive = escape_kdl_string(&inactive);
+    let secondary = secondary_accent_hex(state);
+    let inactive = resolved_inactive_hex(state, accent);
+    let urgent = resolved_urgent_hex(state);
 
     out.push_str("layout {\n");
     let _ = writeln!(out, "    gaps {}", geometry.gaps_in);
@@ -309,49 +449,116 @@ fn append_layout_block(out: &mut String, state: &NiriKdlState) {
     append_preset_block(out, "preset-column-widths");
     append_preset_block(out, "preset-window-heights");
     out.push_str("    center-focused-column \"on-overflow\"\n");
-    if geometry.border_size == 0 {
+    append_focus_and_border_block(
+        out,
+        geometry.border_size,
+        accent,
+        secondary,
+        &inactive,
+        urgent,
+    );
+    append_shadow_block(out, state);
+    append_insert_hint_block(out, state, accent);
+    append_tab_indicator_block(out, state, accent, secondary, &inactive, urgent);
+    out.push_str("}\n");
+}
+
+fn append_focus_and_border_block(
+    out: &mut String,
+    border_size: u16,
+    accent: &str,
+    secondary: Option<&str>,
+    inactive: &str,
+    urgent: &str,
+) {
+    if border_size == 0 {
         out.push_str("    border {\n        off\n    }\n");
         out.push_str("    focus-ring {\n        off\n    }\n");
+        return;
+    }
+    let escaped_inactive = escape_kdl_string(inactive);
+    let escaped_urgent = escape_kdl_string(urgent);
+    for section in ["border", "focus-ring"] {
+        let _ = writeln!(out, "    {section} {{");
+        let _ = writeln!(out, "        width {border_size}");
+        append_color_or_gradient(out, "active", accent, secondary);
+        let _ = writeln!(out, "        inactive-color \"{escaped_inactive}\"");
+        let _ = writeln!(out, "        urgent-color \"{escaped_urgent}\"");
+        out.push_str("    }\n");
+    }
+}
+
+fn append_color_or_gradient(out: &mut String, prefix: &str, active: &str, secondary: Option<&str>) {
+    let escaped_active = escape_kdl_string(active);
+    if let Some(to) = secondary
+        && !to.eq_ignore_ascii_case(active)
+    {
+        let escaped_to = escape_kdl_string(to);
+        let _ = writeln!(
+            out,
+            "        {prefix}-gradient from=\"{escaped_active}\" to=\"{escaped_to}\" angle={GRADIENT_ANGLE}"
+        );
     } else {
-        let width = geometry.border_size;
-        let _ = writeln!(out, "    border {{");
-        let _ = writeln!(out, "        width {width}");
-        let _ = writeln!(out, "        active-color \"{escaped_accent}\"");
-        let _ = writeln!(out, "        inactive-color \"{escaped_inactive}\"");
-        out.push_str("    }\n");
-        let _ = writeln!(out, "    focus-ring {{");
-        let _ = writeln!(out, "        width {width}");
-        let _ = writeln!(out, "        active-color \"{escaped_accent}\"");
-        let _ = writeln!(out, "        inactive-color \"{escaped_inactive}\"");
-        out.push_str("    }\n");
+        let _ = writeln!(out, "        {prefix}-color \"{escaped_active}\"");
     }
-    match blur_mode(state) {
-        BlurMode::Enabled => {
-            out.push_str("    shadow {\n");
-            out.push_str("        on\n");
-            let _ = writeln!(out, "        softness {SHADOW_SOFTNESS}");
-            let _ = writeln!(out, "        spread {SHADOW_SPREAD}");
-            let _ = writeln!(out, "        offset x=0 y={SHADOW_OFFSET_Y}");
-            let _ = writeln!(out, "        color \"{SHADOW_COLOR}\"");
-            out.push_str("    }\n");
-            out.push_str("    insert-hint {\n");
-            let _ = writeln!(out, "        color \"{escaped_accent}\"");
-            out.push_str("    }\n");
-        }
-        BlurMode::Disabled => {
-            out.push_str("    shadow {\n        off\n    }\n");
-            out.push_str("    insert-hint {\n        off\n    }\n");
-        }
+}
+
+fn append_shadow_block(out: &mut String, state: &NiriKdlState) {
+    let effects_on = state
+        .effects
+        .as_ref()
+        .is_none_or(|effects| effects.blur_enabled);
+    if !effects_on || state.eco_mode {
+        out.push_str("    shadow {\n        off\n    }\n");
+        return;
     }
+    let profile = shadow_profile_for_mode(state.theme_mode);
+    out.push_str("    shadow {\n");
+    out.push_str("        on\n");
+    let _ = writeln!(out, "        softness {}", profile.softness);
+    let _ = writeln!(out, "        spread {}", profile.spread);
+    let _ = writeln!(out, "        offset x=0 y={}", profile.offset_y);
+    let _ = writeln!(out, "        color \"{}\"", profile.color);
+    out.push_str("    }\n");
+}
+
+fn append_insert_hint_block(out: &mut String, state: &NiriKdlState, accent: &str) {
+    let effects_on = state
+        .effects
+        .as_ref()
+        .is_none_or(|effects| effects.blur_enabled);
+    if !effects_on {
+        out.push_str("    insert-hint {\n        off\n    }\n");
+        return;
+    }
+    let tinted = tint_hex_with_alpha(accent, INSERT_HINT_ALPHA);
+    let escaped_tint = escape_kdl_string(&tinted);
+    out.push_str("    insert-hint {\n");
+    let _ = writeln!(out, "        color \"{escaped_tint}\"");
+    out.push_str("    }\n");
+}
+
+fn append_tab_indicator_block(
+    out: &mut String,
+    state: &NiriKdlState,
+    accent: &str,
+    secondary: Option<&str>,
+    inactive: &str,
+    urgent: &str,
+) {
+    let escaped_inactive = escape_kdl_string(inactive);
+    let escaped_urgent = escape_kdl_string(urgent);
+    let position = state.tab_position.as_kdl_str();
     out.push_str("    tab-indicator {\n");
     out.push_str("        hide-when-single-tab\n");
     out.push_str("        place-within-column\n");
+    let _ = writeln!(out, "        position \"{position}\"");
     let _ = writeln!(out, "        width {TAB_INDICATOR_WIDTH}");
     let _ = writeln!(out, "        gap {TAB_INDICATOR_GAP}");
-    let _ = writeln!(out, "        active-color \"{escaped_accent}\"");
+    append_color_or_gradient(out, "active", accent, secondary);
     let _ = writeln!(out, "        inactive-color \"{escaped_inactive}\"");
+    let _ = writeln!(out, "        urgent-color \"{escaped_urgent}\"");
     out.push_str("    }\n");
-    out.push_str("}\n");
 }
 
 fn append_preset_block(out: &mut String, name: &str) {
@@ -578,9 +785,27 @@ fn append_layer_effects(out: &mut String, state: &NiriKdlState) {
 }
 
 fn blur_mode(state: &NiriKdlState) -> BlurMode {
-    match state.effects.as_ref() {
-        Some(effects) if !effects.blur_enabled => BlurMode::Disabled,
-        _ => BlurMode::Enabled,
+    if state.effective_blur_enabled() {
+        BlurMode::Enabled
+    } else {
+        BlurMode::Disabled
+    }
+}
+
+fn shadow_profile_for_mode(mode: ThemeMode) -> ShadowProfile {
+    match mode {
+        ThemeMode::Dark => ShadowProfile {
+            softness: DARK_SHADOW_SOFTNESS,
+            spread: DARK_SHADOW_SPREAD,
+            offset_y: DARK_SHADOW_OFFSET_Y,
+            color: DARK_SHADOW_COLOR,
+        },
+        ThemeMode::Light => ShadowProfile {
+            softness: LIGHT_SHADOW_SOFTNESS,
+            spread: LIGHT_SHADOW_SPREAD,
+            offset_y: LIGHT_SHADOW_OFFSET_Y,
+            color: LIGHT_SHADOW_COLOR,
+        },
     }
 }
 
@@ -591,7 +816,31 @@ fn active_accent_hex(state: &NiriKdlState) -> &str {
         .map_or(DEFAULT_ACCENT, HexColor::as_str)
 }
 
-fn muted_accent_hex(active: &str) -> String {
+fn secondary_accent_hex(state: &NiriKdlState) -> Option<&str> {
+    state.secondary_border_color.as_ref().map(HexColor::as_str)
+}
+
+fn resolved_inactive_hex(state: &NiriKdlState, accent: &str) -> String {
+    if let Some(color) = &state.inactive_border_color {
+        return color.as_str().to_owned();
+    }
+    match state.theme_mode {
+        ThemeMode::Dark => tint_hex_with_alpha(accent, DEFAULT_INACTIVE_ALPHA),
+        ThemeMode::Light => DEFAULT_LIGHT_INACTIVE_COLOR.to_owned(),
+    }
+}
+
+fn resolved_urgent_hex(state: &NiriKdlState) -> &str {
+    if let Some(color) = &state.urgent_border_color {
+        return color.as_str();
+    }
+    match state.theme_mode {
+        ThemeMode::Dark => DEFAULT_DARK_URGENT_COLOR,
+        ThemeMode::Light => DEFAULT_LIGHT_URGENT_COLOR,
+    }
+}
+
+fn tint_hex_with_alpha(active: &str, alpha: &str) -> String {
     let trimmed = active.trim().trim_start_matches('#');
     let mut rgb = String::with_capacity(6);
     for ch in trimmed.chars().take(6) {
@@ -600,9 +849,9 @@ fn muted_accent_hex(active: &str) -> String {
         }
     }
     if rgb.len() == 6 {
-        format!("#{rgb}{DEFAULT_INACTIVE_ALPHA}")
+        format!("#{rgb}{alpha}")
     } else {
-        format!("{DEFAULT_ACCENT}{DEFAULT_INACTIVE_ALPHA}")
+        format!("{DEFAULT_ACCENT}{alpha}")
     }
 }
 
@@ -612,7 +861,8 @@ fn escape_kdl_string(input: &str) -> String {
         match ch {
             '\\' => escaped.push_str("\\\\"),
             '"' => escaped.push_str("\\\""),
-            '\n' | '\r' => {}
+            '\t' => escaped.push_str("\\t"),
+            c if c.is_control() => {}
             other => escaped.push(other),
         }
     }
@@ -670,8 +920,10 @@ mod tests {
         assert!(rendered.contains("proportion 1.0"));
         assert!(rendered.contains("center-focused-column \"on-overflow\""));
         assert!(rendered.contains("shadow {\n        on"));
-        assert!(rendered.contains("insert-hint {\n        color \"#34d399\""));
+        assert!(rendered.contains("insert-hint {\n        color \"#34d39966\""));
         assert!(rendered.contains("tab-indicator {"));
+        assert!(rendered.contains("position \"left\""));
+        assert!(rendered.contains("urgent-color \"#f7768e\""));
         assert!(rendered.contains("match title=r#\"^Aether Settings Hub$\"#"));
         assert!(rendered.contains("match title=r#\"^AetherFiles( — .*)?$\"#"));
         assert!(rendered.contains("match title=r#\"^Aether Theme Studio$\"#"));
@@ -683,6 +935,80 @@ mod tests {
         assert!(rendered.contains("match namespace=r#\"^("));
         assert!(rendered.contains("active-color \"#34d399\""));
         assert!(rendered.contains("inactive-color \"#34d399aa\""));
+        Ok(())
+    }
+
+    #[test]
+    fn renders_distinct_dark_and_light_theme_tokens() -> Result<(), CompositorError> {
+        let mut dark = NiriKdlState::new();
+        assert!(dark.apply_theme_tokens(&NiriThemeTokens {
+            theme_mode: ThemeMode::Dark,
+            active_color: Some(HexColor::new("#7aa2f7")?),
+            secondary_color: Some(HexColor::new("#bb9af7")?),
+            inactive_color: None,
+            urgent_color: None,
+            tab_position: NiriTabPosition::Left,
+            surface_philosophy: SurfacePhilosophy::AdaptiveGlass,
+            eco_mode: false,
+            blur_supported: true,
+        }));
+        let dark_kdl = render_niri_kdl(&dark);
+        assert!(dark_kdl.contains("active-gradient from=\"#7aa2f7\" to=\"#bb9af7\" angle=45"));
+        assert!(dark_kdl.contains("color \"#00000070\""));
+        assert!(dark_kdl.contains("urgent-color \"#f7768e\""));
+        assert!(dark_kdl.contains("insert-hint {\n        color \"#7aa2f766\""));
+        assert!(dark_kdl.contains("background-effect {"));
+
+        let mut light = NiriKdlState::new();
+        assert!(light.apply_theme_tokens(&NiriThemeTokens {
+            theme_mode: ThemeMode::Light,
+            active_color: Some(HexColor::new("#1f2937")?),
+            secondary_color: Some(HexColor::new("#52525b")?),
+            inactive_color: None,
+            urgent_color: None,
+            tab_position: NiriTabPosition::Top,
+            surface_philosophy: SurfacePhilosophy::AdaptiveGlass,
+            eco_mode: false,
+            blur_supported: true,
+        }));
+        let light_kdl = render_niri_kdl(&light);
+        assert!(light_kdl.contains("active-gradient from=\"#1f2937\" to=\"#52525b\" angle=45"));
+        assert!(light_kdl.contains("inactive-color \"#52525b\""));
+        assert!(light_kdl.contains("urgent-color \"#dc2626\""));
+        assert!(light_kdl.contains("position \"top\""));
+        assert!(light_kdl.contains("color \"#00000024\""));
+        assert!(light_kdl.contains("softness 16"));
+        assert!(!light_kdl.contains("color \"#00000070\""));
+        Ok(())
+    }
+
+    #[test]
+    fn disables_blur_for_eco_mode_crisp_flat_and_unsupported_blur() -> Result<(), CompositorError> {
+        let mut eco = NiriKdlState::new();
+        eco.apply_theme_tokens(&NiriThemeTokens {
+            eco_mode: true,
+            ..NiriThemeTokens::default()
+        });
+        assert!(!eco.effective_blur_enabled());
+        let eco_kdl = render_niri_kdl(&eco);
+        assert!(eco_kdl.contains("shadow {\n        off"));
+        assert!(!eco_kdl.contains("background-effect"));
+
+        let mut flat = NiriKdlState::new();
+        flat.apply_theme_tokens(&NiriThemeTokens {
+            surface_philosophy: SurfacePhilosophy::CrispFlat,
+            ..NiriThemeTokens::default()
+        });
+        assert!(!flat.effective_blur_enabled());
+        assert!(!render_niri_kdl(&flat).contains("background-effect"));
+
+        let mut unsupported = NiriKdlState::new();
+        unsupported.apply_theme_tokens(&NiriThemeTokens {
+            blur_supported: false,
+            ..NiriThemeTokens::default()
+        });
+        assert!(!unsupported.effective_blur_enabled());
+        assert!(!render_niri_kdl(&unsupported).contains("background-effect"));
         Ok(())
     }
 
@@ -713,6 +1039,44 @@ mod tests {
         let rendered = render_niri_kdl(&state);
         assert!(rendered.contains(r##"match app-id="^com\\.example\\.\"#x$""##));
         assert!(!rendered.contains("match app-id=r#\"^com"));
-        assert_eq!(escape_kdl_string("a\"#b\nc\\d"), "a\\\"#bc\\\\d");
+        assert_eq!(escape_kdl_string("a\"#b\n\tc\\d\x07"), "a\\\"#b\\tc\\\\d");
+    }
+
+    #[test]
+    fn materializes_kdl_once_and_validates_with_niri_if_installed() -> Result<(), CompositorError> {
+        let stamp = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|duration| duration.as_nanos())
+            .unwrap_or_default();
+        let dir = env::temp_dir().join(format!(
+            "aether-niri-kdl-test-{}-{stamp}",
+            std::process::id()
+        ));
+        let kdl_path = dir.join(KDL_FILENAME);
+        let mut state = NiriKdlState::new();
+        state.apply_theme_tokens(&NiriThemeTokens {
+            theme_mode: ThemeMode::Light,
+            active_color: Some(HexColor::new("#1f2937")?),
+            secondary_color: Some(HexColor::new("#52525b")?),
+            tab_position: NiriTabPosition::Top,
+            ..NiriThemeTokens::default()
+        });
+        assert!(ensure_niri_kdl_materialized(&kdl_path, &state)?);
+        assert!(!ensure_niri_kdl_materialized(&kdl_path, &state)?);
+
+        if let Ok(output) = std::process::Command::new("niri")
+            .args(["validate", "-c"])
+            .arg(&kdl_path)
+            .output()
+        {
+            assert!(
+                output.status.success(),
+                "niri validate failed: {}",
+                String::from_utf8_lossy(&output.stderr)
+            );
+        }
+
+        let _ = fs::remove_dir_all(&dir);
+        Ok(())
     }
 }

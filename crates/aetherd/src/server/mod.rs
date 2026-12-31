@@ -189,6 +189,21 @@ pub fn resolve_default_socket_path() -> Result<PathBuf, DaemonError> {
         .join(DEFAULT_SOCKET_FILENAME))
 }
 
+async fn ensure_niri_kdl_on_boot(state: &Arc<Mutex<DaemonState>>) {
+    let Some(path) = aether_compositor::default_niri_kdl_path() else {
+        return;
+    };
+    let (tokens, batch) = state.lock().await.niri_sync_snapshot();
+    let mut kdl_state = aether_compositor::NiriKdlState::new();
+    let _ = kdl_state.apply_theme_tokens(&tokens);
+    for action in batch.actions() {
+        let _ = kdl_state.apply_action(action);
+    }
+    if let Err(err) = aether_compositor::ensure_niri_kdl_materialized(&path, &kdl_state) {
+        warn!(error = %err, path = %path.display(), "failed to materialize niri_aether.kdl on boot");
+    }
+}
+
 pub(super) async fn sync_compositor_theme(
     state: &Arc<Mutex<DaemonState>>,
     compositor: Option<&Arc<dyn CompositorBackend>>,
@@ -220,7 +235,14 @@ pub(super) async fn sync_compositor_theme(
         }
         return;
     }
-    if !matches!(backend.name(), "niri" | "sway") {
+    if backend.name() == "niri" {
+        let (tokens, batch) = state.lock().await.niri_sync_snapshot();
+        if let Err(err) = backend.sync_niri_theme(&tokens, &batch).await {
+            warn!(error = %err, "failed to sync niri theme state");
+        }
+        return;
+    }
+    if backend.name() != "sway" {
         return;
     }
     let batch = state.lock().await.compositor_theme_batch();
@@ -369,6 +391,9 @@ async fn initialize_compositor(
         let mut guard = state.lock().await;
         guard.set_compositor_info(comp_name, display_kind);
         guard.set_edition_info(active_edition, edition_profile);
+    }
+    if live_reloads_enabled && comp_name == Some("niri") {
+        ensure_niri_kdl_on_boot(state).await;
     }
     if let Some(backend) = compositor.as_ref() {
         hydrate_initial_workspaces(state, backend).await;

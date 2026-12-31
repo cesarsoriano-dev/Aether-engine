@@ -13,7 +13,9 @@ use crate::backend::{
     FeatureToggle, SurgicalWindowRule, WorkspaceSnapshot,
 };
 use crate::error::CompositorError;
-use crate::niri_kdl::{NiriKdlState, default_niri_kdl_path, write_niri_kdl_atomic};
+use crate::niri_kdl::{
+    NiriKdlState, NiriThemeTokens, default_niri_kdl_path, write_niri_kdl_atomic,
+};
 
 const NIRI_NAME: &str = "niri";
 const NIRI_SOCKET_ENV: &str = "NIRI_SOCKET";
@@ -68,25 +70,65 @@ impl NiriBackend {
         self.kdl_path.as_deref()
     }
 
-    fn persist_kdl_for_batch(&self, batch: &CompositorBatch) -> Result<(), CompositorError> {
+    fn persist_kdl_for_batch(&self, batch: &CompositorBatch) -> Result<bool, CompositorError> {
         let mut guard = self
             .kdl_state
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
         let mut mutated = false;
         for action in batch.actions() {
-            if let CompositorAction::ApplyEffects(effects) = action {
-                self.blur_enabled
-                    .store(effects.blur_enabled, Ordering::Relaxed);
-            }
             if guard.apply_action(action) {
                 mutated = true;
             }
         }
-        if mutated && let Some(path) = &self.kdl_path {
-            write_niri_kdl_atomic(path, &guard)?;
+        let blur_on = guard.effective_blur_enabled();
+        self.blur_enabled.store(blur_on, Ordering::Relaxed);
+        let wrote = match &self.kdl_path {
+            Some(path) if mutated || !path.is_file() => {
+                write_niri_kdl_atomic(path, &guard)?;
+                true
+            }
+            _ => false,
+        };
+        Ok(mutated || wrote)
+    }
+
+    fn persist_kdl_for_theme(
+        &self,
+        tokens: &NiriThemeTokens,
+        batch: &CompositorBatch,
+    ) -> Result<bool, CompositorError> {
+        let mut guard = self
+            .kdl_state
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let mut mutated = guard.apply_theme_tokens(tokens);
+        for action in batch.actions() {
+            if guard.apply_action(action) {
+                mutated = true;
+            }
         }
-        Ok(())
+        let blur_on = guard.effective_blur_enabled();
+        self.blur_enabled.store(blur_on, Ordering::Relaxed);
+        let wrote = match &self.kdl_path {
+            Some(path) if mutated || !path.is_file() => {
+                write_niri_kdl_atomic(path, &guard)?;
+                true
+            }
+            _ => false,
+        };
+        Ok(mutated || wrote)
+    }
+
+    pub fn ensure_kdl_file_exists(&self) -> Result<bool, CompositorError> {
+        let Some(path) = &self.kdl_path else {
+            return Ok(false);
+        };
+        let guard = self
+            .kdl_state
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        crate::niri_kdl::ensure_niri_kdl_materialized(path, &guard)
     }
 
     async fn query_json_line(&self, line: &str) -> Result<String, CompositorError> {
@@ -168,7 +210,7 @@ impl CompositorBackend for NiriBackend {
             if batch.is_empty() {
                 return Ok(());
             }
-            self.persist_kdl_for_batch(batch)?;
+            let _ = self.persist_kdl_for_batch(batch)?;
             let lines = format_niri_actions(batch)?;
             for line in lines {
                 self.send_json_line(&line).await?;
@@ -249,6 +291,26 @@ impl CompositorBackend for NiriBackend {
 
     fn query_blur_capability<'a>(&'a self) -> BackendFuture<'a, (bool, bool)> {
         Box::pin(async move { Ok((true, self.blur_enabled.load(Ordering::Relaxed))) })
+    }
+
+    fn sync_niri_theme<'a>(
+        &'a self,
+        tokens: &'a NiriThemeTokens,
+        batch: &'a CompositorBatch,
+    ) -> BackendFuture<'a, bool> {
+        Box::pin(async move {
+            let changed = self.persist_kdl_for_theme(tokens, batch)?;
+            if !changed {
+                return Ok(false);
+            }
+            let mut requests = Vec::new();
+            let mut reload_queued = false;
+            queue_reload(&mut requests, &mut reload_queued)?;
+            for line in requests {
+                self.send_json_line(&line).await?;
+            }
+            Ok(true)
+        })
     }
 
     fn next_event<'a>(&'a mut self) -> BackendFuture<'a, Option<CompositorEvent>> {
@@ -680,7 +742,7 @@ mod tests {
             wallpaper_transition: None,
             screen_shader: None,
         }));
-        backend.persist_kdl_for_batch(&batch)?;
+        assert!(backend.persist_kdl_for_batch(&batch)?);
         assert!(kdl_path.is_file());
         let entries = fs::read_dir(kdl_path.parent().unwrap_or_else(|| Path::new(".")))
             .map_err(|source| CompositorError::SocketIo {
@@ -699,7 +761,8 @@ mod tests {
             wallpaper_transition: None,
             screen_shader: None,
         }));
-        backend.persist_kdl_for_batch(&batch)?;
+        assert!(backend.persist_kdl_for_batch(&batch)?);
+        assert!(!backend.persist_kdl_for_batch(&batch)?);
         assert_eq!(backend.query_blur_capability().await?, (true, false));
         let _ = fs::remove_dir_all(&dir);
         Ok(())
