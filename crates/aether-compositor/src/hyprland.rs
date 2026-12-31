@@ -746,8 +746,61 @@ pub fn parse_hyprland_event_line(line: &str) -> Result<Option<CompositorEvent>, 
         "submap" => Ok(Some(CompositorEvent::SubmapChanged {
             name: payload.to_owned(),
         })),
+        "activespecial" | "activespecialv2" => Ok(Some(parse_active_special_event(payload))),
         _ => Ok(None),
     }
+}
+
+#[must_use]
+pub fn parse_active_special_event(payload: &str) -> CompositorEvent {
+    let raw = payload.split(',').next().unwrap_or_default().trim();
+    let cleaned = raw.strip_prefix("special:").unwrap_or(raw).trim();
+    let name = if cleaned.is_empty() {
+        None
+    } else {
+        Some(cleaned.to_owned())
+    };
+    CompositorEvent::SpecialWorkspaceChanged { name }
+}
+
+#[must_use]
+pub fn parse_hyprland_special_workspace_counts(workspaces_json: &str) -> (Option<String>, u16) {
+    let Ok(serde_json::Value::Array(items)) =
+        serde_json::from_str::<serde_json::Value>(workspaces_json)
+    else {
+        return (None, 0);
+    };
+    let mut name: Option<String> = None;
+    let mut total: u16 = 0;
+    for item in items {
+        let id = item
+            .get("id")
+            .and_then(serde_json::Value::as_i64)
+            .unwrap_or(0);
+        let raw_name = item
+            .get("name")
+            .and_then(serde_json::Value::as_str)
+            .unwrap_or_default();
+        if id >= 0 && !raw_name.starts_with("special:") {
+            continue;
+        }
+        let windows = item
+            .get("windows")
+            .and_then(serde_json::Value::as_u64)
+            .and_then(|v| u16::try_from(v).ok())
+            .unwrap_or(0);
+        if windows == 0 {
+            continue;
+        }
+        total = total.saturating_add(windows);
+        if name.is_none() {
+            let trimmed = raw_name.strip_prefix("special:").unwrap_or(raw_name).trim();
+            if !trimmed.is_empty() {
+                name = Some(trimmed.to_owned());
+            }
+        }
+    }
+    (name, total)
 }
 
 #[must_use]
@@ -1167,6 +1220,32 @@ mod submap_event_tests {
                 name: String::new()
             })
         );
+        Ok(())
+    }
+
+    #[test]
+    fn parses_hyprland_activespecial_events_and_counts() -> Result<(), CompositorError> {
+        assert_eq!(
+            parse_hyprland_event_line("activespecial>>special:magic,DP-1\n")?,
+            Some(CompositorEvent::SpecialWorkspaceChanged {
+                name: Some("magic".to_owned())
+            })
+        );
+        assert_eq!(
+            parse_hyprland_event_line("activespecialv2>>scratch,eDP-1\n")?,
+            Some(CompositorEvent::SpecialWorkspaceChanged {
+                name: Some("scratch".to_owned())
+            })
+        );
+        assert_eq!(
+            parse_hyprland_event_line("activespecial>>,DP-1\n")?,
+            Some(CompositorEvent::SpecialWorkspaceChanged { name: None })
+        );
+        let ws_json =
+            r#"[{"id":1,"name":"1","windows":2},{"id":-99,"name":"special:magic","windows":3}]"#;
+        let (name, count) = parse_hyprland_special_workspace_counts(ws_json);
+        assert_eq!(name.as_deref(), Some("magic"));
+        assert_eq!(count, 3);
         Ok(())
     }
 

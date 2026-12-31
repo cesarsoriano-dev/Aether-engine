@@ -204,6 +204,7 @@
     "bar_pos_left": "左侧",
     "bar_pos_right": "右侧",
     "bar_pos_top": "顶部",
+    "bar_special_workspace_tooltip": "切换特殊工作区",
     "bar_style_full": "全幅玻璃",
     "bar_style_islands": "三岛布局",
     "bar_style_minimal": "极简胶囊",

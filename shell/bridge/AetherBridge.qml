@@ -223,6 +223,9 @@ Singleton {
     readonly property int textDirection: systemStore.textDirection
     property alias activeWorkspace: systemStore.activeWorkspace
     property alias occupiedWorkspaces: systemStore.occupiedWorkspaces
+    property alias specialWorkspaceActive: systemStore.specialWorkspaceActive
+    property alias specialWorkspaceName: systemStore.specialWorkspaceName
+    property alias specialWorkspaceWindowCount: systemStore.specialWorkspaceWindowCount
     property alias activeWindowClass: systemStore.activeWindowClass
     property alias lastErrorMessage: systemStore.lastErrorMessage
     property alias cpuPercent: systemStore.cpuPercent
@@ -506,6 +509,7 @@ Singleton {
     function requestSetNotificationMode(dndEnabled) { systemStore.requestSetNotificationMode(dndEnabled) }
     function requestSetCaffeineMode(active) { systemStore.requestSetCaffeineMode(active) }
     function requestSwitchWorkspace(workspaceId) { systemStore.requestSwitchWorkspace(workspaceId) }
+    function requestToggleSpecialWorkspace(name) { systemStore.requestToggleSpecialWorkspace(name) }
     function requestMoveWindowToWorkspace(workspaceId) { systemStore.requestMoveWindowToWorkspace(workspaceId) }
     function requestSetUiLanguage(langCode) { systemStore.requestSetUiLanguage(langCode) }
     function requestSetBarStyle(style) { systemStore.requestSetBarStyle(style) }

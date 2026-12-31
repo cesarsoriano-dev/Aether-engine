@@ -143,6 +143,16 @@ impl DaemonState {
                     changed = true;
                 }
             }
+            CompositorEvent::SpecialWorkspaceChanged { name } => {
+                let next_active = name.is_some();
+                if self.active.special_workspace_active != next_active
+                    || self.active.special_workspace_name != name
+                {
+                    self.active.special_workspace_active = next_active;
+                    self.active.special_workspace_name = name;
+                    changed = true;
+                }
+            }
             CompositorEvent::ActiveWindowChanged { class, .. }
                 if self.active.active_window_class != class =>
             {
@@ -259,6 +269,9 @@ impl DaemonState {
                 active_workspace: self.active.active_workspace,
                 occupied_workspaces: self.active.occupied_workspaces.clone(),
                 active_window_class: self.active.active_window_class.clone(),
+                special_workspace_active: self.active.special_workspace_active,
+                special_workspace_name: self.active.special_workspace_name.clone(),
+                special_workspace_window_count: self.active.special_workspace_window_count,
             },
         );
         self.broadcast(&event);

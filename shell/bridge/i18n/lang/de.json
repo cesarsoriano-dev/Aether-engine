@@ -204,6 +204,7 @@
     "bar_pos_left": "Links",
     "bar_pos_right": "Rechts",
     "bar_pos_top": "Oben",
+    "bar_special_workspace_tooltip": "Spezial-Arbeitsfläche umschalten",
     "bar_style_full": "Vollglas",
     "bar_style_islands": "3 Inseln",
     "bar_style_minimal": "Minimal-Pille",

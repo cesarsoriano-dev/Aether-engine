@@ -38,6 +38,8 @@ pub enum ProtocolError {
 
     #[error("invalid workspace id {0}: must be >= 1")]
     InvalidWorkspaceId(u32),
+    #[error("invalid special workspace name '{0}': expected 1-32 ASCII alphanumeric, '-', or '_'")]
+    InvalidSpecialWorkspaceName(String),
 
     #[error(
         "invalid desktop app id '{0}': must be 1..=128 ASCII chars without path traversal, slashes, or whitespace"

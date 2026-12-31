@@ -49,6 +49,9 @@ QtObject {
     readonly property int textDirection: store.isRtl ? Qt.RightToLeft : Qt.LeftToRight
     property int activeWorkspace: 1
     property var occupiedWorkspaces: [1]
+    property bool specialWorkspaceActive: false
+    property string specialWorkspaceName: ""
+    property int specialWorkspaceWindowCount: 0
     property string activeWindowClass: ""
     property string lastErrorMessage: ""
 
@@ -334,6 +337,15 @@ QtObject {
             type: "set_caffeine_mode",
             mode: active ? "active" : "inactive"
         })
+    }
+
+    function requestToggleSpecialWorkspace(name) {
+        if (store.sendCommandFn) {
+            store.sendCommandFn({
+                type: "toggle_special_workspace",
+                name: (typeof name === "string" && name.trim().length > 0) ? name.trim() : "magic"
+            })
+        }
     }
 
     function requestSwitchWorkspace(workspaceId) {
@@ -1069,6 +1081,10 @@ QtObject {
         if (Array.isArray(state.occupied_workspaces)) {
             changed += StateDiff.setDeep(store, "occupiedWorkspaces", state.occupied_workspaces)
         }
+        changed += StateDiff.setBool(store, "specialWorkspaceActive", Boolean(state.special_workspace_active))
+        changed += StateDiff.setString(store, "specialWorkspaceName", state.special_workspace_name, "")
+        changed += StateDiff.setInt(store, "specialWorkspaceWindowCount", state.special_workspace_window_count, 0, 0, 65535)
+
         changed += StateDiff.setString(store, "activeWindowClass", state.active_window_class, "")
         if (state.ui_language) {
             changed += StateDiff.setString(store, "uiLanguage", state.ui_language, store.uiLanguage)
@@ -1172,6 +1188,9 @@ QtObject {
                 changed += StateDiff.setDeep(store, "occupiedWorkspaces", payload.occupied_workspaces)
             }
             changed += StateDiff.setString(store, "activeWindowClass", payload.active_window_class, "")
+            changed += StateDiff.setBool(store, "specialWorkspaceActive", Boolean(payload.special_workspace_active))
+            changed += StateDiff.setString(store, "specialWorkspaceName", payload.special_workspace_name, "")
+            changed += StateDiff.setInt(store, "specialWorkspaceWindowCount", payload.special_workspace_window_count, 0, 0, 65535)
             return { handled: true, mutations: changed }
         }
         if (payload.type === "ui_language_changed" && payload.language) {

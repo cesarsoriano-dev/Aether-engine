@@ -204,6 +204,7 @@
     "bar_pos_left": "Sinistra",
     "bar_pos_right": "Destra",
     "bar_pos_top": "Alto",
+    "bar_special_workspace_tooltip": "Attiva/disattiva spazio speciale",
     "bar_style_full": "Vetro Continuo",
     "bar_style_islands": "3 Isole",
     "bar_style_minimal": "Pillola Minimale",

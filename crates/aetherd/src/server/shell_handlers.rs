@@ -490,6 +490,36 @@ pub(super) async fn handle_switch_workspace(ctx: &ServerContext, id: u32) -> Opt
     None
 }
 
+pub(super) async fn handle_toggle_special_workspace(
+    ctx: &ServerContext,
+    name: Option<String>,
+) -> Option<IpcEvent> {
+    let raw = name.as_deref().unwrap_or("magic");
+    let slug = match aether_protocol::ipc::validate_special_workspace_name(raw) {
+        Ok(valid) => valid,
+        Err(err) => {
+            let rev = ctx.state.lock().await.state_revision();
+            return Some(error_event(
+                rev,
+                "invalid_special_workspace",
+                err.to_string(),
+            ));
+        }
+    };
+    if let Some(backend) = ctx.compositor.as_ref()
+        && let Err(err) = backend.toggle_special_workspace(&slug).await
+    {
+        warn!(error = %err, special = %slug, "compositor toggle_special_workspace failed");
+        let rev = ctx.state.lock().await.state_revision();
+        return Some(error_event(
+            rev,
+            "toggle_special_workspace_failed",
+            err.to_string(),
+        ));
+    }
+    None
+}
+
 pub(super) async fn handle_move_window_to_workspace(
     ctx: &ServerContext,
     id: u32,

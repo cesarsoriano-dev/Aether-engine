@@ -204,6 +204,7 @@
     "bar_pos_left": "Izquierda",
     "bar_pos_right": "Derecha",
     "bar_pos_top": "Superior",
+    "bar_special_workspace_tooltip": "Alternar espacio especial",
     "bar_style_full": "Cristal Continuo",
     "bar_style_islands": "3 Islas",
     "bar_style_minimal": "Píldora Minimal",

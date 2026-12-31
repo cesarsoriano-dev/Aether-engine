@@ -204,6 +204,7 @@
     "bar_pos_left": "Gauche",
     "bar_pos_right": "Droite",
     "bar_pos_top": "Haut",
+    "bar_special_workspace_tooltip": "Basculer l'espace spécial",
     "bar_style_full": "Verre Continu",
     "bar_style_islands": "3 Îlots",
     "bar_style_minimal": "Pilule Minimale",

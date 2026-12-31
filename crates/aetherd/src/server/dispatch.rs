@@ -86,7 +86,7 @@ use super::shell_handlers::{
     handle_set_weather_location, handle_switch_workspace, handle_sync_app_integration_target,
     handle_sync_app_integrations, handle_terminate_process, handle_toggle_calendar_event,
     handle_toggle_favorite_app, handle_toggle_pin_quick_note, handle_toggle_quick_note,
-    handle_trigger_osd,
+    handle_toggle_special_workspace, handle_trigger_osd,
 };
 use super::transport::{spawn_speculative_next_wallpaper_preload, spawn_thumbnail_warmup};
 use super::{ServerContext, broadcast_ephemeral_event, map_mutation_error};
@@ -230,6 +230,9 @@ async fn dispatch_settings_and_shell_command(
         IpcCommand::SetCaffeineMode { mode } => handle_set_caffeine_mode(ctx, mode).await,
         IpcCommand::SwitchWorkspace { id } => handle_switch_workspace(ctx, id).await,
         IpcCommand::MoveWindowToWorkspace { id } => handle_move_window_to_workspace(ctx, id).await,
+        IpcCommand::ToggleSpecialWorkspace { name } => {
+            handle_toggle_special_workspace(ctx, name).await
+        }
         IpcCommand::SetUiLanguage { language } => handle_set_ui_language(ctx, language).await,
         other => dispatch_shell_and_widgets_command(other, ctx).await,
     }

@@ -204,6 +204,7 @@
     "bar_pos_left": "Sol",
     "bar_pos_right": "Sağ",
     "bar_pos_top": "Üst",
+    "bar_special_workspace_tooltip": "Özel çalışma alanını değiştir",
     "bar_style_full": "Tam Cam",
     "bar_style_islands": "3 Ada",
     "bar_style_minimal": "Minimal Kapsül",

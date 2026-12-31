@@ -204,6 +204,7 @@
     "bar_pos_left": "Слева",
     "bar_pos_right": "Справа",
     "bar_pos_top": "Сверху",
+    "bar_special_workspace_tooltip": "Переключить специальное рабочее пространство",
     "bar_style_full": "Сплошное стекло",
     "bar_style_islands": "3 острова",
     "bar_style_minimal": "Мини-капсула",

@@ -281,6 +281,12 @@ pub struct ActiveState {
     pub active_workspace: u32,
     #[serde(default = "default_occupied_workspaces")]
     pub occupied_workspaces: Vec<u32>,
+    #[serde(default)]
+    pub special_workspace_active: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub special_workspace_name: Option<String>,
+    #[serde(default)]
+    pub special_workspace_window_count: u16,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub active_window_class: Option<String>,
     #[serde(default)]
@@ -642,6 +648,19 @@ const fn default_zen_ambient_volume() -> u8 {
     55
 }
 
+pub fn validate_special_workspace_name(raw: &str) -> Result<String, ProtocolError> {
+    let trimmed = raw.trim();
+    let valid_len = (1..=32).contains(&trimmed.len());
+    let valid_chars = trimmed
+        .bytes()
+        .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_'));
+    if valid_len && valid_chars && !trimmed.contains("..") {
+        Ok(trimmed.to_owned())
+    } else {
+        Err(ProtocolError::InvalidSpecialWorkspaceName(raw.to_owned()))
+    }
+}
+
 fn default_occupied_workspaces() -> Vec<u32> {
     vec![1]
 }
@@ -949,6 +968,10 @@ pub enum IpcCommand {
     },
     MoveWindowToWorkspace {
         id: u32,
+    },
+    ToggleSpecialWorkspace {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        name: Option<String>,
     },
     SetUiLanguage {
         language: UiLanguage,
@@ -2068,6 +2091,12 @@ pub enum IpcEventPayload {
         occupied_workspaces: Vec<u32>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         active_window_class: Option<String>,
+        #[serde(default)]
+        special_workspace_active: bool,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        special_workspace_name: Option<String>,
+        #[serde(default)]
+        special_workspace_window_count: u16,
     },
     UiLanguageChanged {
         language: UiLanguage,
@@ -2752,6 +2781,9 @@ mod monitor_manager_tests {
             assert!(state.user_profile.avatar_path.is_none());
             assert!(state.active_edition.is_none());
             assert!(state.edition_profile.is_none());
+            assert!(!state.special_workspace_active);
+            assert!(state.special_workspace_name.is_none());
+            assert_eq!(state.special_workspace_window_count, 0);
         }
 
         let edition_state = serde_json::json!({
@@ -2810,6 +2842,25 @@ mod monitor_manager_tests {
             assert!(payload.avatar_path.is_none());
             assert!(!payload.avatar_is_animated);
         }
+    }
+
+    #[test]
+    fn special_workspace_name_validation_rejects_unsafe_tokens() {
+        assert_eq!(
+            super::validate_special_workspace_name("magic")
+                .ok()
+                .as_deref(),
+            Some("magic")
+        );
+        assert_eq!(
+            super::validate_special_workspace_name("scratch_1")
+                .ok()
+                .as_deref(),
+            Some("scratch_1")
+        );
+        assert!(super::validate_special_workspace_name("").is_err());
+        assert!(super::validate_special_workspace_name("magic;rm").is_err());
+        assert!(super::validate_special_workspace_name("bad name").is_err());
     }
 
     #[test]

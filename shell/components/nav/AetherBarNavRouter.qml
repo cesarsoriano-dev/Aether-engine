@@ -28,6 +28,9 @@ Item {
         case "stacking_taskbar":
         case "master_stack_tags":
         case "numeric_pills":
+            return AetherBridge.edition.editionId === "hyprland"
+                ? hyprlandNavComponent
+                : numericNavComponent
         default:
             return numericNavComponent
         }
@@ -37,6 +40,20 @@ Item {
         id: navLoader
         anchors.centerIn: parent
         sourceComponent: routerRoot.resolveComponent(routerRoot.philosophy)
+    }
+
+    Component {
+        id: hyprlandNavComponent
+
+        HyprlandNavCapsule {
+            isVertical: routerRoot.isVertical
+            barStyle: routerRoot.barStyle
+            barEdge: routerRoot.barEdge
+            islandRadius: routerRoot.islandRadius
+            compact: routerRoot.compact
+            wrappedInCapsule: routerRoot.wrappedInCapsule
+            workspaceRange: routerRoot.workspaceRange
+        }
     }
 
     Component {

@@ -204,6 +204,7 @@
     "bar_pos_left": "Left",
     "bar_pos_right": "Right",
     "bar_pos_top": "Top",
+    "bar_special_workspace_tooltip": "Toggle special workspace",
     "bar_style_full": "Full Glass",
     "bar_style_islands": "3 Islands",
     "bar_style_minimal": "Minimal Pill",

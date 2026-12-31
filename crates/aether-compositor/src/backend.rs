@@ -94,6 +94,9 @@ pub enum CompositorEvent {
     SubmapChanged {
         name: String,
     },
+    SpecialWorkspaceChanged {
+        name: Option<String>,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq)]
