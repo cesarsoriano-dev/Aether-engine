@@ -4,8 +4,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use aether_protocol::{
     EffectsConfig, GeometryConfig, KeyboardLayout, MonitorName, MonitorProfileOutputRule,
-    MonitorVrrMode, PointerAccelProfile, SwayContainerLayout, SwayScratchpadEntry, SwayTreeState,
-    SwayWorkspaceItem, WindowId,
+    MonitorVrrMode, PointerAccelProfile, SwayAction, SwayContainerLayout, SwayLayoutTarget,
+    SwayScratchpadEntry, SwayTreeState, SwayWorkspaceItem, WindowId,
 };
 use serde::Deserialize;
 use serde_json::Value;
@@ -265,6 +265,39 @@ pub fn format_sway_surgical_rule(
         commands.push(format!("[con_id={con_id}] border pixel 2"));
     }
     Ok(commands)
+}
+
+pub fn format_sway_action_command(action: &SwayAction) -> Result<String, CompositorError> {
+    match action {
+        SwayAction::SetLayout { target } => {
+            let cmd = match target {
+                SwayLayoutTarget::SplitH => "layout splith",
+                SwayLayoutTarget::SplitV => "layout splitv",
+                SwayLayoutTarget::ToggleSplit => "layout toggle splith splitv",
+                SwayLayoutTarget::Tabbed => "layout tabbed",
+                SwayLayoutTarget::Stacking => "layout stacking",
+            };
+            Ok(cmd.to_owned())
+        }
+        SwayAction::FocusParent => Ok("focus parent".to_owned()),
+        SwayAction::FocusChild => Ok("focus child".to_owned()),
+        SwayAction::ScratchpadShowAny => Ok("scratchpad show".to_owned()),
+        SwayAction::MoveFocusedToScratchpad => Ok("move scratchpad".to_owned()),
+        SwayAction::FocusScratchpadCon { con_id } => {
+            if *con_id <= 0 {
+                return Err(CompositorError::ProtocolReply {
+                    compositor: COMPOSITOR_NAME,
+                    detail: "scratchpad con_id must be a positive integer".to_owned(),
+                });
+            }
+            Ok(format!("[con_id={con_id}] scratchpad show"))
+        }
+        SwayAction::ExitBindingMode => Ok("mode \"default\"".to_owned()),
+        SwayAction::SwitchWorkspaceByName { name } => {
+            let clean = validate_sway_token(name)?;
+            Ok(format!("workspace \"{clean}\""))
+        }
+    }
 }
 
 pub fn format_sway_batch(
@@ -1149,6 +1182,27 @@ impl CompositorBackend for SwayBackend {
         })
     }
 
+    fn dispatch_sway_action<'a>(&'a self, action: SwayAction) -> BackendFuture<'a, ()> {
+        Box::pin(async move {
+            let cmd = format_sway_action_command(&action)?;
+            self.run_cmd(&cmd).await
+        })
+    }
+
+    fn query_sway_scratchpad_list<'a>(&'a self) -> BackendFuture<'a, Vec<SwayScratchpadEntry>> {
+        Box::pin(async move {
+            let frame = self
+                .client
+                .request(I3_MSG_GET_TREE, b"")
+                .await
+                .map_err(|err| err.into_compositor_error(COMPOSITOR_NAME))?;
+            let val: Value = frame
+                .parse_json()
+                .map_err(|err| err.into_compositor_error(COMPOSITOR_NAME))?;
+            Ok(parse_sway_tree_summary(&val).scratchpad_entries)
+        })
+    }
+
     fn set_xcursor_theme<'a>(&'a self, theme: &'a str, size: u16) -> BackendFuture<'a, ()> {
         Box::pin(async move {
             let safe_theme = validate_sway_xcursor_theme(theme)?;
@@ -1616,6 +1670,108 @@ mod tests {
             SwayBackend::parse_binding_state_json(&serde_json::json!({ "name": "" })),
             None
         );
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn formats_sway_actions_rejects_injection_and_unsupported_backends()
+    -> Result<(), CompositorError> {
+        let cases = [
+            (
+                SwayAction::SetLayout {
+                    target: SwayLayoutTarget::SplitH,
+                },
+                "layout splith",
+            ),
+            (
+                SwayAction::SetLayout {
+                    target: SwayLayoutTarget::SplitV,
+                },
+                "layout splitv",
+            ),
+            (
+                SwayAction::SetLayout {
+                    target: SwayLayoutTarget::ToggleSplit,
+                },
+                "layout toggle splith splitv",
+            ),
+            (
+                SwayAction::SetLayout {
+                    target: SwayLayoutTarget::Tabbed,
+                },
+                "layout tabbed",
+            ),
+            (
+                SwayAction::SetLayout {
+                    target: SwayLayoutTarget::Stacking,
+                },
+                "layout stacking",
+            ),
+            (SwayAction::FocusParent, "focus parent"),
+            (SwayAction::FocusChild, "focus child"),
+            (SwayAction::ScratchpadShowAny, "scratchpad show"),
+            (SwayAction::MoveFocusedToScratchpad, "move scratchpad"),
+            (
+                SwayAction::FocusScratchpadCon { con_id: 42 },
+                "[con_id=42] scratchpad show",
+            ),
+            (SwayAction::ExitBindingMode, "mode \"default\""),
+            (
+                SwayAction::SwitchWorkspaceByName {
+                    name: "2:dev".to_owned(),
+                },
+                "workspace \"2:dev\"",
+            ),
+        ];
+        for (action, expected) in cases {
+            assert_eq!(format_sway_action_command(&action)?, expected);
+        }
+
+        assert!(format_sway_action_command(&SwayAction::FocusScratchpadCon { con_id: 0 }).is_err());
+        assert!(
+            format_sway_action_command(&SwayAction::FocusScratchpadCon { con_id: -5 }).is_err()
+        );
+        assert!(
+            format_sway_action_command(&SwayAction::SwitchWorkspaceByName {
+                name: "1; exec evil".to_owned(),
+            })
+            .is_err()
+        );
+        assert!(
+            format_sway_action_command(&SwayAction::SwitchWorkspaceByName {
+                name: "1\" && sh".to_owned(),
+            })
+            .is_err()
+        );
+
+        let niri = crate::niri::NiriBackend::from_socket_path(PathBuf::from("/nonexistent/niri"));
+        assert!(matches!(
+            niri.dispatch_sway_action(SwayAction::FocusParent).await,
+            Err(CompositorError::UnsupportedCapability {
+                compositor: "niri",
+                capability: "sway_action",
+            })
+        ));
+        assert!(matches!(
+            niri.query_sway_scratchpad_list().await,
+            Err(CompositorError::UnsupportedCapability {
+                compositor: "niri",
+                capability: "sway_scratchpad_list",
+            })
+        ));
+
+        let hypr =
+            crate::hyprland::HyprlandBackend::from_paths(crate::hyprland::HyprlandPaths::new(
+                PathBuf::from("/nonexistent/hypr.sock"),
+                PathBuf::from("/nonexistent/hypr2.sock"),
+            ));
+        assert!(matches!(
+            hypr.dispatch_sway_action(SwayAction::ExitBindingMode).await,
+            Err(CompositorError::UnsupportedCapability {
+                compositor: "hyprland",
+                capability: "sway_action",
+            })
+        ));
         Ok(())
     }
 }

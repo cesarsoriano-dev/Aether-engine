@@ -272,6 +272,31 @@ pub trait CompositorBackend: Send + Sync {
         })
     }
 
+    fn dispatch_sway_action<'a>(
+        &'a self,
+        _action: aether_protocol::SwayAction,
+    ) -> BackendFuture<'a, ()> {
+        let compositor = self.name();
+        Box::pin(async move {
+            Err(CompositorError::UnsupportedCapability {
+                compositor,
+                capability: "sway_action",
+            })
+        })
+    }
+
+    fn query_sway_scratchpad_list<'a>(
+        &'a self,
+    ) -> BackendFuture<'a, Vec<aether_protocol::SwayScratchpadEntry>> {
+        let compositor = self.name();
+        Box::pin(async move {
+            Err(CompositorError::UnsupportedCapability {
+                compositor,
+                capability: "sway_scratchpad_list",
+            })
+        })
+    }
+
     fn supports_presentation_mirror(&self) -> bool {
         false
     }

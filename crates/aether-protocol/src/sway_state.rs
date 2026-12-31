@@ -99,3 +99,26 @@ impl Default for SwayTreeState {
         }
     }
 }
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum SwayLayoutTarget {
+    SplitH,
+    SplitV,
+    ToggleSplit,
+    Tabbed,
+    Stacking,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum SwayAction {
+    SetLayout { target: SwayLayoutTarget },
+    FocusParent,
+    FocusChild,
+    ScratchpadShowAny,
+    MoveFocusedToScratchpad,
+    FocusScratchpadCon { con_id: i64 },
+    ExitBindingMode,
+    SwitchWorkspaceByName { name: String },
+}

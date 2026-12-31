@@ -353,6 +353,10 @@ pub enum Command {
         #[command(subcommand)]
         action: crate::niri_cli::NiriCommand,
     },
+    Sway {
+        #[command(subcommand)]
+        action: crate::sway_cli::SwayCommand,
+    },
     Bundle {
         #[command(subcommand)]
         action: crate::bundle_cli::BundleCommand,

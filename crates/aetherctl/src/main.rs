@@ -35,6 +35,7 @@ mod screenshot;
 mod share_cli;
 mod store_cli;
 mod streamer_cli;
+mod sway_cli;
 mod sync_cli;
 mod tablet_cli;
 mod theme_selector_tui;
@@ -257,6 +258,7 @@ async fn execute_feature_command(
             edition_cli::execute_edition_command(socket_path, action).await
         }
         Command::Niri { action } => niri_cli::execute_niri_command(socket_path, action).await,
+        Command::Sway { action } => sway_cli::execute_sway_command(socket_path, action).await,
         Command::Gaming { action } => gaming_cli::execute_gaming_command(socket_path, action).await,
         Command::Monitor { action } => {
             monitor_cli::execute_monitor_command(socket_path, action).await

@@ -980,6 +980,10 @@ pub enum IpcCommand {
     NiriAction {
         action: crate::niri_strip::NiriAction,
     },
+    SwayAction {
+        action: crate::sway_state::SwayAction,
+    },
+    GetSwayScratchpadList,
     SetUiLanguage {
         language: UiLanguage,
     },
@@ -2107,6 +2111,9 @@ pub enum IpcEventPayload {
     },
     SwayStateChanged {
         state: crate::sway_state::SwayTreeState,
+    },
+    SwayScratchpadList {
+        entries: Vec<crate::sway_state::SwayScratchpadEntry>,
     },
     UiLanguageChanged {
         language: UiLanguage,
