@@ -5,6 +5,9 @@ QtObject {
     id: store
 
     property bool ecoMode: false
+    property string userBarStyle: "edition_default"
+    property string userDockMode: "edition_default"
+    property int effectiveMotionMs: 180
 
     property string _editionId: "hyprland"
     property string _editionSlug: "aether-hy"
@@ -47,6 +50,29 @@ QtObject {
         : (store._motionLanguage === "subtle_fade"
             ? 160
             : (store._motionLanguage === "horizontal_glide" ? 220 : 260))
+    readonly property string resolvedBarStyle: {
+        const raw = String(store.userBarStyle || "").trim().toLowerCase()
+        if (raw.length > 0 && raw !== "auto" && raw !== "edition_default") {
+            return raw
+        }
+        if (store._barPhilosophy === "floating_islands") return "floating_islands"
+        if (store._barPhilosophy === "stacking_panel") return "full_glass"
+        return "minimal_pill"
+    }
+    readonly property string resolvedDockMode: {
+        const raw = String(store.userDockMode || "").trim().toLowerCase()
+        if (raw.length > 0 && raw !== "auto" && raw !== "edition_default") {
+            return raw
+        }
+        if (store._dockPhilosophy === "intellihide_floating") return "intelli_hide"
+        if (store._dockPhilosophy === "minimal_taskbar") return "always_visible"
+        return "disabled"
+    }
+    readonly property int resolvedMotionDurationMs: (store.ecoMode || store.effectiveMotionMs <= 0)
+        ? 0
+        : (store._motionLanguage === "cinematic_spring"
+            ? store.defaultTransitionDurationMs
+            : Math.min(store.effectiveMotionMs, store.defaultTransitionDurationMs))
 
     function hydrate(state) {
         if (!state) {

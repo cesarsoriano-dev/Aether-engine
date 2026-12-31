@@ -810,6 +810,9 @@ Singleton {
     EditionStore {
         id: editionStore
         ecoMode: systemStore.ecoMode
+        userBarStyle: systemStore.barStyle
+        userDockMode: systemStore.dockMode
+        effectiveMotionMs: systemStore.effectiveMotionMs
     }
 
     OverlayStore {

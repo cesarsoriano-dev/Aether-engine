@@ -54,7 +54,7 @@ ShellRoot {
 
     Loader {
         id: dockLoader
-        active: AetherBridge.dockMode !== "disabled"
+        active: AetherBridge.edition.resolvedDockMode !== "disabled"
         asynchronous: true
         sourceComponent: AetherDock {}
     }

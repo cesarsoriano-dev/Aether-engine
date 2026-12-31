@@ -191,6 +191,7 @@ pub use downloader::{
 };
 pub use editions::{
     EditionEnvSnapshot, all_edition_profiles, profile_for_edition, resolve_active_edition_profile,
+    resolve_edition_bar_style, resolve_edition_blur_enabled, resolve_edition_dock_mode,
     resolve_edition_from_env,
 };
 pub use error::CoreError;

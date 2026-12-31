@@ -261,6 +261,48 @@ pub fn resolve_active_edition_profile(env: &EditionEnvSnapshot) -> Option<Editio
     resolve_edition_from_env(env).map(profile_for_edition)
 }
 
+#[must_use]
+pub fn resolve_edition_bar_style(user_bar_style: &str, profile: &EditionProfile) -> String {
+    let trimmed = user_bar_style.trim();
+    if trimmed.is_empty()
+        || trimmed.eq_ignore_ascii_case("auto")
+        || trimmed.eq_ignore_ascii_case("edition_default")
+    {
+        return match profile.bar {
+            BarPhilosophy::FloatingIslands => "floating_islands",
+            BarPhilosophy::StackingPanel => "full_glass",
+            BarPhilosophy::EdgeRibbon
+            | BarPhilosophy::CompactKeyboardFirst
+            | BarPhilosophy::UltraMinimalTags
+            | BarPhilosophy::ExternalNative => "minimal_pill",
+        }
+        .to_owned();
+    }
+    trimmed.to_owned()
+}
+
+#[must_use]
+pub fn resolve_edition_dock_mode(user_dock_mode: &str, profile: &EditionProfile) -> String {
+    let trimmed = user_dock_mode.trim();
+    if trimmed.is_empty()
+        || trimmed.eq_ignore_ascii_case("auto")
+        || trimmed.eq_ignore_ascii_case("edition_default")
+    {
+        return match profile.dock {
+            DockPhilosophy::IntellihideFloating => "intelli_hide",
+            DockPhilosophy::MinimalTaskbar => "always_visible",
+            DockPhilosophy::DisabledByDefault | DockPhilosophy::ExternalNative => "disabled",
+        }
+        .to_owned();
+    }
+    trimmed.to_owned()
+}
+
+#[must_use]
+pub const fn resolve_edition_blur_enabled(eco_mode: bool, profile: &EditionProfile) -> bool {
+    !eco_mode && profile.capabilities.blur
+}
+
 fn has_non_empty(raw: Option<&str>) -> bool {
     raw.is_some_and(|val| !val.trim().is_empty())
 }
@@ -404,6 +446,35 @@ mod tests {
             ..EditionEnvSnapshot::default()
         };
         assert_eq!(resolve_edition_from_env(&awesome), Some(EditionId::Awesome));
+    }
+
+    #[test]
+    fn edition_default_resolves_hyprland_and_respects_manual_overrides() {
+        let hy = profile_for_edition(EditionId::Hyprland);
+        assert_eq!(
+            resolve_edition_bar_style("edition_default", &hy),
+            "floating_islands"
+        );
+        assert_eq!(resolve_edition_bar_style("auto", &hy), "floating_islands");
+        assert_eq!(
+            resolve_edition_bar_style("minimal_pill", &hy),
+            "minimal_pill"
+        );
+        assert_eq!(
+            resolve_edition_dock_mode("edition_default", &hy),
+            "intelli_hide"
+        );
+        assert_eq!(resolve_edition_dock_mode("disabled", &hy), "disabled");
+        assert!(resolve_edition_blur_enabled(false, &hy));
+        assert!(!resolve_edition_blur_enabled(true, &hy));
+
+        let niri = profile_for_edition(EditionId::Niri);
+        assert_eq!(resolve_edition_dock_mode("auto", &niri), "disabled");
+        assert_eq!(
+            resolve_edition_dock_mode("always_visible", &niri),
+            "always_visible"
+        );
+        assert!(!resolve_edition_blur_enabled(false, &niri));
     }
 
     #[test]

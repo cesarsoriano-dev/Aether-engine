@@ -27,9 +27,10 @@ Item {
     property real focusSweepProgress: -0.35
     property bool focusSweepRunning: false
 
+    readonly property bool editionSupportsBlur: AetherBridge.edition.supportsBlur
     readonly property bool bypassFocusSweep: AetherBridge.ecoMode
         || String(AetherBridge.motionPreference || "") === "reduce"
-        || AetherBridge.effectiveMotionMs <= 0
+        || AetherBridge.edition.resolvedMotionDurationMs <= 0
 
     readonly property url grainTextureSource: {
         const key = String(AetherBridge.surfaceGrainPreset || "film_subtle").trim().toLowerCase()
