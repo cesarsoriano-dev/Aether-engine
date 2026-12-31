@@ -256,6 +256,19 @@ pub trait CompositorBackend: Send + Sync {
         Box::pin(async move { Ok(None) })
     }
 
+    fn dispatch_niri_action<'a>(
+        &'a self,
+        _action: aether_protocol::NiriAction,
+    ) -> BackendFuture<'a, ()> {
+        let compositor = self.name();
+        Box::pin(async move {
+            Err(CompositorError::UnsupportedCapability {
+                compositor,
+                capability: "niri_action",
+            })
+        })
+    }
+
     fn supports_presentation_mirror(&self) -> bool {
         false
     }

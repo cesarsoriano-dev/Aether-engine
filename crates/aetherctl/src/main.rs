@@ -25,6 +25,7 @@ mod gaming_cli;
 mod icons_cli;
 mod migrate_cli;
 mod monitor_cli;
+mod niri_cli;
 mod portal_cli;
 mod prompt_cli;
 mod recorder_cli;
@@ -255,6 +256,7 @@ async fn execute_feature_command(
         Command::Edition { action } => {
             edition_cli::execute_edition_command(socket_path, action).await
         }
+        Command::Niri { action } => niri_cli::execute_niri_command(socket_path, action).await,
         Command::Gaming { action } => gaming_cli::execute_gaming_command(socket_path, action).await,
         Command::Monitor { action } => {
             monitor_cli::execute_monitor_command(socket_path, action).await

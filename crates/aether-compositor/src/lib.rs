@@ -41,6 +41,7 @@ pub use i3ipc_common::{
     decode_i3_ipc_frame, decode_i3_ipc_header, encode_i3_ipc_frame, read_i3_ipc_frame,
     resolve_i3_ipc_socket_from_env, validate_run_command_reply, write_i3_ipc_frame,
 };
+pub use niri::format_niri_action_json;
 pub use niri::{
     NiriBackend, format_niri_actions, parse_niri_event_line, parse_niri_workspace_snapshot,
 };

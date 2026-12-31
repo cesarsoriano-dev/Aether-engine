@@ -74,12 +74,13 @@ use super::session_logout::{handle_logout_session, handle_system_power_action};
 use super::shell_handlers::{
     handle_add_quick_note, handle_get_advanced_telemetry, handle_get_launcher_config,
     handle_get_power_control_state, handle_get_system_details, handle_move_window_to_workspace,
-    handle_record_launcher_app_launch, handle_refresh_local_calendars, handle_refresh_weather,
-    handle_remove_calendar_event, handle_remove_quick_note, handle_reset_launcher_modular_config,
-    handle_rollback_app_integration_target, handle_save_calendar_event, handle_save_quick_note,
-    handle_set_bar_material_mode, handle_set_bar_position, handle_set_bar_style,
-    handle_set_bar_surface_config, handle_set_battery_charge_threshold, handle_set_caffeine_mode,
-    handle_set_dock_mode, handle_set_keyboard_layout, handle_set_launcher_modular_config,
+    handle_niri_action, handle_record_launcher_app_launch, handle_refresh_local_calendars,
+    handle_refresh_weather, handle_remove_calendar_event, handle_remove_quick_note,
+    handle_reset_launcher_modular_config, handle_rollback_app_integration_target,
+    handle_save_calendar_event, handle_save_quick_note, handle_set_bar_material_mode,
+    handle_set_bar_position, handle_set_bar_style, handle_set_bar_surface_config,
+    handle_set_battery_charge_threshold, handle_set_caffeine_mode, handle_set_dock_mode,
+    handle_set_keyboard_layout, handle_set_launcher_modular_config,
     handle_set_launcher_preview_style, handle_set_launcher_style, handle_set_night_light,
     handle_set_notification_mode, handle_set_performance_profile, handle_set_pinned_dock_apps,
     handle_set_pointer_accel, handle_set_tdp_profile, handle_set_ui_language,
@@ -233,6 +234,7 @@ async fn dispatch_settings_and_shell_command(
         IpcCommand::ToggleSpecialWorkspace { name } => {
             handle_toggle_special_workspace(ctx, name).await
         }
+        IpcCommand::NiriAction { action } => handle_niri_action(ctx, action).await,
         IpcCommand::SetUiLanguage { language } => handle_set_ui_language(ctx, language).await,
         other => dispatch_shell_and_widgets_command(other, ctx).await,
     }

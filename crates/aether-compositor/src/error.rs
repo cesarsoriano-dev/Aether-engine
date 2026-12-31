@@ -26,6 +26,12 @@ pub enum CompositorError {
         line: String,
     },
 
+    #[error("capability '{capability}' unsupported on {compositor}")]
+    UnsupportedCapability {
+        compositor: &'static str,
+        capability: &'static str,
+    },
+
     #[error(transparent)]
     Protocol(#[from] aether_protocol::ProtocolError),
 }

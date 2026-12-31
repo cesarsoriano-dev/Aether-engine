@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use aether_protocol::{KeyboardLayout, MonitorName, PointerAccelProfile, WindowId};
+use aether_protocol::{KeyboardLayout, MonitorName, NiriAction, PointerAccelProfile, WindowId};
 use serde_json::{Value, json};
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::net::UnixStream;
@@ -240,6 +240,13 @@ impl CompositorBackend for NiriBackend {
         }))
     }
 
+    fn dispatch_niri_action<'a>(&'a self, action: NiriAction) -> BackendFuture<'a, ()> {
+        Box::pin(async move {
+            let line = format_niri_action_json(action)?;
+            self.send_json_line(&line).await
+        })
+    }
+
     fn query_blur_capability<'a>(&'a self) -> BackendFuture<'a, (bool, bool)> {
         Box::pin(async move { Ok((true, self.blur_enabled.load(Ordering::Relaxed))) })
     }
@@ -365,6 +372,37 @@ pub fn parse_niri_workspace_snapshot(
         active_workspace,
         occupied_workspaces: occupied,
         active_window_class,
+    })
+}
+
+pub fn format_niri_action_json(action: NiriAction) -> Result<String, CompositorError> {
+    let payload = match action {
+        NiriAction::ToggleOverview => json!({ "Action": { "ToggleOverview": {} } }),
+        NiriAction::FocusColumn { index } => {
+            if index == 0 {
+                return Err(CompositorError::ProtocolReply {
+                    compositor: NIRI_NAME,
+                    detail: "column index must be >= 1".to_owned(),
+                });
+            }
+            json!({ "Action": { "FocusColumn": { "index": index } } })
+        }
+        NiriAction::FocusColumnLeft => json!({ "Action": { "FocusColumnLeft": {} } }),
+        NiriAction::FocusColumnRight => json!({ "Action": { "FocusColumnRight": {} } }),
+        NiriAction::CenterColumn => json!({ "Action": { "CenterColumn": {} } }),
+        NiriAction::CyclePresetColumnWidth => {
+            json!({ "Action": { "SwitchPresetColumnWidth": {} } })
+        }
+        NiriAction::MaximizeColumn => json!({ "Action": { "MaximizeColumn": {} } }),
+        NiriAction::ToggleColumnTabbed => {
+            json!({ "Action": { "ToggleColumnTabbedDisplay": {} } })
+        }
+        NiriAction::FocusWorkspaceUp => json!({ "Action": { "FocusWorkspaceUp": {} } }),
+        NiriAction::FocusWorkspaceDown => json!({ "Action": { "FocusWorkspaceDown": {} } }),
+    };
+    serde_json::to_string(&payload).map_err(|err| CompositorError::ProtocolReply {
+        compositor: NIRI_NAME,
+        detail: err.to_string(),
     })
 }
 
@@ -559,6 +597,73 @@ mod tests {
             "aether-niri-{label}-{}-{nanos}",
             std::process::id()
         )))
+    }
+
+    #[test]
+    fn formats_all_niri_actions_as_object_maps_and_rejects_zero_index()
+    -> Result<(), CompositorError> {
+        let cases = [
+            (
+                NiriAction::ToggleOverview,
+                r#"{"Action":{"ToggleOverview":{}}}"#,
+            ),
+            (
+                NiriAction::FocusColumn { index: 3 },
+                r#"{"Action":{"FocusColumn":{"index":3}}}"#,
+            ),
+            (
+                NiriAction::FocusColumnLeft,
+                r#"{"Action":{"FocusColumnLeft":{}}}"#,
+            ),
+            (
+                NiriAction::FocusColumnRight,
+                r#"{"Action":{"FocusColumnRight":{}}}"#,
+            ),
+            (
+                NiriAction::CenterColumn,
+                r#"{"Action":{"CenterColumn":{}}}"#,
+            ),
+            (
+                NiriAction::CyclePresetColumnWidth,
+                r#"{"Action":{"SwitchPresetColumnWidth":{}}}"#,
+            ),
+            (
+                NiriAction::MaximizeColumn,
+                r#"{"Action":{"MaximizeColumn":{}}}"#,
+            ),
+            (
+                NiriAction::ToggleColumnTabbed,
+                r#"{"Action":{"ToggleColumnTabbedDisplay":{}}}"#,
+            ),
+            (
+                NiriAction::FocusWorkspaceUp,
+                r#"{"Action":{"FocusWorkspaceUp":{}}}"#,
+            ),
+            (
+                NiriAction::FocusWorkspaceDown,
+                r#"{"Action":{"FocusWorkspaceDown":{}}}"#,
+            ),
+        ];
+        for (action, expected) in cases {
+            let encoded = format_niri_action_json(action)?;
+            assert_eq!(encoded, expected);
+        }
+        assert!(format_niri_action_json(NiriAction::FocusColumn { index: 0 }).is_err());
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn non_niri_backend_returns_unsupported_capability_for_niri_action() {
+        let sway =
+            crate::sway::SwayBackend::from_socket_path(PathBuf::from("/nonexistent/sway.sock"));
+        let res = sway.dispatch_niri_action(NiriAction::ToggleOverview).await;
+        assert!(matches!(
+            res,
+            Err(CompositorError::UnsupportedCapability {
+                compositor: "sway",
+                capability: "niri_action",
+            })
+        ));
     }
 
     #[tokio::test]

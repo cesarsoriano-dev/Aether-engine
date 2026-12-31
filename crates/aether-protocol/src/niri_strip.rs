@@ -62,3 +62,18 @@ pub struct NiriStripState {
     #[serde(default)]
     pub overview_open: bool,
 }
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum NiriAction {
+    ToggleOverview,
+    FocusColumn { index: u32 },
+    FocusColumnLeft,
+    FocusColumnRight,
+    CenterColumn,
+    CyclePresetColumnWidth,
+    MaximizeColumn,
+    ToggleColumnTabbed,
+    FocusWorkspaceUp,
+    FocusWorkspaceDown,
+}

@@ -349,6 +349,10 @@ pub enum Command {
         #[command(subcommand)]
         action: crate::edition_cli::EditionCommand,
     },
+    Niri {
+        #[command(subcommand)]
+        action: crate::niri_cli::NiriCommand,
+    },
     Bundle {
         #[command(subcommand)]
         action: crate::bundle_cli::BundleCommand,

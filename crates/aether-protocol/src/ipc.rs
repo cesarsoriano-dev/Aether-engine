@@ -975,6 +975,9 @@ pub enum IpcCommand {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         name: Option<String>,
     },
+    NiriAction {
+        action: crate::niri_strip::NiriAction,
+    },
     SetUiLanguage {
         language: UiLanguage,
     },
