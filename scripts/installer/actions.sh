@@ -339,16 +339,30 @@ action_install() {
     fi
 
     local disabled_csv=""
-    if (( ${#AETHER_CONFLICT_DAEMONS[@]} > 0 )) && [[ "${OPT_DRY_RUN:-0}" -eq 0 ]]; then
-        if actions_confirm_yn "$(i18n_t prompt_disable_conflicts)"; then
-            local proc
-            for proc in "${AETHER_CONFLICT_DAEMONS[@]}"; do
-                if command -v systemctl >/dev/null 2>&1; then
-                    systemctl --user disable --now "${proc}.service" >/dev/null 2>&1 || true
-                fi
-                disabled_csv+="${disabled_csv:+,}${proc}"
-            done
-        fi
+    local coexist_only=0
+    quarantine_scan "${repo_root}"
+    if quarantine_has_conflicts; then
+        ui_restore_terminal
+        quarantine_print_summary
+        local q_mode
+        q_mode="$(quarantine_prompt_mode "${OPT_QUARANTINE_MODE:-}")"
+        case "${q_mode}" in
+            abort)
+                OPT_DRY_RUN="${prev_dryrun}"
+                return 0
+                ;;
+            coexist)
+                coexist_only=1
+                quarantine_print_coexist_hints
+                ;;
+            clean)
+                quarantine_apply_clean "${OPT_DRY_RUN:-0}"
+                local q_svc
+                for q_svc in "${Q_SERVICES[@]}"; do
+                    disabled_csv+="${disabled_csv:+,}${q_svc%.service}"
+                done
+                ;;
+        esac
     fi
 
     local -a result_lines=()
@@ -397,10 +411,12 @@ action_install() {
         actions_install_binaries "${repo_root}"
     fi
     actions_sync_shell_and_themes "${repo_root}"
-    actions_write_systemd_units
-    actions_wire_compositor_snippet "${repo_root}"
+    if [[ "${coexist_only}" -eq 0 ]]; then
+        actions_write_systemd_units
+        actions_wire_compositor_snippet "${repo_root}"
+    fi
 
-    if [[ "${OPT_DRY_RUN:-0}" -eq 0 && "${IS_TTY}" -eq 0 && "${AETHER_INSTALLER_SKIP_SYSTEMD:-0}" != "1" ]]; then
+    if [[ "${coexist_only}" -eq 0 && "${OPT_DRY_RUN:-0}" -eq 0 && "${IS_TTY}" -eq 0 && "${AETHER_INSTALLER_SKIP_SYSTEMD:-0}" != "1" ]]; then
         if command -v systemctl >/dev/null 2>&1; then
             systemctl --user daemon-reload >/dev/null 2>&1 || true
             systemctl --user enable aetherd.service aether-shell.service >/dev/null 2>&1 || true
@@ -520,6 +536,12 @@ action_update() {
 action_restore_or_uninstall() {
     local -a snaps=()
     mapfile -t snaps < <(list_backup_snapshots)
+    local -a qdirs=()
+    mapfile -t qdirs < <(quarantine_list_dirs)
+    local qid
+    for qid in "${qdirs[@]}"; do
+        snaps+=("QUARANTINE:${qid}|${qid}|Restore Quarantine|restore-previous.sh")
+    done
 
     if (( ${#snaps[@]} == 0 )); then
         actions_show_result_card "$(i18n_t opt_restore)" \
@@ -584,7 +606,11 @@ action_restore_or_uninstall() {
         return 0
     fi
 
-    restore_backup_snapshot "${selected_id}"
+    if [[ "${selected_id}" == QUARANTINE:* ]]; then
+        quarantine_restore_entry "${selected_id#QUARANTINE:}" "${OPT_DRY_RUN:-0}"
+    else
+        restore_backup_snapshot "${selected_id}"
+    fi
     local -a lines=()
     if [[ "${OPT_DRY_RUN:-0}" -eq 1 ]]; then
         lines+=("${UI_OK}[ $(i18n_t dry_run_tag) ] $(i18n_tf msg_restore_done "${selected_id}")${UI_RST}")

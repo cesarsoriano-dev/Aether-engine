@@ -20,6 +20,8 @@ source "${MODULES_DIR}/compositor.sh"
 source "${MODULES_DIR}/deps.sh"
 # shellcheck source=scripts/installer/backup.sh
 source "${MODULES_DIR}/backup.sh"
+# shellcheck source=scripts/installer/quarantine.sh
+source "${MODULES_DIR}/quarantine.sh"
 # shellcheck source=scripts/installer/prebuilt.sh
 source "${MODULES_DIR}/prebuilt.sh"
 # shellcheck source=scripts/installer/actions.sh
@@ -31,6 +33,7 @@ OPT_YES=0
 OPT_NO_COLOR=0
 OPT_PREBUILT=0
 OPT_FETCH_THEMES=0
+OPT_QUARANTINE_MODE=""
 OPT_SHOW_HELP=0
 OPT_SHOW_VERSION=0
 
@@ -60,6 +63,7 @@ print_help() {
     printf '%s\n' "$(i18n_t help_nocolor)"
     printf '%s\n' "$(i18n_t help_prebuilt)"
     printf '%s\n' "$(i18n_t help_fetch_themes)"
+    printf '%s\n' "$(i18n_t help_quarantine_mode)"
     printf '%s\n' "$(i18n_t help_help)"
     printf '%s\n' "$(i18n_t help_version)"
 }
@@ -98,6 +102,19 @@ parse_args() {
                 ;;
             --fetch-themes)
                 OPT_FETCH_THEMES=1
+                shift
+                ;;
+            --quarantine-mode)
+                if [[ $# -lt 2 ]]; then
+                    ui_detect_capabilities "${OPT_NO_COLOR}"
+                    ui_error_banner "Error" "$(i18n_tf err_missing_arg "$1")"
+                    exit 2
+                fi
+                OPT_QUARANTINE_MODE="$2"
+                shift 2
+                ;;
+            --quarantine-mode=*)
+                OPT_QUARANTINE_MODE="${1#--quarantine-mode=}"
                 shift
                 ;;
             -h|--help)
@@ -294,6 +311,11 @@ main() {
         fi
     fi
 
+    if ! quarantine_validate_mode "${OPT_QUARANTINE_MODE}"; then
+        ui_error_banner "Error" "Invalid --quarantine-mode '${OPT_QUARANTINE_MODE}' (expected clean|coexist|abort)"
+        exit 2
+    fi
+
     if [[ "${OPT_SHOW_HELP}" -eq 1 ]]; then
         print_help
         exit 0
@@ -318,6 +340,18 @@ main() {
     if [[ ! -t 0 || ! -t 1 ]]; then
         if [[ "${OPT_DRY_RUN}" -eq 1 ]]; then
             render_change_plan_summary
+            quarantine_scan "${SCRIPT_DIR}"
+            quarantine_print_summary
+            if quarantine_has_conflicts; then
+                local q_mode
+                q_mode="$(quarantine_prompt_mode "${OPT_QUARANTINE_MODE}")"
+                case "${q_mode}" in
+                    clean) quarantine_apply_clean 1 ;;
+                    coexist) quarantine_print_coexist_hints ;;
+                    abort) printf 'Conflict handling cancelled (0 changes).
+' ;;
+                esac
+            fi
         else
             render_main_menu 0
         fi

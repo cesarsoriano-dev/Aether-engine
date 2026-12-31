@@ -13,6 +13,11 @@ SKIP_BUILD=0
 INSTALL_SYSTEMD=1
 ENABLE_SERVICES=0
 FORCE_DISTRO=""
+QUARANTINE_MODE=""
+if [[ -f "${REPO_ROOT}/scripts/installer/quarantine.sh" ]]; then
+    # shellcheck source=../scripts/installer/quarantine.sh
+    source "${REPO_ROOT}/scripts/installer/quarantine.sh"
+fi
 
 TMP_WORK=""
 cleanup() {
@@ -45,6 +50,8 @@ Options:
   --enable-services            Run 'systemctl --user daemon-reload && enable' after writing units (never kills active session)
   --distro <arch|fedora|opensuse|generic>
                                Override /etc/os-release detection for testing or custom distributions
+  --quarantine-mode <clean|coexist|abort>
+                               Handle detected desktop conflicts non-interactively
   -h, --help                   Show this help message
 EOF
 }
@@ -115,6 +122,15 @@ while [[ $# -gt 0 ]]; do
             [[ $# -ge 2 ]] || die "--distro requires a value"
             FORCE_DISTRO="$2"
             shift 2
+            ;;
+        --quarantine-mode)
+            [[ $# -ge 2 ]] || die "--quarantine-mode requires clean|coexist|abort"
+            QUARANTINE_MODE="$2"
+            shift 2
+            ;;
+        --quarantine-mode=*)
+            QUARANTINE_MODE="${1#--quarantine-mode=}"
+            shift
             ;;
         -h|--help)
             usage
@@ -430,6 +446,35 @@ main() {
     local shell_qml_path="${DATA_HOME}/aether-engine/shell/shell.qml"
     if [[ "${SHELL_INSTALL_MODE}" == "link" ]]; then
         shell_qml_path="${REPO_ROOT}/shell/shell.qml"
+    fi
+
+    if declare -F quarantine_validate_mode >/dev/null 2>&1; then
+        quarantine_validate_mode "${QUARANTINE_MODE}" || die "Invalid --quarantine-mode '${QUARANTINE_MODE}' (expected clean|coexist|abort)"
+        if [[ "${MODE}" == "dry-run" || "${MODE}" == "apply" ]]; then
+            XDG_CONFIG_HOME="${CONFIG_HOME}" quarantine_scan "${REPO_ROOT}"
+            if quarantine_has_conflicts; then
+                quarantine_print_summary
+                local q_mode
+                q_mode="$(quarantine_prompt_mode "${QUARANTINE_MODE}")"
+                case "${q_mode}" in
+                    abort)
+                        log "Aborted by user due to desktop conflicts (0 changes)."
+                        exit 0
+                        ;;
+                    coexist)
+                        INSTALL_SYSTEMD=0
+                        quarantine_print_coexist_hints
+                        ;;
+                    clean)
+                        if [[ "${MODE}" == "dry-run" ]]; then
+                            XDG_CONFIG_HOME="${CONFIG_HOME}" quarantine_apply_clean 1
+                        else
+                            XDG_CONFIG_HOME="${CONFIG_HOME}" quarantine_apply_clean 0
+                        fi
+                        ;;
+                esac
+            fi
+        fi
     fi
 
     if [[ "${SKIP_BUILD}" -eq 0 ]]; then
