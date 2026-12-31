@@ -176,10 +176,16 @@ actions_wire_compositor_snippet() {
             ;;
         niri)
             local niri_cfg="${cfg_home}/niri/config.kdl"
-            mkdir -p "${state_home}/aether/generated"
-            [[ "${OPT_DRY_RUN:-0}" -eq 0 && ! -f "${state_home}/aether/generated/niri_aether.kdl" ]] && : > "${state_home}/aether/generated/niri_aether.kdl"
+            local niri_gen_dir="${state_home}/aether/generated"
+            local niri_theme_kdl="${niri_gen_dir}/niri_aether.kdl"
+            if [[ "${OPT_DRY_RUN:-0}" -eq 0 ]]; then
+                mkdir -p "${niri_gen_dir}"
+                if [[ ! -f "${niri_theme_kdl}" ]]; then
+                    printf '%s\n' "// Seeded by Aether Engine installer; overwritten atomically by aetherd." > "${niri_theme_kdl}"
+                fi
+            fi
             actions_append_line_idempotent "${niri_cfg}" "include \"${repo_root}/systemd/niri-aether-binds.kdl\""
-            actions_append_line_idempotent "${niri_cfg}" "include \"${state_home}/aether/generated/niri_aether.kdl\""
+            actions_append_line_idempotent "${niri_cfg}" "include \"${niri_theme_kdl}\""
             ;;
         sway)
             local sway_cfg="${cfg_home}/sway/config"

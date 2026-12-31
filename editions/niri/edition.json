@@ -15,5 +15,15 @@
     "systemd/niri-aether-binds.kdl"
   ],
   "bridge_include": "include \"~/.local/state/aether/generated/niri_aether.kdl\"",
+  "keybinds_include": "include \"<repo>/systemd/niri-aether-binds.kdl\"",
+  "generated_theme_path": "~/.local/state/aether/generated/niri_aether.kdl",
+  "preseed_bridge_file": true,
+  "philosophy": {
+    "workspace": "scrollable_columns",
+    "bar": "edge_ribbon",
+    "dock": "disabled_by_default",
+    "motion": "horizontal_glide",
+    "surface": "adaptive_glass"
+  },
   "philosophy_summary": "Edge ribbon bar, scrollable columns, dock disabled by default, horizontal glide, adaptive glass."
 }
