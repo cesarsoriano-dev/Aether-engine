@@ -226,6 +226,7 @@ Singleton {
     property alias specialWorkspaceActive: systemStore.specialWorkspaceActive
     property alias specialWorkspaceName: systemStore.specialWorkspaceName
     property alias specialWorkspaceWindowCount: systemStore.specialWorkspaceWindowCount
+    property alias niriStrip: systemStore.niriStrip
     property alias activeWindowClass: systemStore.activeWindowClass
     property alias lastErrorMessage: systemStore.lastErrorMessage
     property alias cpuPercent: systemStore.cpuPercent
@@ -510,6 +511,7 @@ Singleton {
     function requestSetCaffeineMode(active) { systemStore.requestSetCaffeineMode(active) }
     function requestSwitchWorkspace(workspaceId) { systemStore.requestSwitchWorkspace(workspaceId) }
     function requestToggleSpecialWorkspace(name) { systemStore.requestToggleSpecialWorkspace(name) }
+    function dispatchNiriAction(actionKind, extra) { systemStore.dispatchNiriAction(actionKind, extra) }
     function requestMoveWindowToWorkspace(workspaceId) { systemStore.requestMoveWindowToWorkspace(workspaceId) }
     function requestSetUiLanguage(langCode) { systemStore.requestSetUiLanguage(langCode) }
     function requestSetBarStyle(style) { systemStore.requestSetBarStyle(style) }

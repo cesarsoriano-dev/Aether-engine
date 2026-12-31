@@ -23,6 +23,7 @@ Item {
     function resolveComponent(mode) {
         switch (mode) {
         case "scrollable_columns":
+            return niriRibbonComponent
         case "binding_mode_and_layouts":
         case "bitmask_tags":
         case "stacking_taskbar":
@@ -40,6 +41,20 @@ Item {
         id: navLoader
         anchors.centerIn: parent
         sourceComponent: routerRoot.resolveComponent(routerRoot.philosophy)
+    }
+
+    Component {
+        id: niriRibbonComponent
+
+        NiriRibbonNav {
+            isVertical: routerRoot.isVertical
+            barStyle: routerRoot.barStyle
+            barEdge: routerRoot.barEdge
+            islandRadius: routerRoot.islandRadius
+            compact: routerRoot.compact
+            wrappedInCapsule: routerRoot.wrappedInCapsule
+            workspaceRange: routerRoot.workspaceRange
+        }
     }
 
     Component {

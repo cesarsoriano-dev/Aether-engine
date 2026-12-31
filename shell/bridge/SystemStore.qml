@@ -52,6 +52,13 @@ QtObject {
     property bool specialWorkspaceActive: false
     property string specialWorkspaceName: ""
     property int specialWorkspaceWindowCount: 0
+    property var niriStrip: ({
+        workspaces: [],
+        activeColumns: [],
+        focusedColumnIndex: -1,
+        floatingWindowCount: 0,
+        overviewOpen: false
+    })
     property string activeWindowClass: ""
     property string lastErrorMessage: ""
 
@@ -336,6 +343,23 @@ QtObject {
         store.emitCommand({
             type: "set_caffeine_mode",
             mode: active ? "active" : "inactive"
+        })
+    }
+
+    function dispatchNiriAction(actionKind, extra) {
+        if (!store.sendCommandFn || typeof actionKind !== "string" || actionKind.length === 0) {
+            return
+        }
+        const actionObj = { kind: actionKind }
+        if (extra && typeof extra === "object") {
+            const keys = Object.keys(extra)
+            for (let i = 0; i < keys.length; i++) {
+                actionObj[keys[i]] = extra[keys[i]]
+            }
+        }
+        store.sendCommandFn({
+            type: "niri_action",
+            action: actionObj
         })
     }
 
@@ -1084,6 +1108,16 @@ QtObject {
         changed += StateDiff.setBool(store, "specialWorkspaceActive", Boolean(state.special_workspace_active))
         changed += StateDiff.setString(store, "specialWorkspaceName", state.special_workspace_name, "")
         changed += StateDiff.setInt(store, "specialWorkspaceWindowCount", state.special_workspace_window_count, 0, 0, 65535)
+        if (state.niri_strip && typeof state.niri_strip === "object") {
+            const ns = state.niri_strip
+            changed += StateDiff.setDeep(store, "niriStrip", {
+                workspaces: Array.isArray(ns.workspaces) ? ns.workspaces : [],
+                activeColumns: Array.isArray(ns.active_columns) ? ns.active_columns : [],
+                focusedColumnIndex: (ns.focused_column_index !== undefined && ns.focused_column_index !== null) ? ns.focused_column_index : -1,
+                floatingWindowCount: Number(ns.floating_window_count || 0),
+                overviewOpen: Boolean(ns.overview_open)
+            })
+        }
 
         changed += StateDiff.setString(store, "activeWindowClass", state.active_window_class, "")
         if (state.ui_language) {
