@@ -59,6 +59,14 @@ QtObject {
         floatingWindowCount: 0,
         overviewOpen: false
     })
+    property var swayState: ({
+        bindingMode: "default",
+        focusedLayout: "unknown",
+        focusedMarks: [],
+        workspaces: [],
+        scratchpadCount: 0,
+        isSwayfx: false
+    })
     property string activeWindowClass: ""
     property string lastErrorMessage: ""
 
@@ -359,6 +367,23 @@ QtObject {
         }
         store.sendCommandFn({
             type: "niri_action",
+            action: actionObj
+        })
+    }
+
+    function dispatchSwayAction(actionKind, extra) {
+        if (!store.sendCommandFn || typeof actionKind !== "string" || actionKind.length === 0) {
+            return
+        }
+        const actionObj = { kind: actionKind }
+        if (extra && typeof extra === "object") {
+            const keys = Object.keys(extra)
+            for (let i = 0; i < keys.length; i++) {
+                actionObj[keys[i]] = extra[keys[i]]
+            }
+        }
+        store.sendCommandFn({
+            type: "sway_action",
             action: actionObj
         })
     }
@@ -1118,6 +1143,17 @@ QtObject {
                 overviewOpen: Boolean(ns.overview_open)
             })
         }
+        if (state.sway_state && typeof state.sway_state === "object") {
+            const ss = state.sway_state
+            changed += StateDiff.setDeep(store, "swayState", {
+                bindingMode: (typeof ss.binding_mode === "string" && ss.binding_mode.length > 0) ? ss.binding_mode : "default",
+                focusedLayout: (typeof ss.focused_layout === "string" && ss.focused_layout.length > 0) ? ss.focused_layout : "unknown",
+                focusedMarks: Array.isArray(ss.focused_marks) ? ss.focused_marks : [],
+                workspaces: Array.isArray(ss.workspaces) ? ss.workspaces : [],
+                scratchpadCount: Number(ss.scratchpad_count || 0),
+                isSwayfx: Boolean(ss.is_swayfx)
+            })
+        }
 
         changed += StateDiff.setString(store, "activeWindowClass", state.active_window_class, "")
         if (state.ui_language) {
@@ -1215,6 +1251,18 @@ QtObject {
         }
         if (payload.type === "caffeine_mode_changed" && payload.mode) {
             return { handled: true, mutations: StateDiff.setBool(store, "caffeineActive", payload.mode === "active") }
+        }
+        if (payload.type === "sway_state_changed" && payload.state && typeof payload.state === "object") {
+            const ss = payload.state
+            const mut = StateDiff.setDeep(store, "swayState", {
+                bindingMode: (typeof ss.binding_mode === "string" && ss.binding_mode.length > 0) ? ss.binding_mode : "default",
+                focusedLayout: (typeof ss.focused_layout === "string" && ss.focused_layout.length > 0) ? ss.focused_layout : "unknown",
+                focusedMarks: Array.isArray(ss.focused_marks) ? ss.focused_marks : [],
+                workspaces: Array.isArray(ss.workspaces) ? ss.workspaces : [],
+                scratchpadCount: Number(ss.scratchpad_count || 0),
+                isSwayfx: Boolean(ss.is_swayfx)
+            })
+            return { handled: true, mutations: mut }
         }
         if (payload.type === "workspace_state_changed") {
             let changed = StateDiff.setInt(store, "activeWorkspace", payload.active_workspace, 1, 1)

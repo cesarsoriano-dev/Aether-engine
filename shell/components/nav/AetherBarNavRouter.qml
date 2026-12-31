@@ -25,6 +25,7 @@ Item {
         case "scrollable_columns":
             return niriRibbonComponent
         case "binding_mode_and_layouts":
+            return swayKeyboardNavComponent
         case "bitmask_tags":
         case "stacking_taskbar":
         case "master_stack_tags":
@@ -47,6 +48,20 @@ Item {
         id: niriRibbonComponent
 
         NiriRibbonNav {
+            isVertical: routerRoot.isVertical
+            barStyle: routerRoot.barStyle
+            barEdge: routerRoot.barEdge
+            islandRadius: routerRoot.islandRadius
+            compact: routerRoot.compact
+            wrappedInCapsule: routerRoot.wrappedInCapsule
+            workspaceRange: routerRoot.workspaceRange
+        }
+    }
+
+    Component {
+        id: swayKeyboardNavComponent
+
+        SwayKeyboardNav {
             isVertical: routerRoot.isVertical
             barStyle: routerRoot.barStyle
             barEdge: routerRoot.barEdge
