@@ -457,6 +457,8 @@ pub struct ActiveState {
     pub active_edition: Option<crate::edition::EditionId>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub edition_profile: Option<crate::edition::EditionProfile>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub niri_strip: Option<crate::niri_strip::NiriStripState>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]

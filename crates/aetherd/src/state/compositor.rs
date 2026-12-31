@@ -25,6 +25,10 @@ impl DaemonState {
         self.active.edition_profile = profile;
     }
 
+    pub fn set_niri_strip(&mut self, strip: Option<aether_protocol::NiriStripState>) {
+        self.active.niri_strip = strip;
+    }
+
     pub fn set_local_api_enabled(&mut self, enabled: bool) {
         self.active.local_api_enabled = enabled;
     }

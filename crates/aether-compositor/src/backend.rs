@@ -97,6 +97,9 @@ pub enum CompositorEvent {
     SpecialWorkspaceChanged {
         name: Option<String>,
     },
+    OverviewChanged {
+        is_open: bool,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq)]

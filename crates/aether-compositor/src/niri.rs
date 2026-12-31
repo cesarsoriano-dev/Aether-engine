@@ -414,6 +414,11 @@ pub fn parse_niri_event_line(line: &str) -> Result<Option<CompositorEvent>, Comp
             monitor: MonitorName::new(name)?,
         }));
     }
+    if let Some(overview) = parsed.get("OverviewOpenedOrClosed")
+        && let Some(is_open) = overview.get("is_open").and_then(Value::as_bool)
+    {
+        return Ok(Some(CompositorEvent::OverviewChanged { is_open }));
+    }
     if let Some(output) = parsed.get("OutputRemoved")
         && let Some(name) = output.get("name").and_then(Value::as_str)
     {

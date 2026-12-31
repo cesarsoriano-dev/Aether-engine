@@ -6,6 +6,7 @@ pub mod i3_config;
 pub mod i3ipc_common;
 pub mod niri;
 pub mod niri_kdl;
+pub mod niri_strip;
 pub mod river;
 pub mod sway;
 pub mod wayland_std;
@@ -44,6 +45,7 @@ pub use niri::{
     NiriBackend, format_niri_actions, parse_niri_event_line, parse_niri_workspace_snapshot,
 };
 pub use niri_kdl::{NiriKdlState, default_niri_kdl_path, render_niri_kdl, write_niri_kdl_atomic};
+pub use niri_strip::{NiriStripReducer, parse_niri_strip_state};
 pub use river::{
     RiverBackend, RiverWorkspaceState, RiverctlCommandPlan, RiverctlTransport,
     SystemRiverctlTransport, decode_river_tag_mask, detect_river_env, detect_river_from_env,
