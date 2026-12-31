@@ -9,6 +9,7 @@ import Quickshell.Services.UPower
 import Quickshell.Wayland
 import "../bridge"
 import "../popovers"
+import "nav"
 
 PanelWindow {
     id: barWindow
@@ -750,55 +751,14 @@ PanelWindow {
 
                 ZoneDivider {}
 
-                RowLayout {
-                    spacing: 4
-
-                    Repeater {
-                        model: barWindow.workspaceRange
-                        Rectangle {
-                            id: minWsPill
-                            required property int modelData
-                            readonly property bool isActive: minWsPill.modelData === AetherBridge.activeWorkspace
-                            readonly property bool isOccupied: AetherBridge.isWorkspaceOccupied(minWsPill.modelData)
-                            implicitWidth: Math.max(minWsPill.isActive ? 24 : 18, minWsText.implicitWidth + (minWsPill.isActive ? 12 : 8))
-                            implicitHeight: 18
-                            radius: 9
-                            color: minWsPill.isActive
-                                ? AetherBridge.safeAccent
-                                : ((minWsPill.isOccupied || minWsMouse.containsMouse) ? AetherBridge.primarySubtle : "transparent")
-                            border.width: !minWsPill.isActive && (minWsMouse.containsMouse || minWsPill.isOccupied) ? 1 : 0
-                            border.color: minWsMouse.containsMouse ? AetherBridge.outlineHover : AetherBridge.outline
-                            Behavior on implicitWidth { NumberAnimation { duration: AetherBridge.effectiveMotionMs; easing.type: Easing.OutCubic } }
-                            Behavior on color { ColorAnimation { duration: AetherBridge.effectiveMotionMs } }
-                            Text {
-                                id: minWsText
-                                anchors.centerIn: parent
-                                text: String(minWsPill.modelData)
-                                color: minWsPill.isActive
-                                    ? AetherBridge.surfaceColor
-                                    : ((minWsPill.isOccupied || minWsMouse.containsMouse) ? AetherBridge.onSurface : AetherBridge.onSurfaceMuted)
-                                font.pixelSize: 10
-                                font.bold: minWsPill.isActive || minWsPill.isOccupied
-                            }
-                            MouseArea {
-                                id: minWsMouse
-                                anchors.fill: parent
-                                hoverEnabled: true
-                                cursorShape: Qt.PointingHandCursor
-                                onClicked: function (mouse) {
-                                    if (mouse.modifiers & Qt.ShiftModifier) {
-                                        AetherBridge.requestMoveWindowToWorkspace(minWsPill.modelData)
-                                    } else {
-                                        AetherBridge.requestSwitchWorkspace(minWsPill.modelData)
-                                    }
-                                }
-                                onWheel: function (wheel) {
-                                    if (wheel.angleDelta.y > 0) barWindow.stepWorkspace(-1)
-                                    else if (wheel.angleDelta.y < 0) barWindow.stepWorkspace(1)
-                                }
-                            }
-                        }
-                    }
+                AetherBarNavRouter {
+                    isVertical: false
+                    barStyle: AetherBridge.barStyle
+                    barEdge: AetherBridge.barPosition
+                    islandRadius: barWindow.islandRadius
+                    compact: true
+                    wrappedInCapsule: false
+                    workspaceRange: barWindow.workspaceRange
                 }
 
                 ZoneDivider {}
@@ -1020,80 +980,14 @@ PanelWindow {
 
                     ZoneDivider {}
 
-                    Rectangle {
-                        implicitWidth: wsRow.implicitWidth + 12
-                        implicitHeight: 26
-                        radius: Math.max(6, barWindow.islandRadius - 5)
-                        color: AetherBridge.glassPillBg
-                        border.width: 1
-                        border.color: AetherBridge.outline
-
-                        MouseArea {
-                            anchors.fill: parent
-                            acceptedButtons: Qt.NoButton
-                            onWheel: function (wheel) {
-                                if (wheel.angleDelta.y > 0) barWindow.stepWorkspace(-1)
-                                else if (wheel.angleDelta.y < 0) barWindow.stepWorkspace(1)
-                            }
-                        }
-
-                        RowLayout {
-                            id: wsRow
-                            anchors.centerIn: parent
-                            spacing: 4
-
-                            Repeater {
-                                model: barWindow.workspaceRange
-
-                                Rectangle {
-                                    id: wsPill
-                                    required property int modelData
-                                    readonly property bool isActive: wsPill.modelData === AetherBridge.activeWorkspace
-                                    readonly property bool isOccupied: AetherBridge.isWorkspaceOccupied(wsPill.modelData)
-
-                                    implicitWidth: Math.max(wsPill.isActive ? 26 : 19, wsPillText.implicitWidth + (wsPill.isActive ? 12 : 8))
-                                    implicitHeight: 18
-                                    radius: 9
-                                    color: wsPill.isActive
-                                        ? AetherBridge.safeAccent
-                                        : ((wsPill.isOccupied || wsPillMouse.containsMouse) ? AetherBridge.primarySubtle : "transparent")
-                                    border.width: !wsPill.isActive && (wsPillMouse.containsMouse || wsPill.isOccupied) ? 1 : 0
-                                    border.color: wsPillMouse.containsMouse ? AetherBridge.outlineHover : AetherBridge.outline
-
-                                    Behavior on implicitWidth { NumberAnimation { duration: AetherBridge.effectiveMotionMs; easing.type: Easing.OutCubic } }
-                                    Behavior on color { ColorAnimation { duration: AetherBridge.effectiveMotionMs } }
-
-                                    Text {
-                                        id: wsPillText
-                                        anchors.centerIn: parent
-                                        text: String(wsPill.modelData)
-                                        color: wsPill.isActive
-                                            ? AetherBridge.surfaceColor
-                                            : ((wsPill.isOccupied || wsPillMouse.containsMouse) ? AetherBridge.onSurface : AetherBridge.onSurfaceMuted)
-                                        font.pixelSize: 10
-                                        font.bold: wsPill.isActive || wsPill.isOccupied
-                                    }
-
-                                    MouseArea {
-                                        id: wsPillMouse
-                                        anchors.fill: parent
-                                        hoverEnabled: true
-                                        cursorShape: Qt.PointingHandCursor
-                                        onClicked: function (mouse) {
-                                            if (mouse.modifiers & Qt.ShiftModifier) {
-                                                AetherBridge.requestMoveWindowToWorkspace(wsPill.modelData)
-                                            } else {
-                                                AetherBridge.requestSwitchWorkspace(wsPill.modelData)
-                                            }
-                                        }
-                                        onWheel: function (wheel) {
-                                            if (wheel.angleDelta.y > 0) barWindow.stepWorkspace(-1)
-                                            else if (wheel.angleDelta.y < 0) barWindow.stepWorkspace(1)
-                                        }
-                                    }
-                                }
-                            }
-                        }
+                    AetherBarNavRouter {
+                        isVertical: false
+                        barStyle: AetherBridge.barStyle
+                        barEdge: AetherBridge.barPosition
+                        islandRadius: barWindow.islandRadius
+                        compact: false
+                        wrappedInCapsule: true
+                        workspaceRange: barWindow.workspaceRange
                     }
 
                     ZoneDivider {}
@@ -1661,51 +1555,14 @@ PanelWindow {
 
                 ZoneDivider { verticalBar: true }
 
-                Repeater {
-                    model: barWindow.workspaceRange
-                    Rectangle {
-                        id: vMinWs
-                        required property int modelData
-                        readonly property bool isActive: vMinWs.modelData === AetherBridge.activeWorkspace
-                        readonly property bool isOccupied: AetherBridge.isWorkspaceOccupied(vMinWs.modelData)
-                        Layout.alignment: Qt.AlignHCenter
-                        implicitWidth: Math.max(24, vMinWsText.implicitWidth + 10)
-                        implicitHeight: vMinWs.isActive ? 26 : 18
-                        radius: 9
-                        color: vMinWs.isActive
-                            ? AetherBridge.safeAccent
-                            : ((vMinWs.isOccupied || vMinWsMouse.containsMouse) ? AetherBridge.primarySubtle : "transparent")
-                        border.width: !vMinWs.isActive && (vMinWsMouse.containsMouse || vMinWs.isOccupied) ? 1 : 0
-                        border.color: vMinWsMouse.containsMouse ? AetherBridge.outlineHover : AetherBridge.outline
-                        Behavior on color { ColorAnimation { duration: AetherBridge.effectiveMotionMs } }
-                        Text {
-                            id: vMinWsText
-                            anchors.centerIn: parent
-                            text: String(vMinWs.modelData)
-                            color: vMinWs.isActive
-                                ? AetherBridge.surfaceColor
-                                : ((vMinWs.isOccupied || vMinWsMouse.containsMouse) ? AetherBridge.onSurface : AetherBridge.onSurfaceMuted)
-                            font.pixelSize: 10
-                            font.bold: vMinWs.isActive || vMinWs.isOccupied
-                        }
-                        MouseArea {
-                            id: vMinWsMouse
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: function (mouse) {
-                                if (mouse.modifiers & Qt.ShiftModifier) {
-                                    AetherBridge.requestMoveWindowToWorkspace(vMinWs.modelData)
-                                } else {
-                                    AetherBridge.requestSwitchWorkspace(vMinWs.modelData)
-                                }
-                            }
-                            onWheel: function (wheel) {
-                                if (wheel.angleDelta.y > 0) barWindow.stepWorkspace(-1)
-                                else if (wheel.angleDelta.y < 0) barWindow.stepWorkspace(1)
-                            }
-                        }
-                    }
+                AetherBarNavRouter {
+                    isVertical: true
+                    barStyle: AetherBridge.barStyle
+                    barEdge: AetherBridge.barPosition
+                    islandRadius: barWindow.islandRadius
+                    compact: true
+                    wrappedInCapsule: false
+                    workspaceRange: barWindow.workspaceRange
                 }
             }
 
@@ -1880,56 +1737,14 @@ PanelWindow {
 
                     ZoneDivider { verticalBar: true }
 
-                    ColumnLayout {
-                        Layout.alignment: Qt.AlignHCenter
-                        spacing: 5
-                        Repeater {
-                            model: barWindow.workspaceRange
-                            Rectangle {
-                                id: vWsPill
-                                required property int modelData
-                                readonly property bool isActive: vWsPill.modelData === AetherBridge.activeWorkspace
-                                readonly property bool isOccupied: AetherBridge.isWorkspaceOccupied(vWsPill.modelData)
-                                Layout.alignment: Qt.AlignHCenter
-                                implicitWidth: Math.max(26, vWsPillText.implicitWidth + 10)
-                                implicitHeight: vWsPill.isActive ? 28 : 20
-                                radius: 9
-                                color: vWsPill.isActive
-                                    ? AetherBridge.safeAccent
-                                    : ((vWsPill.isOccupied || vWsPillMouse.containsMouse) ? AetherBridge.primarySubtle : "transparent")
-                                border.width: !vWsPill.isActive && (vWsPillMouse.containsMouse || vWsPill.isOccupied) ? 1 : 0
-                                border.color: vWsPillMouse.containsMouse ? AetherBridge.outlineHover : AetherBridge.outline
-                                Behavior on implicitHeight { NumberAnimation { duration: AetherBridge.effectiveMotionMs; easing.type: Easing.OutCubic } }
-                                Behavior on color { ColorAnimation { duration: AetherBridge.effectiveMotionMs } }
-                                Text {
-                                    id: vWsPillText
-                                    anchors.centerIn: parent
-                                    text: String(vWsPill.modelData)
-                                    color: vWsPill.isActive
-                                        ? AetherBridge.surfaceColor
-                                        : ((vWsPill.isOccupied || vWsPillMouse.containsMouse) ? AetherBridge.onSurface : AetherBridge.onSurfaceMuted)
-                                    font.pixelSize: 10
-                                    font.bold: vWsPill.isActive || vWsPill.isOccupied
-                                }
-                                MouseArea {
-                                    id: vWsPillMouse
-                                    anchors.fill: parent
-                                    hoverEnabled: true
-                                    cursorShape: Qt.PointingHandCursor
-                                    onClicked: function (mouse) {
-                                        if (mouse.modifiers & Qt.ShiftModifier) {
-                                            AetherBridge.requestMoveWindowToWorkspace(vWsPill.modelData)
-                                        } else {
-                                            AetherBridge.requestSwitchWorkspace(vWsPill.modelData)
-                                        }
-                                    }
-                                    onWheel: function (wheel) {
-                                        if (wheel.angleDelta.y > 0) barWindow.stepWorkspace(-1)
-                                        else if (wheel.angleDelta.y < 0) barWindow.stepWorkspace(1)
-                                    }
-                                }
-                            }
-                        }
+                    AetherBarNavRouter {
+                        isVertical: true
+                        barStyle: AetherBridge.barStyle
+                        barEdge: AetherBridge.barPosition
+                        islandRadius: barWindow.islandRadius
+                        compact: false
+                        wrappedInCapsule: false
+                        workspaceRange: barWindow.workspaceRange
                     }
 
                     ZoneDivider { verticalBar: true }
