@@ -345,6 +345,10 @@ pub enum Command {
         #[command(subcommand)]
         action: crate::recorder_cli::RecorderCommand,
     },
+    Edition {
+        #[command(subcommand)]
+        action: crate::edition_cli::EditionCommand,
+    },
     Bundle {
         #[command(subcommand)]
         action: crate::bundle_cli::BundleCommand,

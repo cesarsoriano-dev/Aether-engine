@@ -16,6 +16,7 @@ mod dev_commands;
 mod doctor_diag;
 mod doctor_fix;
 mod downloader_http;
+mod edition_cli;
 mod fetch;
 mod fetch_hook_cli;
 mod fetch_v2;
@@ -111,17 +112,33 @@ async fn execute_doctor_command(
     Ok(())
 }
 
+async fn execute_status_command(socket_path: &std::path::Path) -> Result<(), CliError> {
+    let reply = send_ipc_request(socket_path, &IpcRequest::new(IpcCommand::GetState)).await?;
+    let edition = match &reply.payload {
+        aether_protocol::IpcEventPayload::FullStateSnapshot { state } => {
+            edition_cli::resolve_active_edition(Some(state))
+        }
+        _ => edition_cli::resolve_active_edition(None),
+    };
+    let (slug, tier) = edition_cli::edition_summary_fields(edition);
+    let mut val = serde_json::to_value(&reply).map_err(aether_protocol::ProtocolError::from)?;
+    if let Some(obj) = val.as_object_mut() {
+        obj.insert("active_edition".to_owned(), serde_json::json!(slug));
+        obj.insert("edition_tier".to_owned(), serde_json::json!(tier));
+    }
+    let rendered =
+        serde_json::to_string_pretty(&val).map_err(aether_protocol::ProtocolError::from)?;
+    println!("{rendered}");
+    Ok(())
+}
+
 async fn execute(cli: Cli) -> Result<ExitCode, CliError> {
     let socket_path = resolve_socket_path(cli.socket)?;
 
     match cli.command {
         Command::Theme { action } => execute_theme_command(&socket_path, action).await?,
         Command::Wallpaper { action } => execute_wallpaper_command(&socket_path, action).await?,
-        Command::Status { json: _ } => {
-            let reply =
-                send_ipc_request(&socket_path, &IpcRequest::new(IpcCommand::GetState)).await?;
-            print_json(&reply)?;
-        }
+        Command::Status { json: _ } => execute_status_command(&socket_path).await?,
         Command::Bench {
             iterations,
             image,
@@ -235,6 +252,9 @@ async fn execute_feature_command(
     command: Command,
 ) -> Result<(), CliError> {
     match command {
+        Command::Edition { action } => {
+            edition_cli::execute_edition_command(socket_path, action).await
+        }
         Command::Gaming { action } => gaming_cli::execute_gaming_command(socket_path, action).await,
         Command::Monitor { action } => {
             monitor_cli::execute_monitor_command(socket_path, action).await

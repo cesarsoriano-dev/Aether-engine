@@ -350,10 +350,26 @@ async fn initialize_compositor(
     };
     let comp_name = compositor.as_ref().map(|backend| backend.name());
     let display_kind = display_backend_for_compositor(comp_name);
-    state
-        .lock()
-        .await
-        .set_compositor_info(comp_name, display_kind);
+    let env_snapshot = aether_core::EditionEnvSnapshot::from_process_env();
+    let active_edition = aether_core::resolve_edition_from_env(&env_snapshot).or_else(|| {
+        comp_name.and_then(|name| match name {
+            "hyprland" => Some(aether_protocol::EditionId::Hyprland),
+            "niri" => Some(aether_protocol::EditionId::Niri),
+            "sway" => Some(aether_protocol::EditionId::Sway),
+            "swayfx" => Some(aether_protocol::EditionId::SwayFx),
+            "river" => Some(aether_protocol::EditionId::River),
+            "labwc" => Some(aether_protocol::EditionId::Labwc),
+            "mangowc" => Some(aether_protocol::EditionId::Mangowc),
+            "i3" => Some(aether_protocol::EditionId::I3),
+            _ => None,
+        })
+    });
+    let edition_profile = active_edition.map(aether_core::profile_for_edition);
+    {
+        let mut guard = state.lock().await;
+        guard.set_compositor_info(comp_name, display_kind);
+        guard.set_edition_info(active_edition, edition_profile);
+    }
     if let Some(backend) = compositor.as_ref() {
         hydrate_initial_workspaces(state, backend).await;
         if live_reloads_enabled {

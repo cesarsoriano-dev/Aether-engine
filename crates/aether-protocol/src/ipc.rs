@@ -447,6 +447,10 @@ pub struct ActiveState {
     pub display_backend: Option<String>,
     #[serde(default)]
     pub local_api_enabled: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub active_edition: Option<crate::edition::EditionId>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub edition_profile: Option<crate::edition::EditionProfile>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -2746,6 +2750,47 @@ mod monitor_manager_tests {
             assert!(state.user_profile.show_avatar_on_lockscreen);
             assert!(state.user_profile.sync_dot_face);
             assert!(state.user_profile.avatar_path.is_none());
+            assert!(state.active_edition.is_none());
+            assert!(state.edition_profile.is_none());
+        }
+
+        let edition_state = serde_json::json!({
+            "protocol_version": super::IPC_PROTOCOL_VERSION,
+            "state_revision": 2,
+            "active_theme": "evergreen",
+            "mode": "dark",
+            "accent_color": "#4c9a6e",
+            "wallpapers": {},
+            "active_edition": "niri",
+            "edition_profile": {
+                "id": "niri",
+                "slug": "aether-niri",
+                "tier": "tier1_full_wayland",
+                "workspace": "scrollable_columns",
+                "dock": "disabled_by_default",
+                "bar": "edge_ribbon",
+                "motion": "horizontal_glide",
+                "surface": "adaptive_glass"
+            }
+        });
+        let parsed_edition: Result<super::ActiveState, _> = serde_json::from_value(edition_state);
+        assert!(parsed_edition.is_ok());
+        if let Ok(state) = parsed_edition {
+            assert_eq!(state.active_edition, Some(crate::edition::EditionId::Niri));
+            assert_eq!(
+                state.edition_profile.as_ref().map(|p| p.slug.as_str()),
+                Some("aether-niri")
+            );
+            assert_eq!(
+                state.edition_profile.as_ref().map(|p| p.workspace),
+                Some(crate::edition::WorkspacePhilosophy::ScrollableColumns)
+            );
+            let encoded = serde_json::to_value(&state);
+            assert!(encoded.is_ok());
+            if let Ok(val) = encoded {
+                assert_eq!(val["active_edition"], "niri");
+                assert_eq!(val["edition_profile"]["slug"], "aether-niri");
+            }
         }
 
         let legacy_lock = serde_json::json!({

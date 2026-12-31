@@ -1,6 +1,8 @@
 use aether_compositor::{CompositorEvent, WorkspaceSnapshot};
 use aether_core::{GameModeSignal, WindowGameClass, classify_window_game};
-use aether_protocol::{GameModeState, IpcEvent, IpcEventPayload, PerformanceProfile};
+use aether_protocol::{
+    EditionId, EditionProfile, GameModeState, IpcEvent, IpcEventPayload, PerformanceProfile,
+};
 
 use crate::error::DaemonError;
 use crate::pause_engine::{MonitorActivityState, PowerProfile};
@@ -12,6 +14,15 @@ impl DaemonState {
     pub fn set_compositor_info(&mut self, compositor: Option<&str>, display_backend: Option<&str>) {
         self.active.compositor = compositor.map(str::to_owned);
         self.active.display_backend = display_backend.map(str::to_owned);
+    }
+
+    pub fn set_edition_info(
+        &mut self,
+        edition: Option<EditionId>,
+        profile: Option<EditionProfile>,
+    ) {
+        self.active.active_edition = edition;
+        self.active.edition_profile = profile;
     }
 
     pub fn set_local_api_enabled(&mut self, enabled: bool) {

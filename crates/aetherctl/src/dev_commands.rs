@@ -72,6 +72,14 @@ pub async fn run_doctor(socket_path: &Path) -> Result<(), CliError> {
                 || (bin == "qsb" && Path::new("/usr/lib/qt6/bin/qsb").exists())
         },
     );
+    let (active_edition, edition_tier) = crate::edition_cli::edition_summary_fields(
+        crate::edition_cli::resolve_active_edition(live_state.as_ref()),
+    );
+    attach_edition_fields(
+        &mut report,
+        active_edition.as_deref(),
+        edition_tier.as_deref(),
+    );
     if let Some(diag) = diagnostics {
         attach_diagnostics_json(&mut report, &diag);
     }
@@ -79,6 +87,17 @@ pub async fn run_doctor(socket_path: &Path) -> Result<(), CliError> {
         serde_json::to_string_pretty(&report).map_err(aether_protocol::ProtocolError::from)?;
     println!("{rendered}");
     Ok(())
+}
+
+fn attach_edition_fields(
+    report: &mut serde_json::Value,
+    active_edition: Option<&str>,
+    edition_tier: Option<&str>,
+) {
+    if let Some(obj) = report.as_object_mut() {
+        obj.insert("active_edition".to_owned(), json!(active_edition));
+        obj.insert("edition_tier".to_owned(), json!(edition_tier));
+    }
 }
 
 fn attach_diagnostics_json(report: &mut serde_json::Value, diag: &DoctorDiagnostics) {
@@ -280,10 +299,13 @@ mod tests {
             ),
             notifications: crate::doctor_diag::classify_notification_conflicts(Some("mako"), &[]),
         };
+        attach_edition_fields(&mut report, Some("aether-hy"), Some("tier1_full_wayland"));
         attach_diagnostics_json(&mut report, &diag);
 
         assert_eq!(report["daemon_online"], false);
         assert_eq!(report["xdg_paths_resolved"], true);
+        assert_eq!(report["active_edition"], "aether-hy");
+        assert_eq!(report["edition_tier"], "tier1_full_wayland");
         assert_eq!(report["cursor_boot"]["healthy"], true);
         assert_eq!(report["cursor_boot"]["expected_theme"], "Adwaita");
         assert_eq!(report["runtime_permissions"]["healthy"], true);
