@@ -2,6 +2,7 @@ pub mod asset_quality;
 pub mod audio;
 pub mod bar_surface;
 pub mod ddcci;
+pub mod edition;
 pub mod error;
 pub mod files;
 pub mod files_phase2;
@@ -37,6 +38,10 @@ pub use bar_surface::{
 };
 
 pub use ddcci::{DdcBrightnessState, DdcDisplayInfo};
+pub use edition::{
+    BarPhilosophy, DockPhilosophy, EditionCapabilities, EditionId, EditionProfile, EditionTier,
+    MotionLanguage, SurfacePhilosophy, WorkspacePhilosophy,
+};
 pub use error::ProtocolError;
 pub use files::{
     FileActionKind, FileActionReport, FileBatchConflictPolicy, FileBatchFailure,
