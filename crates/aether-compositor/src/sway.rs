@@ -67,13 +67,27 @@ struct RawSwayVersion {
 }
 
 #[must_use]
-pub fn detect_swayfx_from_version_json(raw_json: &str) -> Option<SwayVersionInfo> {
-    let parsed: RawSwayVersion = serde_json::from_str(raw_json).ok()?;
-    let variant_lower = parsed.variant.to_ascii_lowercase();
-    let human_lower = parsed.human_readable.to_ascii_lowercase();
-    let is_swayfx = variant_lower.contains("swayfx")
+pub fn is_swayfx_version_value(val: &Value) -> bool {
+    let variant_lower = val
+        .get("variant")
+        .and_then(Value::as_str)
+        .unwrap_or_default()
+        .to_ascii_lowercase();
+    let human_lower = val
+        .get("human_readable")
+        .and_then(Value::as_str)
+        .unwrap_or_default()
+        .to_ascii_lowercase();
+    variant_lower.contains("swayfx")
         || human_lower.contains("swayfx")
-        || human_lower.contains("sway-fx");
+        || human_lower.contains("sway-fx")
+}
+
+#[must_use]
+pub fn detect_swayfx_from_version_json(raw_json: &str) -> Option<SwayVersionInfo> {
+    let val: Value = serde_json::from_str(raw_json).ok()?;
+    let parsed: RawSwayVersion = serde_json::from_value(val.clone()).ok()?;
+    let is_swayfx = is_swayfx_version_value(&val);
     Some(SwayVersionInfo {
         human_readable: parsed.human_readable,
         variant: parsed.variant,
@@ -144,6 +158,39 @@ pub fn format_sway_effects(effects: &EffectsConfig, is_swayfx: bool) -> Option<S
         effects.blur_passes.min(SWAYFX_MAX_BLUR_PASSES),
         effects.blur_size.min(SWAYFX_MAX_BLUR_RADIUS)
     ))
+}
+
+#[must_use]
+pub fn build_swayfx_effect_commands(
+    effects: &EffectsConfig,
+    corner_radius: u16,
+    eco_mode: bool,
+    solid_glass: bool,
+) -> Vec<String> {
+    let active = effects.blur_enabled && !eco_mode && !solid_glass;
+    let toggle = if active { "enable" } else { "disable" };
+    let layer_cmd = if active {
+        "layer_effects \"quickshell\" blur enable; shadows enable".to_owned()
+    } else {
+        "layer_effects \"quickshell\" \"reset\"".to_owned()
+    };
+    vec![
+        format!(
+            "corner_radius {}",
+            corner_radius.min(SWAYFX_MAX_CORNER_RADIUS)
+        ),
+        format!("blur {toggle}"),
+        format!(
+            "blur_passes {}",
+            effects.blur_passes.min(SWAYFX_MAX_BLUR_PASSES)
+        ),
+        format!(
+            "blur_radius {}",
+            effects.blur_size.min(SWAYFX_MAX_BLUR_RADIUS)
+        ),
+        format!("shadows {toggle}"),
+        layer_cmd,
+    ]
 }
 
 #[must_use]
@@ -1773,5 +1820,97 @@ mod tests {
             })
         ));
         Ok(())
+    }
+
+    #[test]
+    fn detects_sway_vanilla_and_emits_zero_fx_commands() {
+        let vanilla = serde_json::json!({
+            "human_readable": "1.12",
+            "variant": "sway"
+        });
+        assert!(!is_swayfx_version_value(&vanilla));
+        let effects = EffectsConfig {
+            blur_enabled: true,
+            blur_size: 8,
+            blur_passes: 3,
+            wallpaper_transition: None,
+            screen_shader: None,
+        };
+        assert!(format_sway_effects(&effects, false).is_none());
+        let geom = format_sway_geometry(
+            &GeometryConfig {
+                rounding: 14,
+                border_size: 2,
+                gaps_in: 6,
+                gaps_out: 10,
+            },
+            false,
+        );
+        assert!(!geom.contains("corner_radius"));
+        assert!(!geom.contains("blur"));
+        assert!(!geom.contains("shadows"));
+        assert!(!geom.contains("layer_effects"));
+    }
+
+    #[test]
+    fn detects_swayfx_variants_and_builds_full_fx_commands() {
+        let by_variant = serde_json::json!({
+            "human_readable": "0.4.0",
+            "variant": "swayfx"
+        });
+        let by_human = serde_json::json!({
+            "human_readable": "sway-fx 0.5.0",
+            "variant": "custom"
+        });
+        assert!(is_swayfx_version_value(&by_variant));
+        assert!(is_swayfx_version_value(&by_human));
+
+        let effects = EffectsConfig {
+            blur_enabled: true,
+            blur_size: 10,
+            blur_passes: 4,
+            wallpaper_transition: None,
+            screen_shader: None,
+        };
+        let cmds = build_swayfx_effect_commands(&effects, 16, false, false);
+        assert_eq!(cmds[0], "corner_radius 16");
+        assert_eq!(cmds[1], "blur enable");
+        assert_eq!(cmds[2], "blur_passes 4");
+        assert_eq!(cmds[3], "blur_radius 10");
+        assert_eq!(cmds[4], "shadows enable");
+        assert_eq!(
+            cmds[5],
+            "layer_effects \"quickshell\" blur enable; shadows enable"
+        );
+    }
+
+    #[test]
+    fn suppresses_swayfx_blur_and_shadows_in_eco_mode() {
+        let effects = EffectsConfig {
+            blur_enabled: true,
+            blur_size: 8,
+            blur_passes: 3,
+            wallpaper_transition: None,
+            screen_shader: None,
+        };
+        let cmds = build_swayfx_effect_commands(&effects, 12, true, false);
+        assert!(cmds.contains(&"blur disable".to_owned()));
+        assert!(cmds.contains(&"shadows disable".to_owned()));
+        assert!(cmds.contains(&"layer_effects \"quickshell\" \"reset\"".to_owned()));
+    }
+
+    #[test]
+    fn suppresses_swayfx_blur_and_shadows_for_solid_or_clean_glass() {
+        let effects = EffectsConfig {
+            blur_enabled: true,
+            blur_size: 8,
+            blur_passes: 3,
+            wallpaper_transition: None,
+            screen_shader: None,
+        };
+        let cmds = build_swayfx_effect_commands(&effects, 12, false, true);
+        assert!(cmds.contains(&"blur disable".to_owned()));
+        assert!(cmds.contains(&"shadows disable".to_owned()));
+        assert!(cmds.contains(&"layer_effects \"quickshell\" \"reset\"".to_owned()));
     }
 }

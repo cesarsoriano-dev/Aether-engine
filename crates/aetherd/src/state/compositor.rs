@@ -30,10 +30,25 @@ impl DaemonState {
     }
 
     pub fn set_sway_state(&mut self, sway_state: Option<aether_protocol::SwayTreeState>) {
+        if sway_state.as_ref().is_some_and(|s| s.is_swayfx) {
+            let _ = self.promote_sway_to_swayfx();
+        }
         self.active.sway_state = sway_state;
     }
 
+    pub fn promote_sway_to_swayfx(&mut self) -> bool {
+        if self.active.active_edition != Some(EditionId::Sway) {
+            return false;
+        }
+        self.active.active_edition = Some(EditionId::SwayFx);
+        self.active.edition_profile = Some(aether_core::profile_for_edition(EditionId::SwayFx));
+        true
+    }
+
     pub fn apply_sway_state_live(&mut self, next: aether_protocol::SwayTreeState) -> bool {
+        if next.is_swayfx {
+            let _ = self.promote_sway_to_swayfx();
+        }
         if self.active.sway_state.as_ref() == Some(&next) {
             return false;
         }
@@ -499,6 +514,38 @@ mod tests {
         }
         let decoded: aether_protocol::ActiveState = serde_json::from_value(json)?;
         assert!(decoded.sway_state.is_none());
+        Ok(())
+    }
+
+    #[test]
+    fn promotes_sway_edition_to_swayfx_when_detected() -> Result<(), Box<dyn std::error::Error>> {
+        use aether_protocol::{EditionId, MotionLanguage, SurfacePhilosophy, SwayTreeState};
+
+        let dir = tempdir()?;
+        let xdg = XdgPaths::from_roots(dir.path().join("state"), dir.path().join("cache"));
+        let config_home = dir.path().join("config");
+        let themes_root = dir.path().join("themes");
+        std::fs::create_dir_all(&themes_root)?;
+        let mut state = DaemonState::load_or_default(xdg, themes_root, config_home)?;
+        state.set_edition_info(
+            Some(EditionId::Sway),
+            Some(aether_core::profile_for_edition(EditionId::Sway)),
+        );
+        state.set_sway_state(Some(SwayTreeState {
+            is_swayfx: true,
+            ..SwayTreeState::default()
+        }));
+        let active = state.active_state();
+        assert_eq!(active.active_edition, Some(EditionId::SwayFx));
+        let profile = active
+            .edition_profile
+            .as_ref()
+            .ok_or("expected promoted edition_profile")?;
+        assert_eq!(profile.surface, SurfacePhilosophy::GlassBlur);
+        assert_eq!(profile.motion, MotionLanguage::SubtleFade);
+        assert!(profile.capabilities.blur);
+        assert!(active.sway_state.as_ref().is_some_and(|s| s.is_swayfx));
+        assert!(!state.promote_sway_to_swayfx());
         Ok(())
     }
 }
