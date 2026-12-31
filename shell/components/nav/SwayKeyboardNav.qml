@@ -4,12 +4,14 @@ import QtQuick
 import QtQuick.Controls as Controls
 import QtQuick.Layouts
 import "../../bridge"
+import "../../popovers"
 
 Item {
     id: swayRoot
 
     signal scratchpadListRequested()
 
+    property bool scratchpadPopoverOpen: false
     property bool isVertical: false
     property string barStyle: "minimal_pill"
     property string barEdge: "top"
@@ -30,6 +32,12 @@ Item {
     readonly property bool nonDefaultMode: swayRoot.bindingMode.length > 0 && swayRoot.bindingMode !== "default"
     readonly property string layoutToken: swayRoot.formatLayoutToken(String(swayRoot.swayData.focusedLayout || "unknown"))
     readonly property int scratchpadCount: Number(swayRoot.swayData.scratchpadCount || 0)
+    readonly property var focusedMarks: Array.isArray(swayRoot.swayData.focusedMarks)
+        ? swayRoot.swayData.focusedMarks
+        : []
+    readonly property string primaryMarkLabel: swayRoot.focusedMarks.length > 0
+        ? ("[" + String(swayRoot.focusedMarks[0]) + (swayRoot.focusedMarks.length > 1 ? "+" + String(swayRoot.focusedMarks.length - 1) : "") + "]")
+        : ""
     readonly property var wsList: (Array.isArray(swayRoot.swayData.workspaces) && swayRoot.swayData.workspaces.length > 0)
         ? swayRoot.swayData.workspaces
         : swayRoot.fallbackWorkspaces()
@@ -276,12 +284,42 @@ Item {
                 acceptedButtons: Qt.LeftButton | Qt.RightButton
                 cursorShape: Qt.PointingHandCursor
                 onClicked: function (mouse) {
-                    if (mouse.button === Qt.RightButton) {
+                    if (mouse.button === Qt.RightButton || (mouse.modifiers & Qt.ShiftModifier)) {
+                        swayRoot.scratchpadPopoverOpen = !swayRoot.scratchpadPopoverOpen
                         swayRoot.scratchpadListRequested()
                     } else {
                         AetherBridge.dispatchSwayAction("scratchpad_show_any", null)
                     }
                 }
+            }
+        }
+
+        Rectangle {
+            id: hMarkChip
+            visible: swayRoot.primaryMarkLabel.length > 0
+            implicitWidth: hMarkText.implicitWidth + 8
+            implicitHeight: 16
+            radius: 4
+            color: AetherBridge.glassPillBg
+            border.width: 1
+            border.color: AetherBridge.outline
+
+            Text {
+                id: hMarkText
+                anchors.centerIn: parent
+                text: swayRoot.primaryMarkLabel
+                color: AetherBridge.safeAccent
+                font.pixelSize: 9
+                font.family: "monospace"
+            }
+
+            Controls.ToolTip.visible: hMarkMouse.containsMouse
+            Controls.ToolTip.text: AetherI18n.t("sway_marks_tooltip")
+
+            MouseArea {
+                id: hMarkMouse
+                anchors.fill: parent
+                hoverEnabled: true
             }
         }
     }
@@ -440,13 +478,52 @@ Item {
                 acceptedButtons: Qt.LeftButton | Qt.RightButton
                 cursorShape: Qt.PointingHandCursor
                 onClicked: function (mouse) {
-                    if (mouse.button === Qt.RightButton) {
+                    if (mouse.button === Qt.RightButton || (mouse.modifiers & Qt.ShiftModifier)) {
+                        swayRoot.scratchpadPopoverOpen = !swayRoot.scratchpadPopoverOpen
                         swayRoot.scratchpadListRequested()
                     } else {
                         AetherBridge.dispatchSwayAction("scratchpad_show_any", null)
                     }
                 }
             }
+        }
+
+        Rectangle {
+            id: vMarkChip
+            visible: swayRoot.primaryMarkLabel.length > 0
+            Layout.alignment: Qt.AlignHCenter
+            implicitWidth: 24
+            implicitHeight: 16
+            radius: 4
+            color: AetherBridge.glassPillBg
+            border.width: 1
+            border.color: AetherBridge.outline
+
+            Text {
+                anchors.centerIn: parent
+                text: swayRoot.primaryMarkLabel.length > 4 ? swayRoot.primaryMarkLabel.slice(0, 4) : swayRoot.primaryMarkLabel
+                color: AetherBridge.safeAccent
+                font.pixelSize: 8
+                font.family: "monospace"
+            }
+
+            Controls.ToolTip.visible: vMarkMouse.containsMouse
+            Controls.ToolTip.text: AetherI18n.t("sway_marks_tooltip")
+
+            MouseArea {
+                id: vMarkMouse
+                anchors.fill: parent
+                hoverEnabled: true
+            }
+        }
+    }
+
+    Loader {
+        id: scratchpadPopoverLoader
+        active: swayRoot.scratchpadPopoverOpen
+        sourceComponent: SwayScratchpadPopover {
+            entered: true
+            onCloseRequested: swayRoot.scratchpadPopoverOpen = false
         }
     }
 }

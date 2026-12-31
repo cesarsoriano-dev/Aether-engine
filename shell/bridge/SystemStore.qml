@@ -67,6 +67,7 @@ QtObject {
         scratchpadCount: 0,
         isSwayfx: false
     })
+    property var swayScratchpadEntries: []
     property string activeWindowClass: ""
     property string lastErrorMessage: ""
 
@@ -386,6 +387,20 @@ QtObject {
             type: "sway_action",
             action: actionObj
         })
+    }
+
+    function requestSwayScratchpadList() {
+        if (store.sendCommandFn) {
+            store.sendCommandFn({ type: "get_sway_scratchpad_list" })
+        }
+    }
+
+    function focusSwayScratchpadCon(conId) {
+        const numericId = Math.floor(Number(conId))
+        if (!Number.isFinite(numericId) || numericId <= 0) {
+            return
+        }
+        store.dispatchSwayAction("focus_scratchpad_con", { con_id: numericId })
     }
 
     function requestToggleSpecialWorkspace(name) {
@@ -1263,6 +1278,10 @@ QtObject {
                 isSwayfx: Boolean(ss.is_swayfx)
             })
             return { handled: true, mutations: mut }
+        }
+        if (payload.type === "sway_scratchpad_list") {
+            const entries = Array.isArray(payload.entries) ? payload.entries : []
+            return { handled: true, mutations: StateDiff.setDeep(store, "swayScratchpadEntries", entries) }
         }
         if (payload.type === "workspace_state_changed") {
             let changed = StateDiff.setInt(store, "activeWorkspace", payload.active_workspace, 1, 1)

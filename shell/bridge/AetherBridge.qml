@@ -228,6 +228,7 @@ Singleton {
     property alias specialWorkspaceWindowCount: systemStore.specialWorkspaceWindowCount
     property alias niriStrip: systemStore.niriStrip
     property alias swayState: systemStore.swayState
+    property alias swayScratchpadEntries: systemStore.swayScratchpadEntries
     property alias activeWindowClass: systemStore.activeWindowClass
     property alias lastErrorMessage: systemStore.lastErrorMessage
     property alias cpuPercent: systemStore.cpuPercent
@@ -514,6 +515,8 @@ Singleton {
     function requestToggleSpecialWorkspace(name) { systemStore.requestToggleSpecialWorkspace(name) }
     function dispatchNiriAction(actionKind, extra) { systemStore.dispatchNiriAction(actionKind, extra) }
     function dispatchSwayAction(actionKind, extra) { systemStore.dispatchSwayAction(actionKind, extra) }
+    function requestSwayScratchpadList() { systemStore.requestSwayScratchpadList() }
+    function focusSwayScratchpadCon(conId) { systemStore.focusSwayScratchpadCon(conId) }
     function requestMoveWindowToWorkspace(workspaceId) { systemStore.requestMoveWindowToWorkspace(workspaceId) }
     function requestSetUiLanguage(langCode) { systemStore.requestSetUiLanguage(langCode) }
     function requestSetBarStyle(style) { systemStore.requestSetBarStyle(style) }
