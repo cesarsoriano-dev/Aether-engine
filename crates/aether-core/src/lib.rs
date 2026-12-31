@@ -14,6 +14,7 @@ pub mod demo;
 pub mod desktop_widgets;
 pub mod dev_hud;
 pub mod downloader;
+pub mod editions;
 pub mod error;
 pub mod fetch_config;
 pub mod files;
@@ -187,6 +188,10 @@ pub use downloader::{
     VerifiedDownloadedArchive, blake3_bytes_hex, blake3_file_hex,
     finalize_and_verify_downloaded_archive, meta_file_path, part_file_path, preallocate_part_file,
     retry_backoff_ms, verify_blake3_digest, write_chunk_at,
+};
+pub use editions::{
+    EditionEnvSnapshot, all_edition_profiles, profile_for_edition, resolve_active_edition_profile,
+    resolve_edition_from_env,
 };
 pub use error::CoreError;
 pub use fetch_config::{
