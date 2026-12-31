@@ -13,6 +13,7 @@ mod dedup_cli;
 mod delta_cli;
 mod demo_cli;
 mod dev_commands;
+mod doctor_diag;
 mod doctor_fix;
 mod downloader_http;
 mod fetch;
@@ -146,8 +147,10 @@ async fn execute(cli: Cli) -> Result<ExitCode, CliError> {
             json,
         } => {
             if fix {
-                let opts = doctor_fix::DoctorFixOptions::from_env(dry_run, yes)?;
-                let report = doctor_fix::run_doctor_fix(&opts)?;
+                let opts =
+                    doctor_fix::DoctorFixOptions::from_env_with_ipc(dry_run, yes, &socket_path)
+                        .await?;
+                let report = doctor_fix::run_doctor_fix_with_ipc(&opts, &socket_path).await?;
                 doctor_fix::print_doctor_fix_report(&report, json)?;
             } else {
                 run_doctor(&socket_path).await?;

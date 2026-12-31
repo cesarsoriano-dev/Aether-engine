@@ -3,20 +3,62 @@ use std::path::{Path, PathBuf};
 use std::process::Stdio;
 
 use aether_core::{XdgPaths, collect_dev_hud_snapshot};
-use aether_protocol::{BuildStatus, IpcCommand, IpcRequest, ThemeManifest};
+use aether_protocol::{BuildStatus, IpcCommand, IpcEventPayload, IpcRequest, ThemeManifest};
 use serde_json::json;
 use tokio::process::Command;
 
 use crate::client::{CliError, send_ipc_request};
+use crate::doctor_diag::{
+    CursorProbeContext, DoctorDiagnostics, default_index_theme_path_for,
+    evaluate_doctor_diagnostics, query_notification_bus_owner_comm,
+    resolve_expected_cursor_from_state, scan_running_notification_comms,
+};
 
 pub async fn run_doctor(socket_path: &Path) -> Result<(), CliError> {
-    let daemon_online = send_ipc_request(socket_path, &IpcRequest::new(IpcCommand::Ping))
-        .await
-        .is_ok();
-    let xdg_ok = XdgPaths::from_env().is_ok();
+    let live_state =
+        match send_ipc_request(socket_path, &IpcRequest::new(IpcCommand::GetState)).await {
+            Ok(reply) => match reply.payload {
+                IpcEventPayload::FullStateSnapshot { state } => Some(*state),
+                _ => None,
+            },
+            Err(_) => None,
+        };
+    let daemon_online = live_state.is_some()
+        || send_ipc_request(socket_path, &IpcRequest::new(IpcCommand::Ping))
+            .await
+            .is_ok();
+    let xdg = XdgPaths::from_env().ok();
+    let xdg_ok = xdg.is_some();
     let wayland_display = std::env::var("WAYLAND_DISPLAY").ok();
     let x11_display = std::env::var("DISPLAY").ok();
-    let report = build_doctor_report_json(
+    let diagnostics = if let Some(ref xdg_paths) = xdg {
+        let home_dir = std::env::var_os("HOME").map(PathBuf::from);
+        let data_home = std::env::var_os("XDG_DATA_HOME")
+            .map(PathBuf::from)
+            .or_else(|| home_dir.as_ref().map(|h| h.join(".local/share")))
+            .unwrap_or_else(|| PathBuf::from(".local/share"));
+        let (expected_theme, _) =
+            resolve_expected_cursor_from_state(live_state.as_ref(), xdg_paths);
+        let cursor_ctx = CursorProbeContext {
+            expected_theme,
+            index_theme_path: default_index_theme_path_for(home_dir.as_deref()),
+            hyprcursor_env: std::env::var("HYPRCURSOR_THEME").ok(),
+            xcursor_env: std::env::var("XCURSOR_THEME").ok(),
+            home_dir,
+            data_home,
+        };
+        let bus_owner = query_notification_bus_owner_comm().await;
+        let running_comms = scan_running_notification_comms();
+        Some(evaluate_doctor_diagnostics(
+            socket_path,
+            &cursor_ctx,
+            bus_owner.as_deref(),
+            &running_comms,
+        ))
+    } else {
+        None
+    };
+    let mut report = build_doctor_report_json(
         socket_path,
         daemon_online,
         xdg_ok,
@@ -28,10 +70,24 @@ pub async fn run_doctor(socket_path: &Path) -> Result<(), CliError> {
                 || (bin == "qsb" && Path::new("/usr/lib/qt6/bin/qsb").exists())
         },
     );
+    if let Some(diag) = diagnostics {
+        attach_diagnostics_json(&mut report, &diag);
+    }
     let rendered =
         serde_json::to_string_pretty(&report).map_err(aether_protocol::ProtocolError::from)?;
     println!("{rendered}");
     Ok(())
+}
+
+fn attach_diagnostics_json(report: &mut serde_json::Value, diag: &DoctorDiagnostics) {
+    if let Some(obj) = report.as_object_mut() {
+        obj.insert("cursor_boot".to_owned(), diag.cursor_boot.to_json());
+        obj.insert(
+            "runtime_permissions".to_owned(),
+            diag.runtime_permissions.to_json(),
+        );
+        obj.insert("notifications".to_owned(), diag.notifications.to_json());
+    }
 }
 
 fn is_x11_without_wayland(wayland_display: Option<&str>, x11_display: Option<&str>) -> bool {
@@ -182,5 +238,41 @@ mod tests {
             build_doctor_report_json(sock, true, true, Some("wayland-1"), Some(":0"), |_| true);
         assert_eq!(wayland_report["display_backend"], "wayland");
         assert!(wayland_report.get("x11_tools").is_none());
+    }
+
+    #[test]
+    fn doctor_report_attaches_diagnostics_schema_without_dropping_existing_keys() {
+        let sock = Path::new("/run/user/1000/aether/aetherd.sock");
+        let mut report =
+            build_doctor_report_json(sock, false, true, Some("wayland-1"), None, |_| true);
+        let diag = crate::doctor_diag::DoctorDiagnostics {
+            cursor_boot: crate::doctor_diag::evaluate_cursor_boot_health(
+                "Adwaita",
+                Some("[Icon Theme]\nInherits=Adwaita\n"),
+                Some("Adwaita"),
+                Some("Adwaita"),
+                true,
+            ),
+            runtime_permissions: crate::doctor_diag::evaluate_runtime_permissions(
+                sock,
+                Some(0o700),
+                Some(0o600),
+            ),
+            notifications: crate::doctor_diag::classify_notification_conflicts(Some("mako"), &[]),
+        };
+        attach_diagnostics_json(&mut report, &diag);
+
+        assert_eq!(report["daemon_online"], false);
+        assert_eq!(report["xdg_paths_resolved"], true);
+        assert_eq!(report["cursor_boot"]["healthy"], true);
+        assert_eq!(report["cursor_boot"]["expected_theme"], "Adwaita");
+        assert_eq!(report["runtime_permissions"]["healthy"], true);
+        assert_eq!(report["runtime_permissions"]["runtime_dir_mode"], "0700");
+        assert_eq!(report["runtime_permissions"]["socket_mode"], "0600");
+        assert_eq!(report["notifications"]["healthy"], false);
+        assert_eq!(
+            report["notifications"]["conflicts"][0]["mask_command"],
+            "systemctl --user mask --now mako.service"
+        );
     }
 }

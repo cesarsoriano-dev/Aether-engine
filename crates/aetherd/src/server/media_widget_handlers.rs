@@ -12,7 +12,7 @@ use aether_protocol::{
 };
 use tokio::sync::{Mutex, watch};
 
-use crate::cursor_runtime::apply_cursor_live;
+use crate::cursor_runtime::{apply_cursor_live, hydrate_session_cursor};
 use crate::portals::reload_live_theme_apps;
 use crate::screenshot_runtime::{
     CAPTURE_OVERLAY_HIDE_MS, ExportScreenshotRequest, ScreenshotExportOutcome,
@@ -163,15 +163,32 @@ pub(super) async fn handle_set_cursor_theme(
     ctx: &ServerContext,
     source: CursorThemeSource,
 ) -> Option<IpcEvent> {
-    let (result, rev, target) = {
+    let (result, rev, theme_id, target, comp_name, display_backend) = {
         let mut guard = ctx.state.lock().await;
         let res = guard.set_cursor_theme(source);
         let rev = guard.state_revision();
+        let theme_id = guard.active_theme_id();
         let target = guard.effective_cursor_target();
-        (res, rev, target)
+        let active = guard.active_state();
+        (
+            res,
+            rev,
+            theme_id,
+            target,
+            active.compositor,
+            active.display_backend,
+        )
     };
     if ctx.live_reloads_enabled && result.is_ok() {
-        apply_cursor_live(&target.0, target.1, ctx.compositor.as_ref()).await;
+        hydrate_session_cursor(
+            theme_id,
+            target.0,
+            target.1,
+            comp_name.as_deref(),
+            display_backend.as_deref(),
+            ctx.compositor.as_deref(),
+        )
+        .await;
     }
     map_mutation_error(result, rev, "set_cursor_theme_failed")
 }
