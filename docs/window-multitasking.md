@@ -1,5 +1,19 @@
 # Multitarea ergonómica entre compositores
 
+## Comparativa de ediciones Tier 1: `Aether-HY` (Hyprland) vs. `Aether-Niri` (Niri)
+
+| Dimensión | `Aether-HY` (`aether-hy`, Hyprland) | `Aether-Niri` (`aether-niri`, Niri) |
+| :--- | :--- | :--- |
+| **Nivel / Tier** | `tier1_full_wayland` | `tier1_full_wayland` |
+| **Barra (`BarPhilosophy`)** | `FloatingIslands` (`floating_islands` por defecto) | `EdgeRibbon` (`full_glass` por defecto) |
+| **Navegación (`WorkspacePhilosophy`)** | `NumericPills` (`HyprlandNavCapsule`: `1..5`, ocupados `6..99`, badge de *Special Workspace*) | `ScrollableColumns` (`NiriRibbonNav`: cinta horizontal proporcional, pip *tabbed*, scroll con rueda, puntos verticales y botón *Overview*) |
+| **Dock (`DockPhilosophy`)** | `IntellihideFloating` (`intelli_hide` por defecto) | `DisabledByDefault` (descargado a `0 MB / 0 FPS` salvo activación explícita) |
+| **Movimiento (`MotionLanguage`)** | `CinematicSpring` (`180 ms` `OutBack` acotado, bypass en `eco_mode`) | `HorizontalGlide` (`150 ms` `OutCubic` acotado, bypass en `eco_mode`) |
+| **Superficie (`SurfacePhilosophy`)** | `GlassBlur` (OKLCH + blur/glass, bypass en `eco_mode`) | `AdaptiveGlass` (`niri_aether.kdl` con blur/xray solo si `blur_supported && !eco_mode`) |
+| **Vista especial / Overview** | `Special Workspace` reactivo (`activespecial`) + toggle IPC | `Overview` reactivo (`OverviewOpenedOrClosed`): cierra popovers y atenúa widgets a `0.25` |
+| **Atajos ergonómicos clave** | `SUPER+J` (`togglesplit`), `SUPER+F` (`fullscreen, 1`), `SUPER+Shift+F` (flotante), `SUPER+Shift+Return` (scratchpad) | `Mod+H/L` (columnas), `Mod+J/K` (ventana en columna), `Mod+O` / `Mod+Tab` (Overview), `Mod+R` / `Mod+Shift+R` (presets), `Mod+C` (centrar), `Mod+Alt+W` (tabbed), `Mod+Comma/Period` o `[`/`]` (consume/expel), `Mod+F` (maximizar columna) / `Mod+Shift+F` (fullscreen) |
+| **Overrides del usuario** | Prevalecen siempre sobre `"auto"` / `"edition_default"` | Prevalecen siempre sobre `"auto"` / `"edition_default"` |
+
 ## Hyprland 0.57+
 
 - `dwindle.preserve_split = true`, `smart_split = false`, `force_split = 2`, `split_width_multiplier = 1.25`, `precise_mouse_move = true` y `smart_resizing = true` evitan columnas de ~475 px en una mitad 16:9 y hacen predecible el reacomodo al soltar.

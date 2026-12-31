@@ -284,7 +284,8 @@ impl CompositorBackend for NiriBackend {
 
     fn dispatch_niri_action<'a>(&'a self, action: NiriAction) -> BackendFuture<'a, ()> {
         Box::pin(async move {
-            let line = format_niri_action_json(action)?;
+            let mut line = format_niri_action_json(action)?;
+            line.push('\n');
             self.send_json_line(&line).await
         })
     }

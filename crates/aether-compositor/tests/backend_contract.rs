@@ -790,3 +790,143 @@ async fn river_backend_maps_bitmasks_and_dispatches_batch_commands()
     assert_eq!(plans[2].args, vec!["set-focused-tags", "4"]);
     Ok(())
 }
+
+#[tokio::test]
+async fn niri_mock_socket_tracks_overview_and_dispatches_niri_actions()
+-> Result<(), Box<dyn std::error::Error>> {
+    use aether_compositor::NiriStripReducer;
+    use aether_protocol::NiriAction;
+
+    let tempdir = TempDirGuard::new("niri-tier1")?;
+    let sock_path = tempdir.path().join("niri.sock");
+    let listener = UnixListener::bind(&sock_path)?;
+    let recorded = Arc::new(Mutex::new(Vec::new()));
+    let rec_cmd = Arc::clone(&recorded);
+
+    let server_task = tokio::spawn(async move {
+        while let Ok((stream, _)) = listener.accept().await {
+            let rec_inner = Arc::clone(&rec_cmd);
+            tokio::spawn(async move {
+                let mut reader = BufReader::new(stream);
+                let mut line = String::new();
+                if reader.read_line(&mut line).await.ok().unwrap_or(0) == 0 {
+                    return;
+                }
+                let trimmed = line.trim().to_owned();
+                if trimmed == "\"EventStream\"" {
+                    let events = concat!(
+                        r#"{"OverviewOpenedOrClosed":{"is_open":true}}"#,
+                        "\n",
+                        r#"{"OverviewOpenedOrClosed":{"is_open":false}}"#,
+                        "\n"
+                    );
+                    let mut stream = reader.into_inner();
+                    let _ = stream.write_all(events.as_bytes()).await;
+                    let _ = stream.shutdown().await;
+                    return;
+                }
+                rec_inner.lock().await.push(trimmed);
+                let mut stream = reader.into_inner();
+                let _ = stream.write_all(b"{\"Ok\":\"Handled\"}\n").await;
+                let _ = stream.shutdown().await;
+            });
+        }
+    });
+
+    let backend = NiriBackend::from_socket_path(sock_path);
+    backend
+        .dispatch_niri_action(NiriAction::ToggleOverview)
+        .await?;
+    backend
+        .dispatch_niri_action(NiriAction::FocusColumn { index: 2 })
+        .await?;
+    backend
+        .dispatch_niri_action(NiriAction::ToggleColumnTabbed)
+        .await?;
+    backend
+        .dispatch_niri_action(NiriAction::CenterColumn)
+        .await?;
+
+    let mut listener_backend = backend
+        .clone_event_listener()
+        .ok_or("niri backend must provide an event listener")?;
+    assert_eq!(
+        listener_backend.next_event().await?,
+        Some(CompositorEvent::OverviewChanged { is_open: true })
+    );
+    assert_eq!(
+        listener_backend.next_event().await?,
+        Some(CompositorEvent::OverviewChanged { is_open: false })
+    );
+
+    let sent = recorded.lock().await;
+    assert_eq!(
+        sent.as_slice(),
+        &[
+            r#"{"Action":{"ToggleOverview":{}}}"#.to_owned(),
+            r#"{"Action":{"FocusColumn":{"index":2}}}"#.to_owned(),
+            r#"{"Action":{"ToggleColumnTabbedDisplay":{}}}"#.to_owned(),
+            r#"{"Action":{"CenterColumn":{}}}"#.to_owned(),
+        ]
+    );
+
+    let workspaces_json = r#"{"Workspaces":[{"id":1,"idx":1,"is_active":true,"is_focused":true,"active_window_id":10},{"id":2,"idx":2,"is_active":false,"is_focused":false,"active_window_id":null}]}"#;
+    let windows_json = r#"{"Windows":[{"id":10,"workspace_id":1,"app_id":"kitty","is_floating":false,"is_focused":true,"layout":{"pos_in_scrolling_layout":[1,1],"tile_size":[900.0,1000.0]}},{"id":11,"workspace_id":1,"app_id":"firefox","is_floating":false,"is_focused":false,"layout":{"pos_in_scrolling_layout":[2,1],"tile_size":[900.0,1000.0]}},{"id":12,"workspace_id":1,"app_id":"code","is_floating":false,"is_focused":false,"layout":{"pos_in_scrolling_layout":[2,2],"tile_size":[900.0,1000.0]}}]}"#;
+    let mut reducer = NiriStripReducer::from_snapshots(workspaces_json, windows_json, false);
+    let strip = reducer.reduce_strip_state();
+    assert_eq!(strip.active_columns.len(), 2);
+    assert_eq!(strip.active_columns[0].window_count, 1);
+    assert_eq!(strip.active_columns[1].window_count, 2);
+    assert!(!strip.overview_open);
+    assert!(reducer.apply_event_json_line(r#"{"OverviewOpenedOrClosed":{"is_open":true}}"#));
+    assert!(reducer.reduce_strip_state().overview_open);
+
+    server_task.abort();
+    Ok(())
+}
+
+#[tokio::test]
+async fn hyprland_mock_socket_tracks_activespecial_events() -> Result<(), Box<dyn std::error::Error>>
+{
+    let tempdir = TempDirGuard::new("hypr-special")?;
+    let cmd_sock = tempdir.path().join("hypr.sock");
+    let evt_sock = tempdir.path().join("hypr2.sock");
+    let _cmd_listener = UnixListener::bind(&cmd_sock)?;
+    let evt_listener = UnixListener::bind(&evt_sock)?;
+
+    let evt_task = tokio::spawn(async move {
+        if let Ok((mut stream, _)) = evt_listener.accept().await {
+            let events = concat!(
+                "activespecial>>special:magic,DP-1\n",
+                "activespecialv2>>scratch,eDP-1\n",
+                "activespecial>>,DP-1\n"
+            );
+            let _ = stream.write_all(events.as_bytes()).await;
+            let _ = stream.shutdown().await;
+        }
+    });
+
+    let backend = HyprlandBackend::from_paths(HyprlandPaths::new(cmd_sock, evt_sock));
+    let mut listener = backend
+        .clone_event_listener()
+        .ok_or("hyprland backend must provide an event listener")?;
+    assert_eq!(
+        listener.next_event().await?,
+        Some(CompositorEvent::SpecialWorkspaceChanged {
+            name: Some("magic".to_owned()),
+        })
+    );
+    assert_eq!(
+        listener.next_event().await?,
+        Some(CompositorEvent::SpecialWorkspaceChanged {
+            name: Some("scratch".to_owned()),
+        })
+    );
+    assert_eq!(
+        listener.next_event().await?,
+        Some(CompositorEvent::SpecialWorkspaceChanged { name: None })
+    );
+
+    evt_task.abort();
+    Ok(())
+}
