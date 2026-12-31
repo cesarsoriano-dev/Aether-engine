@@ -14,6 +14,23 @@
   "config_snippets": [
     "systemd/sway-aether-binds.conf"
   ],
-  "bridge_include": "include ~/.local/state/aether/generated/sway-theme.conf",
-  "philosophy_summary": "Compact keyboard-first bar, binding modes & layouts, dock off, crisp instant flat surfaces."
+  "optional_packages": [
+    "swayfx"
+  ],
+  "bridge_include": "include ~/.local/state/aether/generated/sway/aether-theme.conf",
+  "generated_theme_path": "~/.local/state/aether/generated/sway/aether-theme.conf",
+  "preseed_bridge_file": true,
+  "philosophy": {
+    "workspace": "binding_mode_and_layouts",
+    "bar": "compact_keyboard_first",
+    "dock": "disabled_by_default",
+    "motion": "crisp_instant",
+    "surface": "crisp_flat",
+    "swayfx_promotion": {
+      "edition_id": "aether-swayfx",
+      "motion": "subtle_fade",
+      "surface": "glass_blur"
+    }
+  },
+  "philosophy_summary": "Compact keyboard-first bar, binding modes & layouts, dock off, crisp instant flat surfaces (auto-promotes to Aether-SwayFX with blur/corners/shadows)."
 }

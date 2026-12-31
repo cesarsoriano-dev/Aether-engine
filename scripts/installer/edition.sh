@@ -93,6 +93,20 @@ for sn in doc.get("config_snippets", []):
     return 0
 }
 
+edition_detect_swayfx_binary() {
+    if command -v swayfx >/dev/null 2>&1; then
+        return 0
+    fi
+    if command -v sway >/dev/null 2>&1; then
+        local ver
+        ver="$(sway --version 2>/dev/null || true)"
+        if [[ "${ver,,}" == *swayfx* || "${ver,,}" == *sway-fx* ]]; then
+            return 0
+        fi
+    fi
+    return 1
+}
+
 edition_resolve_selected() {
     local repo_root="$1"
     local requested="${2:-auto}"
@@ -103,6 +117,11 @@ edition_resolve_selected() {
     fi
     AETHER_SELECTED_COMPOSITOR="${AETHER_SELECTED_EDITION}"
     edition_load_manifest "${repo_root}" "${AETHER_SELECTED_EDITION}" || true
+    if [[ "${AETHER_SELECTED_EDITION}" == "sway" ]] && edition_detect_swayfx_binary; then
+        AETHER_EDITION_ID="aether-swayfx"
+        AETHER_EDITION_DISPLAY="Aether-SwayFX"
+        AETHER_EDITION_SUMMARY="Compact keyboard-first bar, binding modes & layouts, dock off, adaptive SwayFX glass blur & corners."
+    fi
 }
 
 edition_print_install_plan() {
