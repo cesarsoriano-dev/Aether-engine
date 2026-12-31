@@ -11,6 +11,7 @@ Singleton {
     readonly property alias widgets: widgetsStore
     readonly property alias system: systemStore
     readonly property alias overlay: overlayStore
+    readonly property alias edition: editionStore
 
     property int lastDiffMutations: 0
     property int applyCount: 0
@@ -742,6 +743,7 @@ Singleton {
         total += widgetsStore.hydrate(state)
         total += systemStore.hydrate(state)
         total += overlayStore.hydrate(state)
+        total += editionStore.hydrate(state)
         root.lastDiffMutations = total
         root.applyCount = root.applyCount + 1
     }
@@ -799,6 +801,11 @@ Singleton {
         id: systemStore
         sendCommandFn: function (cmd) { ipcTransport.sendCommand(cmd) }
         isConnectedFn: function () { return ipcTransport.connected }
+    }
+
+    EditionStore {
+        id: editionStore
+        ecoMode: systemStore.ecoMode
     }
 
     OverlayStore {

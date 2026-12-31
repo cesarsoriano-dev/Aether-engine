@@ -6,3 +6,4 @@ ThemeStore 1.0 ThemeStore.qml
 WidgetsStore 1.0 WidgetsStore.qml
 SystemStore 1.0 SystemStore.qml
 OverlayStore 1.0 OverlayStore.qml
+EditionStore 1.0 EditionStore.qml
