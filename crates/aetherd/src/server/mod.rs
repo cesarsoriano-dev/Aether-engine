@@ -359,6 +359,26 @@ async fn initialize_compositor(
         if live_reloads_enabled {
             register_compositor_shell_rules(backend).await;
             sync_compositor_theme(state, compositor.as_ref()).await;
+            let (theme_id, cursor_theme, cursor_size, display_backend) = {
+                let guard = state.lock().await;
+                let (c_theme, c_size) = guard.effective_cursor_target();
+                let active = guard.active_state();
+                (
+                    guard.active_theme_id(),
+                    c_theme,
+                    c_size,
+                    active.display_backend,
+                )
+            };
+            crate::cursor_runtime::hydrate_session_cursor(
+                theme_id,
+                cursor_theme,
+                cursor_size,
+                comp_name,
+                display_backend.as_deref(),
+                Some(backend.as_ref()),
+            )
+            .await;
         }
         if let Some(listener_backend) = backend.clone_event_listener() {
             spawn_compositor_event_loop(

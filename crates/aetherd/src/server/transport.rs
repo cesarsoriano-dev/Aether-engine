@@ -414,6 +414,7 @@ pub(super) fn spawn_compositor_event_loop(
     const RECONNECT_BACKOFF: std::time::Duration = std::time::Duration::from_secs(2);
 
     tokio::spawn(async move {
+        let mut was_disconnected = false;
         loop {
             tokio::select! {
                 changed = shutdown.changed() => {
@@ -424,6 +425,32 @@ pub(super) fn spawn_compositor_event_loop(
                 next = listener.next_event() => {
                     match next {
                         Ok(Some(event)) => {
+                            if was_disconnected {
+                                was_disconnected = false;
+                                if live_reloads_enabled {
+                                    let (theme_id, cursor_theme, cursor_size, comp_name, display_backend) = {
+                                        let guard = state.lock().await;
+                                        let (c_theme, c_size) = guard.effective_cursor_target();
+                                        let active = guard.active_state();
+                                        (
+                                            guard.active_theme_id(),
+                                            c_theme,
+                                            c_size,
+                                            active.compositor,
+                                            active.display_backend,
+                                        )
+                                    };
+                                    crate::cursor_runtime::hydrate_session_cursor(
+                                        theme_id,
+                                        cursor_theme,
+                                        cursor_size,
+                                        comp_name.as_deref(),
+                                        display_backend.as_deref(),
+                                        Some(listener.as_ref()),
+                                    )
+                                    .await;
+                                }
+                            }
                             handle_compositor_event_live(
                                 event,
                                 &state,
@@ -435,6 +462,7 @@ pub(super) fn spawn_compositor_event_loop(
                             .await;
                         }
                         Ok(None) | Err(_) => {
+                            was_disconnected = true;
                             tokio::time::sleep(RECONNECT_BACKOFF).await;
                         }
                     }

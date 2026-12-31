@@ -5,11 +5,19 @@ use std::os::unix::fs as unix_fs;
 use std::path::{Path, PathBuf};
 use std::process::{Command as StdCommand, Stdio};
 use std::sync::Arc;
+use std::time::Duration;
 
 use aether_compositor::CompositorBackend;
+use aether_core::{
+    BootCompositorKind, BootCursorAction, BootDisplayBackend, BootEnvAssignment,
+    BootHydrationInput, BootHydrationPlan, plan_boot_hydration, write_atomic,
+};
 use aether_protocol::{CursorSize, CursorThemeName, CursorThemeSource, ThemeId};
 use tokio::process::Command;
 use tracing::{debug, info};
+
+const BOOT_HYDRATION_RETRY_DELAYS_MS: [u64; 3] = [200, 500, 800];
+const CURSOR_CMD_TIMEOUT: Duration = Duration::from_secs(2);
 
 const PREFERRED_FALLBACK_CURSORS: &[&str] = &[
     "Bibata-Modern-Ice",
@@ -761,6 +769,214 @@ pub async fn apply_cursor_live(
     }
 }
 
+#[must_use]
+pub const fn boot_retry_delay_ms(attempt_index: usize) -> Option<u64> {
+    if attempt_index < BOOT_HYDRATION_RETRY_DELAYS_MS.len() {
+        Some(BOOT_HYDRATION_RETRY_DELAYS_MS[attempt_index])
+    } else {
+        None
+    }
+}
+
+#[must_use]
+pub fn default_index_theme_path() -> Option<PathBuf> {
+    let home = std::env::var_os("HOME")?;
+    if home.is_empty() {
+        return None;
+    }
+    Some(
+        PathBuf::from(home)
+            .join(".icons")
+            .join("default")
+            .join("index.theme"),
+    )
+}
+
+pub fn write_index_theme_if_stale(path: &Path, expected_content: &str) -> bool {
+    if let Ok(existing) = fs::read_to_string(path)
+        && existing == expected_content
+    {
+        return false;
+    }
+    write_atomic(path, expected_content.as_bytes()).is_ok()
+}
+
+#[must_use]
+pub fn build_boot_hydration_plan(
+    active_theme: ThemeId,
+    cursor_theme: String,
+    cursor_size: CursorSize,
+    compositor_name: Option<&str>,
+    display_backend_name: Option<&str>,
+) -> BootHydrationPlan {
+    let display_backend = match display_backend_name {
+        Some("x11") => BootDisplayBackend::X11,
+        _ => BootDisplayBackend::Wayland,
+    };
+    let compositor = match compositor_name {
+        Some("hyprland") => BootCompositorKind::Hyprland,
+        Some("sway") => BootCompositorKind::Sway,
+        Some("niri") => BootCompositorKind::Niri,
+        Some("i3") => BootCompositorKind::X11,
+        _ => BootCompositorKind::Other,
+    };
+    plan_boot_hydration(&BootHydrationInput {
+        active_theme,
+        cursor_theme,
+        cursor_size,
+        display_backend,
+        compositor,
+    })
+}
+
+async fn run_command_bounded(program: &str, args: &[String], timeout: Duration) -> bool {
+    let mut cmd = Command::new(program);
+    cmd.args(args)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .kill_on_drop(true);
+    matches!(
+        tokio::time::timeout(timeout, cmd.status()).await,
+        Ok(Ok(status)) if status.success()
+    )
+}
+
+async fn sync_cursor_env_activation(env_vars: &[BootEnvAssignment]) {
+    if env_vars.is_empty() {
+        return;
+    }
+    let mut sys_args = vec!["--user".to_owned(), "set-environment".to_owned()];
+    let mut dbus_args = vec!["--systemd".to_owned()];
+    for assignment in env_vars {
+        sys_args.push(format!("{}={}", assignment.key, assignment.value));
+        dbus_args.push(format!("{}={}", assignment.key, assignment.value));
+    }
+    let _ = run_command_bounded("systemctl", &sys_args, CURSOR_CMD_TIMEOUT).await;
+    let _ = run_command_bounded(
+        "dbus-update-activation-environment",
+        &dbus_args,
+        CURSOR_CMD_TIMEOUT,
+    )
+    .await;
+}
+
+async fn sync_gsettings_cursor(theme: &str, size: u32) {
+    let size_text = size.to_string();
+    let theme_args = [
+        "set".to_owned(),
+        "org.gnome.desktop.interface".to_owned(),
+        "cursor-theme".to_owned(),
+        theme.to_owned(),
+    ];
+    let size_args = [
+        "set".to_owned(),
+        "org.gnome.desktop.interface".to_owned(),
+        "cursor-size".to_owned(),
+        size_text,
+    ];
+    let _ = run_command_bounded("gsettings", &theme_args, CURSOR_CMD_TIMEOUT).await;
+    let _ = run_command_bounded("gsettings", &size_args, CURSOR_CMD_TIMEOUT).await;
+}
+
+async fn execute_boot_cursor_action(
+    action: &BootCursorAction,
+    compositor: Option<&dyn CompositorBackend>,
+) -> bool {
+    match action {
+        BootCursorAction::HyprlandSetCursor { theme, size } => {
+            let args = ["setcursor".to_owned(), theme.clone(), size.to_string()];
+            let ok = run_command_bounded("hyprctl", &args, CURSOR_CMD_TIMEOUT).await;
+            sync_gsettings_cursor(theme, *size).await;
+            ok
+        }
+        BootCursorAction::SwaySeatCursor { theme, size }
+        | BootCursorAction::NiriCursorConfig { theme, size } => {
+            let cursor_size = u16::try_from((*size).min(64)).unwrap_or(24);
+            let ok = if let Some(backend) = compositor {
+                backend.set_xcursor_theme(theme, cursor_size).await.is_ok()
+            } else {
+                false
+            };
+            sync_gsettings_cursor(theme, *size).await;
+            ok
+        }
+        BootCursorAction::X11SetRootCursor { theme, size } => {
+            let cursor_size = u16::try_from((*size).min(64)).unwrap_or(24);
+            let backend = crate::display_backend::build_display_backend(
+                crate::display_backend::DisplayBackendKind::X11,
+            );
+            let spec = crate::display_backend::CursorPointerSpec {
+                theme: theme.clone(),
+                size: cursor_size,
+            };
+            match backend.plan_cursor_apply(&spec) {
+                Ok(plan) => crate::display_backend::execute_command_plan(
+                    &plan,
+                    crate::display_backend::DISPLAY_COMMAND_TIMEOUT,
+                )
+                .await
+                .is_ok(),
+                Err(_) => false,
+            }
+        }
+    }
+}
+
+pub async fn execute_boot_hydration_plan(
+    plan: &BootHydrationPlan,
+    index_theme_path: Option<&Path>,
+    compositor: Option<&dyn CompositorBackend>,
+) {
+    if let Some(path) = index_theme_path {
+        let updated = write_index_theme_if_stale(path, &plan.index_theme_content);
+        if updated {
+            debug!(path = %path.display(), cursor_theme = %plan.cursor_theme, "updated default index.theme at boot");
+        }
+    }
+    sync_cursor_env_activation(&plan.env_vars).await;
+    let Some(primary_action) = plan.cursor_actions.first() else {
+        return;
+    };
+    for attempt in 0..BOOT_HYDRATION_RETRY_DELAYS_MS.len() {
+        if execute_boot_cursor_action(primary_action, compositor).await {
+            info!(
+                cursor_theme = %plan.cursor_theme,
+                cursor_size = plan.cursor_size.value(),
+                attempt = attempt + 1,
+                "hydrated session cursor on boot"
+            );
+            return;
+        }
+        if let Some(delay_ms) = boot_retry_delay_ms(attempt) {
+            tokio::time::sleep(Duration::from_millis(delay_ms)).await;
+        }
+    }
+    debug!(
+        cursor_theme = %plan.cursor_theme,
+        "boot cursor hydration exhausted bounded retries"
+    );
+}
+
+pub async fn hydrate_session_cursor(
+    theme_id: ThemeId,
+    cursor_theme: String,
+    cursor_size: CursorSize,
+    compositor_name: Option<&str>,
+    display_backend_name: Option<&str>,
+    compositor: Option<&dyn CompositorBackend>,
+) {
+    let plan = build_boot_hydration_plan(
+        theme_id,
+        cursor_theme,
+        cursor_size,
+        compositor_name,
+        display_backend_name,
+    );
+    let index_path = default_index_theme_path();
+    execute_boot_hydration_plan(&plan, index_path.as_deref(), compositor).await;
+}
+
 #[cfg(test)]
 mod tests {
     use tempfile::tempdir;
@@ -894,6 +1110,36 @@ cursors_directory = hyprcursors
             found,
             vec!["Adwaita".to_owned(), "Bibata-Modern-Ice".to_owned()]
         );
+        Ok(())
+    }
+
+    #[test]
+    fn boot_hydration_retry_schedule_is_bounded_within_1500ms() {
+        let mut total_ms = 0u64;
+        let mut count = 0usize;
+        while let Some(delay) = boot_retry_delay_ms(count) {
+            total_ms = total_ms.saturating_add(delay);
+            count += 1;
+        }
+        assert_eq!(count, 3);
+        assert!(total_ms <= 1_500);
+        assert_eq!(boot_retry_delay_ms(3), None);
+    }
+
+    #[test]
+    fn write_index_theme_if_stale_skips_when_unchanged_and_updates_when_stale()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let dir = tempdir()?;
+        let index_path = dir.path().join(".icons/default/index.theme");
+        let expected = "[Icon Theme]\nInherits=Bibata-Modern-Ice\n";
+
+        assert!(write_index_theme_if_stale(&index_path, expected));
+        assert_eq!(fs::read_to_string(&index_path)?, expected);
+        assert!(!write_index_theme_if_stale(&index_path, expected));
+
+        let next = "[Icon Theme]\nInherits=Adwaita\n";
+        assert!(write_index_theme_if_stale(&index_path, next));
+        assert_eq!(fs::read_to_string(&index_path)?, next);
         Ok(())
     }
 }
