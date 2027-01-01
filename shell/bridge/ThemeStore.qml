@@ -93,6 +93,9 @@ QtObject {
     property string panelTransitionPreset: "origami_fold"
     property string surfaceGrainPreset: "film_subtle"
     property real surfaceGrainOpacity: 0.03
+    readonly property string resolvedPanelTransition: store.panelTransitionPreset
+    readonly property string resolvedSurfaceGrain: store.surfaceGrainPreset
+    readonly property real resolvedSurfaceGrainOpacity: store.surfaceGrainOpacity
 
     property color fromSurfaceColor: "#141816"
     property color targetSurfaceColor: "#141816"

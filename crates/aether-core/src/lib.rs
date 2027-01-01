@@ -1,5 +1,6 @@
 pub mod app_integrations;
 pub mod asset_quality;
+pub mod atmosphere;
 pub mod audio_gate;
 pub mod audio_mixer;
 pub mod boot_hydration;
@@ -103,6 +104,10 @@ pub use asset_quality::{
     AssetQualitySpec, AssetVariantCandidate, LITE_TARGET_THEME_MIB, ULTRA_TARGET_THEME_MIB,
     asset_quality_spec, estimate_profile_footprint_bytes, estimate_profile_footprint_mib,
     parse_asset_quality_profile, select_asset_for_profile,
+};
+pub use atmosphere::{
+    AtmosphereBundle, resolve_atmosphere, resolve_clock_silhouette_for_mode,
+    resolve_panel_transition, resolve_surface_grain_clamped,
 };
 pub use audio_gate::{
     AudioGateDirective, AudioGateInput, AudioReactivityGate, AudioReactivityState,

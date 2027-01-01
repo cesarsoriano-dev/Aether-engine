@@ -93,6 +93,9 @@ Singleton {
     property alias panelTransitionPreset: themeStore.panelTransitionPreset
     property alias surfaceGrainPreset: themeStore.surfaceGrainPreset
     property alias surfaceGrainOpacity: themeStore.surfaceGrainOpacity
+    readonly property string resolvedPanelTransition: themeStore.resolvedPanelTransition
+    readonly property string resolvedSurfaceGrain: themeStore.resolvedSurfaceGrain
+    readonly property real resolvedSurfaceGrainOpacity: themeStore.resolvedSurfaceGrainOpacity
     readonly property alias transitionPreviewNonce: themeStore.transitionPreviewNonce
     property alias barMaterialMode: themeStore.barMaterialMode
     property alias resolvedBarMaterial: themeStore.resolvedBarMaterial
