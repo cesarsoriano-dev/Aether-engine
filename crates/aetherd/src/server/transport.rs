@@ -135,10 +135,11 @@ pub(super) fn select_compositor_kind_from_env(
     if let Some(flavor) =
         detect_wayland_std_flavor(snap.labwc_pid, snap.mangowc_env, snap.xdg_current_desktop)
     {
-        return Some(match flavor {
-            aether_compositor::WaylandStdFlavor::Labwc => CompositorKind::Labwc,
-            aether_compositor::WaylandStdFlavor::Mangowc => CompositorKind::Mangowc,
-        });
+        return match flavor {
+            aether_compositor::WaylandStdFlavor::Labwc => Some(CompositorKind::Labwc),
+            aether_compositor::WaylandStdFlavor::Mangowc => Some(CompositorKind::Mangowc),
+            aether_compositor::WaylandStdFlavor::GenericWlroots => None,
+        };
     }
     if has_non_empty(snap.wayland_display) {
         return None;

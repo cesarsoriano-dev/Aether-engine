@@ -76,9 +76,9 @@ pub use wayland_std::{
     EXT_WORKSPACE_STATE_URGENT, ExtWorkspaceEvent, ForeignToplevelEvent,
     LABWC_THEMERC_OVERRIDE_FILENAME, LabwcThemeConfig, UnconnectedWaylandStdTransport,
     WaylandStdBackend, WaylandStdCommand, WaylandStdFlavor, WaylandStdProtocolEvent,
-    WaylandStdState, WaylandStdTransport, default_labwc_generated_dir, detect_wayland_std_flavor,
-    detect_wayland_std_flavor_from_env, parse_dwl_ipc_tag_line, render_labwc_themerc_override,
-    write_labwc_themerc_override_atomic,
+    WaylandStdState, WaylandStdStateReducer, WaylandStdTransport, default_labwc_generated_dir,
+    detect_wayland_std_flavor, detect_wayland_std_flavor_from_env, parse_dwl_ipc_tag_line,
+    render_labwc_themerc_override, write_labwc_themerc_override_atomic,
 };
 
 #[cfg(test)]

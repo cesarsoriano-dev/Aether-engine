@@ -7,7 +7,10 @@ use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use aether_protocol::{GeometryConfig, HexColor, KeyboardLayout, PointerAccelProfile, WindowId};
+use aether_protocol::{
+    GeometryConfig, HexColor, KeyboardLayout, LabwcTaskbarState, PointerAccelProfile,
+    ToplevelWindowItem, WindowId,
+};
 
 use crate::backend::{
     BackendFuture, CompositorAction, CompositorBackend, CompositorBatch, CompositorEvent,
@@ -25,6 +28,7 @@ static LABWC_TMP_COUNTER: AtomicU64 = AtomicU64::new(0);
 pub enum WaylandStdFlavor {
     Labwc,
     Mangowc,
+    GenericWlroots,
 }
 
 impl WaylandStdFlavor {
@@ -33,6 +37,7 @@ impl WaylandStdFlavor {
         match self {
             Self::Labwc => "labwc",
             Self::Mangowc => "mangowc",
+            Self::GenericWlroots => "wlroots",
         }
     }
 }
@@ -54,6 +59,7 @@ pub fn detect_wayland_std_flavor(
         return Some(WaylandStdFlavor::Mangowc);
     }
     let desktop = xdg_current_desktop?.to_ascii_lowercase();
+    let mut fallback_wlroots = false;
     for part in desktop.split(':') {
         let token = part.trim();
         if token == "labwc" {
@@ -62,8 +68,11 @@ pub fn detect_wayland_std_flavor(
         if token == "mangowc" || token == "mango" {
             return Some(WaylandStdFlavor::Mangowc);
         }
+        if token == "wlroots" || token == "dwl" {
+            fallback_wlroots = true;
+        }
     }
-    None
+    fallback_wlroots.then_some(WaylandStdFlavor::GenericWlroots)
 }
 
 #[must_use]
@@ -87,11 +96,30 @@ pub enum ExtWorkspaceEvent {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ForeignToplevelEvent {
-    Created { handle: String },
-    AppId { handle: String, app_id: String },
-    Title { handle: String, title: String },
-    Activated { handle: String, active: bool },
-    Closed { handle: String },
+    Created {
+        handle: String,
+    },
+    AppId {
+        handle: String,
+        app_id: String,
+    },
+    Title {
+        handle: String,
+        title: String,
+    },
+    Activated {
+        handle: String,
+        active: bool,
+    },
+    StateChanged {
+        handle: String,
+        minimized: bool,
+        maximized: bool,
+        fullscreen: bool,
+    },
+    Closed {
+        handle: String,
+    },
     Done,
 }
 
@@ -148,7 +176,12 @@ struct TrackedToplevel {
     app_id: String,
     title: String,
     active: bool,
+    is_minimized: bool,
+    is_maximized: bool,
+    is_fullscreen: bool,
 }
+
+pub type WaylandStdStateReducer = WaylandStdState;
 
 #[derive(Debug, Clone, Default)]
 pub struct WaylandStdState {
@@ -290,6 +323,18 @@ impl WaylandStdState {
                 }
                 None
             }
+            ForeignToplevelEvent::StateChanged {
+                handle,
+                minimized,
+                maximized,
+                fullscreen,
+            } => {
+                let entry = self.toplevels.get_mut(&handle)?;
+                entry.is_minimized = minimized;
+                entry.is_maximized = maximized;
+                entry.is_fullscreen = fullscreen;
+                None
+            }
             ForeignToplevelEvent::Closed { handle } => {
                 self.toplevels.remove(&handle);
                 if self.focused_handle.as_deref() == Some(handle.as_str()) {
@@ -377,6 +422,57 @@ impl WaylandStdState {
                 height: 0,
             })
             .collect()
+    }
+
+    #[must_use]
+    pub fn labwc_taskbar_state(&self) -> LabwcTaskbarState {
+        let active_ws = self.active_workspace_id.max(1);
+        let active_ws_label = active_ws.to_string();
+        let windows = self
+            .toplevels
+            .iter()
+            .map(|(handle, t)| ToplevelWindowItem {
+                handle_id: handle.clone(),
+                app_id: t.app_id.clone(),
+                title: t.title.clone(),
+                is_active: t.active || self.focused_handle.as_deref() == Some(handle.as_str()),
+                is_minimized: t.is_minimized,
+                is_maximized: t.is_maximized,
+                is_fullscreen: t.is_fullscreen,
+                workspace_id: Some(active_ws_label.clone()),
+            })
+            .collect();
+        let (desktop_count, desktop_names) = self.collect_desktop_metadata();
+        LabwcTaskbarState {
+            windows,
+            desktop_count,
+            active_desktop: u16::try_from(active_ws).unwrap_or(u16::MAX),
+            desktop_names,
+        }
+    }
+
+    fn collect_desktop_metadata(&self) -> (u16, Vec<String>) {
+        if self.workspaces.is_empty() {
+            return (1, Vec::new());
+        }
+        let mut entries: Vec<(u32, String)> = self
+            .workspaces
+            .iter()
+            .map(|(id, ws)| {
+                let order = ws.numeric_id.unwrap_or(u32::MAX);
+                let label = if ws.name.trim().is_empty() {
+                    ws.numeric_id
+                        .map_or_else(|| id.clone(), |num| num.to_string())
+                } else {
+                    ws.name.clone()
+                };
+                (order, label)
+            })
+            .collect();
+        entries.sort_by(|a, b| a.0.cmp(&b.0).then_with(|| a.1.cmp(&b.1)));
+        let count = u16::try_from(entries.len()).unwrap_or(u16::MAX).max(1);
+        let names = entries.into_iter().map(|(_, label)| label).collect();
+        (count, names)
     }
 }
 
@@ -525,6 +621,10 @@ pub fn write_labwc_themerc_override_atomic(
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum WaylandStdCommand {
     ActivateWorkspace { id: u32 },
+    FocusToplevel { handle_id: String },
+    ToggleToplevelMinimize { handle_id: String },
+    ToggleToplevelMaximize { handle_id: String },
+    CloseToplevel { handle_id: String },
     ApplyGeometry(GeometryConfig),
     SetBorderColor(HexColor),
     SetKeyboardLayout(KeyboardLayout),
@@ -600,6 +700,38 @@ impl WaylandStdBackend {
                 active_window_class: None,
             })
     }
+
+    #[must_use]
+    pub fn current_labwc_taskbar(&self) -> LabwcTaskbarState {
+        self.state
+            .lock()
+            .map(|guard| guard.labwc_taskbar_state())
+            .unwrap_or_default()
+    }
+
+    pub async fn focus_toplevel(&self, handle_id: String) -> Result<(), CompositorError> {
+        self.transport
+            .send_command(WaylandStdCommand::FocusToplevel { handle_id })
+            .await
+    }
+
+    pub async fn toggle_toplevel_minimize(&self, handle_id: String) -> Result<(), CompositorError> {
+        self.transport
+            .send_command(WaylandStdCommand::ToggleToplevelMinimize { handle_id })
+            .await
+    }
+
+    pub async fn toggle_toplevel_maximize(&self, handle_id: String) -> Result<(), CompositorError> {
+        self.transport
+            .send_command(WaylandStdCommand::ToggleToplevelMaximize { handle_id })
+            .await
+    }
+
+    pub async fn close_toplevel(&self, handle_id: String) -> Result<(), CompositorError> {
+        self.transport
+            .send_command(WaylandStdCommand::CloseToplevel { handle_id })
+            .await
+    }
 }
 
 impl CompositorBackend for WaylandStdBackend {
@@ -639,7 +771,13 @@ impl CompositorBackend for WaylandStdBackend {
     }
 
     fn apply_surgical_rule<'a>(&'a self, _rule: &'a SurgicalWindowRule) -> BackendFuture<'a, ()> {
-        Box::pin(async { Ok(()) })
+        let compositor = self.name();
+        Box::pin(async move {
+            Err(CompositorError::UnsupportedCapability {
+                compositor,
+                capability: "surgical_window_rule",
+            })
+        })
     }
 
     fn set_keyboard_layout<'a>(&'a self, layout: &'a KeyboardLayout) -> BackendFuture<'a, ()> {
@@ -740,5 +878,253 @@ impl CompositorBackend for WaylandStdBackend {
                 }
             }
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::collections::VecDeque;
+    use std::sync::Arc;
+
+    use super::*;
+
+    struct MockTransport {
+        commands: Arc<Mutex<Vec<WaylandStdCommand>>>,
+        events: VecDeque<WaylandStdProtocolEvent>,
+    }
+
+    impl WaylandStdTransport for MockTransport {
+        fn send_command<'a>(&'a self, cmd: WaylandStdCommand) -> BackendFuture<'a, ()> {
+            let commands = Arc::clone(&self.commands);
+            Box::pin(async move {
+                if let Ok(mut guard) = commands.lock() {
+                    guard.push(cmd);
+                }
+                Ok(())
+            })
+        }
+
+        fn next_event<'a>(&'a mut self) -> BackendFuture<'a, Option<WaylandStdProtocolEvent>> {
+            let next = self.events.pop_front();
+            Box::pin(async move { Ok(next) })
+        }
+
+        fn clone_listener(&self) -> Option<Box<dyn WaylandStdTransport>> {
+            None
+        }
+    }
+
+    fn drain_commands(commands: &Arc<Mutex<Vec<WaylandStdCommand>>>) -> Vec<WaylandStdCommand> {
+        commands.lock().map(|g| g.clone()).unwrap_or_default()
+    }
+
+    #[test]
+    fn toplevel_lifecycle_reduces_into_labwc_taskbar_state() {
+        let mut reducer = WaylandStdStateReducer::new();
+        assert_eq!(
+            reducer.apply_event(WaylandStdProtocolEvent::Toplevel(
+                ForeignToplevelEvent::Created {
+                    handle: "wl-1".to_owned(),
+                },
+            )),
+            None
+        );
+        reducer.apply_event(WaylandStdProtocolEvent::Toplevel(
+            ForeignToplevelEvent::AppId {
+                handle: "wl-1".to_owned(),
+                app_id: "foot".to_owned(),
+            },
+        ));
+        reducer.apply_event(WaylandStdProtocolEvent::Toplevel(
+            ForeignToplevelEvent::Title {
+                handle: "wl-1".to_owned(),
+                title: "Shell".to_owned(),
+            },
+        ));
+        reducer.apply_event(WaylandStdProtocolEvent::Toplevel(
+            ForeignToplevelEvent::StateChanged {
+                handle: "wl-1".to_owned(),
+                minimized: true,
+                maximized: false,
+                fullscreen: false,
+            },
+        ));
+        let minimized = reducer.labwc_taskbar_state();
+        assert_eq!(minimized.windows.len(), 1);
+        assert!(minimized.windows[0].is_minimized);
+        assert!(!minimized.windows[0].is_active);
+        assert_eq!(minimized.windows[0].app_id, "foot");
+        assert_eq!(minimized.windows[0].title, "Shell");
+
+        let activated = reducer.apply_event(WaylandStdProtocolEvent::Toplevel(
+            ForeignToplevelEvent::Activated {
+                handle: "wl-1".to_owned(),
+                active: true,
+            },
+        ));
+        assert_eq!(
+            activated,
+            Some(CompositorEvent::ActiveWindowChanged {
+                class: Some("foot".to_owned()),
+                title: "Shell".to_owned(),
+            })
+        );
+        assert!(reducer.labwc_taskbar_state().windows[0].is_active);
+
+        let closed = reducer.apply_event(WaylandStdProtocolEvent::Toplevel(
+            ForeignToplevelEvent::Closed {
+                handle: "wl-1".to_owned(),
+            },
+        ));
+        assert!(matches!(closed, Some(CompositorEvent::WindowClosed { .. })));
+        assert!(reducer.labwc_taskbar_state().windows.is_empty());
+    }
+
+    #[tokio::test]
+    async fn ext_workspace_switching_and_removal_update_snapshot() -> Result<(), CompositorError> {
+        let commands = Arc::new(Mutex::new(Vec::new()));
+        let events = VecDeque::from([
+            WaylandStdProtocolEvent::Workspace(ExtWorkspaceEvent::GroupCreated {
+                group_id: "g1".to_owned(),
+            }),
+            WaylandStdProtocolEvent::Workspace(ExtWorkspaceEvent::WorkspaceCreated {
+                id: "w1".to_owned(),
+                group_id: "g1".to_owned(),
+            }),
+            WaylandStdProtocolEvent::Workspace(ExtWorkspaceEvent::WorkspaceName {
+                id: "w1".to_owned(),
+                name: "1".to_owned(),
+            }),
+            WaylandStdProtocolEvent::Workspace(ExtWorkspaceEvent::WorkspaceCreated {
+                id: "w2".to_owned(),
+                group_id: "g1".to_owned(),
+            }),
+            WaylandStdProtocolEvent::Workspace(ExtWorkspaceEvent::WorkspaceCoordinates {
+                id: "w2".to_owned(),
+                coordinates: vec![1],
+            }),
+            WaylandStdProtocolEvent::Workspace(ExtWorkspaceEvent::WorkspaceState {
+                id: "w2".to_owned(),
+                state_mask: EXT_WORKSPACE_STATE_ACTIVE,
+            }),
+            WaylandStdProtocolEvent::Workspace(ExtWorkspaceEvent::WorkspaceRemoved {
+                id: "w1".to_owned(),
+            }),
+        ]);
+        let mut backend = WaylandStdBackend::with_transport(
+            WaylandStdFlavor::GenericWlroots,
+            Box::new(MockTransport { commands, events }),
+        );
+        assert_eq!(
+            backend.next_event().await?,
+            Some(CompositorEvent::WorkspaceCreated { id: 1 })
+        );
+        assert_eq!(
+            backend.next_event().await?,
+            Some(CompositorEvent::WorkspaceFocused { id: 2 })
+        );
+        assert_eq!(backend.current_snapshot().active_workspace, 2);
+        assert_eq!(backend.current_labwc_taskbar().desktop_count, 2);
+        assert_eq!(
+            backend.next_event().await?,
+            Some(CompositorEvent::WorkspaceDestroyed { id: 1 })
+        );
+        let taskbar = backend.current_labwc_taskbar();
+        assert_eq!(taskbar.desktop_count, 1);
+        assert_eq!(taskbar.active_desktop, 2);
+        assert_eq!(taskbar.desktop_names, vec!["2".to_owned()]);
+        Ok(())
+    }
+
+    #[test]
+    fn detects_labwc_mangowc_generic_wlroots_and_none() {
+        assert_eq!(
+            detect_wayland_std_flavor(Some("42"), None, Some("Hyprland")),
+            Some(WaylandStdFlavor::Labwc)
+        );
+        assert_eq!(
+            detect_wayland_std_flavor(None, Some("1"), None),
+            Some(WaylandStdFlavor::Mangowc)
+        );
+        assert_eq!(
+            detect_wayland_std_flavor(None, None, Some("wlroots:dwl")),
+            Some(WaylandStdFlavor::GenericWlroots)
+        );
+        assert_eq!(
+            detect_wayland_std_flavor(None, None, Some("wlroots:MangoWC")),
+            Some(WaylandStdFlavor::Mangowc)
+        );
+        assert_eq!(WaylandStdFlavor::GenericWlroots.as_str(), "wlroots");
+        assert_eq!(
+            detect_wayland_std_flavor(None, None, Some("dwl")),
+            Some(WaylandStdFlavor::GenericWlroots)
+        );
+        assert_eq!(
+            detect_wayland_std_flavor(None, None, Some("Hyprland")),
+            None
+        );
+    }
+
+    #[tokio::test]
+    async fn toplevel_commands_dispatch_and_surgical_rule_reports_unsupported()
+    -> Result<(), CompositorError> {
+        let commands = Arc::new(Mutex::new(Vec::new()));
+        let recorded = Arc::clone(&commands);
+        let backend = WaylandStdBackend::with_transport(
+            WaylandStdFlavor::Labwc,
+            Box::new(MockTransport {
+                commands,
+                events: VecDeque::new(),
+            }),
+        );
+        backend.focus_toplevel("wl-7".to_owned()).await?;
+        backend.toggle_toplevel_minimize("wl-7".to_owned()).await?;
+        backend.toggle_toplevel_maximize("wl-7".to_owned()).await?;
+        backend.close_toplevel("wl-7".to_owned()).await?;
+        assert_eq!(
+            drain_commands(&recorded),
+            vec![
+                WaylandStdCommand::FocusToplevel {
+                    handle_id: "wl-7".to_owned(),
+                },
+                WaylandStdCommand::ToggleToplevelMinimize {
+                    handle_id: "wl-7".to_owned(),
+                },
+                WaylandStdCommand::ToggleToplevelMaximize {
+                    handle_id: "wl-7".to_owned(),
+                },
+                WaylandStdCommand::CloseToplevel {
+                    handle_id: "wl-7".to_owned(),
+                },
+            ]
+        );
+        let rule = SurgicalWindowRule::for_window(WindowId::new("wl-7")?);
+        let err = backend.apply_surgical_rule(&rule).await;
+        assert!(matches!(
+            err,
+            Err(CompositorError::UnsupportedCapability {
+                compositor: "labwc",
+                capability: "surgical_window_rule",
+            })
+        ));
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn disconnect_returns_ok_none_cleanly() -> Result<(), CompositorError> {
+        let commands = Arc::new(Mutex::new(Vec::new()));
+        let events = VecDeque::from([
+            WaylandStdProtocolEvent::Toplevel(ForeignToplevelEvent::Created {
+                handle: "wl-9".to_owned(),
+            }),
+            WaylandStdProtocolEvent::Toplevel(ForeignToplevelEvent::Done),
+        ]);
+        let mut backend = WaylandStdBackend::with_transport(
+            WaylandStdFlavor::Mangowc,
+            Box::new(MockTransport { commands, events }),
+        );
+        assert_eq!(backend.next_event().await?, None);
+        assert_eq!(backend.current_snapshot().active_workspace, 1);
+        Ok(())
     }
 }
