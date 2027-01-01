@@ -2281,6 +2281,8 @@ pub enum IpcEventPayload {
         state: AudioSpectrumState,
         #[serde(default)]
         audio_energy_milli: u16,
+        #[serde(default)]
+        audio_reactive_active: bool,
     },
     WidgetEditModeChanged {
         state: EditModeState,

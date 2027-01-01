@@ -112,7 +112,7 @@ pub use atmosphere::{
 pub use audio_gate::{
     AudioGateDirective, AudioGateInput, AudioReactivityGate, AudioReactivityState,
     DEFAULT_SILENCE_GRACE_MS, MAX_AUDIO_SPECTRUM_FPS, MIN_AUDIO_BROADCAST_INTERVAL_MS,
-    compute_audio_energy_milli,
+    compute_audio_energy_milli, compute_normalized_energy,
 };
 pub use audio_mixer::{
     AudioMixerError, BAR_MAX_VOLUME_PERCENT, BAR_VOLUME_STEP_PERCENT, CoalescedQuickAudioBatch,

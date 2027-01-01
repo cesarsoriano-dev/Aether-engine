@@ -103,32 +103,34 @@ impl AudioVisualizerController {
             AudioGateDirective::SpawnOrKeep => self.schedule_active(daemon),
             AudioGateDirective::ScheduleGrace { .. } => self.schedule_idle(daemon).await,
             AudioGateDirective::TeardownImmediate { emit_zero_frame } => {
-                let stopped = {
+                let should_emit = {
                     let mut guard = lock_inner(&self.inner);
                     guard.desired = AudioSpectrumState::Idle;
                     if let Some(handle) = guard.pending_start.take() {
                         handle.abort();
                     }
-                    stop_reader_now(&mut guard)
+                    let stopped = stop_reader_now(&mut guard);
+                    (emit_zero_frame || stopped) && guard.gate.should_emit_frame(true)
                 };
-                if emit_zero_frame || stopped {
+                if should_emit {
                     emit_idle_event(&daemon).await;
                 }
             }
             AudioGateDirective::RemainSilent => {
-                let emit_idle = {
+                let should_emit = {
                     let mut guard = lock_inner(&self.inner);
                     guard.desired = AudioSpectrumState::Idle;
                     if let Some(handle) = guard.pending_start.take() {
                         handle.abort();
                     }
-                    if guard.active_task.is_some() {
+                    let stopped = if guard.active_task.is_some() {
                         stop_reader_now(&mut guard)
                     } else {
                         false
-                    }
+                    };
+                    stopped && guard.gate.should_emit_frame(true)
                 };
-                if emit_idle {
+                if should_emit {
                     emit_idle_event(&daemon).await;
                 }
             }
@@ -172,9 +174,9 @@ impl AudioVisualizerController {
                 }
                 let was_active = !matches!(guard.state, AudioSpectrumState::Idle);
                 guard.state = AudioSpectrumState::Idle;
-                was_active
+                was_active && guard.gate.should_emit_frame(true)
             } else if self.timings.stop_holdoff.is_zero() {
-                stop_reader_now(&mut guard)
+                stop_reader_now(&mut guard) && guard.gate.should_emit_frame(true)
             } else {
                 let already_stopping = guard
                     .pending_stop
@@ -191,7 +193,8 @@ impl AudioVisualizerController {
                             inner_guard.pending_stop = None;
                             if matches!(inner_guard.desired, AudioSpectrumState::Idle) {
                                 let _ = inner_guard.gate.on_grace_elapsed();
-                                stop_reader_now(&mut inner_guard)
+                                let stopped = stop_reader_now(&mut inner_guard);
+                                stopped && inner_guard.gate.should_emit_frame(true)
                             } else {
                                 false
                             }
@@ -239,6 +242,7 @@ impl AudioVisualizerController {
 
         if remaining_cooldown.is_zero() {
             guard.state = AudioSpectrumState::Active;
+            let _ = guard.gate.should_emit_frame(false);
             guard.active_task = Some((self.spawner)(daemon));
             return;
         }
@@ -261,6 +265,7 @@ impl AudioVisualizerController {
                 return;
             }
             inner_guard.state = AudioSpectrumState::Active;
+            let _ = inner_guard.gate.should_emit_frame(false);
             inner_guard.active_task = Some((spawner)(daemon));
         }));
     }
@@ -315,6 +320,7 @@ async fn emit_idle_event(daemon: &Arc<Mutex<DaemonState>>) {
             bands: vec![0; AUDIO_SPECTRUM_BANDS],
             state: AudioSpectrumState::Idle,
             audio_energy_milli: 0,
+            audio_reactive_active: false,
         },
     );
     guard.broadcast(&event);
@@ -402,6 +408,7 @@ async fn run_cava_stream(daemon: &Arc<Mutex<DaemonState>>) -> bool {
                 bands,
                 state: AudioSpectrumState::Active,
                 audio_energy_milli,
+                audio_reactive_active: true,
             },
         );
         guard.broadcast(&event);
@@ -465,6 +472,7 @@ async fn run_pw_cat_fallback(daemon: &Arc<Mutex<DaemonState>>) {
                 bands,
                 state: AudioSpectrumState::Active,
                 audio_energy_milli,
+                audio_reactive_active: true,
             },
         );
         guard.broadcast(&event);
@@ -722,6 +730,7 @@ mod tests {
             IpcEventPayload::AudioSpectrumUpdated {
                 state: AudioSpectrumState::Idle,
                 audio_energy_milli: 0,
+                audio_reactive_active: false,
                 ..
             }
         ));
