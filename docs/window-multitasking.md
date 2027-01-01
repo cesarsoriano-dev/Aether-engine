@@ -28,6 +28,18 @@
 | **Integración en 1 línea** | `ln -sf ~/.local/state/aether/generated/labwc/themerc-override ~/.config/labwc/themerc-override && labwc --reconfigure` | `source = ~/.local/state/aether/generated/mangowc/aether-theme.conf` | `. ~/.local/state/aether/generated/river/aether-theme.sh` |
 | **Atajos / CLI** | `systemd/labwc-aether-rc-snippet.xml` | `systemd/mangowc-aether-binds.conf` | `systemd/river-aether-init-snippet.sh` · `aetherctl river <focus-tags\|toggle-tags\|layout-cmd>` |
 
+## Matriz de filosofía Tier 3 (`i3` · `bspwm` · `Openbox` · `Qtile` · `AwesomeWM`)
+
+> Todas las ediciones Tier 3 son **Daemon + Native Theme Bridge** (`tier3_theme_bridge`, `requires_wayland_shell: false`): **conservan tu barra nativa** (`i3bar`/`polybar`/`tint2`/`wibox`/barra de Qtile) y no requieren Quickshell. Además reciben `.Xresources` (`xrdb -merge`), `aether-rofi.rasi`, XCursor y fondo estático (`xwallpaper` → `feh` → `xsetroot`).
+
+| Edición | Servidor | Archivo generado aislado | Integración en 1 línea | Snippet / Reload |
+| :--- | :--- | :--- | :--- | :--- |
+| **`Aether-i3`** | X11 | `$XDG_STATE_HOME/aether/generated/i3/aether-theme.conf` (+ `picom.conf`) | `include ~/.local/state/aether/generated/i3/aether-theme.conf` | [`systemd/i3-aether-binds.conf`](../systemd/i3-aether-binds.conf) · `i3-msg` + `picom SIGUSR1` |
+| **`Aether-bspwm`** | X11 | `$XDG_STATE_HOME/aether/generated/bspwm/aether-theme.sh` | `. ~/.local/state/aether/generated/bspwm/aether-theme.sh` | [`systemd/bspwm-sxhkd-aether-binds`](../systemd/bspwm-sxhkd-aether-binds) · `bspc config` |
+| **`Aether-Openbox`** | X11 | `$XDG_STATE_HOME/aether/generated/openbox/Aether/openbox-3/themerc` (+ `picom.conf`) | `ln -sf ~/.local/state/aether/generated/openbox/Aether ~/.local/share/themes/Aether` | [`systemd/openbox-aether-rc-snippet.xml`](../systemd/openbox-aether-rc-snippet.xml) · `openbox --reconfigure` |
+| **`Aether-Qtile`** | Wayland & X11 | `$XDG_STATE_HOME/aether/generated/qtile/aether_palette.py` | Ver [`systemd/qtile-aether-snippet.py`](../systemd/qtile-aether-snippet.py) | `qtile cmd-obj -o cmd -f reload_config` |
+| **`Aether-Awesome`** | X11 | `$XDG_STATE_HOME/aether/generated/awesome/aether_theme.lua` | `dofile((os.getenv('XDG_STATE_HOME') or (os.getenv('HOME') .. '/.local/state')) .. '/aether/generated/awesome/aether_theme.lua')` | [`systemd/awesome-aether-rc-snippet.lua`](../systemd/awesome-aether-rc-snippet.lua) · `awesome-client` |
+
 ## Hyprland 0.57+
 
 - `dwindle.preserve_split = true`, `smart_split = false`, `force_split = 2`, `split_width_multiplier = 1.25`, `precise_mouse_move = true` y `smart_resizing = true` evitan columnas de ~475 px en una mitad 16:9 y hacen predecible el reacomodo al soltar.

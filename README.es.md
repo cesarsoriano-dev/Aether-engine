@@ -274,15 +274,21 @@ flowchart LR
   COMP -.-> I3
 ```
 
-| Compositor | Servidor | Estado | Integración |
+| Compositor | Nivel | Servidor | Integración |
 | :--- | :--- | :--- | :--- |
-| **Hyprland** | Wayland | **Soportado (Principal)** | Sockets Lua/IPC nativos, despacho por lotes y `layer-shell` de Quickshell |
-| **Niri** | Wayland | **Soportado** | IPC `$NIRI_SOCKET` + fragmento aislado `niri_aether.kdl` |
-| **Sway / SwayFX** | Wayland | **Soportado** | Protocolo binario `i3-ipc` compartido |
-| **River** | Wayland | **Soportado** | `RiverBackend` con mapeo puro de bitmask `u32` + planificador argv `riverctl` |
-| **LabWC** | Wayland | **Soportado** | `WaylandStdBackend` (`ext-workspace-v1` + `foreign-toplevel`) + `themerc-override` atómico |
-| **MangoWC** | Wayland | **Soportado** | `WaylandStdBackend` + adaptador de etiquetas `dwl-ipc-unstable-v2` |
-| **i3** | X11 | **Modo Demonio y Temas** | Autodetección `I3Backend`, `aether-theme.conf` y `picom.conf` aislados, runtime `maim`/`xclip`/`i3lock` e `i3-aether-binds.conf` (los overlays de Quickshell requieren Wayland) |
+| **Hyprland (`Aether-HY`)** | Tier 1 | Wayland | Shell Wayland completo (`layer-shell`), islas flotantes, *Special Workspace* y resortes cinemáticos |
+| **Niri (`Aether-Niri`)** | Tier 1 | Wayland | Shell Wayland completo, cinta de columnas desplazables + Overview, `niri_aether.kdl` aislado |
+| **Sway / SwayFX (`Aether-Sway`)** | Tier 1 | Wayland | Shell Wayland completo, barra teclado-primero, modos/layouts/scratchpad y blur SwayFX automático |
+| **River (`Aether-River`)** | Tier 2 | Wayland | Shell Wayland (`wlroots`), matriz multi-etiqueta `u32` y planificador `rivertile`/`riverctl` |
+| **LabWC (`Aether-LabWC`)** | Tier 2 | Wayland | Shell Wayland (`wlroots`), barra de tareas stacking + `themerc-override` atómico |
+| **MangoWC (`Aether-Mango`)** | Tier 2 | Wayland | Shell Wayland (`wlroots`), etiquetas estilo dwm (`1..9`) ultra-mínimas + glifo de layout |
+| **i3 (`Aether-i3`)** | Tier 3 | X11 | Demonio y puente de temas (conserva `i3bar`/`polybar`), `aether-theme.conf`, `picom.conf` eco, `.Xresources`/`rofi` |
+| **bspwm (`Aether-bspwm`)** | Tier 3 | X11 | Demonio y puente de temas (conserva `polybar`/`sxhkd`), parser `bspc` y `aether-theme.sh` |
+| **Openbox (`Aether-Openbox`)** | Tier 3 | X11 | Demonio y puente de temas (conserva `tint2`/menú), `themerc` OKLCH compartido + `openbox --reconfigure` |
+| **Qtile (`Aether-Qtile`)** | Tier 3 | Wayland y X11 | Demonio y puente de temas (conserva barra Qtile), `aether_palette.py` tipado + `qtile cmd-obj` |
+| **AwesomeWM (`Aether-Awesome`)** | Tier 3 | X11 | Demonio y puente de temas (conserva `wibox`), tabla Lua `beautiful` `aether_theme.lua` + `awesome-client` |
+
+Consulta [`docs/window-multitasking.md`](./docs/window-multitasking.md) para ver la matriz completa de 3 niveles · 11 ediciones y los snippets en 1 línea.
 
 <details>
 <summary><strong>Explorar los 5 crates de Rust y métricas verificadas de auditoría</strong></summary>

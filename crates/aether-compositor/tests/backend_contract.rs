@@ -1234,3 +1234,165 @@ async fn tier2_river_union_bitmask_urgent_and_theme_plans() -> Result<(), Box<dy
     assert!(script.contains("riverctl xcursor-theme Adwaita 24"));
     Ok(())
 }
+
+struct MockBspc(Arc<Mutex<Vec<Vec<String>>>>);
+impl aether_compositor::BspcTransport for MockBspc {
+    fn execute<'a>(
+        &'a self,
+        plan: &'a aether_compositor::BspcCommandPlan,
+    ) -> aether_compositor::BackendFuture<'a, ()> {
+        let args = plan.args.clone();
+        Box::pin(async move {
+            self.0.lock().await.push(args);
+            Ok(())
+        })
+    }
+}
+
+struct MockOpenbox(Arc<std::sync::atomic::AtomicUsize>);
+impl aether_compositor::OpenboxTransport for MockOpenbox {
+    fn reconfigure<'a>(&'a self) -> aether_compositor::BackendFuture<'a, ()> {
+        let c = Arc::clone(&self.0);
+        Box::pin(async move {
+            c.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            Ok(())
+        })
+    }
+}
+
+struct MockQtile(Arc<Mutex<Vec<Vec<String>>>>);
+impl aether_compositor::QtileTransport for MockQtile {
+    fn execute<'a>(
+        &'a self,
+        plan: &'a aether_compositor::QtileCmdPlan,
+    ) -> aether_compositor::BackendFuture<'a, ()> {
+        let args = plan.args.clone();
+        Box::pin(async move {
+            self.0.lock().await.push(args);
+            Ok(())
+        })
+    }
+}
+
+struct MockAwesome(Arc<std::sync::atomic::AtomicUsize>);
+impl aether_compositor::AwesomeTransport for MockAwesome {
+    fn execute<'a>(
+        &'a self,
+        _plan: aether_compositor::AwesomeClientPlan,
+    ) -> aether_compositor::BackendFuture<'a, ()> {
+        let c = Arc::clone(&self.0);
+        Box::pin(async move {
+            c.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            Ok(())
+        })
+    }
+}
+
+#[tokio::test]
+async fn tier3_i3_bspwm_openbox_contract_offline() -> Result<(), Box<dyn std::error::Error>> {
+    use aether_compositor::{
+        BspwmBackend, BspwmThemeInput, I3ClientColors, I3ThemeConfig, OpenboxBackend,
+        StackingThemeInput, render_bspwm_theme_script, render_i3_theme_conf,
+        render_openbox_themerc,
+    };
+    use aether_protocol::ThemeMode;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    let accent = HexColor::new("#7aa2f7")?;
+    let i3_colors = I3ClientColors {
+        border: accent.clone(),
+        background: accent.clone(),
+        text: HexColor::new("#e5e9f0")?,
+        indicator: accent.clone(),
+        child_border: accent.clone(),
+    };
+    let i3_conf = render_i3_theme_conf(&I3ThemeConfig {
+        geometry: GeometryConfig {
+            rounding: 0,
+            border_size: 2,
+            gaps_in: 6,
+            gaps_out: 10,
+        },
+        focused: i3_colors.clone(),
+        focused_inactive: i3_colors.clone(),
+        unfocused: i3_colors.clone(),
+        urgent: i3_colors,
+    });
+    assert!(i3_conf.contains("default_border pixel 2"));
+
+    let bspc_log = Arc::new(Mutex::new(Vec::new()));
+    let bspwm = BspwmBackend::with_transport(Box::new(MockBspc(Arc::clone(&bspc_log))));
+    assert_eq!(bspwm.name(), "bspwm");
+    bspwm.switch_workspace(2).await?;
+    assert_eq!(bspc_log.lock().await[0], vec!["desktop", "-f", "^2"]);
+    assert!(
+        render_bspwm_theme_script(&BspwmThemeInput::from_mode_and_accent(
+            ThemeMode::Dark,
+            accent.clone(),
+            GeometryConfig {
+                rounding: 0,
+                border_size: 2,
+                gaps_in: 6,
+                gaps_out: 10,
+            },
+        ))?
+        .contains("bspc config focused_border_color #7aa2f7")
+    );
+
+    let ob_count = Arc::new(AtomicUsize::new(0));
+    let openbox = OpenboxBackend::with_transport(Box::new(MockOpenbox(Arc::clone(&ob_count))));
+    assert_eq!(openbox.name(), "openbox");
+    openbox.dispatch_batch(&CompositorBatch::new()).await?;
+    assert_eq!(ob_count.load(Ordering::Relaxed), 1);
+    assert!(
+        render_openbox_themerc(&StackingThemeInput::from_mode_and_accent(
+            ThemeMode::Light,
+            accent,
+        ))
+        .contains("window.active.title.bg.color: #f4f1ea")
+    );
+    Ok(())
+}
+
+#[tokio::test]
+async fn tier3_qtile_awesome_contract_offline() -> Result<(), Box<dyn std::error::Error>> {
+    use aether_compositor::{
+        AwesomeBackend, AwesomeThemeInput, QtileBackend, QtileThemeInput,
+        render_awesome_beautiful_lua, render_qtile_palette_py,
+    };
+    use aether_protocol::ThemeMode;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    let accent = HexColor::new("#7aa2f7")?;
+    let qtile_log = Arc::new(Mutex::new(Vec::new()));
+    let qtile = QtileBackend::with_transport(Box::new(MockQtile(Arc::clone(&qtile_log))));
+    assert_eq!(qtile.name(), "qtile");
+    qtile.switch_workspace(3).await?;
+    assert_eq!(
+        qtile_log.lock().await[0],
+        vec!["cmd-obj", "-o", "group", "3", "-f", "toscreen"]
+    );
+    assert!(
+        render_qtile_palette_py(&QtileThemeInput::from_mode_and_accent(
+            "obsidian-eden",
+            ThemeMode::Dark,
+            accent.clone(),
+        ))?
+        .contains("THEME_MODE: str = \"dark\"")
+    );
+
+    let aw_count = Arc::new(AtomicUsize::new(0));
+    let awesome = AwesomeBackend::with_transport(Box::new(MockAwesome(Arc::clone(&aw_count))));
+    assert_eq!(awesome.name(), "awesome");
+    awesome.dispatch_batch(&CompositorBatch::new()).await?;
+    assert_eq!(aw_count.load(Ordering::Relaxed), 1);
+    assert!(
+        render_awesome_beautiful_lua(&AwesomeThemeInput::from_mode_and_accent(
+            "e-ink-paper",
+            ThemeMode::Light,
+            accent,
+        ))?
+        .contains("bg_normal = \"#f4f1ea\"")
+    );
+    Ok(())
+}

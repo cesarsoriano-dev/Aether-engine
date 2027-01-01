@@ -274,15 +274,21 @@ flowchart LR
   COMP -.-> I3
 ```
 
-| Compositor | Display | Status | Integration |
+| Compositor | Tier | Display | Integration |
 | :--- | :--- | :--- | :--- |
-| **Hyprland** | Wayland | **Supported (Primary)** | Native Lua/IPC sockets, batch dispatch, Quickshell layer-shell |
-| **Niri** | Wayland | **Supported** | `$NIRI_SOCKET` IPC + isolated `niri_aether.kdl` include |
-| **Sway / SwayFX** | Wayland | **Supported** | Shared `i3-ipc` binary protocol |
-| **River** | Wayland | **Supported** | `RiverBackend` pure `u32` tag-bitmask mapping + `riverctl` argv command planner |
-| **LabWC** | Wayland | **Supported** | `WaylandStdBackend` (`ext-workspace-v1` + `foreign-toplevel`) + atomic `themerc-override` |
-| **MangoWC** | Wayland | **Supported** | `WaylandStdBackend` + `dwl-ipc-unstable-v2` tag mask adapter |
-| **i3** | X11 | **Daemon &amp; Theme Mode** | `I3Backend` auto-detection, isolated `aether-theme.conf` &amp; `picom.conf`, `maim`/`xclip`/`i3lock` runtime, and `i3-aether-binds.conf` (Quickshell overlay UI requires Wayland) |
+| **Hyprland (`Aether-HY`)** | Tier 1 | Wayland | Full Wayland shell (`layer-shell`), floating islands, special workspace badge, cinematic spring |
+| **Niri (`Aether-Niri`)** | Tier 1 | Wayland | Full Wayland shell, scrollable column ribbon + Overview, isolated `niri_aether.kdl` |
+| **Sway / SwayFX (`Aether-Sway`)** | Tier 1 | Wayland | Full Wayland shell, keyboard-first bar, modes/layouts/scratchpad popover, auto SwayFX blur |
+| **River (`Aether-River`)** | Tier 2 | Wayland | Full Wayland shell (`wlroots`), `u32` multi-tag union matrix, `rivertile`/`riverctl` planner |
+| **LabWC (`Aether-LabWC`)** | Tier 2 | Wayland | Full Wayland shell (`wlroots`), open-window stacking taskbar + atomic `themerc-override` |
+| **MangoWC (`Aether-Mango`)** | Tier 2 | Wayland | Full Wayland shell (`wlroots`), ultra-minimal dwm-style tags (`1..9`) + layout glyph |
+| **i3 (`Aether-i3`)** | Tier 3 | X11 | Daemon &amp; Theme Bridge (preserves `i3bar`/`polybar`), `aether-theme.conf`, eco-aware `picom.conf`, `.Xresources`/`rofi` |
+| **bspwm (`Aether-bspwm`)** | Tier 3 | X11 | Daemon &amp; Theme Bridge (preserves `polybar`/`sxhkd`), `bspc` report parser &amp; `aether-theme.sh` |
+| **Openbox (`Aether-Openbox`)** | Tier 3 | X11 | Daemon &amp; Theme Bridge (preserves `tint2`/menu), shared OKLCH `themerc` + `openbox --reconfigure` |
+| **Qtile (`Aether-Qtile`)** | Tier 3 | Wayland &amp; X11 | Daemon &amp; Theme Bridge (preserves Qtile bar), typed `aether_palette.py` + `qtile cmd-obj` |
+| **AwesomeWM (`Aether-Awesome`)** | Tier 3 | X11 | Daemon &amp; Theme Bridge (preserves `wibox`), Lua `beautiful` `aether_theme.lua` + `awesome-client` |
+
+See [`docs/window-multitasking.md`](./docs/window-multitasking.md) for the full 3-Tier · 11-Edition Philosophy Matrix and 1-line opt-in snippets.
 
 <details>
 <summary><strong>Explore the 5 Rust crates &amp; verified audit metrics</strong></summary>
