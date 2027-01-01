@@ -30,6 +30,7 @@ allow = [
 [bans]
 multiple-versions = "warn"
 wildcards = "deny"
+yanked = "deny"
 highlight = "all"
 
 [sources]

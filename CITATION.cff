@@ -4,7 +4,7 @@ message: If you use Aether Engine in your research, articles, or technical bench
 type: software
 authors:
   - alias: cesarsoriano-dev
-    name: Cesar Soriano
+    name: cesarsoriano-dev
 version: 0.1.0
 date-released: 2026-12-29
 license:
@@ -33,3 +33,7 @@ keywords:
   - labwc
   - mangowc
   - i3
+  - bspwm
+  - openbox
+  - qtile
+  - awesomewm
