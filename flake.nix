@@ -33,11 +33,37 @@
               "$out/share/applications/aether-handler.desktop"
             install -dm755 "$out/share/aether-engine/shell"
             cp -r shell/. "$out/share/aether-engine/shell/"
+            install -dm755 "$out/share/aether-engine/editions"
+            cp -r editions/. "$out/share/aether-engine/editions/"
+            install -dm755 "$out/lib/systemd/user"
+            substitute systemd/aetherd.service \
+              "$out/lib/systemd/user/aetherd.service" \
+              --replace-fail "/usr/bin/aetherd" "$out/bin/aetherd" \
+              --replace-fail "/usr/bin/aetherctl" "$out/bin/aetherctl"
+            substitute systemd/aether-shell.service \
+              "$out/lib/systemd/user/aether-shell.service" \
+              --replace-fail "/usr/share/aether-engine/shell" "$out/share/aether-engine/shell"
+            install -dm755 "$out/share/aether-engine/systemd"
+            for snippet in \
+              hyprland-aether-binds.conf \
+              niri-aether-binds.kdl \
+              sway-aether-binds.conf \
+              river-aether-init-snippet.sh \
+              labwc-aether-rc-snippet.xml \
+              mangowc-aether-binds.conf \
+              i3-aether-binds.conf \
+              bspwm-sxhkd-aether-binds \
+              openbox-aether-rc-snippet.xml \
+              qtile-aether-snippet.py \
+              awesome-aether-rc-snippet.lua; do
+              install -Dm644 "systemd/$snippet" \
+                "$out/share/aether-engine/systemd/$snippet"
+            done
           '';
 
           meta = with pkgs.lib; {
-            description = "Zero-Idle Wayland reactive desktop engine and dynamic theme daemon (Rust + Quickshell)";
-            homepage = "https://github.com/cesarsoriano-dev/aether-engine";
+            description = "Zero-Idle reactive desktop engine and dynamic theme daemon (Rust + Quickshell)";
+            homepage = "https://github.com/cesarsoriano-dev/Aether-engine";
             license = with licenses; [ mit asl20 ];
             platforms = platforms.linux;
             mainProgram = "aetherctl";
@@ -112,6 +138,8 @@
         aether-engine = { lib, pkgs, ... }: {
           imports = [ ./packaging/nixos/home-manager-module.nix ];
           services.aether-engine.package =
+            lib.mkDefault self.packages.${pkgs.stdenv.hostPlatform.system}.aether-engine;
+          programs.aether-engine.package =
             lib.mkDefault self.packages.${pkgs.stdenv.hostPlatform.system}.aether-engine;
         };
         default = self.homeManagerModules.aether-engine;
