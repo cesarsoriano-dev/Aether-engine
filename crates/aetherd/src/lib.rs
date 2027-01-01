@@ -22,6 +22,7 @@ pub mod monitor_guard;
 pub mod monitor_profiles_runtime;
 pub mod net_bt_runtime;
 pub mod net_bt_v2_runtime;
+pub mod notes_sync_runtime;
 pub mod notifications;
 pub mod password_runtime;
 pub mod pause_engine;

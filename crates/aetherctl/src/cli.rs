@@ -157,6 +157,10 @@ pub enum Command {
         #[command(subcommand)]
         action: VpnCommand,
     },
+    Notes {
+        #[command(subcommand)]
+        action: NotesCommand,
+    },
     /// Print a community showcase summary of the active theme and environment.
     Showcase,
     /// Restore `$XDG_STATE_HOME/aether/generated/` atomically from a rollback snapshot.
@@ -826,6 +830,33 @@ pub enum VpnCommand {
 }
 
 #[derive(Debug, Subcommand)]
+pub enum NotesCommand {
+    List {
+        #[arg(long)]
+        json: bool,
+    },
+    Toggle {
+        line: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    Add {
+        text: String,
+        #[arg(long)]
+        json: bool,
+    },
+    Link {
+        path: String,
+        #[arg(long)]
+        json: bool,
+    },
+    Unlink {
+        #[arg(long)]
+        json: bool,
+    },
+}
+
+#[derive(Debug, Subcommand)]
 pub enum WidgetCommand {
     /// Register or update an external widget rendered natively by Quickshell.
     Register {
@@ -1449,6 +1480,49 @@ mod tests {
                     backend: VpnBackendArg::Tailscale,
                     ..
                 },
+            }
+        ));
+        Ok(())
+    }
+
+    #[test]
+    fn parses_notes_cli_args() -> Result<(), clap::Error> {
+        let n_list = Cli::try_parse_from(["aetherctl", "notes", "list", "--json"])?;
+        assert!(matches!(
+            n_list.command,
+            Command::Notes {
+                action: NotesCommand::List { json: true },
+            }
+        ));
+        let n_toggle = Cli::try_parse_from(["aetherctl", "notes", "toggle", "2"])?;
+        assert!(matches!(
+            n_toggle.command,
+            Command::Notes {
+                action: NotesCommand::Toggle {
+                    line: 2,
+                    json: false,
+                },
+            }
+        ));
+        let n_add = Cli::try_parse_from(["aetherctl", "notes", "add", "Buy milk"])?;
+        assert!(matches!(
+            n_add.command,
+            Command::Notes {
+                action: NotesCommand::Add { ref text, .. },
+            } if text == "Buy milk"
+        ));
+        let n_link = Cli::try_parse_from(["aetherctl", "notes", "link", "notes.md"])?;
+        assert!(matches!(
+            n_link.command,
+            Command::Notes {
+                action: NotesCommand::Link { ref path, .. },
+            } if path == "notes.md"
+        ));
+        let n_unlink = Cli::try_parse_from(["aetherctl", "notes", "unlink"])?;
+        assert!(matches!(
+            n_unlink.command,
+            Command::Notes {
+                action: NotesCommand::Unlink { json: false },
             }
         ));
         Ok(())

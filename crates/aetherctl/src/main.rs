@@ -68,7 +68,8 @@ use crate::commands_widgets::{
 };
 use crate::dev_commands::{
     run_doctor, run_doctor_scan_conflicts, run_inspect, run_inspect_dev_ports,
-    run_inspect_top_procs, run_validate, run_vpn_status, run_vpn_toggle, run_watch,
+    run_inspect_top_procs, run_notes_command, run_validate, run_vpn_status, run_vpn_toggle,
+    run_watch,
 };
 use crate::fetch_hook_cli::{FetchCliArgs, execute_fetch_cli};
 use crate::themes_cli::{run_restore, run_showcase};
@@ -134,6 +135,26 @@ async fn execute_status_command(socket_path: &std::path::Path) -> Result<(), Cli
         serde_json::to_string_pretty(&val).map_err(aether_protocol::ProtocolError::from)?;
     println!("{rendered}");
     Ok(())
+}
+
+async fn execute_notes_subcommand(
+    socket_path: &std::path::Path,
+    action: cli::NotesCommand,
+) -> Result<(), CliError> {
+    let (cmd, json) = match action {
+        cli::NotesCommand::List { json } => (IpcCommand::GetState, json),
+        cli::NotesCommand::Toggle { line, json } => {
+            (IpcCommand::ToggleQuickNoteTask { line_index: line }, json)
+        }
+        cli::NotesCommand::Add { text, json } => (IpcCommand::AddQuickNoteTask { text }, json),
+        cli::NotesCommand::Link { path, json } => {
+            (IpcCommand::SetQuickNotesFilePath { path: Some(path) }, json)
+        }
+        cli::NotesCommand::Unlink { json } => {
+            (IpcCommand::SetQuickNotesFilePath { path: None }, json)
+        }
+    };
+    run_notes_command(socket_path, cmd, json).await
 }
 
 async fn execute_vpn_subcommand(
@@ -239,6 +260,7 @@ async fn execute(cli: Cli) -> Result<ExitCode, CliError> {
             }
         },
         Command::Vpn { action } => execute_vpn_subcommand(&socket_path, action).await?,
+        Command::Notes { action } => execute_notes_subcommand(&socket_path, action).await?,
         Command::Showcase => run_showcase(&socket_path).await?,
         Command::Restore { snapshot } => run_restore(snapshot.as_deref())?,
         Command::Lock => {

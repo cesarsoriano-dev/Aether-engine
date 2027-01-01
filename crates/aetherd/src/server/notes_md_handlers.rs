@@ -2,7 +2,7 @@ use std::path::PathBuf;
 use std::time::Duration;
 
 use aether_core::{
-    append_markdown_task, blake3_markdown_hash, default_allowed_notes_roots,
+    append_markdown_task_checked, blake3_markdown_hash, default_allowed_notes_roots,
     is_relevant_gio_monitor_line, parse_markdown_tasks, read_markdown_notes_bounded,
     toggle_markdown_checkbox, validate_markdown_notes_path, write_markdown_notes_atomic,
 };
@@ -280,6 +280,7 @@ where
         ));
     };
     let path_for_io = PathBuf::from(&path_str);
+    let pre_hash = ctx.notes_md_last_hash.clone();
     let outcome = tokio::task::spawn_blocking(move || {
         let roots = default_allowed_notes_roots();
         let current = if path_for_io.exists() {
@@ -288,6 +289,10 @@ where
             String::new()
         };
         let next = mutator(&current)?;
+        let expected_hash = blake3_markdown_hash(&next);
+        *pre_hash
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(expected_hash);
         let hash =
             write_markdown_notes_atomic(&path_for_io, &next, &roots).map_err(|e| e.to_string())?;
         Ok::<_, String>((next, hash))
@@ -325,12 +330,7 @@ pub(super) async fn handle_add_quick_note_task(
     text: String,
 ) -> Option<IpcEvent> {
     mutate_notes_markdown_file(ctx, move |current| {
-        let next = append_markdown_task(current, &text);
-        if next == current {
-            Err("task text must not be empty".to_owned())
-        } else {
-            Ok(next)
-        }
+        append_markdown_task_checked(current, &text).map_err(|err| err.to_string())
     })
     .await
 }

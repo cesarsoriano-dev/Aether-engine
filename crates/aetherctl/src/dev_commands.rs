@@ -516,6 +516,47 @@ pub async fn run_vpn_toggle(
     Ok(())
 }
 
+pub async fn run_notes_command(
+    socket_path: &Path,
+    cmd: IpcCommand,
+    json: bool,
+) -> Result<(), CliError> {
+    let reply = send_ipc_request(socket_path, &IpcRequest::new(cmd)).await?;
+    if json {
+        let rendered =
+            serde_json::to_string_pretty(&reply).map_err(aether_protocol::ProtocolError::from)?;
+        println!("{rendered}");
+        return Ok(());
+    }
+    if let aether_protocol::IpcEventPayload::QuickNotesMarkdownSynced {
+        path,
+        tasks,
+        synced,
+        error,
+        ..
+    } = reply.payload
+    {
+        if let Some(err) = error {
+            println!("Notes sync error: {err}");
+            return Ok(());
+        }
+        let header = path.unwrap_or_else(|| "(unlinked)".to_owned());
+        println!("{header} [synced={synced}]");
+        for task in &tasks {
+            let mark = if task.checked { "x" } else { " " };
+            println!(
+                "  {:>3}: [{}] {}{}",
+                task.line_index, mark, task.indent, task.text
+            );
+        }
+        return Ok(());
+    }
+    let rendered =
+        serde_json::to_string_pretty(&reply).map_err(aether_protocol::ProtocolError::from)?;
+    println!("{rendered}");
+    Ok(())
+}
+
 fn binary_available(name: &str) -> bool {
     let Some(path_var) = std::env::var_os("PATH") else {
         return false;
