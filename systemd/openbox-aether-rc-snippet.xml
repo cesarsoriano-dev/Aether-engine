@@ -1,0 +1,32 @@
+<openbox_config xmlns="http://openbox.org/3.4/rc">
+  <theme>
+    <name>Aether</name>
+  </theme>
+  <keyboard>
+    <keybind key="W-w">
+      <action name="Execute">
+        <command>aetherctl wallpaper next</command>
+      </action>
+    </keybind>
+    <keybind key="W-S-w">
+      <action name="Execute">
+        <command>aetherctl toggle-picker</command>
+      </action>
+    </keybind>
+    <keybind key="W-A-l">
+      <action name="Execute">
+        <command>aetherctl lock</command>
+      </action>
+    </keybind>
+    <keybind key="W-A-r">
+      <action name="Execute">
+        <command>aetherctl restore</command>
+      </action>
+    </keybind>
+    <keybind key="Print">
+      <action name="Execute">
+        <command>aetherctl screenshot full</command>
+      </action>
+    </keybind>
+  </keyboard>
+</openbox_config>

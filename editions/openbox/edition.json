@@ -10,7 +10,9 @@
     "maim",
     "xclip"
   ],
-  "config_snippets": [],
-  "bridge_include": "Include ~/.local/state/aether/generated/openbox/themerc-override",
-  "philosophy_summary": "Daemon & Theme Bridge mode preserving your native panel and stacking menus."
+  "config_snippets": [
+    "systemd/openbox-aether-rc-snippet.xml"
+  ],
+  "bridge_include": "ln -sf ~/.local/state/aether/generated/openbox/Aether ~/.local/share/themes/Aether",
+  "philosophy_summary": "Classic lightweight stacking Daemon & Theme Bridge preserving tint2/polybar, right-click menu, live OKLCH themerc, and .Xresources."
 }

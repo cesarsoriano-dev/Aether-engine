@@ -10,6 +10,7 @@ pub mod mangowc;
 pub mod niri;
 pub mod niri_kdl;
 pub mod niri_strip;
+pub mod openbox;
 pub mod river;
 pub mod sway;
 pub mod sway_config;
@@ -71,6 +72,11 @@ pub use niri_kdl::{
     ensure_niri_kdl_materialized, render_niri_kdl, write_niri_kdl_atomic,
 };
 pub use niri_strip::{NiriStripReducer, parse_niri_strip_state};
+pub use openbox::{
+    OPENBOX_THEME_NAME, OPENBOX_THEME_SUBPATH, OpenboxBackend, OpenboxTransport,
+    SystemOpenboxTransport, build_openbox_picom_config, openbox_opt_in_symlink_path,
+    openbox_theme_path, write_openbox_picom_atomic, write_openbox_themerc_atomic,
+};
 pub use river::{
     RIVER_THEME_SCRIPT_FILENAME, RiverBackend, RiverStatusEvent, RiverStatusReducer,
     RiverThemeInput, RiverWorkspaceState, RiverctlCommandPlan, RiverctlTransport,
