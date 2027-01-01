@@ -1201,6 +1201,7 @@
     "procs_protected_badge": "Protegido",
     "procs_status_signaled": "Señal enviada.",
     "procs_status_protected": "Proceso protegido.",
-    "procs_status_exited": "El proceso finalizó."
+    "procs_status_exited": "El proceso finalizó.",
+    "cc_dev_ports_none": "Sin servidores dev locales"
   }
 }

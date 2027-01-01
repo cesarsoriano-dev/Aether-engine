@@ -1,6 +1,7 @@
 module popovers
 AudioMixerPopover 1.0 AudioMixerPopover.qml
 BluetoothPopover 1.0 BluetoothPopover.qml
+ControlCenterDevPowerCard 1.0 ControlCenterDevPowerCard.qml
 ControlCenterPopover 1.0 ControlCenterPopover.qml
 NetworkPopover 1.0 NetworkPopover.qml
 PowerMenuPopover 1.0 PowerMenuPopover.qml

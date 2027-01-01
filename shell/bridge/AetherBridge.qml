@@ -295,6 +295,10 @@ Singleton {
     property alias tailscaleState: systemStore.tailscaleState
     property alias vpnBusyId: systemStore.vpnBusyId
     property alias localDevPorts: systemStore.localDevPorts
+    property alias devPowerSnapshot: systemStore.devPowerSnapshot
+    property alias devPowerVpnConnections: systemStore.devPowerVpnConnections
+    property alias devPowerActivePorts: systemStore.devPowerActivePorts
+    property alias devPowerVpnBusy: systemStore.devPowerVpnBusy
     property alias wifiQrSsid: systemStore.wifiQrSsid
     property alias wifiQrSvgUri: systemStore.wifiQrSvgUri
     property alias wifiQrError: systemStore.wifiQrError
@@ -569,6 +573,8 @@ Singleton {
     function requestSetTailscaleActive(enable) { systemStore.requestSetTailscaleActive(enable) }
     function requestToggleVpn(target) { systemStore.requestToggleVpn(target) }
     function requestGetLocalDevPorts(ports) { systemStore.requestGetLocalDevPorts(ports) }
+    function requestDevPowerSnapshot() { systemStore.requestDevPowerSnapshot() }
+    function requestToggleVpnWithBackend(backend, target, enable) { systemStore.requestToggleVpnWithBackend(backend, target, enable) }
     function requestPeripheralBatteries() { systemStore.requestPeripheralBatteries() }
     function requestAudioMixerState() { systemStore.requestAudioMixerState() }
     function requestAudioMixerWatch(active) { systemStore.requestAudioMixerWatch(active) }

@@ -201,6 +201,10 @@ QtObject {
     property var tailscaleState: ({ available: false, active: false })
     property string vpnBusyId: ""
     property var localDevPorts: []
+    property var devPowerSnapshot: ({ power_profile: "balanced", vpn_connections: [], active_dev_ports: [] })
+    property var devPowerVpnConnections: []
+    property var devPowerActivePorts: []
+    property bool devPowerVpnBusy: false
     property string wifiQrSsid: ""
     property string wifiQrSvgUri: ""
     property string wifiQrError: ""
@@ -946,6 +950,23 @@ QtObject {
         store.emitCommand({ type: "get_local_dev_ports", ports: list })
     }
 
+    function requestDevPowerSnapshot() {
+        store.emitCommand({ type: "get_dev_power_snapshot" })
+    }
+
+    function requestToggleVpnWithBackend(backend, target, enable) {
+        const cleanTarget = String(target || "").trim()
+        const cleanBackend = String(backend || "none").trim()
+        if (cleanBackend === "none" || cleanTarget.length === 0) return
+        StateDiff.setBool(store, "devPowerVpnBusy", true)
+        store.emitCommand({
+            type: "toggle_vpn_with_backend",
+            backend: cleanBackend,
+            target: cleanTarget,
+            enable: Boolean(enable)
+        })
+    }
+
     function requestPeripheralBatteries() {
         store.emitCommand({ type: "get_peripheral_batteries" })
     }
@@ -1625,6 +1646,19 @@ QtObject {
             const list = Array.isArray(payload.ports) ? payload.ports : []
             return { handled: true, mutations: StateDiff.setDeep(store, "localDevPorts", list) }
         }
+        if (payload.type === "dev_power_snapshot_updated" && payload.snapshot) {
+            const snap = payload.snapshot
+            const vpns = Array.isArray(snap.vpn_connections) ? snap.vpn_connections : []
+            const ports = Array.isArray(snap.active_dev_ports) ? snap.active_dev_ports : []
+            let changed = StateDiff.setDeep(store, "devPowerSnapshot", snap)
+            changed += StateDiff.setDeep(store, "devPowerVpnConnections", vpns)
+            changed += StateDiff.setDeep(store, "devPowerActivePorts", ports)
+            changed += StateDiff.setBool(store, "devPowerVpnBusy", false)
+            if (snap.power_profile) {
+                changed += StateDiff.setString(store, "performanceProfile", String(snap.power_profile), store.performanceProfile)
+            }
+            return { handled: true, mutations: changed }
+        }
         if (payload.type === "peripheral_batteries_updated") {
             const list = Array.isArray(payload.peripherals) ? payload.peripherals : []
             return { handled: true, mutations: StateDiff.setDeep(store, "btPeripherals", list) }
@@ -1744,6 +1778,9 @@ QtObject {
             if (code === "terminal_hook_status_failed" || code === "terminal_hook_update_failed") {
                 changed += StateDiff.setScalar(store, "terminalFetchHookBusy", false)
                 changed += StateDiff.setString(store, "terminalFetchHookError", payload.message || code, "")
+            }
+            if (code === "vpn_toggle_failed") {
+                changed += StateDiff.setBool(store, "devPowerVpnBusy", false)
             }
             if (code === "power_action_unavailable"
                 || code === "power_action_failed"

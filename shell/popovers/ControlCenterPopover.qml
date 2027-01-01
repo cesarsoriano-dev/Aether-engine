@@ -183,25 +183,26 @@ AetherPopoverHost {
         AetherBridge.requestBluetoothState()
         AetherBridge.requestAudioMixerState()
         AetherBridge.requestGetLocalDevPorts([])
+        AetherBridge.requestDevPowerSnapshot()
         brightnessReadProc.running = true
         AetherBridge.requestGetDdcDisplays()
     }
 
+    onVisibleChanged: {
+        if (controlPopup.visible) {
+            AetherBridge.requestDevPowerSnapshot()
+        }
+    }
+
     function refreshDevPowerCard() {
         controlPopup.copiedDevPort = 0
+        AetherBridge.requestDevPowerSnapshot()
         AetherBridge.requestGetLocalDevPorts([])
         AetherBridge.requestNetworkState(false)
     }
 
     function copyDevPortUrl(portNum) {
-        const p = Number(portNum || 0)
-        if (!(p > 0)) {
-            return
-        }
-        devPortClipHelper.text = "http://localhost:" + p
-        devPortClipHelper.selectAll()
-        devPortClipHelper.copy()
-        controlPopup.copiedDevPort = p
+        devPowerCard.copyPortUrl(portNum)
     }
 
     onCloseRequested: AetherBridge.requestCancelNetworkScan()
@@ -422,131 +423,9 @@ AetherPopoverHost {
                 }
             }
 
-            AetherGlassCard {
+            ControlCenterDevPowerCard {
                 id: devPowerCard
-                Layout.fillWidth: true
-                implicitHeight: devPowerCol.implicitHeight + 18
-                cardRadius: 12
-                padding: 9
-
-                TextInput {
-                    id: devPortClipHelper
-                    visible: false
-                    readOnly: false
-                }
-
-                ColumnLayout {
-                    id: devPowerCol
-                    anchors.left: parent.left
-                    anchors.right: parent.right
-                    anchors.top: parent.top
-                    spacing: 8
-
-                    RowLayout {
-                        Layout.fillWidth: true
-                        spacing: 6
-
-                        Text {
-                            Layout.fillWidth: true
-                            text: AetherI18n.t("cc_dev_power_title")
-                            color: AetherBridge.onSurface
-                            font.pixelSize: 11
-                            font.weight: Font.DemiBold
-                            elide: Text.ElideRight
-                        }
-
-                        AetherButton {
-                            visible: controlPopup.quickVpnTarget !== null
-                            text: controlPopup.quickVpnTarget
-                                ? (controlPopup.quickVpnTarget.label + " · " + (controlPopup.quickVpnTarget.active ? AetherI18n.t("net_vpn_active") : AetherI18n.t("net_vpn_inactive")))
-                                : ""
-                            variant: (controlPopup.quickVpnTarget && controlPopup.quickVpnTarget.active) ? "primary" : "ghost"
-                            implicitHeight: 22
-                            fontSize: 9
-                            horizontalPadding: 8
-                            enabled: AetherBridge.vpnBusyId.length === 0
-                            onClicked: {
-                                if (controlPopup.quickVpnTarget) {
-                                    AetherBridge.requestToggleVpn(controlPopup.quickVpnTarget.id)
-                                }
-                            }
-                        }
-
-                        AetherButton {
-                            icon: "\uf021"
-                            variant: "ghost"
-                            implicitHeight: 22
-                            horizontalPadding: 6
-                            onClicked: controlPopup.refreshDevPowerCard()
-                        }
-                    }
-
-                    RowLayout {
-                        Layout.fillWidth: true
-                        spacing: 6
-
-                        Repeater {
-                            model: [
-                                { key: "power_saver", label: AetherI18n.t("profile_eco") },
-                                { key: "balanced", label: AetherI18n.t("profile_balanced") },
-                                { key: "performance", label: AetherI18n.t("profile_performance") }
-                            ]
-
-                            AetherButton {
-                                id: profileBtn
-                                required property var modelData
-                                Layout.fillWidth: true
-                                text: profileBtn.modelData.label
-                                variant: controlPopup.normalizedProfileKey === profileBtn.modelData.key ? "primary" : "ghost"
-                                implicitHeight: 24
-                                fontSize: 10
-                                horizontalPadding: 6
-                                onClicked: AetherBridge.requestSetPerformanceProfile(profileBtn.modelData.key)
-                            }
-                        }
-                    }
-
-                    Flow {
-                        Layout.fillWidth: true
-                        spacing: 6
-
-                        Text {
-                            text: AetherI18n.t("cc_dev_ports_label") + ":"
-                            color: AetherBridge.onSurfaceMuted
-                            font.pixelSize: 10
-                            height: 22
-                            verticalAlignment: Text.AlignVCenter
-                        }
-
-                        Text {
-                            visible: !Array.isArray(AetherBridge.localDevPorts) || AetherBridge.localDevPorts.length === 0
-                            text: AetherI18n.t("dev_hud_ports_empty")
-                            color: AetherBridge.onSurfaceMuted
-                            font.pixelSize: 10
-                            height: 22
-                            verticalAlignment: Text.AlignVCenter
-                        }
-
-                        Repeater {
-                            model: Array.isArray(AetherBridge.localDevPorts) ? AetherBridge.localDevPorts : []
-
-                            AetherButton {
-                                id: portChip
-                                required property var modelData
-                                readonly property int portValue: Number(portChip.modelData.port || 0)
-                                readonly property bool isCopied: controlPopup.copiedDevPort === portChip.portValue
-                                text: portChip.isCopied
-                                    ? (":" + portChip.portValue + " " + AetherI18n.t("cc_port_copied"))
-                                    : (":" + portChip.portValue)
-                                variant: portChip.isCopied ? "primary" : "ghost"
-                                implicitHeight: 22
-                                fontSize: 10
-                                horizontalPadding: 7
-                                onClicked: controlPopup.copyDevPortUrl(portChip.portValue)
-                            }
-                        }
-                    }
-                }
+                normalizedProfileKey: controlPopup.normalizedProfileKey
             }
 
             AetherGlassCard {
