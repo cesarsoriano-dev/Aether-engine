@@ -164,6 +164,7 @@ Singleton {
     property alias petSpeed: widgetsStore.petSpeed
     property alias petScale: widgetsStore.petScale
     property alias petAnchor: widgetsStore.petAnchor
+    property alias petReactionsEnabled: widgetsStore.petReactionsEnabled
     property alias petReaction: widgetsStore.petReaction
     property alias petReactionPersistent: widgetsStore.petReactionPersistent
     property alias petXpEnabled: widgetsStore.petXpEnabled

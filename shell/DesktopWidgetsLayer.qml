@@ -1774,7 +1774,10 @@ PanelWindow {
         width: widgetsWindow.petBasePx
         height: widgetsWindow.petBasePx
 
-        readonly property bool bypassMicroHop: AetherBridge.ecoMode
+        readonly property bool bypassMicroHop: !AetherBridge.petReactionsEnabled
+            || AetherBridge.ecoMode
+            || AetherBridge.gameModeActive
+            || AetherBridge.edition.isCrispInstantMotion
             || String(AetherBridge.motionPreference || "") === "reduce"
             || AetherBridge.effectiveMotionMs <= 0
             || !petContainer.visible
@@ -1798,14 +1801,14 @@ PanelWindow {
                     target: petContainer
                     property: "microHopY"
                     from: 0.0
-                    to: -8.0
+                    to: -10.0
                     duration: 130
                     easing.type: Easing.OutQuad
                 }
                 NumberAnimation {
                     target: petContainer
                     property: "microHopY"
-                    from: -8.0
+                    from: -10.0
                     to: 0.0
                     duration: 150
                     easing.type: Easing.InOutQuad
@@ -1817,18 +1820,22 @@ PanelWindow {
                     target: petContainer
                     property: "microGlowOpacity"
                     from: 0.0
-                    to: 0.42
+                    to: 0.45
                     duration: 120
                     easing.type: Easing.OutQuad
                 }
                 NumberAnimation {
                     target: petContainer
                     property: "microGlowOpacity"
-                    from: 0.42
+                    from: 0.45
                     to: 0.0
                     duration: 160
                     easing.type: Easing.InQuad
                 }
+            }
+            onStopped: {
+                petContainer.microHopY = 0.0
+                petContainer.microGlowOpacity = 0.0
             }
         }
 
@@ -1883,6 +1890,16 @@ PanelWindow {
             }
             function onFilesVisibleChanged() {
                 if (AetherBridge.filesVisible) {
+                    petContainer.triggerLocalMicroHop()
+                }
+            }
+            function onWallpaperPickerVisibleChanged() {
+                if (AetherBridge.wallpaperPickerVisible) {
+                    petContainer.triggerLocalMicroHop()
+                }
+            }
+            function onActiveWidgetPopoverKindChanged() {
+                if (AetherBridge.activeWidgetPopoverKind === "quick_notes") {
                     petContainer.triggerLocalMicroHop()
                 }
             }
@@ -1975,9 +1992,9 @@ PanelWindow {
             visible: petContainer.microGlowOpacity > 0.01
             anchors.fill: parent
             radius: Math.round(parent.width * 0.5)
-            color: Qt.rgba(AetherBridge.primary.r, AetherBridge.primary.g, AetherBridge.primary.b, petContainer.microGlowOpacity * 0.35)
+            color: Qt.rgba(AetherBridge.theme.safeAccent.r, AetherBridge.theme.safeAccent.g, AetherBridge.theme.safeAccent.b, petContainer.microGlowOpacity * 0.35)
             border.width: 2
-            border.color: Qt.rgba(AetherBridge.primary.r, AetherBridge.primary.g, AetherBridge.primary.b, petContainer.microGlowOpacity)
+            border.color: Qt.rgba(AetherBridge.theme.safeAccent.r, AetherBridge.theme.safeAccent.g, AetherBridge.theme.safeAccent.b, petContainer.microGlowOpacity)
         }
 
         Item {

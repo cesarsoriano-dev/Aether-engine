@@ -801,6 +801,8 @@
     "pet_react_music": "Música",
     "pet_react_poke": "¡Hola!",
     "pet_react_ssh": "Alerta SSH",
+    "pet_reactions_subtitle": "Pequeño salto y halo local al cambiar de tema o abrir paneles.",
+    "pet_reactions_title": "Micro-reacciones de la mascota",
     "pet_source_custom": "Archivo personalizado",
     "pet_source_theme": "Mascota del tema",
     "pet_speed": "Velocidad",

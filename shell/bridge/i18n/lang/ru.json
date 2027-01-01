@@ -801,6 +801,8 @@
     "pet_react_music": "Музыка",
     "pet_react_poke": "Привет!",
     "pet_react_ssh": "Тревога SSH",
+    "pet_reactions_subtitle": "Лёгкий прыжок и локальное свечение при смене темы или открытии панелей.",
+    "pet_reactions_title": "Микрореакции питомца",
     "pet_source_custom": "Свой файл",
     "pet_source_theme": "Питомец темы",
     "pet_speed": "Скорость",

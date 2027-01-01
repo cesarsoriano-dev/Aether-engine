@@ -68,6 +68,7 @@ QtObject {
     property int petSpeed: 75
     property int petScale: 100
     property string petAnchor: "bottom_center"
+    property bool petReactionsEnabled: true
     property string petReaction: "idle"
     property bool petReactionPersistent: false
     property bool petXpEnabled: false
@@ -434,6 +435,7 @@ QtObject {
             ? Math.max(50, Math.min(250, Math.round(Number(patch.pet_scale))))
             : store.petScale
         const nextPetAnchor = patch.pet_anchor !== undefined ? String(patch.pet_anchor) : store.petAnchor
+        const nextPetReactions = patch.pet_reactions_enabled !== undefined ? Boolean(patch.pet_reactions_enabled) : store.petReactionsEnabled
         const nextAssetSource = (store.petAssetSourceKind === "custom_override" && store.petCustomPath.length > 0)
             ? { kind: "custom_override", path: store.petCustomPath }
             : { kind: "theme_default" }
@@ -478,7 +480,8 @@ QtObject {
                 motion_mode: nextPetMode,
                 speed: nextPetSpeed,
                 scale: nextPetScale,
-                anchor: nextPetAnchor
+                anchor: nextPetAnchor,
+                reactions_enabled: nextPetReactions
             },
             active_preset: store.activeWidgetPreset,
             placements: placementsList,
@@ -633,6 +636,7 @@ QtObject {
             changed += StateDiff.setInt(store, "petSpeed", cfg.pet_widget.speed, 75)
             changed += StateDiff.setInt(store, "petScale", cfg.pet_widget.scale, 100)
             changed += StateDiff.setString(store, "petAnchor", cfg.pet_widget.anchor, "bottom_center")
+            changed += StateDiff.setBool(store, "petReactionsEnabled", cfg.pet_widget.reactions_enabled !== false)
         }
         return changed
     }

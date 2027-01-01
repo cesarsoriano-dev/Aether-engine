@@ -223,6 +223,38 @@ AetherGlassCard {
             }
         }
 
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: 10
+
+            ColumnLayout {
+                Layout.fillWidth: true
+                spacing: 2
+
+                Text {
+                    text: AetherI18n.t("pet_reactions_title")
+                    color: AetherBridge.onSurface
+                    font.pixelSize: 12
+                    font.bold: true
+                }
+
+                Text {
+                    text: AetherI18n.t("pet_reactions_subtitle")
+                    color: AetherBridge.onSurfaceMuted
+                    font.pixelSize: 10
+                    wrapMode: Text.Wrap
+                    Layout.fillWidth: true
+                }
+            }
+
+            AetherSwitch {
+                checked: AetherBridge.petReactionsEnabled
+                onToggled: function (nextState) {
+                    AetherBridge.requestUpdateDesktopWidgets({ pet_reactions_enabled: nextState })
+                }
+            }
+        }
+
         Component.onCompleted: AetherBridge.requestGetPetXpStatus()
 
         RowLayout {

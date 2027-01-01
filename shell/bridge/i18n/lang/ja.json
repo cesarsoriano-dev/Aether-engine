@@ -801,6 +801,8 @@
     "pet_react_music": "音楽",
     "pet_react_poke": "やあ！",
     "pet_react_ssh": "SSH警告",
+    "pet_reactions_subtitle": "テーマ切替やパネル表示時に小さく跳ねて淡く光ります。",
+    "pet_reactions_title": "ペットのマイクロリアクション",
     "pet_source_custom": "カスタムファイル",
     "pet_source_theme": "テーマペット",
     "pet_speed": "速度",

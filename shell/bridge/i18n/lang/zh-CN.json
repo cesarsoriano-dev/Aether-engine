@@ -801,6 +801,8 @@
     "pet_react_music": "音乐",
     "pet_react_poke": "嗨！",
     "pet_react_ssh": "SSH 警报",
+    "pet_reactions_subtitle": "切换主题或打开面板时触发轻量跳跃与局部光晕。",
+    "pet_reactions_title": "宠物微反应",
     "pet_source_custom": "自定义文件",
     "pet_source_theme": "主题桌宠",
     "pet_speed": "速度",

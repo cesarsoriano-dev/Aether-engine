@@ -175,6 +175,12 @@ pub struct PetWidgetConfig {
     pub scale: WidgetScale,
     #[serde(default = "default_pet_anchor")]
     pub anchor: WidgetAnchor,
+    #[serde(default = "default_true")]
+    pub reactions_enabled: bool,
+}
+
+const fn default_true() -> bool {
+    true
 }
 
 const fn default_pet_anchor() -> WidgetAnchor {
@@ -190,6 +196,7 @@ impl Default for PetWidgetConfig {
             speed: PetSpeed::default(),
             scale: WidgetScale::default(),
             anchor: default_pet_anchor(),
+            reactions_enabled: true,
         }
     }
 }

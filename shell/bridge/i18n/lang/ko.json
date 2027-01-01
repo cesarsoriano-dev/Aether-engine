@@ -801,6 +801,8 @@
     "pet_react_music": "음악",
     "pet_react_poke": "안녕!",
     "pet_react_ssh": "SSH 경고",
+    "pet_reactions_subtitle": "테마 전환 또는 오버레이 열기 시 가벼운 점프와 은은한 후광.",
+    "pet_reactions_title": "펫 미세 반응",
     "pet_source_custom": "사용자 파일",
     "pet_source_theme": "테마 펫",
     "pet_speed": "속도",

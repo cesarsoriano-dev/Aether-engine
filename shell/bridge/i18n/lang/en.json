@@ -801,6 +801,8 @@
     "pet_react_music": "Music",
     "pet_react_poke": "Poke!",
     "pet_react_ssh": "SSH Alert",
+    "pet_reactions_subtitle": "Subtle local hop and halo when switching themes or opening overlays.",
+    "pet_reactions_title": "Pet Micro-Reactions",
     "pet_source_custom": "Custom file",
     "pet_source_theme": "Theme pet",
     "pet_speed": "Speed",
