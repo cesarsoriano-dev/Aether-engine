@@ -1,9 +1,17 @@
 use std::env;
+use std::fmt::Write as FmtWrite;
+use std::fs::{self, File, OpenOptions};
+use std::io::Write;
+use std::path::{Path, PathBuf};
 use std::process::Stdio;
 use std::sync::Mutex;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
-use aether_protocol::{HexColor, KeyboardLayout, PointerAccelProfile};
+use aether_protocol::{
+    DEFAULT_TAG_COUNT, HexColor, KeyboardLayout, PointerAccelProfile, RiverTagAction,
+    TagBitmaskState, ThemeMode,
+};
 use tokio::process::Command;
 
 use crate::backend::{
@@ -11,10 +19,21 @@ use crate::backend::{
     MonitorTopologyEntry, SurgicalWindowRule, WorkspaceSnapshot,
 };
 use crate::error::CompositorError;
+use crate::sway_config::sanitize_sway_cursor_theme;
 
 const COMPOSITOR_NAME: &str = "river";
 const RIVERCTL_BIN: &str = "riverctl";
 const RIVERCTL_TIMEOUT: Duration = Duration::from_secs(3);
+pub const RIVER_THEME_SCRIPT_FILENAME: &str = "aether-theme.sh";
+const MAX_LAYOUT_TOKEN_LEN: usize = 64;
+const MAX_TITLE_LEN: usize = 256;
+const DARK_UNFOCUSED_HEX: &str = "#414868";
+const DARK_URGENT_HEX: &str = "#f7768e";
+const DARK_BG_HEX: &str = "#1a1b26";
+const LIGHT_UNFOCUSED_HEX: &str = "#94a3b8";
+const LIGHT_URGENT_HEX: &str = "#dc2626";
+const LIGHT_BG_HEX: &str = "#f4f1ea";
+static RIVER_TMP_COUNTER: AtomicU64 = AtomicU64::new(0);
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RiverctlCommandPlan {
@@ -52,6 +71,310 @@ pub fn encode_river_tag_mask(tags: &[u32]) -> Result<u32, CompositorError> {
         mask |= 1u32 << (tag - 1);
     }
     Ok(mask)
+}
+
+#[must_use]
+pub fn decode_tag_mask(mask: u32) -> Vec<u8> {
+    let mut tags = Vec::new();
+    for bit in 0..32u8 {
+        if (mask & (1u32 << u32::from(bit))) != 0 {
+            tags.push(bit.saturating_add(1));
+        }
+    }
+    tags
+}
+
+pub fn encode_tag_mask(tags: &[u8]) -> Result<u32, CompositorError> {
+    if tags.is_empty() {
+        return Err(CompositorError::ProtocolReply {
+            compositor: COMPOSITOR_NAME,
+            detail: "river tag list must not be empty".to_owned(),
+        });
+    }
+    let mut mask = 0u32;
+    for &tag in tags {
+        if !(1..=32).contains(&tag) {
+            return Err(CompositorError::ProtocolReply {
+                compositor: COMPOSITOR_NAME,
+                detail: format!("river tag index out of range 1..=32: {tag}"),
+            });
+        }
+        mask |= 1u32 << u32::from(tag - 1);
+    }
+    Ok(mask)
+}
+
+#[must_use]
+pub fn compute_occupied_mask(view_tag_masks: &[u32]) -> u32 {
+    view_tag_masks.iter().copied().fold(0u32, |acc, m| acc | m)
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum RiverStatusEvent {
+    FocusedTags(u32),
+    ViewTags(Vec<u32>),
+    UrgentTags(u32),
+    LayoutName(String),
+    FocusedView(String),
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RiverStatusReducer {
+    state: TagBitmaskState,
+}
+
+impl Default for RiverStatusReducer {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl RiverStatusReducer {
+    #[must_use]
+    pub fn new() -> Self {
+        Self {
+            state: TagBitmaskState {
+                focused_mask: 1,
+                occupied_mask: 1,
+                urgent_mask: 0,
+                tag_count: DEFAULT_TAG_COUNT,
+                layout_symbol: String::new(),
+                layout_namespace: None,
+                focused_title: None,
+            },
+        }
+    }
+
+    pub fn apply(&mut self, event: RiverStatusEvent) {
+        match event {
+            RiverStatusEvent::FocusedTags(mask) => {
+                self.state.focused_mask = mask;
+            }
+            RiverStatusEvent::ViewTags(masks) => {
+                self.state.occupied_mask = compute_occupied_mask(&masks);
+            }
+            RiverStatusEvent::UrgentTags(mask) => {
+                self.state.urgent_mask = mask;
+            }
+            RiverStatusEvent::LayoutName(name) => {
+                if validate_river_layout_token(&name).is_ok() {
+                    self.state.layout_namespace = Some(name.clone());
+                    self.state.layout_symbol = name;
+                }
+            }
+            RiverStatusEvent::FocusedView(title) => {
+                let cleaned: String = title
+                    .chars()
+                    .filter(|c| !c.is_control())
+                    .take(MAX_TITLE_LEN)
+                    .collect();
+                let trimmed = cleaned.trim();
+                self.state.focused_title = (!trimmed.is_empty()).then(|| trimmed.to_owned());
+            }
+        }
+    }
+
+    #[must_use]
+    pub fn state(&self) -> &TagBitmaskState {
+        &self.state
+    }
+}
+
+fn validate_river_layout_token(raw: &str) -> Result<&str, CompositorError> {
+    let trimmed = raw.trim();
+    let valid_len = !trimmed.is_empty() && trimmed.len() <= MAX_LAYOUT_TOKEN_LEN;
+    let valid_chars = trimmed
+        .bytes()
+        .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'_' | b'+' | b'-'));
+    if valid_len && valid_chars {
+        Ok(trimmed)
+    } else {
+        Err(CompositorError::ProtocolReply {
+            compositor: COMPOSITOR_NAME,
+            detail: format!("invalid river layout token: {raw}"),
+        })
+    }
+}
+
+pub fn plan_border_color_urgent(color: &HexColor) -> Result<RiverctlCommandPlan, CompositorError> {
+    let value = format_river_hex_color(color)?;
+    Ok(RiverctlCommandPlan {
+        program: RIVERCTL_BIN,
+        args: vec!["border-color-urgent".to_owned(), value],
+    })
+}
+
+#[must_use]
+pub fn plan_xcursor_theme(theme: &str, size: u16) -> RiverctlCommandPlan {
+    let clean_theme = sanitize_sway_cursor_theme(theme);
+    let clean_size = size.clamp(12, 96);
+    RiverctlCommandPlan {
+        program: RIVERCTL_BIN,
+        args: vec![
+            "xcursor-theme".to_owned(),
+            clean_theme.to_owned(),
+            clean_size.to_string(),
+        ],
+    }
+}
+
+pub fn plan_river_action(action: RiverTagAction) -> Result<RiverctlCommandPlan, CompositorError> {
+    let args = match action {
+        RiverTagAction::SetFocusedTags { mask } if mask != 0 => {
+            vec!["set-focused-tags".to_owned(), mask.to_string()]
+        }
+        RiverTagAction::ToggleFocusedTags { mask } if mask != 0 => {
+            vec!["toggle-focused-tags".to_owned(), mask.to_string()]
+        }
+        RiverTagAction::SetViewTags { mask } if mask != 0 => {
+            vec!["set-view-tags".to_owned(), mask.to_string()]
+        }
+        RiverTagAction::ToggleViewTags { mask } if mask != 0 => {
+            vec!["toggle-view-tags".to_owned(), mask.to_string()]
+        }
+        RiverTagAction::SendLayoutCmd { namespace, command } => {
+            let ns = validate_river_layout_token(&namespace)?.to_owned();
+            let cmd = validate_river_layout_token(&command)?.to_owned();
+            vec!["send-layout-cmd".to_owned(), ns, cmd]
+        }
+        _ => {
+            return Err(CompositorError::ProtocolReply {
+                compositor: COMPOSITOR_NAME,
+                detail: "river tag bitmask must be non-zero".to_owned(),
+            });
+        }
+    };
+    Ok(RiverctlCommandPlan {
+        program: RIVERCTL_BIN,
+        args,
+    })
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RiverThemeInput {
+    pub theme_mode: ThemeMode,
+    pub focused_color: HexColor,
+    pub unfocused_color: Option<HexColor>,
+    pub urgent_color: Option<HexColor>,
+    pub background_color: Option<HexColor>,
+    pub border_width: u16,
+    pub cursor_theme: String,
+    pub cursor_size: u16,
+}
+
+impl RiverThemeInput {
+    #[must_use]
+    pub fn from_mode_and_accent(
+        theme_mode: ThemeMode,
+        focused_color: HexColor,
+        border_width: u16,
+        cursor_theme: String,
+        cursor_size: u16,
+    ) -> Self {
+        Self {
+            theme_mode,
+            focused_color,
+            unfocused_color: None,
+            urgent_color: None,
+            background_color: None,
+            border_width,
+            cursor_theme,
+            cursor_size,
+        }
+    }
+}
+
+fn format_hex_or_default(opt: Option<&HexColor>, fallback: &str) -> String {
+    opt.and_then(|c| format_river_hex_color(c).ok())
+        .unwrap_or_else(|| {
+            let body = fallback.trim_start_matches('#');
+            format!("0x{}", body.to_ascii_lowercase())
+        })
+}
+
+#[must_use]
+pub fn render_river_theme_script(input: &RiverThemeInput) -> String {
+    let (default_unfocused, default_urgent, default_bg) = match input.theme_mode {
+        ThemeMode::Dark => (DARK_UNFOCUSED_HEX, DARK_URGENT_HEX, DARK_BG_HEX),
+        ThemeMode::Light => (LIGHT_UNFOCUSED_HEX, LIGHT_URGENT_HEX, LIGHT_BG_HEX),
+    };
+    let focused = format_hex_or_default(Some(&input.focused_color), default_unfocused);
+    let unfocused = format_hex_or_default(input.unfocused_color.as_ref(), default_unfocused);
+    let urgent = format_hex_or_default(input.urgent_color.as_ref(), default_urgent);
+    let bg = format_hex_or_default(input.background_color.as_ref(), default_bg);
+    let width = input.border_width.clamp(0, 12);
+    let cursor = sanitize_sway_cursor_theme(&input.cursor_theme);
+    let cursor_size = input.cursor_size.clamp(12, 96);
+
+    let mut out = String::new();
+    let _ = writeln!(out, "#!/bin/sh");
+    let _ = writeln!(out, "riverctl border-color-focused {focused}");
+    let _ = writeln!(out, "riverctl border-color-unfocused {unfocused}");
+    let _ = writeln!(out, "riverctl border-color-urgent {urgent}");
+    let _ = writeln!(out, "riverctl background-color {bg}");
+    let _ = writeln!(out, "riverctl border-width {width}");
+    let _ = writeln!(out, "riverctl xcursor-theme {cursor} {cursor_size}");
+    out
+}
+
+pub fn write_river_theme_script_atomic(
+    output_dir: &Path,
+    input: &RiverThemeInput,
+) -> Result<PathBuf, CompositorError> {
+    fs::create_dir_all(output_dir).map_err(|source| CompositorError::SocketIo {
+        path: output_dir.to_path_buf(),
+        source,
+    })?;
+    let target = output_dir.join(RIVER_THEME_SCRIPT_FILENAME);
+    let seq = RIVER_TMP_COUNTER.fetch_add(1, Ordering::Relaxed);
+    let tmp_path = output_dir.join(format!(
+        ".{RIVER_THEME_SCRIPT_FILENAME}.tmp.{}.{seq}",
+        std::process::id()
+    ));
+    let rendered = render_river_theme_script(input);
+    let write_res = (|| -> Result<(), std::io::Error> {
+        let mut file = OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&tmp_path)?;
+        file.write_all(rendered.as_bytes())?;
+        file.sync_all()?;
+        Ok(())
+    })();
+    if let Err(source) = write_res {
+        let _ = fs::remove_file(&tmp_path);
+        return Err(CompositorError::SocketIo {
+            path: tmp_path,
+            source,
+        });
+    }
+    if let Err(source) = fs::rename(&tmp_path, &target) {
+        let _ = fs::remove_file(&tmp_path);
+        return Err(CompositorError::SocketIo {
+            path: target,
+            source,
+        });
+    }
+    let dir = File::open(output_dir).map_err(|source| CompositorError::SocketIo {
+        path: output_dir.to_path_buf(),
+        source,
+    })?;
+    dir.sync_all().map_err(|source| CompositorError::SocketIo {
+        path: output_dir.to_path_buf(),
+        source,
+    })?;
+    Ok(target)
+}
+
+pub fn ensure_river_theme_script_materialized(
+    output_dir: &Path,
+    input: &RiverThemeInput,
+) -> Result<PathBuf, CompositorError> {
+    let target = output_dir.join(RIVER_THEME_SCRIPT_FILENAME);
+    if target.exists() {
+        return Ok(target);
+    }
+    write_river_theme_script_atomic(output_dir, input)
 }
 
 #[must_use]
@@ -197,6 +520,7 @@ impl RiverctlTransport for SystemRiverctlTransport {
 pub struct RiverBackend {
     transport: Box<dyn RiverctlTransport>,
     state: Mutex<RiverWorkspaceState>,
+    status: Mutex<RiverStatusReducer>,
 }
 
 impl RiverBackend {
@@ -210,6 +534,7 @@ impl RiverBackend {
         Self {
             transport,
             state: Mutex::new(map_river_status_to_workspaces(1, 1, 0)),
+            status: Mutex::new(RiverStatusReducer::new()),
         }
     }
 
@@ -218,6 +543,25 @@ impl RiverBackend {
         if let Ok(mut guard) = self.state.lock() {
             *guard = next;
         }
+        if let Ok(mut guard) = self.status.lock() {
+            guard.apply(RiverStatusEvent::FocusedTags(focused_mask));
+            guard.apply(RiverStatusEvent::ViewTags(vec![occupied_mask]));
+            guard.apply(RiverStatusEvent::UrgentTags(urgent_mask));
+        }
+    }
+
+    pub fn apply_status_event(&self, event: RiverStatusEvent) {
+        if let Ok(mut guard) = self.status.lock() {
+            guard.apply(event);
+        }
+    }
+
+    #[must_use]
+    pub fn current_tag_state(&self) -> TagBitmaskState {
+        self.status
+            .lock()
+            .map(|guard| guard.state().clone())
+            .unwrap_or_default()
     }
 
     #[must_use]
@@ -342,6 +686,17 @@ impl CompositorBackend for RiverBackend {
     fn next_event<'a>(&'a mut self) -> BackendFuture<'a, Option<CompositorEvent>> {
         Box::pin(async { Ok(None) })
     }
+
+    fn dispatch_river_action<'a>(&'a self, action: RiverTagAction) -> BackendFuture<'a, ()> {
+        Box::pin(async move {
+            let plan = plan_river_action(action)?;
+            self.transport.execute(&plan).await
+        })
+    }
+
+    fn query_tag_bitmask_state<'a>(&'a self) -> BackendFuture<'a, Option<TagBitmaskState>> {
+        Box::pin(async move { Ok(Some(self.current_tag_state())) })
+    }
 }
 
 #[cfg(test)]
@@ -405,5 +760,100 @@ mod tests {
         assert_eq!(list[2].args, vec!["background-color", "0x1a1b26"]);
         assert_eq!(list[3].args, vec!["set-focused-tags", "8"]);
         Ok(())
+    }
+
+    #[test]
+    fn encodes_and_decodes_u8_tag_masks() -> Result<(), CompositorError> {
+        let mask = encode_tag_mask(&[1, 4, 9, 32])?;
+        assert_eq!(decode_tag_mask(mask), vec![1, 4, 9, 32]);
+        assert!(encode_tag_mask(&[]).is_err());
+        assert!(encode_tag_mask(&[0]).is_err());
+        assert!(encode_tag_mask(&[33]).is_err());
+        Ok(())
+    }
+
+    #[test]
+    fn folds_occupied_mask_across_multiple_views() {
+        assert_eq!(compute_occupied_mask(&[]), 0);
+        assert_eq!(compute_occupied_mask(&[0b0001, 0b0100, 0b0110]), 0b0111);
+    }
+
+    #[test]
+    fn reducer_tracks_urgent_layout_and_title() {
+        let mut reducer = RiverStatusReducer::new();
+        reducer.apply(RiverStatusEvent::FocusedTags(0b0010));
+        reducer.apply(RiverStatusEvent::ViewTags(vec![0b0011, 0b1000]));
+        reducer.apply(RiverStatusEvent::UrgentTags(0b0100));
+        reducer.apply(RiverStatusEvent::LayoutName("rivertile".to_owned()));
+        reducer.apply(RiverStatusEvent::FocusedView("  foot — cargo\n".to_owned()));
+        let s = reducer.state();
+        assert_eq!(s.focused_mask, 0b0010);
+        assert_eq!(s.occupied_mask, 0b1011);
+        assert_eq!(s.urgent_mask, 0b0100);
+        assert_eq!(s.layout_namespace.as_deref(), Some("rivertile"));
+        assert_eq!(s.layout_symbol, "rivertile");
+        assert_eq!(s.focused_title.as_deref(), Some("foot — cargo"));
+    }
+
+    #[test]
+    fn renders_river_theme_script_and_urgent_color() -> Result<(), CompositorError> {
+        let input = RiverThemeInput::from_mode_and_accent(
+            ThemeMode::Dark,
+            HexColor::new("#7aa2f7")?,
+            2,
+            "Bibata-Modern-Ice".to_owned(),
+            24,
+        );
+        let script = render_river_theme_script(&input);
+        assert!(script.starts_with("#!/bin/sh\n"));
+        assert!(script.contains("riverctl border-color-focused 0x7aa2f7"));
+        assert!(script.contains("riverctl border-color-unfocused 0x414868"));
+        assert!(script.contains("riverctl border-color-urgent 0xf7768e"));
+        assert!(script.contains("riverctl background-color 0x1a1b26"));
+        assert!(script.contains("riverctl border-width 2"));
+        assert!(script.contains("riverctl xcursor-theme Bibata-Modern-Ice 24"));
+        let urgent = plan_border_color_urgent(&HexColor::new("#f7768e")?)?;
+        assert_eq!(urgent.args, vec!["border-color-urgent", "0xf7768e"]);
+        assert_eq!(
+            plan_xcursor_theme("bad;name", 200).args,
+            vec!["xcursor-theme", "default", "96"]
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn rejects_injection_in_layout_commands() -> Result<(), CompositorError> {
+        let ok = plan_river_action(RiverTagAction::SendLayoutCmd {
+            namespace: "rivertile".to_owned(),
+            command: "main-count+1".to_owned(),
+        })?;
+        assert_eq!(
+            ok.args,
+            vec!["send-layout-cmd", "rivertile", "main-count+1"]
+        );
+        assert!(
+            plan_river_action(RiverTagAction::SendLayoutCmd {
+                namespace: "river;rm".to_owned(),
+                command: "next".to_owned(),
+            })
+            .is_err()
+        );
+        assert!(
+            plan_river_action(RiverTagAction::SendLayoutCmd {
+                namespace: "rivertile".to_owned(),
+                command: "$(id)".to_owned(),
+            })
+            .is_err()
+        );
+        assert!(plan_river_action(RiverTagAction::SetFocusedTags { mask: 0 }).is_err());
+        Ok(())
+    }
+
+    #[test]
+    fn detects_river_edition_from_env() {
+        assert!(detect_river_env(Some("river"), None));
+        assert!(detect_river_env(Some("wlroots:River"), None));
+        assert!(detect_river_env(None, Some("1")));
+        assert!(!detect_river_env(Some("Hyprland"), None));
     }
 }

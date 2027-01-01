@@ -451,6 +451,19 @@ pub trait CompositorBackend: Send + Sync {
         Box::pin(async move { Ok(None) })
     }
 
+    fn dispatch_river_action<'a>(
+        &'a self,
+        _action: aether_protocol::RiverTagAction,
+    ) -> BackendFuture<'a, ()> {
+        let compositor = self.name();
+        Box::pin(async move {
+            Err(CompositorError::UnsupportedCapability {
+                compositor,
+                capability: "river_action",
+            })
+        })
+    }
+
     fn sync_niri_theme<'a>(
         &'a self,
         _tokens: &'a crate::niri_kdl::NiriThemeTokens,

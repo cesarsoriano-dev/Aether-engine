@@ -161,6 +161,27 @@ impl DaemonState {
         (out_dir, input)
     }
 
+    #[must_use]
+    pub fn river_sync_snapshot(
+        &self,
+    ) -> (
+        std::path::PathBuf,
+        aether_compositor::RiverThemeInput,
+        CompositorBatch,
+    ) {
+        let out_dir = self.xdg.state_generated_dir().join("river");
+        let (cursor_theme, cursor_size) = self.effective_cursor_target();
+        let input = aether_compositor::RiverThemeInput::from_mode_and_accent(
+            self.active.mode,
+            self.active.accent_color.clone(),
+            self.active.geometry.border_size,
+            cursor_theme,
+            u16::try_from(cursor_size.value()).unwrap_or(24),
+        );
+        let batch = self.compositor_theme_batch();
+        (out_dir, input, batch)
+    }
+
     pub fn notify_thumbnails_warmed(&mut self, theme_id: &ThemeId) {
         if self.active.active_theme != *theme_id {
             return;

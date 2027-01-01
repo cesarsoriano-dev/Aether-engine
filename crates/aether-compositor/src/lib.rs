@@ -65,11 +65,15 @@ pub use niri_kdl::{
 };
 pub use niri_strip::{NiriStripReducer, parse_niri_strip_state};
 pub use river::{
-    RiverBackend, RiverWorkspaceState, RiverctlCommandPlan, RiverctlTransport,
-    SystemRiverctlTransport, decode_river_tag_mask, detect_river_env, detect_river_from_env,
-    encode_river_tag_mask, format_river_hex_color, map_river_status_to_workspaces,
+    RIVER_THEME_SCRIPT_FILENAME, RiverBackend, RiverStatusEvent, RiverStatusReducer,
+    RiverThemeInput, RiverWorkspaceState, RiverctlCommandPlan, RiverctlTransport,
+    SystemRiverctlTransport, compute_occupied_mask, decode_river_tag_mask, decode_tag_mask,
+    detect_river_env, detect_river_from_env, encode_river_tag_mask, encode_tag_mask,
+    ensure_river_theme_script_materialized, format_river_hex_color, map_river_status_to_workspaces,
     plan_background_color, plan_border_color_focused, plan_border_color_unfocused,
-    plan_river_border_width, plan_set_focused_tags, plan_toggle_focused_tags,
+    plan_border_color_urgent, plan_river_action, plan_river_border_width, plan_set_focused_tags,
+    plan_toggle_focused_tags, plan_xcursor_theme, render_river_theme_script,
+    write_river_theme_script_atomic,
 };
 pub use sway::{
     SwayBackend, SwayTreeSummary, SwayVersionInfo, build_swayfx_effect_commands,

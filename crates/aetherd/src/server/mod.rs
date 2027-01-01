@@ -228,6 +228,52 @@ async fn ensure_mangowc_theme_conf_on_boot(state: &Arc<Mutex<DaemonState>>) {
     }
 }
 
+async fn ensure_river_theme_script_on_boot(state: &Arc<Mutex<DaemonState>>) {
+    let (out_dir, input, _) = state.lock().await.river_sync_snapshot();
+    if let Err(err) = aether_compositor::ensure_river_theme_script_materialized(&out_dir, &input) {
+        warn!(error = %err, path = %out_dir.display(), "failed to materialize river/aether-theme.sh on boot");
+    }
+}
+
+async fn sync_tier2_theme(
+    state: &Arc<Mutex<DaemonState>>,
+    backend: &Arc<dyn CompositorBackend>,
+) -> bool {
+    match backend.name() {
+        "labwc" => {
+            let (out_dir, input) = state.lock().await.labwc_sync_snapshot();
+            if let Err(err) =
+                aether_compositor::write_labwc_themerc_override_from_input(&out_dir, &input)
+            {
+                warn!(error = %err, path = %out_dir.display(), "failed to write labwc/themerc-override");
+                return true;
+            }
+            if let Err(err) = labwc_runtime::trigger_labwc_reconfigure().await {
+                warn!(error = %err, "failed to reconfigure labwc");
+            }
+            true
+        }
+        "mangowc" => {
+            let (out_dir, input) = state.lock().await.mangowc_sync_snapshot();
+            if let Err(err) = aether_compositor::write_mangowc_theme_conf_atomic(&out_dir, &input) {
+                warn!(error = %err, path = %out_dir.display(), "failed to write mangowc/aether-theme.conf");
+            }
+            true
+        }
+        "river" => {
+            let (out_dir, input, batch) = state.lock().await.river_sync_snapshot();
+            if let Err(err) = aether_compositor::write_river_theme_script_atomic(&out_dir, &input) {
+                warn!(error = %err, path = %out_dir.display(), "failed to write river/aether-theme.sh");
+            }
+            if let Err(err) = backend.dispatch_batch(&batch).await {
+                warn!(error = %err, "failed to sync river theme state");
+            }
+            true
+        }
+        _ => false,
+    }
+}
+
 pub(super) async fn sync_compositor_theme(
     state: &Arc<Mutex<DaemonState>>,
     compositor: Option<&Arc<dyn CompositorBackend>>,
@@ -235,6 +281,9 @@ pub(super) async fn sync_compositor_theme(
     let Some(backend) = compositor else {
         return;
     };
+    if sync_tier2_theme(state, backend).await {
+        return;
+    }
     if backend.name() == "i3" {
         let (output_dir, active, effects, batch) = state.lock().await.i3_sync_snapshot();
         let theme_cfg = i3_runtime::build_i3_theme_config(&active);
@@ -263,26 +312,6 @@ pub(super) async fn sync_compositor_theme(
         let (tokens, batch) = state.lock().await.niri_sync_snapshot();
         if let Err(err) = backend.sync_niri_theme(&tokens, &batch).await {
             warn!(error = %err, "failed to sync niri theme state");
-        }
-        return;
-    }
-    if backend.name() == "labwc" {
-        let (out_dir, input) = state.lock().await.labwc_sync_snapshot();
-        if let Err(err) =
-            aether_compositor::write_labwc_themerc_override_from_input(&out_dir, &input)
-        {
-            warn!(error = %err, path = %out_dir.display(), "failed to write labwc/themerc-override");
-            return;
-        }
-        if let Err(err) = labwc_runtime::trigger_labwc_reconfigure().await {
-            warn!(error = %err, "failed to reconfigure labwc");
-        }
-        return;
-    }
-    if backend.name() == "mangowc" {
-        let (out_dir, input) = state.lock().await.mangowc_sync_snapshot();
-        if let Err(err) = aether_compositor::write_mangowc_theme_conf_atomic(&out_dir, &input) {
-            warn!(error = %err, path = %out_dir.display(), "failed to write mangowc/aether-theme.conf");
         }
         return;
     }
@@ -450,6 +479,9 @@ async fn initialize_compositor(
     }
     if live_reloads_enabled && comp_name == Some("mangowc") {
         ensure_mangowc_theme_conf_on_boot(state).await;
+    }
+    if live_reloads_enabled && comp_name == Some("river") {
+        ensure_river_theme_script_on_boot(state).await;
     }
     if let Some(backend) = compositor.as_ref() {
         hydrate_initial_workspaces(state, backend).await;

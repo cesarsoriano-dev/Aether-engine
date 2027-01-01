@@ -590,6 +590,31 @@ pub(super) async fn handle_mango_action(
     None
 }
 
+pub(super) async fn handle_river_action(
+    ctx: &ServerContext,
+    action: aether_protocol::RiverTagAction,
+) -> Option<IpcEvent> {
+    let Some(backend) = ctx.compositor.as_ref() else {
+        let rev = ctx.state.lock().await.state_revision();
+        return Some(error_event(
+            rev,
+            "unsupported_capability",
+            "river_action requires an active River compositor".to_owned(),
+        ));
+    };
+    if let Err(err) = backend.dispatch_river_action(action).await {
+        let code = match err {
+            aether_compositor::CompositorError::UnsupportedCapability { .. } => {
+                "unsupported_capability"
+            }
+            _ => "river_action_failed",
+        };
+        let rev = ctx.state.lock().await.state_revision();
+        return Some(error_event(rev, code, err.to_string()));
+    }
+    None
+}
+
 pub(super) async fn handle_get_sway_scratchpad_list(ctx: &ServerContext) -> Option<IpcEvent> {
     let Some(backend) = ctx.compositor.as_ref() else {
         let rev = ctx.state.lock().await.state_revision();
