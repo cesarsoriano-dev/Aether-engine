@@ -331,6 +331,99 @@ async fn sync_tier2_theme(
     }
 }
 
+async fn sync_tier3_theme(
+    state: &Arc<Mutex<DaemonState>>,
+    backend: &Arc<dyn CompositorBackend>,
+) -> bool {
+    let (base_dir, active, effects, cursor_theme, cursor_size, batch) = {
+        let guard = state.lock().await;
+        let (i3_dir, active, effects, batch) = guard.i3_sync_snapshot();
+        let gen_dir = i3_dir.parent().map_or_else(
+            || std::path::PathBuf::from("."),
+            std::path::Path::to_path_buf,
+        );
+        let (c_theme, c_size) = guard.effective_cursor_target();
+        (
+            gen_dir,
+            active,
+            effects,
+            c_theme,
+            u16::try_from(c_size.value()).unwrap_or(24),
+            batch,
+        )
+    };
+    match backend.name() {
+        "bspwm" => {
+            let input = aether_compositor::BspwmThemeInput::from_mode_and_accent(
+                active.mode,
+                active.accent_color.clone(),
+                active.geometry.clone(),
+            );
+            let _ =
+                aether_compositor::write_bspwm_theme_script_atomic(&base_dir.join("bspwm"), &input);
+            sync_x11_bridges(state).await;
+            true
+        }
+        "openbox" => {
+            let input = aether_compositor::StackingThemeInput::from_mode_and_accent(
+                active.mode,
+                active.accent_color.clone(),
+            );
+            let dir = base_dir.join("openbox");
+            let _ = aether_compositor::write_openbox_themerc_atomic(&dir, &input);
+            let _ = aether_compositor::write_openbox_picom_atomic(
+                &dir,
+                &active.geometry,
+                &effects,
+                active.eco_mode,
+            );
+            let _ = backend.dispatch_batch(&batch).await;
+            sync_x11_bridges(state).await;
+            true
+        }
+        "qtile" => {
+            let mut input = aether_compositor::QtileThemeInput::from_mode_and_accent(
+                active.active_theme.as_str(),
+                active.mode,
+                active.accent_color.clone(),
+            );
+            input.border_width = active.geometry.border_size;
+            input.margin_px = active.geometry.gaps_in;
+            input.cursor_theme = cursor_theme;
+            input.cursor_size = cursor_size;
+            let _ =
+                aether_compositor::write_qtile_palette_py_atomic(&base_dir.join("qtile"), &input);
+            let _ = backend.dispatch_batch(&batch).await;
+            if active.display_backend.as_deref() == Some("x11") {
+                sync_x11_bridges(state).await;
+            }
+            true
+        }
+        "awesome" => {
+            let mut input = aether_compositor::AwesomeThemeInput::from_mode_and_accent(
+                active.active_theme.as_str(),
+                active.mode,
+                active.accent_color.clone(),
+            );
+            input.border_width = active.geometry.border_size;
+            input.useless_gap = active.geometry.gaps_in;
+            input.wallpaper_path = active
+                .wallpapers
+                .values()
+                .next()
+                .map(|w| w.path.as_str().to_owned());
+            let _ = aether_compositor::write_awesome_theme_lua_atomic(
+                &base_dir.join("awesome"),
+                &input,
+            );
+            let _ = backend.dispatch_batch(&batch).await;
+            sync_x11_bridges(state).await;
+            true
+        }
+        _ => false,
+    }
+}
+
 pub(super) async fn sync_compositor_theme(
     state: &Arc<Mutex<DaemonState>>,
     compositor: Option<&Arc<dyn CompositorBackend>>,
@@ -338,7 +431,7 @@ pub(super) async fn sync_compositor_theme(
     let Some(backend) = compositor else {
         return;
     };
-    if sync_tier2_theme(state, backend).await {
+    if sync_tier2_theme(state, backend).await || sync_tier3_theme(state, backend).await {
         return;
     }
     if backend.name() == "i3" {
@@ -527,6 +620,10 @@ async fn initialize_compositor(
             "labwc" => Some(aether_protocol::EditionId::Labwc),
             "mangowc" => Some(aether_protocol::EditionId::Mangowc),
             "i3" => Some(aether_protocol::EditionId::I3),
+            "bspwm" => Some(aether_protocol::EditionId::Bspwm),
+            "openbox" => Some(aether_protocol::EditionId::Openbox),
+            "qtile" => Some(aether_protocol::EditionId::Qtile),
+            "awesome" => Some(aether_protocol::EditionId::Awesome),
             _ => None,
         })
     });

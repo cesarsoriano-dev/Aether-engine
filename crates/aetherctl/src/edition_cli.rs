@@ -70,6 +70,23 @@ async fn fetch_live_state(socket_path: &Path) -> Option<ActiveState> {
     }
 }
 
+#[must_use]
+pub fn generated_bridge_path_for(edition: EditionId) -> Option<&'static str> {
+    match edition {
+        EditionId::Niri => Some("niri_aether.kdl"),
+        EditionId::Sway | EditionId::SwayFx => Some("sway/aether-theme.conf"),
+        EditionId::Labwc => Some("labwc/themerc-override"),
+        EditionId::Mangowc => Some("mangowc/aether-theme.conf"),
+        EditionId::River => Some("river/aether-theme.sh"),
+        EditionId::I3 => Some("i3/aether-theme.conf"),
+        EditionId::Bspwm => Some("bspwm/aether-theme.sh"),
+        EditionId::Openbox => Some("openbox/Aether/openbox-3/themerc"),
+        EditionId::Qtile => Some("qtile/aether_palette.py"),
+        EditionId::Awesome => Some("awesome/aether_theme.lua"),
+        EditionId::Hyprland => None,
+    }
+}
+
 fn print_status(
     active_edition: Option<EditionId>,
     profile: Option<&EditionProfile>,
@@ -78,10 +95,14 @@ fn print_status(
 ) -> Result<(), CliError> {
     if json_out {
         let (slug, tier) = edition_summary_fields(active_edition);
+        let bridge_path = active_edition.and_then(generated_bridge_path_for);
+        let requires_wayland_shell = profile.map(|p| p.capabilities.layer_shell);
         let payload = json!({
             "daemon_online": daemon_online,
             "active_edition": slug,
             "edition_tier": tier,
+            "generated_bridge_path": bridge_path,
+            "requires_wayland_shell": requires_wayland_shell,
             "edition_profile": profile,
         });
         let rendered =
@@ -189,5 +210,32 @@ mod tests {
         let (slug, tier) = edition_summary_fields(Some(EditionId::Hyprland));
         assert_eq!(slug.as_deref(), Some("aether-hy"));
         assert_eq!(tier.as_deref(), Some("tier1_full_wayland"));
+    }
+
+    #[test]
+    fn tier3_editions_report_isolated_bridge_paths_and_tier() {
+        let cases = [
+            (EditionId::I3, "aether-i3", "i3/aether-theme.conf"),
+            (EditionId::Bspwm, "aether-bspwm", "bspwm/aether-theme.sh"),
+            (
+                EditionId::Openbox,
+                "aether-openbox",
+                "openbox/Aether/openbox-3/themerc",
+            ),
+            (EditionId::Qtile, "aether-qtile", "qtile/aether_palette.py"),
+            (
+                EditionId::Awesome,
+                "aether-awesome",
+                "awesome/aether_theme.lua",
+            ),
+        ];
+        for (id, expected_slug, expected_path) in cases {
+            let (slug, tier) = edition_summary_fields(Some(id));
+            assert_eq!(slug.as_deref(), Some(expected_slug));
+            assert_eq!(tier.as_deref(), Some("tier3_theme_bridge"));
+            assert_eq!(super::generated_bridge_path_for(id), Some(expected_path));
+            let profile = aether_core::profile_for_edition(id);
+            assert!(!profile.capabilities.layer_shell);
+        }
     }
 }

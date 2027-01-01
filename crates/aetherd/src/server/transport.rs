@@ -98,6 +98,10 @@ pub(super) enum CompositorKind {
     Labwc,
     Mangowc,
     I3,
+    Bspwm,
+    Openbox,
+    Qtile,
+    Awesome,
 }
 
 #[derive(Debug, Clone, Copy, Default)]
@@ -111,10 +115,44 @@ pub(super) struct CompositorEnvSnapshot<'a> {
     pub xdg_current_desktop: Option<&'a str>,
     pub wayland_display: Option<&'a str>,
     pub i3_sock: Option<&'a str>,
+    pub bspc_socket: Option<&'a str>,
+    pub qtile_socket: Option<&'a str>,
+    pub qtile_xephyr: Option<&'a str>,
 }
 
 fn has_non_empty(value: Option<&str>) -> bool {
     value.is_some_and(|raw| !raw.trim().is_empty())
+}
+
+fn desktop_has_token(xdg_current_desktop: Option<&str>, target: &str) -> bool {
+    xdg_current_desktop.is_some_and(|raw| {
+        raw.to_ascii_lowercase()
+            .split(':')
+            .any(|part| part.trim() == target)
+    })
+}
+
+fn select_tier3_compositor(snap: &CompositorEnvSnapshot<'_>) -> Option<CompositorKind> {
+    if has_non_empty(snap.i3_sock) || desktop_has_token(snap.xdg_current_desktop, "i3") {
+        return Some(CompositorKind::I3);
+    }
+    if has_non_empty(snap.bspc_socket) || desktop_has_token(snap.xdg_current_desktop, "bspwm") {
+        return Some(CompositorKind::Bspwm);
+    }
+    if desktop_has_token(snap.xdg_current_desktop, "openbox") {
+        return Some(CompositorKind::Openbox);
+    }
+    if aether_compositor::detect_qtile_env(
+        snap.xdg_current_desktop,
+        snap.qtile_socket,
+        snap.qtile_xephyr,
+    ) {
+        return Some(CompositorKind::Qtile);
+    }
+    if desktop_has_token(snap.xdg_current_desktop, "awesome") {
+        return Some(CompositorKind::Awesome);
+    }
+    None
 }
 
 pub(super) fn select_compositor_kind_from_env(
@@ -135,19 +173,24 @@ pub(super) fn select_compositor_kind_from_env(
     if let Some(flavor) =
         detect_wayland_std_flavor(snap.labwc_pid, snap.mangowc_env, snap.xdg_current_desktop)
     {
-        return match flavor {
-            aether_compositor::WaylandStdFlavor::Labwc => Some(CompositorKind::Labwc),
-            aether_compositor::WaylandStdFlavor::Mangowc => Some(CompositorKind::Mangowc),
-            aether_compositor::WaylandStdFlavor::GenericWlroots => None,
-        };
+        match flavor {
+            aether_compositor::WaylandStdFlavor::Labwc => return Some(CompositorKind::Labwc),
+            aether_compositor::WaylandStdFlavor::Mangowc => return Some(CompositorKind::Mangowc),
+            aether_compositor::WaylandStdFlavor::GenericWlroots => {}
+        }
+    }
+    let is_qtile = aether_compositor::detect_qtile_env(
+        snap.xdg_current_desktop,
+        snap.qtile_socket,
+        snap.qtile_xephyr,
+    );
+    if is_qtile && has_non_empty(snap.wayland_display) {
+        return Some(CompositorKind::Qtile);
     }
     if has_non_empty(snap.wayland_display) {
         return None;
     }
-    if has_non_empty(snap.i3_sock) {
-        return Some(CompositorKind::I3);
-    }
-    None
+    select_tier3_compositor(snap)
 }
 
 #[cfg(test)]
@@ -172,7 +215,7 @@ pub(super) fn display_backend_for_compositor(
     compositor_name: Option<&str>,
 ) -> Option<&'static str> {
     match compositor_name {
-        Some("i3") => Some("x11"),
+        Some("i3" | "bspwm" | "openbox" | "awesome") => Some("x11"),
         Some("hyprland" | "niri" | "sway" | "swayfx" | "river" | "labwc" | "mangowc") => {
             Some("wayland")
         }
@@ -194,6 +237,9 @@ pub(super) fn detect_compositor_backend() -> Option<Arc<dyn CompositorBackend>> 
     let xdg_current_desktop = std::env::var("XDG_CURRENT_DESKTOP").ok();
     let wayland_display = std::env::var("WAYLAND_DISPLAY").ok();
     let i3_sock = std::env::var("I3SOCK").ok();
+    let bspc_socket = std::env::var("BSPWM_SOCKET").ok();
+    let qtile_socket = std::env::var("QTILE_SOCKET").ok();
+    let qtile_xephyr = std::env::var("QTILE_XEPHYR").ok();
 
     match select_compositor_kind_from_env(&CompositorEnvSnapshot {
         hypr_sig: hypr_sig.as_deref(),
@@ -205,6 +251,9 @@ pub(super) fn detect_compositor_backend() -> Option<Arc<dyn CompositorBackend>> 
         xdg_current_desktop: xdg_current_desktop.as_deref(),
         wayland_display: wayland_display.as_deref(),
         i3_sock: i3_sock.as_deref(),
+        bspc_socket: bspc_socket.as_deref(),
+        qtile_socket: qtile_socket.as_deref(),
+        qtile_xephyr: qtile_xephyr.as_deref(),
     })? {
         CompositorKind::Hyprland => HyprlandBackend::from_env()
             .ok()
@@ -236,6 +285,22 @@ pub(super) fn detect_compositor_backend() -> Option<Arc<dyn CompositorBackend>> 
         CompositorKind::I3 => I3Backend::from_env()
             .ok()
             .map(|b| Arc::new(b) as Arc<dyn CompositorBackend>),
+        CompositorKind::Bspwm => Some(Arc::new(aether_compositor::BspwmBackend::with_transport(
+            Box::new(aether_compositor::SystemBspcTransport),
+        )) as Arc<dyn CompositorBackend>),
+        CompositorKind::Openbox => Some(
+            Arc::new(aether_compositor::OpenboxBackend::with_transport(Box::new(
+                aether_compositor::SystemOpenboxTransport,
+            ))) as Arc<dyn CompositorBackend>,
+        ),
+        CompositorKind::Qtile => Some(Arc::new(aether_compositor::QtileBackend::with_transport(
+            Box::new(aether_compositor::SystemQtileTransport),
+        )) as Arc<dyn CompositorBackend>),
+        CompositorKind::Awesome => Some(
+            Arc::new(aether_compositor::AwesomeBackend::with_transport(Box::new(
+                aether_compositor::SystemAwesomeTransport,
+            ))) as Arc<dyn CompositorBackend>,
+        ),
     }
 }
 
@@ -894,5 +959,78 @@ mod shell_rule_registration_tests {
             "keyword layerrule no_anim on, match:namespace ^(aether:screenshot-bar|aether:screenshot)$"
         ));
         Ok(())
+    }
+
+    #[test]
+    fn resolves_full_eleven_edition_detection_waterfall() {
+        let qtile_wayland = CompositorEnvSnapshot {
+            wayland_display: Some("wayland-1"),
+            xdg_current_desktop: Some("qtile:i3"),
+            i3_sock: Some("/tmp/i3.sock"),
+            ..CompositorEnvSnapshot::default()
+        };
+        assert_eq!(
+            select_compositor_kind_from_env(&qtile_wayland),
+            Some(CompositorKind::Qtile)
+        );
+
+        let i3_over_bspwm = CompositorEnvSnapshot {
+            i3_sock: Some("/tmp/i3.sock"),
+            bspc_socket: Some("/tmp/bspwm.sock"),
+            xdg_current_desktop: Some("openbox:qtile:awesome"),
+            ..CompositorEnvSnapshot::default()
+        };
+        assert_eq!(
+            select_compositor_kind_from_env(&i3_over_bspwm),
+            Some(CompositorKind::I3)
+        );
+
+        let bspwm = CompositorEnvSnapshot {
+            i3_sock: None,
+            ..i3_over_bspwm
+        };
+        assert_eq!(
+            select_compositor_kind_from_env(&bspwm),
+            Some(CompositorKind::Bspwm)
+        );
+
+        let openbox = CompositorEnvSnapshot {
+            bspc_socket: None,
+            ..bspwm
+        };
+        assert_eq!(
+            select_compositor_kind_from_env(&openbox),
+            Some(CompositorKind::Openbox)
+        );
+
+        let qtile_x11 = CompositorEnvSnapshot {
+            xdg_current_desktop: Some("qtile:awesome"),
+            ..openbox
+        };
+        assert_eq!(
+            select_compositor_kind_from_env(&qtile_x11),
+            Some(CompositorKind::Qtile)
+        );
+
+        let awesome = CompositorEnvSnapshot {
+            xdg_current_desktop: Some("awesome"),
+            ..qtile_x11
+        };
+        assert_eq!(
+            select_compositor_kind_from_env(&awesome),
+            Some(CompositorKind::Awesome)
+        );
+    }
+
+    #[test]
+    fn maps_tier3_compositor_names_to_x11_display_backend() {
+        for name in ["i3", "bspwm", "openbox", "awesome"] {
+            assert_eq!(display_backend_for_compositor(Some(name)), Some("x11"));
+        }
+        for name in [
+            "hyprland", "niri", "sway", "swayfx", "river", "labwc", "mangowc",
+        ] {
+            assert_eq!(display_backend_for_compositor(Some(name)), Some("wayland"));
+        }
     }
 }
