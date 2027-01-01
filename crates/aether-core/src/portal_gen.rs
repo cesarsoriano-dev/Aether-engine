@@ -282,127 +282,191 @@ pub fn render_theme_portal_html_with_assets(
     Ok(render_portal_html_from_catalog(&catalog))
 }
 
+const PORTAL_REPO_URL: &str = concat!(
+    "https:",
+    "/",
+    "/",
+    "github.com/cesarsoriano-dev/Aether-engine"
+);
+
+fn render_gallery_styles() -> &'static str {
+    ":root{color-scheme:dark;--bg:#0b0e14;--fg:#e6edf3;--card:#141923;--border:#293241;--muted:#9aa7b8;--accent:#7aa2f7;--accent-fg:#0b0e14;--pill:#1e2636;--chip:#0f141d;--ok:#10b981;--ok-fg:#042016;--focus:#93c5fd;--shadow:0 8px 24px rgba(0,0,0,.28)}\
+@media (prefers-color-scheme:light){:root:not([data-theme=\"dark\"]){color-scheme:light;--bg:#f5f1e8;--fg:#1c1917;--card:#fbf8f2;--border:#d6cfc2;--muted:#57534e;--accent:#1d4ed8;--accent-fg:#f8fafc;--pill:#ece5d7;--chip:#f1ece1;--ok:#047857;--ok-fg:#ecfdf5;--focus:#1d4ed8;--shadow:0 8px 20px rgba(28,25,23,.09)}}\
+:root[data-theme=\"light\"]{color-scheme:light;--bg:#f5f1e8;--fg:#1c1917;--card:#fbf8f2;--border:#d6cfc2;--muted:#57534e;--accent:#1d4ed8;--accent-fg:#f8fafc;--pill:#ece5d7;--chip:#f1ece1;--ok:#047857;--ok-fg:#ecfdf5;--focus:#1d4ed8;--shadow:0 8px 20px rgba(28,25,23,.09)}\
+:root[data-theme=\"dark\"]{color-scheme:dark;--bg:#0b0e14;--fg:#e6edf3;--card:#141923;--border:#293241;--muted:#9aa7b8;--accent:#7aa2f7;--accent-fg:#0b0e14;--pill:#1e2636;--chip:#0f141d;--ok:#10b981;--ok-fg:#042016;--focus:#93c5fd;--shadow:0 8px 24px rgba(0,0,0,.28)}\
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--fg);line-height:1.45}\
+header{padding:28px 24px 18px;border-bottom:1px solid var(--border);max-width:1380px;margin:0 auto}\
+.head-top{display:flex;gap:16px;align-items:flex-start;justify-content:space-between;flex-wrap:wrap}\
+h1{margin:0 0 6px;font-size:clamp(24px,4vw,34px);letter-spacing:-.02em}.lead{margin:0;color:var(--muted);font-size:14px}\
+.head-actions{display:flex;gap:10px;align-items:center;flex-wrap:wrap}\
+.repo-link,.theme-toggle{padding:8px 13px;border-radius:10px;border:1px solid var(--border);background:var(--pill);color:var(--fg);font-size:13px;font-weight:600;text-decoration:none;cursor:pointer}\
+.controls{margin-top:18px;display:flex;flex-direction:column;gap:12px}\
+.search-row{display:flex;gap:12px;align-items:center;flex-wrap:wrap}\
+input[type=search]{flex:1;min-width:220px;padding:10px 14px;border-radius:10px;border:1px solid var(--border);background:var(--card);color:var(--fg);font-size:14px}\
+.filter-nav{display:flex;flex-direction:column;gap:8px}\
+.filter-group{display:flex;gap:7px;flex-wrap:wrap;align-items:center}\
+.filter-label{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);min-width:52px}\
+.pill{padding:6px 12px;border-radius:999px;border:1px solid var(--border);background:var(--pill);color:var(--fg);font-size:12px;cursor:pointer;font-weight:600;transition:background .15s ease,border-color .15s ease,color .15s ease}\
+.pill[aria-pressed=\"true\"]{background:var(--accent);color:var(--accent-fg);border-color:var(--accent)}\
+.count{color:var(--muted);font-size:13px;font-weight:600;white-space:nowrap}\
+button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(--focus);outline-offset:2px}\
+main{max-width:1380px;margin:0 auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(275px,1fr));gap:16px;padding:22px 24px 48px}\
+.card{background:var(--card);border:1px solid var(--border);border-radius:16px;overflow:hidden;display:flex;flex-direction:column;box-shadow:var(--shadow);transition:transform .16s ease,border-color .16s ease}\
+.card:hover{transform:translateY(-2px);border-color:var(--accent)}\
+.swatch{position:relative;height:118px;padding:12px;display:flex;justify-content:space-between;align-items:flex-start}\
+.badges{display:flex;gap:6px;flex-wrap:wrap;max-width:65%}\
+.badge{background:rgba(11,14,20,.68);color:#fff;padding:3px 9px;border-radius:999px;font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.04em}\
+.badge.fam{background:rgba(11,14,20,.48)}\
+.mascot{width:84px;height:84px;object-fit:contain;align-self:flex-end;filter:drop-shadow(0 6px 12px rgba(0,0,0,.35))}\
+.mascot.pixel{image-rendering:pixelated}\
+.meta{padding:14px 16px 16px;display:flex;flex-direction:column;gap:9px;flex:1}\
+.title-row{display:flex;justify-content:space-between;align-items:baseline;gap:8px}\
+.meta h2{margin:0;font-size:17px;letter-spacing:-.01em}.harmony{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;white-space:nowrap}\
+.sub{margin:0;color:var(--muted);font-size:12px;word-break:break-word}\
+.swatches{display:flex;gap:6px;flex-wrap:wrap}\
+.hex-chip{display:inline-flex;align-items:center;gap:5px;padding:4px 8px;border-radius:7px;border:1px solid var(--border);background:var(--chip);color:var(--fg);font-family:ui-monospace,SFMono-Regular,monospace;font-size:11px;cursor:pointer}\
+.dot{width:10px;height:10px;border-radius:999px;border:1px solid rgba(255,255,255,.35)}\
+.actions{margin-top:auto;padding-top:6px;display:flex;gap:8px;align-items:center}\
+.copy-btn{flex:1;padding:8px 10px;border-radius:8px;border:1px solid var(--border);background:var(--pill);color:var(--fg);font-size:12px;font-weight:600;cursor:pointer}\
+.copy-btn.copied,.hex-chip.copied{background:var(--ok);border-color:var(--ok);color:var(--ok-fg)}\
+.install{padding:8px 11px;border-radius:8px;background:var(--accent);color:var(--accent-fg);text-decoration:none;font-size:12px;font-weight:700}\
+.hidden{display:none}\
+footer{max-width:1380px;margin:0 auto;padding:0 24px 36px;color:var(--muted);font-size:12px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px}\
+footer a{color:var(--accent);text-decoration:none}\
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{transition-duration:.01ms!important;animation-duration:.01ms!important;scroll-behavior:auto!important}.card:hover{transform:none}}"
+}
+
+fn render_theme_card(entry: &PortalThemeEntry) -> String {
+    let safe_id = escape_html(&entry.id);
+    let safe_name = escape_html(&entry.name);
+    let safe_author = escape_html(&entry.author);
+    let safe_version = escape_html(&entry.version);
+    let safe_mode = escape_html(&entry.mode);
+    let safe_family = escape_html(&entry.family);
+    let safe_harmony = escape_html(&entry.harmony);
+    let safe_primary = sanitize_css_hex(&entry.primary_color);
+    let safe_secondary = sanitize_css_hex(&entry.secondary_color);
+    let safe_tertiary = sanitize_css_hex(&entry.tertiary_color);
+    let safe_cmd = escape_html(&entry.apply_command);
+    let search_blob = escape_html(
+        &format!(
+            "{} {} {} {} {} {}",
+            entry.id, entry.name, entry.author, entry.mode, entry.family, entry.harmony
+        )
+        .to_ascii_lowercase(),
+    );
+    let install_href = concat!("aether:", "/", "/install/");
+    let pixel_cls = if entry.family == "pixel" {
+        " pixel"
+    } else {
+        ""
+    };
+    let mascot_html = if let Some(src) = entry.mascot_asset.as_deref() {
+        let safe_src = escape_html(src);
+        format!(
+            "<img class=\"mascot{pixel_cls}\" src=\"{safe_src}\" alt=\"{safe_name} mascot\" loading=\"lazy\" decoding=\"async\" width=\"84\" height=\"84\">"
+        )
+    } else {
+        String::new()
+    };
+    format!(
+        "<article class=\"card mode-{safe_mode}\" data-mode=\"{safe_mode}\" data-family=\"{safe_family}\" data-search=\"{search_blob}\">\
+<div class=\"swatch\" style=\"background:linear-gradient(135deg,{safe_primary} 0%,{safe_secondary} 58%,{safe_tertiary} 100%)\">\
+<div class=\"badges\"><span class=\"badge\">{safe_mode}</span><span class=\"badge fam\">{safe_family}</span></div>{mascot_html}</div>\
+<div class=\"meta\"><div class=\"title-row\"><h2>{safe_name}</h2><span class=\"harmony\">{safe_harmony}</span></div>\
+<p class=\"sub\">{safe_id} · v{safe_version} · {safe_author}</p>\
+<div class=\"swatches\" aria-label=\"Palette swatches\">\
+<button class=\"hex-chip\" type=\"button\" data-copy=\"{safe_primary}\" aria-label=\"Copy {safe_primary}\"><span class=\"dot\" style=\"background:{safe_primary}\"></span>{safe_primary}</button>\
+<button class=\"hex-chip\" type=\"button\" data-copy=\"{safe_secondary}\" aria-label=\"Copy {safe_secondary}\"><span class=\"dot\" style=\"background:{safe_secondary}\"></span>{safe_secondary}</button>\
+<button class=\"hex-chip\" type=\"button\" data-copy=\"{safe_tertiary}\" aria-label=\"Copy {safe_tertiary}\"><span class=\"dot\" style=\"background:{safe_tertiary}\"></span>{safe_tertiary}</button>\
+</div>\
+<div class=\"actions\"><button class=\"copy-btn\" type=\"button\" data-copy=\"{safe_cmd}\" data-cmd=\"{safe_cmd}\">Copy command</button>\
+<a class=\"install\" href=\"{install_href}{safe_id}\">Apply</a></div></div></article>\n"
+    )
+}
+
 fn render_portal_cards(catalog: &PortalThemesCatalog) -> String {
     let mut cards = String::new();
     for entry in &catalog.themes {
-        let safe_id = escape_html(&entry.id);
-        let safe_name = escape_html(&entry.name);
-        let safe_author = escape_html(&entry.author);
-        let safe_version = escape_html(&entry.version);
-        let safe_mode = escape_html(&entry.mode);
-        let safe_family = escape_html(&entry.family);
-        let safe_hex = sanitize_css_hex(&entry.primary_color);
-        let safe_cmd = escape_html(&entry.apply_command);
-        let search_blob = escape_html(
-            &format!(
-                "{} {} {} {} {}",
-                entry.id, entry.name, entry.author, entry.mode, entry.family
-            )
-            .to_ascii_lowercase(),
-        );
-        let install_href = format!("aether://install/{safe_id}");
-        let pixel_cls = if entry.family == "pixel" {
-            " pixel"
-        } else {
-            ""
-        };
-        let mascot_html = if let Some(src) = entry.mascot_asset.as_deref() {
-            let safe_src = escape_html(src);
-            format!(
-                "<img class=\"mascot{pixel_cls}\" src=\"{safe_src}\" alt=\"{safe_name} mascot\" loading=\"lazy\" decoding=\"async\" width=\"84\" height=\"84\">"
-            )
-        } else {
-            String::new()
-        };
-        let bg_end = if entry.mode == "light" {
-            "oklch(0.95 0.03 260)"
-        } else {
-            "oklch(0.16 0.03 265)"
-        };
-        let _ = writeln!(
-            cards,
-            "<article class=\"card mode-{safe_mode}\" data-mode=\"{safe_mode}\" data-family=\"{safe_family}\" data-search=\"{search_blob}\">\
-<div class=\"swatch\" style=\"background:linear-gradient(135deg,{safe_hex},{bg_end})\">\
-<div class=\"badges\"><span class=\"badge\">{safe_mode}</span><span class=\"badge fam\">{safe_family}</span></div>{mascot_html}</div>\
-<div class=\"meta\"><h2>{safe_name}</h2><p class=\"sub\">{safe_id} · v{safe_version} · {safe_author}</p>\
-<div class=\"actions\"><button class=\"copy-btn\" type=\"button\" data-cmd=\"{safe_cmd}\">Copy command</button>\
-<a class=\"install\" href=\"{install_href}\">aether://</a></div></div></article>"
-        );
+        let _ = write!(cards, "{}", render_theme_card(entry));
     }
     cards
 }
 
+fn render_gallery_script(total: usize) -> String {
+    format!(
+        "(function(){{\
+var root=document.documentElement,toggle=document.getElementById('theme-toggle'),q=document.getElementById('q'),cnt=document.getElementById('count'),\
+modePills=Array.prototype.slice.call(document.querySelectorAll('[data-mode-filter]')),\
+famPills=Array.prototype.slice.call(document.querySelectorAll('[data-family-filter]')),\
+cards=Array.prototype.slice.call(document.querySelectorAll('.card')),\
+activeMode='all',activeFamily='all',total={total};\
+function isLight(){{var t=root.getAttribute('data-theme');if(t==='light')return true;if(t==='dark')return false;return window.matchMedia&&window.matchMedia('(prefers-color-scheme: light)').matches;}}\
+function syncToggle(){{if(!toggle)return;var light=isLight();toggle.setAttribute('aria-pressed',light?'true':'false');toggle.textContent=light?'Obsidian':'Parchment';}}\
+if(toggle){{syncToggle();toggle.addEventListener('click',function(){{root.setAttribute('data-theme',isLight()?'dark':'light');syncToggle();}});}}\
+function apply(){{\
+var term=(q.value||'').toLowerCase().trim(),shown=0;\
+cards.forEach(function(c){{\
+var okM=activeMode==='all'||c.getAttribute('data-mode')===activeMode;\
+var okF=activeFamily==='all'||c.getAttribute('data-family')===activeFamily;\
+var okT=!term||(c.getAttribute('data-search')||'').indexOf(term)!==-1;\
+var vis=okM&&okF&&okT;c.classList.toggle('hidden',!vis);if(vis)shown++;\
+}});cnt.textContent='Showing '+shown+' / '+total+' themes';}}\
+function bindGroup(pills,attr,setter){{pills.forEach(function(p){{p.addEventListener('click',function(){{var val=p.getAttribute(attr)||'all';setter(val);pills.forEach(function(x){{x.setAttribute('aria-pressed',x===p?'true':'false');}});apply();}});}});}}\
+bindGroup(modePills,'data-mode-filter',function(v){{activeMode=v;}});\
+bindGroup(famPills,'data-family-filter',function(v){{activeFamily=v;}});\
+q.addEventListener('input',apply);\
+function copyText(text,onDone){{\
+if(navigator.clipboard&&navigator.clipboard.writeText){{navigator.clipboard.writeText(text).then(onDone).catch(function(){{fallbackCopy(text,onDone);}});return;}}\
+fallbackCopy(text,onDone);}}\
+function fallbackCopy(text,onDone){{\
+var ta=document.createElement('textarea');ta.value=text;ta.setAttribute('readonly','');ta.style.position='fixed';ta.style.opacity='0';\
+document.body.appendChild(ta);ta.select();try{{document.execCommand('copy');onDone();}}catch(_e){{}}document.body.removeChild(ta);}}\
+document.addEventListener('click',function(e){{\
+var b=e.target&&e.target.closest?e.target.closest('[data-copy]'):null;if(!b)return;\
+var val=b.getAttribute('data-copy')||'';if(!val)return;\
+copyText(val,function(){{var old=b.textContent;b.textContent='Copied!';b.classList.add('copied');setTimeout(function(){{b.textContent=old;b.classList.remove('copied');}},1400);}});\
+}});}})();"
+    )
+}
+
 fn render_portal_html_from_catalog(catalog: &PortalThemesCatalog) -> String {
+    let styles = render_gallery_styles();
     let cards = render_portal_cards(catalog);
     let total = catalog.total_count;
     let dark = catalog.dark_count;
     let light = catalog.light_count;
+    let script = render_gallery_script(total);
+    let repo_url = PORTAL_REPO_URL;
     format!(
         "<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"utf-8\">\
 <meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">\
 <title>Aether Engine — {total} Native Themes</title>\
-<style>\
-:root{{--bg:#0b0e14;--fg:#e6edf3;--card:#141923;--border:#293241;--muted:#94a3b8;--accent:#7aa2f7;--pill:#1e2636;--ok:#10b981}}\
-*{{box-sizing:border-box}}body{{margin:0;font-family:system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--fg);line-height:1.4}}\
-header{{padding:28px 24px 18px;border-bottom:1px solid var(--border);max-width:1360px;margin:0 auto}}\
-h1{{margin:0 0 6px;font-size:clamp(24px,4vw,34px);letter-spacing:-.02em}}.lead{{margin:0 0 18px;color:var(--muted);font-size:15px}}\
-.controls{{display:flex;gap:12px;flex-wrap:wrap;align-items:center}}\
-input[type=search]{{flex:1;min-width:220px;padding:10px 14px;border-radius:10px;border:1px solid var(--border);background:var(--card);color:var(--fg);font-size:14px}}\
-.pills{{display:flex;gap:8px;flex-wrap:wrap}}\
-.pill{{padding:7px 13px;border-radius:999px;border:1px solid var(--border);background:var(--pill);color:var(--fg);font-size:13px;cursor:pointer;font-weight:500}}\
-.pill.active{{background:var(--accent);color:#0b0e14;border-color:var(--accent)}}\
-main{{max-width:1360px;margin:0 auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(265px,1fr));gap:16px;padding:22px 24px 48px}}\
-.card{{background:var(--card);border:1px solid var(--border);border-radius:16px;overflow:hidden;display:flex;flex-direction:column}}\
-.swatch{{position:relative;height:112px;padding:12px;display:flex;justify-content:space-between;align-items:flex-start}}\
-.badges{{display:flex;gap:6px;flex-wrap:wrap}}\
-.badge{{background:rgba(11,14,20,.65);color:#fff;padding:3px 9px;border-radius:999px;font-size:11px;text-transform:uppercase;letter-spacing:.04em}}\
-.badge.fam{{background:rgba(11,14,20,.45)}}\
-.mascot{{width:84px;height:84px;object-fit:contain;align-self:flex-end;filter:drop-shadow(0 6px 12px rgba(0,0,0,.35))}}\
-.mascot.pixel{{image-rendering:pixelated}}\
-.meta{{padding:14px 16px 16px;display:flex;flex-direction:column;gap:8px;flex:1}}\
-.meta h2{{margin:0;font-size:17px}}.sub{{margin:0;color:var(--muted);font-size:12px;word-break:break-word}}\
-.actions{{margin-top:auto;padding-top:6px;display:flex;gap:8px;align-items:center}}\
-.copy-btn{{flex:1;padding:8px 10px;border-radius:8px;border:1px solid var(--border);background:var(--pill);color:var(--fg);font-size:12px;font-weight:600;cursor:pointer}}\
-.copy-btn.copied{{background:var(--ok);border-color:var(--ok);color:#042016}}\
-.install{{padding:8px 11px;border-radius:8px;background:var(--accent);color:#0b0e14;text-decoration:none;font-size:12px;font-weight:700}}\
-.hidden{{display:none}}.count{{color:var(--muted);font-size:13px;margin-left:auto}}\
-footer{{max-width:1360px;margin:0 auto;padding:0 24px 36px;color:var(--muted);font-size:12px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px}}\
-footer a{{color:var(--accent);text-decoration:none}}\
-</style></head><body>\
-<header><h1>Aether Engine — {total} Native Themes</h1>\
-<p class=\"lead\">{dark} Dark · {light} Light · Pure OKLCH/APCA palettes, animated mascots &amp; zero external dependencies.</p>\
-<div class=\"controls\">\
-<input id=\"q\" type=\"search\" placeholder=\"Search by name, id, author, or family...\" aria-label=\"Search themes\">\
-<div class=\"pills\" role=\"group\" aria-label=\"Filter themes\">\
-<button class=\"pill active\" type=\"button\" data-filter=\"all\">All ({total})</button>\
-<button class=\"pill\" type=\"button\" data-filter=\"dark\">Dark</button>\
-<button class=\"pill\" type=\"button\" data-filter=\"light\">Light</button>\
-<button class=\"pill\" type=\"button\" data-filter=\"pixel\">Pixel</button>\
-<button class=\"pill\" type=\"button\" data-filter=\"nature\">Nature</button>\
-<button class=\"pill\" type=\"button\" data-filter=\"cozy\">Cozy</button>\
-<button class=\"pill\" type=\"button\" data-filter=\"cosmic\">Cosmic</button>\
-<button class=\"pill\" type=\"button\" data-filter=\"minimal\">Minimal</button>\
-<button class=\"pill\" type=\"button\" data-filter=\"art\">Art</button>\
-</div><span id=\"count\" class=\"count\">{total} shown</span></div></header>\
+<style>{styles}</style></head><body>\
+<header><div class=\"head-top\"><div><h1>Aether Engine — {total} Native Themes</h1>\
+<p class=\"lead\">{dark} Dark · {light} Light · Pure OKLCH/APCA palettes, animated WebP mascots &amp; zero external dependencies.</p></div>\
+<div class=\"head-actions\"><button id=\"theme-toggle\" class=\"theme-toggle\" type=\"button\" aria-pressed=\"false\" aria-label=\"Toggle dark or light gallery surface\">Parchment</button>\
+<a class=\"repo-link\" href=\"{repo_url}\" rel=\"noopener noreferrer\">GitHub</a></div></div>\
+<div class=\"controls\"><div class=\"search-row\">\
+<input id=\"q\" type=\"search\" placeholder=\"Search by theme name, id, family, or harmony...\" aria-label=\"Search themes\">\
+<span id=\"count\" class=\"count\" aria-live=\"polite\">Showing {total} / {total} themes</span></div>\
+<nav class=\"filter-nav\" aria-label=\"Theme filters\">\
+<div class=\"filter-group\" role=\"group\" aria-label=\"Mode filters\"><span class=\"filter-label\">Mode</span>\
+<button class=\"pill\" type=\"button\" data-mode-filter=\"all\" aria-pressed=\"true\">All ({total})</button>\
+<button class=\"pill\" type=\"button\" data-mode-filter=\"dark\" aria-pressed=\"false\">Dark ({dark})</button>\
+<button class=\"pill\" type=\"button\" data-mode-filter=\"light\" aria-pressed=\"false\">Light ({light})</button></div>\
+<div class=\"filter-group\" role=\"group\" aria-label=\"Family filters\"><span class=\"filter-label\">Family</span>\
+<button class=\"pill\" type=\"button\" data-family-filter=\"all\" aria-pressed=\"true\">All</button>\
+<button class=\"pill\" type=\"button\" data-family-filter=\"pixel\" aria-pressed=\"false\">Pixel</button>\
+<button class=\"pill\" type=\"button\" data-family-filter=\"nature\" aria-pressed=\"false\">Nature</button>\
+<button class=\"pill\" type=\"button\" data-family-filter=\"cozy\" aria-pressed=\"false\">Cozy</button>\
+<button class=\"pill\" type=\"button\" data-family-filter=\"cosmic\" aria-pressed=\"false\">Cosmic</button>\
+<button class=\"pill\" type=\"button\" data-family-filter=\"minimal\" aria-pressed=\"false\">Minimal</button>\
+<button class=\"pill\" type=\"button\" data-family-filter=\"art\" aria-pressed=\"false\">Art</button></div></nav></div></header>\
 <main id=\"grid\">{cards}</main>\
 <footer><span>Generated by <code>aetherctl portal build</code> · <a href=\"themes.json\">themes.json</a></span>\
 <span>Zero-Idle Linux Desktop Engine</span></footer>\
-<script>(function(){{\
-var q=document.getElementById('q'),cnt=document.getElementById('count'),pills=Array.prototype.slice.call(document.querySelectorAll('.pill')),cards=Array.prototype.slice.call(document.querySelectorAll('.card')),active='all';\
-function apply(){{\
-var term=(q.value||'').toLowerCase().trim(),shown=0;\
-cards.forEach(function(c){{\
-var okFilter=active==='all'||c.getAttribute('data-mode')===active||c.getAttribute('data-family')===active;\
-var okText=!term||(c.getAttribute('data-search')||'').indexOf(term)!==-1;\
-var vis=okFilter&&okText;c.classList.toggle('hidden',!vis);if(vis)shown++;\
-}});cnt.textContent=shown+' shown';}}\
-pills.forEach(function(p){{p.addEventListener('click',function(){{active=p.getAttribute('data-filter')||'all';pills.forEach(function(x){{x.classList.toggle('active',x===p)}});apply();}});}});\
-q.addEventListener('input',apply);\
-document.addEventListener('click',function(e){{\
-var b=e.target;if(!b||!b.classList||!b.classList.contains('copy-btn'))return;\
-var cmd=b.getAttribute('data-cmd')||'';if(!navigator.clipboard||!cmd)return;\
-navigator.clipboard.writeText(cmd).then(function(){{var old=b.textContent;b.textContent='Copied!';b.classList.add('copied');setTimeout(function(){{b.textContent=old;b.classList.remove('copied');}},1400);}}).catch(function(){{}});\
-}});}})();</script></body></html>\n"
+<script>{script}</script></body></html>\n"
     )
 }
 
@@ -594,14 +658,29 @@ mod tests {
         assert_eq!(report.mascot_count, 1);
 
         let html = fs::read_to_string(&report.output_path)?;
-        assert!(html.contains("<!DOCTYPE html>"));
-        assert!(html.contains("data-family=\"pixel\""));
-        assert!(html.contains("data-family=\"nature\""));
-        assert!(html.contains("data-family=\"minimal\""));
-        assert!(html.contains("mascot pixel"));
-        assert!(html.contains("assets/demos/mascots/pixel-lofi.webp"));
-        assert!(html.contains("data-cmd=\"aetherctl theme apply evergreen\""));
-        assert!(html.contains("href=\"aether://install/evergreen\""));
+        for expected in [
+            "<!DOCTYPE html>",
+            "data-mode-filter=\"dark\"",
+            "data-family-filter=\"pixel\"",
+            "aria-pressed=\"true\"",
+            "loading=\"lazy\"",
+            "decoding=\"async\"",
+            "data-family=\"pixel\"",
+            "data-family=\"nature\"",
+            "data-family=\"minimal\"",
+            "mascot pixel",
+            "assets/demos/mascots/pixel-lofi.webp",
+            "data-cmd=\"aetherctl theme apply evergreen\"",
+            concat!("href=\"aether:", "/", "/install/evergreen\""),
+            "Showing 3 / 3 themes",
+            "prefers-reduced-motion:reduce",
+            "id=\"theme-toggle\"",
+            "github.com/cesarsoriano-dev/Aether-engine",
+            "class=\"harmony\"",
+            "class=\"hex-chip\"",
+        ] {
+            assert!(html.contains(expected), "missing {expected}");
+        }
 
         let catalog: PortalThemesCatalog =
             serde_json::from_slice(&fs::read(&report.catalog_path)?)?;
@@ -625,16 +704,20 @@ mod tests {
     #[test]
     fn escapes_xss_script_payloads_and_sanitizes_css_seed() -> Result<(), Box<dyn std::error::Error>>
     {
-        let reg = sample_registry(
+        let mut reg = sample_registry(
             "<script>alert('xss')</script>",
             "\"onload=\"evil()",
             "#000;background:url(javascript:alert(1))",
         );
+        reg.themes[0].color_strategy = "<img src=x onerror=alert(2)>".to_owned();
         let html = render_theme_portal_html(&reg)?;
         assert!(!html.contains("<script>alert"));
+        assert!(!html.contains("<img src=x onerror="));
         assert!(html.contains("&lt;script&gt;alert(&#39;xss&#39;)&lt;/script&gt;"));
         assert!(html.contains("&quot;onload=&quot;evil()"));
-        assert!(html.contains("linear-gradient(135deg,#4f7cac,"));
+        assert!(html.contains("&lt;img src=x onerror=alert(2)&gt;"));
+        assert!(html.contains("linear-gradient(135deg,#4f7cac 0%,"));
+        assert!(!html.contains("innerHTML"));
         Ok(())
     }
 
