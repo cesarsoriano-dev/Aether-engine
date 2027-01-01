@@ -12,6 +12,7 @@ pub mod conflict_scanner;
 pub mod ddcci;
 pub mod demo;
 pub mod desktop_widgets;
+pub mod dev_control;
 pub mod dev_hud;
 pub mod downloader;
 pub mod editions;
@@ -174,6 +175,11 @@ pub use desktop_widgets::{
     resolve_effective_pet_asset, resolve_effective_widget_appearance, set_widget_visibility,
     sync_placements_from_toggles, sync_toggles_from_placements, upsert_widget_placement,
     validate_pet_asset_file,
+};
+pub use dev_control::{
+    DEV_CONTROL_DEFAULT_PORTS, MAX_VPN_TARGET_LEN, VpnPlanError, filter_common_dev_ports,
+    parse_dev_tcp_ports, parse_nmcli_vpn_connections, parse_tailscale_vpn_summary,
+    plan_vpn_toggle_command, sanitize_vpn_target,
 };
 pub use dev_hud::{
     ContainerSocketInfo, DEFAULT_DEV_PORTS, DevHudSnapshot, ListeningPort, MAX_DEV_HUD_PORTS,

@@ -2,6 +2,7 @@ pub mod asset_quality;
 pub mod audio;
 pub mod bar_surface;
 pub mod ddcci;
+pub mod dev_control;
 pub mod edition;
 pub mod error;
 pub mod files;
@@ -41,6 +42,7 @@ pub use bar_surface::{
 };
 
 pub use ddcci::{DdcBrightnessState, DdcDisplayInfo};
+pub use dev_control::{DevPortEntry, DevPowerSnapshot, VpnBackendKind, VpnConnectionSummary};
 pub use edition::{
     BarPhilosophy, DockPhilosophy, EditionCapabilities, EditionId, EditionProfile, EditionTier,
     MotionLanguage, SurfacePhilosophy, WorkspacePhilosophy,

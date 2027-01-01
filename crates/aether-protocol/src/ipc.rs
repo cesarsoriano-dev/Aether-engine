@@ -1449,6 +1449,12 @@ pub enum IpcCommand {
         #[serde(default)]
         target: String,
     },
+    GetDevPowerSnapshot,
+    ToggleVpnWithBackend {
+        backend: crate::dev_control::VpnBackendKind,
+        target: String,
+        enable: bool,
+    },
     GetLocalDevPorts {
         #[serde(default)]
         ports: Vec<u16>,
