@@ -223,7 +223,52 @@ EOF
             actions_append_line_idempotent "${sway_cfg}" "include ${repo_root}/systemd/sway-aether-binds.conf"
             ;;
         labwc)
-            [[ "${OPT_DRY_RUN:-0}" -eq 0 ]] && mkdir -p "${state_home}/aether/generated/labwc"
+            local labwc_gen_dir="${state_home}/aether/generated/labwc"
+            local labwc_themerc="${labwc_gen_dir}/themerc-override"
+            if [[ "${OPT_DRY_RUN:-0}" -eq 0 ]]; then
+                mkdir -p "${labwc_gen_dir}"
+                if [[ ! -f "${labwc_themerc}" ]]; then
+                    cat > "${labwc_themerc}" <<'EOF'
+# Seeded by Aether Engine installer; overwritten atomically by aetherd.
+border.width: 2
+EOF
+                fi
+            fi
+            printf '  [labwc] Opt-in: ln -sf %s %s/labwc/themerc-override && labwc --reconfigure\n' \
+                "${labwc_themerc}" "${cfg_home}"
+            ;;
+        mangowc)
+            local mango_gen_dir="${state_home}/aether/generated/mangowc"
+            local mango_theme_conf="${mango_gen_dir}/aether-theme.conf"
+            if [[ "${OPT_DRY_RUN:-0}" -eq 0 ]]; then
+                mkdir -p "${mango_gen_dir}"
+                if [[ ! -f "${mango_theme_conf}" ]]; then
+                    cat > "${mango_theme_conf}" <<'EOF'
+# Seeded by Aether Engine installer; overwritten atomically by aetherd.
+borderpx=2
+gappih=6
+gappiv=6
+EOF
+                fi
+            fi
+            printf '  [mangowc] Opt-in: add "source = %s" to %s/mango/config.conf\n' \
+                "${mango_theme_conf}" "${cfg_home}"
+            ;;
+        river)
+            local river_gen_dir="${state_home}/aether/generated/river"
+            local river_theme_sh="${river_gen_dir}/aether-theme.sh"
+            if [[ "${OPT_DRY_RUN:-0}" -eq 0 ]]; then
+                mkdir -p "${river_gen_dir}"
+                if [[ ! -f "${river_theme_sh}" ]]; then
+                    cat > "${river_theme_sh}" <<'EOF'
+#!/bin/sh
+# Seeded by Aether Engine installer; overwritten atomically by aetherd.
+riverctl border-width 2
+EOF
+                fi
+            fi
+            printf '  [river] Opt-in: add ". %s" to %s/river/init\n' \
+                "${river_theme_sh}" "${cfg_home}"
             ;;
         i3)
             local i3_cfg="${cfg_home}/i3/config"

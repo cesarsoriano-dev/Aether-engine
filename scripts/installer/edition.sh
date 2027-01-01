@@ -34,11 +34,11 @@ edition_detect_auto() {
         printf 'niri\n'
     elif [[ -n "${SWAYSOCK:-}" || "${desktop_lc}" == *sway* ]]; then
         printf 'sway\n'
-    elif [[ -n "${RIVER_SOCKET:-}" || "${desktop_lc}" == *river* ]]; then
+    elif [[ -n "${RIVER_SOCKET:-}" || -n "${RIVER_ENV:-}" || "${desktop_lc}" == *river* ]]; then
         printf 'river\n'
     elif [[ -n "${LABWC_PID:-}" || "${desktop_lc}" == *labwc* ]]; then
         printf 'labwc\n'
-    elif [[ -n "${MANGOWC_SOCKET:-}" || "${desktop_lc}" == *mango* ]]; then
+    elif [[ -n "${MANGOWC_SOCKET:-}" || -n "${MANGOWC:-}" || "${desktop_lc}" == *mango* ]]; then
         printf 'mangowc\n'
     elif [[ -n "${I3SOCK:-}" || "${desktop_lc}" == *i3* ]]; then
         printf 'i3\n'
@@ -124,6 +124,27 @@ edition_resolve_selected() {
     fi
 }
 
+edition_print_tier2_helpers() {
+    local ed="${AETHER_SELECTED_EDITION:-}"
+    local -a helpers=()
+    case "${ed}" in
+        labwc) helpers=(labwc quickshell grim slurp wl-copy) ;;
+        mangowc) helpers=(mangowc mmsg quickshell grim slurp wl-copy) ;;
+        river) helpers=(river riverctl rivertile quickshell grim slurp wl-copy) ;;
+        *) return 0 ;;
+    esac
+    local line="" bin status
+    for bin in "${helpers[@]}"; do
+        if command -v "${bin}" >/dev/null 2>&1; then
+            status="ok"
+        else
+            status="missing"
+        fi
+        line+="${bin}:${status} "
+    done
+    printf '  Helper binaries:        %s\n' "${line% }"
+}
+
 edition_print_install_plan() {
     printf '\n=== Selected Edition Plan: %s (%s) ===\n' \
         "${AETHER_EDITION_DISPLAY:-${AETHER_SELECTED_EDITION}}" \
@@ -144,4 +165,5 @@ edition_print_install_plan() {
         printf '  Config snippet:         (none; isolated runtime overrides only)\n'
     fi
     printf '  1-line bridge include:  %s\n' "${AETHER_EDITION_BRIDGE:-}"
+    edition_print_tier2_helpers
 }

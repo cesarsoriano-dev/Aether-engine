@@ -241,15 +241,16 @@ render_change_plan_summary() {
     ui_render_box_line "$(i18n_t label_env_flags): ${flags_summary}" "${box_w}"
     ui_render_box_line "" "${box_w}"
     ui_render_box_line "${UI_BOLD}$(i18n_t plan_paths_heading)${UI_RST}" "${box_w}"
+    local state_home="${XDG_STATE_HOME:-${HOME}/.local/state}"
     ui_render_box_line "  ${UI_MUTED}• ${HOME}/.local/bin/{aetherd,aetherctl}${UI_RST}" "${box_w}"
     ui_render_box_line "  ${UI_MUTED}• ${data_home}/aether/shell  &  ${cfg_home}/systemd/user/aether*.service${UI_RST}" "${box_w}"
     case "${AETHER_SELECTED_COMPOSITOR}" in
         hyprland) ui_render_box_line "  ${UI_MUTED}• ${cfg_home}/hypr/ (snippet + .aether.bak)${UI_RST}" "${box_w}" ;;
         niri) ui_render_box_line "  ${UI_MUTED}• ${cfg_home}/niri/ (niri_aether.kdl include + .aether.bak)${UI_RST}" "${box_w}" ;;
         sway) ui_render_box_line "  ${UI_MUTED}• ${cfg_home}/sway/ (sway-aether-binds include + .aether.bak)${UI_RST}" "${box_w}" ;;
-        river) ui_render_box_line "  ${UI_MUTED}• River: riverctl tag-bitmask backend (${state_home}/aether/generated/)${UI_RST}" "${box_w}" ;;
+        river) ui_render_box_line "  ${UI_MUTED}• River: ${state_home}/aether/generated/river/aether-theme.sh (init untouched)${UI_RST}" "${box_w}" ;;
         labwc) ui_render_box_line "  ${UI_MUTED}• LabWC: ${state_home}/aether/generated/labwc/themerc-override (rc.xml untouched)${UI_RST}" "${box_w}" ;;
-        mangowc) ui_render_box_line "  ${UI_MUTED}• MangoWC: ext-workspace-v1 / dwl-ipc-unstable-v2 backend${UI_RST}" "${box_w}" ;;
+        mangowc) ui_render_box_line "  ${UI_MUTED}• MangoWC: ${state_home}/aether/generated/mangowc/aether-theme.conf (config.conf untouched)${UI_RST}" "${box_w}" ;;
         i3) ui_render_box_line "  ${UI_MUTED}• ${cfg_home}/i3/ (i3-aether-binds + isolated aether-theme.conf & picom.conf)${UI_RST}" "${box_w}" ;;
         *) ui_render_box_line "  ${UI_MUTED}• $(i18n_t plan_comp_manual)${UI_RST}" "${box_w}" ;;
     esac

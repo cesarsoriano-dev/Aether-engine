@@ -80,6 +80,13 @@ pub async fn run_doctor(socket_path: &Path) -> Result<(), CliError> {
         active_edition.as_deref(),
         edition_tier.as_deref(),
     );
+    attach_tier2_diagnostics(
+        &mut report,
+        active_edition.as_deref(),
+        edition_tier.as_deref(),
+        wayland_display.as_deref(),
+        binary_available,
+    );
     if let Some(diag) = diagnostics {
         attach_diagnostics_json(&mut report, &diag);
     }
@@ -97,6 +104,43 @@ fn attach_edition_fields(
     if let Some(obj) = report.as_object_mut() {
         obj.insert("active_edition".to_owned(), json!(active_edition));
         obj.insert("edition_tier".to_owned(), json!(edition_tier));
+    }
+}
+
+fn attach_tier2_diagnostics<F>(
+    report: &mut serde_json::Value,
+    active_edition: Option<&str>,
+    edition_tier: Option<&str>,
+    wayland_display: Option<&str>,
+    has_tool: F,
+) where
+    F: Fn(&str) -> bool,
+{
+    let is_tier2 = matches!(
+        active_edition,
+        Some("aether-labwc" | "aether-mangowc" | "aether-river")
+    );
+    if !is_tier2 {
+        return;
+    }
+    let wlr_layer_shell_ready =
+        wayland_display.is_some_and(|v| !v.trim().is_empty()) && has_tool("quickshell");
+    if let Some(obj) = report.as_object_mut() {
+        obj.insert(
+            "tier2_diagnostics".to_owned(),
+            json!({
+                "active_edition": active_edition,
+                "edition_tier": edition_tier,
+                "wlr_layer_shell_ready": wlr_layer_shell_ready,
+                "helpers": {
+                    "labwc": has_tool("labwc"),
+                    "mmsg": has_tool("mmsg"),
+                    "riverctl": has_tool("riverctl"),
+                    "rivertile": has_tool("rivertile"),
+                    "quickshell": has_tool("quickshell"),
+                }
+            }),
+        );
     }
 }
 
@@ -142,8 +186,10 @@ where
         },
         "wayland_compositor_tools": {
             "riverctl": has_tool("riverctl"),
+            "rivertile": has_tool("rivertile"),
             "labwc": has_tool("labwc"),
             "mangowc": has_tool("mangowc"),
+            "mmsg": has_tool("mmsg"),
         }
     });
     if x11_active && let Some(obj) = report.as_object_mut() {
@@ -316,5 +362,43 @@ mod tests {
             report["notifications"]["conflicts"][0]["mask_command"],
             "systemctl --user mask --now mako.service"
         );
+    }
+
+    #[test]
+    fn doctor_report_includes_tier2_diagnostics_only_for_tier2_editions() {
+        let sock = Path::new("/tmp/aether.sock");
+        for slug in ["aether-labwc", "aether-mangowc", "aether-river"] {
+            let mut report =
+                build_doctor_report_json(sock, true, true, Some("wayland-1"), None, |tool| {
+                    matches!(tool, "labwc" | "mmsg" | "riverctl" | "quickshell")
+                });
+            attach_edition_fields(&mut report, Some(slug), Some("tier2_wlroots_wayland"));
+            attach_tier2_diagnostics(
+                &mut report,
+                Some(slug),
+                Some("tier2_wlroots_wayland"),
+                Some("wayland-1"),
+                |tool| matches!(tool, "labwc" | "mmsg" | "riverctl" | "quickshell"),
+            );
+            let t2 = &report["tier2_diagnostics"];
+            assert_eq!(t2["active_edition"], slug);
+            assert_eq!(t2["edition_tier"], "tier2_wlroots_wayland");
+            assert_eq!(t2["wlr_layer_shell_ready"], true);
+            assert_eq!(t2["helpers"]["labwc"], true);
+            assert_eq!(t2["helpers"]["mmsg"], true);
+            assert_eq!(t2["helpers"]["riverctl"], true);
+            assert_eq!(t2["helpers"]["rivertile"], false);
+        }
+
+        let mut hy = build_doctor_report_json(sock, true, true, Some("wayland-1"), None, |_| true);
+        attach_edition_fields(&mut hy, Some("aether-hy"), Some("tier1_full_wayland"));
+        attach_tier2_diagnostics(
+            &mut hy,
+            Some("aether-hy"),
+            Some("tier1_full_wayland"),
+            Some("wayland-1"),
+            |_| true,
+        );
+        assert!(hy.get("tier2_diagnostics").is_none());
     }
 }
