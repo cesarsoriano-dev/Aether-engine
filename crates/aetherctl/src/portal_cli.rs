@@ -1,6 +1,6 @@
 use std::path::PathBuf;
 
-use aether_core::build_theme_portal_from_registry_path_with_assets;
+use aether_core::{PortalBuildOptions, build_theme_portal_from_registry_with_options};
 use clap::Subcommand;
 
 use crate::client::CliError;
@@ -27,11 +27,12 @@ pub(crate) fn execute_portal_command(action: PortalCommand) -> Result<(), CliErr
             assets_prefix,
             json,
         } => {
-            let report = build_theme_portal_from_registry_path_with_assets(
-                &registry,
-                &out,
-                assets_prefix.as_deref(),
-            )?;
+            let options = PortalBuildOptions {
+                out_dir: out,
+                assets_prefix,
+                mascot_scan_dir: None,
+            };
+            let report = build_theme_portal_from_registry_with_options(&registry, &options)?;
             if json {
                 let rendered = serde_json::to_string_pretty(&report)
                     .map_err(aether_protocol::ProtocolError::from)?;

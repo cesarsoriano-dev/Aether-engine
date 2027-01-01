@@ -407,11 +407,13 @@ pub use pet_xp::{
     save_pet_xp_state_atomic, set_pet_xp_enabled, total_xp_for_level,
 };
 pub use portal_gen::{
-    PORTAL_CATALOG_FILENAME, PORTAL_INDEX_FILENAME, PortalBuildReport, PortalThemeEntry,
-    PortalThemesCatalog, build_theme_portal_from_registry_path,
-    build_theme_portal_from_registry_path_with_assets, build_theme_portal_site,
-    build_theme_portal_site_with_assets, classify_theme_family, escape_html,
-    render_theme_portal_html, render_theme_portal_html_with_assets, sanitize_css_hex,
+    PORTAL_CATALOG_FILENAME, PORTAL_FAMILIES, PORTAL_INDEX_FILENAME, PortalBuildOptions,
+    PortalBuildReport, PortalThemeEntry, PortalThemesCatalog,
+    build_theme_portal_from_registry_path, build_theme_portal_from_registry_path_with_assets,
+    build_theme_portal_from_registry_with_options, build_theme_portal_site,
+    build_theme_portal_site_with_assets, build_theme_portal_with_options, classify_theme_family,
+    escape_html, render_theme_portal_html, render_theme_portal_html_with_assets, sanitize_css_hex,
+    validate_assets_prefix,
 };
 pub use power::{
     BATTERY_THRESHOLD_MAX_PERCENT, BATTERY_THRESHOLD_MIN_PERCENT,

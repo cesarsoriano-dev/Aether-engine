@@ -5,13 +5,23 @@ use std::path::{Path, PathBuf};
 use aether_protocol::{HexColor, ThemeId};
 use serde::{Deserialize, Serialize};
 
+use crate::color::RgbColor;
 use crate::error::CoreError;
 use crate::storage::write_atomic;
 use crate::theme_catalog::{RegistryThemeEntry, ThemeRegistry, load_theme_registry};
 
 pub const PORTAL_INDEX_FILENAME: &str = "index.html";
 pub const PORTAL_CATALOG_FILENAME: &str = "themes.json";
+pub const PORTAL_FAMILIES: [&str; 6] = ["pixel", "nature", "cozy", "cosmic", "minimal", "art"];
 const FALLBACK_SEED_HEX: &str = "#4f7cac";
+const PORTAL_CATALOG_SCHEMA_VERSION: u32 = 2;
+
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct PortalBuildOptions {
+    pub out_dir: PathBuf,
+    pub assets_prefix: Option<String>,
+    pub mascot_scan_dir: Option<PathBuf>,
+}
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
@@ -33,19 +43,22 @@ pub struct PortalThemeEntry {
     pub version: String,
     pub mode: String,
     pub family: String,
-    pub seed_hex: String,
-    pub swatch_css: String,
-    pub install_command: String,
+    pub harmony: String,
+    pub primary_color: String,
+    pub secondary_color: String,
+    pub tertiary_color: String,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub mascot_src: Option<String>,
+    pub mascot_asset: Option<String>,
+    pub apply_command: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PortalThemesCatalog {
     pub schema_version: u32,
-    pub theme_count: usize,
+    pub total_count: usize,
     pub dark_count: usize,
     pub light_count: usize,
+    pub families: Vec<String>,
     pub themes: Vec<PortalThemeEntry>,
 }
 
@@ -91,40 +104,115 @@ pub fn sanitize_css_hex(raw: &str) -> String {
         .unwrap_or_else(|_| FALLBACK_SEED_HEX.to_owned())
 }
 
-fn sanitize_assets_prefix(prefix: Option<&str>) -> Option<String> {
-    let trimmed = prefix?.trim().trim_matches('/');
-    if trimmed.is_empty()
-        || trimmed.contains("..")
-        || trimmed.contains('\\')
-        || trimmed
-            .chars()
-            .any(|c| c.is_control() || matches!(c, '<' | '>' | '"' | '\'' | ';' | ':' | '?' | '#'))
-    {
-        return None;
+pub fn validate_assets_prefix(raw: &str) -> Result<String, CoreError> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return Err(CoreError::ThemeAuditFailed(
+            "assets prefix must not be empty".to_owned(),
+        ));
     }
-    Some(trimmed.to_owned())
+    if trimmed.starts_with('/') {
+        return Err(CoreError::ThemeAuditFailed(
+            "assets prefix must be a relative path".to_owned(),
+        ));
+    }
+    let normalized = trimmed.strip_suffix('/').unwrap_or(trimmed);
+    if normalized.is_empty() || normalized.contains('\\') || normalized.contains(':') {
+        return Err(CoreError::ThemeAuditFailed(
+            "assets prefix contains invalid characters or scheme".to_owned(),
+        ));
+    }
+    for segment in normalized.split('/') {
+        let valid_chars = !segment.is_empty()
+            && segment != "."
+            && segment != ".."
+            && segment
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-'));
+        if !valid_chars {
+            return Err(CoreError::ThemeAuditFailed(
+                "assets prefix must contain only safe relative POSIX segments".to_owned(),
+            ));
+        }
+    }
+    Ok(normalized.to_owned())
 }
 
-fn resolve_mascot_src(
-    output_dir: &Path,
-    assets_prefix: Option<&str>,
+fn validate_optional_prefix(prefix: Option<&str>) -> Result<Option<String>, CoreError> {
+    match prefix {
+        Some(raw) => Ok(Some(validate_assets_prefix(raw)?)),
+        None => Ok(None),
+    }
+}
+
+fn is_regular_non_symlink(path: &Path) -> bool {
+    fs::symlink_metadata(path)
+        .map(|meta| meta.file_type().is_file())
+        .unwrap_or(false)
+}
+
+fn resolve_mascot_asset(
+    output_dir: Option<&Path>,
+    mascot_scan_dir: Option<&Path>,
+    validated_prefix: Option<&str>,
     theme_id: &str,
 ) -> Option<String> {
-    let prefix = sanitize_assets_prefix(assets_prefix)?;
     let filename = format!("{theme_id}.webp");
-    let candidate = output_dir.join(&prefix).join(&filename);
-    if candidate.is_file() {
+    if let Some(scan_dir) = mascot_scan_dir {
+        let candidate = scan_dir.join(&filename);
+        if is_regular_non_symlink(&candidate) {
+            return Some(match validated_prefix {
+                Some(prefix) => format!("{prefix}/{filename}"),
+                None => filename,
+            });
+        }
+        return None;
+    }
+    let dir = output_dir?;
+    let prefix = validated_prefix?;
+    let candidate = dir.join(prefix).join(&filename);
+    if is_regular_non_symlink(&candidate) {
         Some(format!("{prefix}/{filename}"))
     } else {
         None
     }
 }
 
+fn parse_rgb_hex(hex: &str) -> RgbColor {
+    let digits = hex.strip_prefix('#').unwrap_or(hex);
+    if digits.len() == 6
+        && let (Ok(r), Ok(g), Ok(b)) = (
+            u8::from_str_radix(&digits[0..2], 16),
+            u8::from_str_radix(&digits[2..4], 16),
+            u8::from_str_radix(&digits[4..6], 16),
+        )
+    {
+        return RgbColor::new(r, g, b);
+    }
+    RgbColor::new(79, 124, 172)
+}
+
+fn derive_triad_hexes(seed_hex: &str) -> (String, String, String) {
+    let base_rgb = parse_rgb_hex(seed_hex);
+    let base_oklch = base_rgb.to_oklch();
+    let secondary = RgbColor::from_oklch(base_oklch.with_hue_shift(32.0))
+        .to_hex_color()
+        .map(|hex| hex.as_str().to_owned())
+        .unwrap_or_else(|_| FALLBACK_SEED_HEX.to_owned());
+    let tertiary = RgbColor::from_oklch(base_oklch.with_hue_shift(150.0))
+        .to_hex_color()
+        .map(|hex| hex.as_str().to_owned())
+        .unwrap_or_else(|_| FALLBACK_SEED_HEX.to_owned());
+    (seed_hex.to_owned(), secondary, tertiary)
+}
+
 fn build_portal_catalog(
     registry: &ThemeRegistry,
     output_dir: Option<&Path>,
+    mascot_scan_dir: Option<&Path>,
     assets_prefix: Option<&str>,
 ) -> Result<PortalThemesCatalog, CoreError> {
+    let validated_prefix = validate_optional_prefix(assets_prefix)?;
     let mut sorted: Vec<&RegistryThemeEntry> = registry.themes.iter().collect();
     sorted.sort_by(|a, b| a.id.cmp(&b.id));
 
@@ -139,41 +227,49 @@ fn build_portal_catalog(
             "dark"
         };
         let family = classify_theme_family(valid_id.as_str());
-        let seed_hex = sanitize_css_hex(&entry.seed_hex);
-        let swatch_css = if mode == "light" {
-            format!("linear-gradient(135deg, {seed_hex}, oklch(0.95 0.03 260))")
+        let sanitized_seed = sanitize_css_hex(&entry.seed_hex);
+        let (primary_color, secondary_color, tertiary_color) = derive_triad_hexes(&sanitized_seed);
+        let mascot_asset = resolve_mascot_asset(
+            output_dir,
+            mascot_scan_dir,
+            validated_prefix.as_deref(),
+            valid_id.as_str(),
+        );
+        let harmony = if entry.color_strategy.trim().is_empty() {
+            "oklch_apca".to_owned()
         } else {
-            format!("linear-gradient(135deg, {seed_hex}, oklch(0.16 0.03 265))")
+            entry.color_strategy.clone()
         };
-        let mascot_src =
-            output_dir.and_then(|dir| resolve_mascot_src(dir, assets_prefix, valid_id.as_str()));
         themes.push(PortalThemeEntry {
-            install_command: format!("aetherctl theme apply {}", valid_id.as_str()),
+            apply_command: format!("aetherctl theme apply {}", valid_id.as_str()),
             id: valid_id.as_str().to_owned(),
             name: entry.name.clone(),
             author: entry.author.clone(),
             version: entry.version.clone(),
             mode: mode.to_owned(),
             family: family.to_owned(),
-            seed_hex,
-            swatch_css,
-            mascot_src,
+            harmony,
+            primary_color,
+            secondary_color,
+            tertiary_color,
+            mascot_asset,
         });
     }
 
-    let theme_count = themes.len();
-    let dark_count = theme_count.saturating_sub(light_count);
+    let total_count = themes.len();
+    let dark_count = total_count.saturating_sub(light_count);
     Ok(PortalThemesCatalog {
-        schema_version: 1,
-        theme_count,
+        schema_version: PORTAL_CATALOG_SCHEMA_VERSION,
+        total_count,
         dark_count,
         light_count,
+        families: PORTAL_FAMILIES.iter().map(|f| (*f).to_owned()).collect(),
         themes,
     })
 }
 
 pub fn render_theme_portal_html(registry: &ThemeRegistry) -> Result<String, CoreError> {
-    let catalog = build_portal_catalog(registry, None, None)?;
+    let catalog = build_portal_catalog(registry, None, None, None)?;
     Ok(render_portal_html_from_catalog(&catalog))
 }
 
@@ -182,7 +278,7 @@ pub fn render_theme_portal_html_with_assets(
     output_dir: &Path,
     assets_prefix: Option<&str>,
 ) -> Result<String, CoreError> {
-    let catalog = build_portal_catalog(registry, Some(output_dir), assets_prefix)?;
+    let catalog = build_portal_catalog(registry, Some(output_dir), None, assets_prefix)?;
     Ok(render_portal_html_from_catalog(&catalog))
 }
 
@@ -195,8 +291,8 @@ fn render_portal_cards(catalog: &PortalThemesCatalog) -> String {
         let safe_version = escape_html(&entry.version);
         let safe_mode = escape_html(&entry.mode);
         let safe_family = escape_html(&entry.family);
-        let safe_hex = sanitize_css_hex(&entry.seed_hex);
-        let safe_cmd = escape_html(&entry.install_command);
+        let safe_hex = sanitize_css_hex(&entry.primary_color);
+        let safe_cmd = escape_html(&entry.apply_command);
         let search_blob = escape_html(
             &format!(
                 "{} {} {} {} {}",
@@ -210,7 +306,7 @@ fn render_portal_cards(catalog: &PortalThemesCatalog) -> String {
         } else {
             ""
         };
-        let mascot_html = if let Some(src) = entry.mascot_src.as_deref() {
+        let mascot_html = if let Some(src) = entry.mascot_asset.as_deref() {
             let safe_src = escape_html(src);
             format!(
                 "<img class=\"mascot{pixel_cls}\" src=\"{safe_src}\" alt=\"{safe_name} mascot\" loading=\"lazy\" decoding=\"async\" width=\"84\" height=\"84\">"
@@ -238,7 +334,7 @@ fn render_portal_cards(catalog: &PortalThemesCatalog) -> String {
 
 fn render_portal_html_from_catalog(catalog: &PortalThemesCatalog) -> String {
     let cards = render_portal_cards(catalog);
-    let total = catalog.theme_count;
+    let total = catalog.total_count;
     let dark = catalog.dark_count;
     let light = catalog.light_count;
     format!(
@@ -328,18 +424,23 @@ pub fn build_theme_portal_site(
     build_theme_portal_site_with_assets(registry, output_dir, None)
 }
 
-pub fn build_theme_portal_site_with_assets(
+pub fn build_theme_portal_with_options(
     registry: &ThemeRegistry,
-    output_dir: &Path,
-    assets_prefix: Option<&str>,
+    options: &PortalBuildOptions,
 ) -> Result<PortalBuildReport, CoreError> {
+    let output_dir = &options.out_dir;
     ensure_not_symlink(output_dir, "portal output directory")?;
     let output_path = output_dir.join(PORTAL_INDEX_FILENAME);
     let catalog_path = output_dir.join(PORTAL_CATALOG_FILENAME);
     ensure_not_symlink(&output_path, "portal index.html target")?;
     ensure_not_symlink(&catalog_path, "portal themes.json target")?;
 
-    let catalog = build_portal_catalog(registry, Some(output_dir), assets_prefix)?;
+    let catalog = build_portal_catalog(
+        registry,
+        Some(output_dir),
+        options.mascot_scan_dir.as_deref(),
+        options.assets_prefix.as_deref(),
+    )?;
     let html = render_portal_html_from_catalog(&catalog);
     let catalog_json =
         serde_json::to_vec_pretty(&catalog).map_err(aether_protocol::ProtocolError::from)?;
@@ -350,18 +451,39 @@ pub fn build_theme_portal_site_with_assets(
     let mascot_count = catalog
         .themes
         .iter()
-        .filter(|entry| entry.mascot_src.is_some())
+        .filter(|entry| entry.mascot_asset.is_some())
         .count();
 
     Ok(PortalBuildReport {
         output_path,
         catalog_path,
-        theme_count: catalog.theme_count,
+        theme_count: catalog.total_count,
         dark_count: catalog.dark_count,
         light_count: catalog.light_count,
         mascot_count,
         bytes_written: html.len().saturating_add(catalog_json.len()),
     })
+}
+
+pub fn build_theme_portal_site_with_assets(
+    registry: &ThemeRegistry,
+    output_dir: &Path,
+    assets_prefix: Option<&str>,
+) -> Result<PortalBuildReport, CoreError> {
+    let options = PortalBuildOptions {
+        out_dir: output_dir.to_path_buf(),
+        assets_prefix: assets_prefix.map(str::to_owned),
+        mascot_scan_dir: None,
+    };
+    build_theme_portal_with_options(registry, &options)
+}
+
+pub fn build_theme_portal_from_registry_with_options(
+    registry_path: &Path,
+    options: &PortalBuildOptions,
+) -> Result<PortalBuildReport, CoreError> {
+    let registry = load_theme_registry(registry_path)?;
+    build_theme_portal_with_options(&registry, options)
 }
 
 pub fn build_theme_portal_from_registry_path(
@@ -376,8 +498,12 @@ pub fn build_theme_portal_from_registry_path_with_assets(
     output_dir: &Path,
     assets_prefix: Option<&str>,
 ) -> Result<PortalBuildReport, CoreError> {
-    let registry = load_theme_registry(registry_path)?;
-    build_theme_portal_site_with_assets(&registry, output_dir, assets_prefix)
+    let options = PortalBuildOptions {
+        out_dir: output_dir.to_path_buf(),
+        assets_prefix: assets_prefix.map(str::to_owned),
+        mascot_scan_dir: None,
+    };
+    build_theme_portal_from_registry_with_options(registry_path, &options)
 }
 
 #[cfg(test)]
@@ -479,13 +605,20 @@ mod tests {
 
         let catalog: PortalThemesCatalog =
             serde_json::from_slice(&fs::read(&report.catalog_path)?)?;
-        assert_eq!(catalog.theme_count, 3);
-        assert!(
-            catalog
-                .themes
-                .iter()
-                .any(|t| t.id == "pixel-lofi" && t.mascot_src.is_some())
-        );
+        assert_eq!(catalog.schema_version, PORTAL_CATALOG_SCHEMA_VERSION);
+        assert_eq!(catalog.total_count, 3);
+        assert_eq!(catalog.dark_count, 2);
+        assert_eq!(catalog.light_count, 1);
+        assert_eq!(catalog.families.len(), 6);
+        assert!(catalog.themes.iter().any(|t| {
+            t.id == "pixel-lofi"
+                && t.mascot_asset.as_deref() == Some("assets/demos/mascots/pixel-lofi.webp")
+                && t.apply_command == "aetherctl theme apply pixel-lofi"
+                && t.harmony == "oklch_apca"
+                && t.primary_color.starts_with('#')
+                && t.secondary_color.starts_with('#')
+                && t.tertiary_color.starts_with('#')
+        }));
         Ok(())
     }
 
@@ -502,11 +635,88 @@ mod tests {
         assert!(html.contains("&lt;script&gt;alert(&#39;xss&#39;)&lt;/script&gt;"));
         assert!(html.contains("&quot;onload=&quot;evil()"));
         assert!(html.contains("linear-gradient(135deg,#4f7cac,"));
-        assert_eq!(classify_theme_family("pixel-dungeon"), "pixel");
-        assert_eq!(classify_theme_family("event-horizon"), "cosmic");
-        assert_eq!(classify_theme_family("matcha-latte"), "cozy");
-        assert_eq!(classify_theme_family("e-ink-paper"), "minimal");
-        assert_eq!(classify_theme_family("kintsugi-lacquer"), "art");
+        Ok(())
+    }
+
+    #[test]
+    fn rejects_invalid_assets_prefixes() {
+        let https_prefix = concat!("https:", "/", "/", "evil.example/mascots");
+        let double_slash = concat!("assets/", "/mascots");
+        for bad in [
+            "",
+            "   ",
+            "/etc/passwd",
+            "../mascots",
+            "assets/../secret",
+            "javascript:alert(1)",
+            https_prefix,
+            "assets\\mascots",
+            double_slash,
+            "./mascots",
+        ] {
+            assert!(validate_assets_prefix(bad).is_err(), "should reject {bad}");
+        }
+        assert_eq!(
+            validate_assets_prefix("assets/demos/mascots/").ok(),
+            Some("assets/demos/mascots".to_owned())
+        );
+    }
+
+    #[test]
+    fn classifies_all_official_themes_deterministically() -> Result<(), Box<dyn std::error::Error>>
+    {
+        let registry_path =
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("../../themes/registry.json");
+        let registry = load_theme_registry(&registry_path)?;
+        assert_eq!(registry.themes.len(), 53);
+        for entry in &registry.themes {
+            let fam = classify_theme_family(&entry.id);
+            assert!(PORTAL_FAMILIES.contains(&fam));
+            assert_eq!(fam, classify_theme_family(&entry.id));
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn resolves_mascots_from_scan_dir_and_skips_symlinks() -> Result<(), Box<dyn std::error::Error>>
+    {
+        let tmp = tempfile::tempdir()?;
+        let out_dir = tmp.path().join("portal");
+        let scan_dir = tmp.path().join("mascots");
+        fs::create_dir_all(&scan_dir)?;
+        fs::write(scan_dir.join("pixel-lofi.webp"), b"RIFF")?;
+        #[cfg(unix)]
+        std::os::unix::fs::symlink(
+            scan_dir.join("pixel-lofi.webp"),
+            scan_dir.join("evergreen.webp"),
+        )?;
+
+        let reg = sample_registry("Evergreen", "cesar", "#4c9a6e");
+        let options = PortalBuildOptions {
+            out_dir,
+            assets_prefix: Some("demos/mascots".to_owned()),
+            mascot_scan_dir: Some(scan_dir),
+        };
+        let report = build_theme_portal_with_options(&reg, &options)?;
+        let catalog: PortalThemesCatalog =
+            serde_json::from_slice(&fs::read(&report.catalog_path)?)?;
+        let pixel = catalog
+            .themes
+            .iter()
+            .find(|t| t.id == "pixel-lofi")
+            .ok_or("missing pixel-lofi")?;
+        let evergreen = catalog
+            .themes
+            .iter()
+            .find(|t| t.id == "evergreen")
+            .ok_or("missing evergreen")?;
+        assert_eq!(
+            pixel.mascot_asset.as_deref(),
+            Some("demos/mascots/pixel-lofi.webp")
+        );
+        #[cfg(unix)]
+        assert!(evergreen.mascot_asset.is_none());
+        let _ = evergreen;
         Ok(())
     }
 }
