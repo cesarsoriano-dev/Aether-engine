@@ -111,7 +111,12 @@ pub(super) fn build_i3_theme_config(state: &ActiveState) -> I3ThemeConfig {
 
 #[must_use]
 pub(super) fn build_picom_config(state: &ActiveState, effects: &EffectsConfig) -> PicomConfig {
-    PicomConfig::from_theme(&state.geometry, effects)
+    let mut cfg = PicomConfig::from_theme(&state.geometry, effects);
+    if state.eco_mode {
+        cfg.blur_enabled = aether_compositor::PicomToggle::Disabled;
+        cfg.shadows = aether_compositor::PicomToggle::Disabled;
+    }
+    cfg
 }
 
 #[must_use]
@@ -434,5 +439,61 @@ mod tests {
         assert!(reloaded.lock().map(|g| g.is_empty()).unwrap_or(false));
         assert!(fs::read_to_string(&outcome.picom_conf_path)?.contains("blur-background = false;"));
         Ok(())
+    }
+
+    #[test]
+    fn eco_mode_disables_picom_blur_and_shadows_and_light_mode_uses_dark_text()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let mut dark = crate::state::default_state_for_tests()?;
+        dark.mode = ThemeMode::Dark;
+        dark.eco_mode = true;
+        let effects = EffectsConfig {
+            blur_enabled: true,
+            blur_size: 8,
+            blur_passes: 2,
+            wallpaper_transition: None,
+            screen_shader: None,
+        };
+        let picom_eco = aether_compositor::render_picom_conf(&build_picom_config(&dark, &effects));
+        assert!(picom_eco.contains("blur-background = false;"));
+        assert!(picom_eco.contains("shadow = false;"));
+
+        let mut light = dark;
+        light.mode = ThemeMode::Light;
+        light.eco_mode = false;
+        let i3_light = aether_compositor::render_i3_theme_conf(&build_i3_theme_config(&light));
+        assert!(i3_light.contains("#111827"));
+        let picom_light =
+            aether_compositor::render_picom_conf(&build_picom_config(&light, &effects));
+        assert!(picom_light.contains("blur-background = true;"));
+        assert!(picom_light.contains("shadow = true;"));
+        Ok(())
+    }
+
+    #[test]
+    fn i3_is_selected_only_when_no_wayland_socket_is_present() {
+        use crate::server::transport::{CompositorEnvSnapshot, select_compositor_kind_from_env};
+        use aether_protocol::EditionId;
+
+        let wayland = CompositorEnvSnapshot {
+            wayland_display: Some("wayland-1"),
+            i3_sock: Some("/tmp/i3.sock"),
+            ..CompositorEnvSnapshot::default()
+        };
+        assert!(select_compositor_kind_from_env(&wayland).is_none());
+
+        let x11 = CompositorEnvSnapshot {
+            i3_sock: Some("/tmp/i3.sock"),
+            ..CompositorEnvSnapshot::default()
+        };
+        assert!(select_compositor_kind_from_env(&x11).is_some());
+        let env_snap = aether_core::EditionEnvSnapshot {
+            i3sock: Some("/tmp/i3.sock".to_owned()),
+            ..aether_core::EditionEnvSnapshot::default()
+        };
+        assert_eq!(
+            aether_core::resolve_edition_from_env(&env_snap),
+            Some(EditionId::I3)
+        );
     }
 }

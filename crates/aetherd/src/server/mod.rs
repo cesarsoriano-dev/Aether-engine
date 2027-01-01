@@ -235,6 +235,26 @@ async fn ensure_river_theme_script_on_boot(state: &Arc<Mutex<DaemonState>>) {
     }
 }
 
+async fn ensure_i3_theme_conf_on_boot(state: &Arc<Mutex<DaemonState>>) {
+    let (out_dir, active, effects, _) = state.lock().await.i3_sync_snapshot();
+    let theme_cfg = i3_runtime::build_i3_theme_config(&active);
+    let picom_cfg = i3_runtime::build_picom_config(&active, &effects);
+    if !out_dir
+        .join(aether_compositor::I3_THEME_CONF_FILENAME)
+        .exists()
+        && let Err(err) = aether_compositor::write_i3_theme_conf_atomic(&out_dir, &theme_cfg)
+    {
+        warn!(error = %err, path = %out_dir.display(), "failed to materialize i3/aether-theme.conf on boot");
+    }
+    if !out_dir
+        .join(aether_compositor::PICOM_CONF_FILENAME)
+        .exists()
+        && let Err(err) = aether_compositor::write_picom_conf_atomic(&out_dir, &picom_cfg)
+    {
+        warn!(error = %err, path = %out_dir.display(), "failed to materialize i3/picom.conf on boot");
+    }
+}
+
 async fn sync_tier2_theme(
     state: &Arc<Mutex<DaemonState>>,
     backend: &Arc<dyn CompositorBackend>,
@@ -482,6 +502,9 @@ async fn initialize_compositor(
     }
     if live_reloads_enabled && comp_name == Some("river") {
         ensure_river_theme_script_on_boot(state).await;
+    }
+    if live_reloads_enabled && comp_name == Some("i3") {
+        ensure_i3_theme_conf_on_boot(state).await;
     }
     if let Some(backend) = compositor.as_ref() {
         hydrate_initial_workspaces(state, backend).await;
