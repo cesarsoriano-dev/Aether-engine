@@ -18,6 +18,7 @@ use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
 use tokio::sync::{Mutex, watch};
 use tracing::{info, warn};
+use zeroize::Zeroizing;
 
 use crate::server::sync_compositor_theme;
 use crate::state::DaemonState;
@@ -77,8 +78,8 @@ pub fn load_local_api_runtime_from_config_home(
         warn!("local API config failed loopback validation; refusing to start");
         return None;
     }
-    let raw_token = load_local_api_token_raw(config_home)?;
-    match LocalApiBearerToken::new(raw_token) {
+    let mut raw_token = load_local_api_token_raw(config_home)?;
+    match LocalApiBearerToken::new(std::mem::take(&mut *raw_token)) {
         Ok(token) => Some(LocalApiRuntimeConfig { config, token }),
         Err(err) => {
             warn!(error = %err, "local API bearer token invalid; refusing to start");
@@ -93,19 +94,21 @@ fn load_local_api_config_file(config_home: &Path) -> Option<LocalApiConfig> {
     serde_json::from_str::<LocalApiConfig>(&raw).ok()
 }
 
-fn load_local_api_token_raw(config_home: &Path) -> Option<String> {
-    if let Ok(token) = env::var("AETHER_LOCAL_API_TOKEN")
-        && !token.trim().is_empty()
-    {
-        return Some(token.trim().to_owned());
+fn load_local_api_token_raw(config_home: &Path) -> Option<Zeroizing<String>> {
+    if let Ok(token) = env::var("AETHER_LOCAL_API_TOKEN") {
+        let token = Zeroizing::new(token);
+        let trimmed = token.trim();
+        if !trimmed.is_empty() {
+            return Some(Zeroizing::new(trimmed.to_owned()));
+        }
     }
     let path = config_home.join("aether").join("local-api.token");
-    let raw = fs::read_to_string(path).ok()?;
+    let raw = Zeroizing::new(fs::read_to_string(path).ok()?);
     let trimmed = raw.trim();
     if trimmed.is_empty() {
         None
     } else {
-        Some(trimmed.to_owned())
+        Some(Zeroizing::new(trimmed.to_owned()))
     }
 }
 
@@ -233,15 +236,27 @@ async fn dispatch_authorized_route(
     match (route, method) {
         (LocalApiRoute::Status, LocalApiMethod::Get) => {
             let snapshot = service.state.lock().await.active_state();
-            let payload = serde_json::to_value(&snapshot).unwrap_or_else(|_| json!({}));
+            let payload = json!({
+                "active_edition": snapshot.active_edition,
+                "active_theme": snapshot.active_theme,
+                "mode": snapshot.mode,
+                "compositor": snapshot.compositor,
+                "local_api_enabled": true,
+            });
             let _ = write_json_response(&mut stream, 200, &payload).await;
         }
         (LocalApiRoute::Theme, LocalApiMethod::Get) => {
             let snapshot = service.state.lock().await.active_state();
+            let installed_themes: Vec<&str> = snapshot
+                .available_themes
+                .iter()
+                .map(|summary| summary.id.as_str())
+                .collect();
             let payload = json!({
                 "active_theme": snapshot.active_theme,
                 "mode": snapshot.mode,
                 "accent_color": snapshot.accent_color,
+                "installed_themes": installed_themes,
             });
             let _ = write_json_response(&mut stream, 200, &payload).await;
         }
@@ -352,6 +367,69 @@ async fn handle_websocket_upgrade(
     }
 }
 
+#[derive(Debug, PartialEq, Eq)]
+struct ParsedRequestHead {
+    method_raw: String,
+    path: String,
+    headers: BTreeMap<String, String>,
+    content_len: usize,
+}
+
+fn parse_request_head(
+    head: &[u8],
+    max_body_bytes: usize,
+) -> Result<ParsedRequestHead, (u16, &'static str)> {
+    let head_str = std::str::from_utf8(head).map_err(|_| (400, "invalid_utf8"))?;
+    let mut lines = head_str.split("\r\n");
+    let req_line = lines.next().ok_or((400, "missing_request_line"))?;
+    let mut parts = req_line.split_whitespace();
+    let method_raw = parts.next().ok_or((400, "missing_method"))?.to_owned();
+    let path = parts.next().ok_or((400, "missing_path"))?.to_owned();
+    let version = parts.next().ok_or((400, "missing_http_version"))?;
+    if !matches!(version, "HTTP/1.0" | "HTTP/1.1") || parts.next().is_some() {
+        return Err((400, "invalid_request_line"));
+    }
+
+    let mut headers = BTreeMap::new();
+    let mut content_len: Option<usize> = None;
+    for line in lines {
+        if line.is_empty() {
+            continue;
+        }
+        let Some((k, v)) = line.split_once(':') else {
+            return Err((400, "malformed_header"));
+        };
+        let key = k.trim().to_ascii_lowercase();
+        let val = v.trim();
+        if key == "transfer-encoding" {
+            return Err((400, "unsupported_transfer_encoding"));
+        }
+        if key == "content-length" {
+            let parsed_len = val
+                .parse::<usize>()
+                .map_err(|_| (400, "invalid_content_length"))?;
+            if let Some(prev) = content_len
+                && prev != parsed_len
+            {
+                return Err((400, "conflicting_content_length"));
+            }
+            content_len = Some(parsed_len);
+        }
+        headers.insert(key, val.to_owned());
+    }
+
+    let len = content_len.unwrap_or(0);
+    if len > max_body_bytes {
+        return Err((413, "payload_too_large"));
+    }
+    Ok(ParsedRequestHead {
+        method_raw,
+        path,
+        headers,
+        content_len: len,
+    })
+}
+
 async fn read_http_request(
     stream: &mut TcpStream,
     max_body_bytes: usize,
@@ -375,30 +453,10 @@ async fn read_http_request(
         buf.extend_from_slice(&chunk[..n]);
     };
 
-    let head_str = std::str::from_utf8(&buf[..header_end]).map_err(|_| (400, "invalid_utf8"))?;
-    let mut lines = head_str.split("\r\n");
-    let req_line = lines.next().ok_or((400, "missing_request_line"))?;
-    let mut parts = req_line.split_whitespace();
-    let method_raw = parts.next().ok_or((400, "missing_method"))?.to_owned();
-    let path = parts.next().ok_or((400, "missing_path"))?.to_owned();
-
-    let mut headers = BTreeMap::new();
-    for line in lines {
-        if let Some((k, v)) = line.split_once(':') {
-            headers.insert(k.trim().to_ascii_lowercase(), v.trim().to_owned());
-        }
-    }
-
-    let content_len = headers
-        .get("content-length")
-        .and_then(|v| v.parse::<usize>().ok())
-        .unwrap_or(0);
-    if content_len > max_body_bytes {
-        return Err((413, "payload_too_large"));
-    }
+    let head = parse_request_head(&buf[..header_end], max_body_bytes)?;
 
     let mut body = buf[header_end + 4..].to_vec();
-    while body.len() < content_len {
+    while body.len() < head.content_len {
         let n = tokio::time::timeout(HTTP_IO_TIMEOUT, stream.read(&mut chunk))
             .await
             .map_err(|_| (408, "body_timeout"))?
@@ -411,12 +469,12 @@ async fn read_http_request(
             return Err((413, "payload_too_large"));
         }
     }
-    body.truncate(content_len);
+    body.truncate(head.content_len);
 
     Ok(ParsedHttpRequest {
-        method_raw,
-        path,
-        headers,
+        method_raw: head.method_raw,
+        path: head.path,
+        headers: head.headers,
         body,
     })
 }
@@ -473,9 +531,13 @@ async fn write_json_response(
          Connection: close\r\n\r\n",
         payload.len()
     );
-    stream.write_all(head.as_bytes()).await?;
-    stream.write_all(&payload).await?;
-    stream.flush().await
+    tokio::time::timeout(HTTP_IO_TIMEOUT, async {
+        stream.write_all(head.as_bytes()).await?;
+        stream.write_all(&payload).await?;
+        stream.flush().await
+    })
+    .await
+    .map_err(|_| std::io::Error::new(std::io::ErrorKind::TimedOut, "http_write_timeout"))?
 }
 
 fn encode_ws_text_frame(payload: &[u8]) -> Vec<u8> {
@@ -670,7 +732,23 @@ mod tests {
         );
         let status_resp = send_raw_http(addr, &status_req).await?;
         assert!(status_resp.starts_with("HTTP/1.1 200"));
-        assert!(status_resp.contains("\"local_api_enabled\":true"));
+        let status_json_str = status_resp
+            .split_once("\r\n\r\n")
+            .map(|(_, body)| body)
+            .ok_or("missing status body")?;
+        let status_json: serde_json::Value = serde_json::from_str(status_json_str)?;
+        let status_obj = status_json
+            .as_object()
+            .ok_or("status payload must be object")?;
+        assert_eq!(status_obj.len(), 5);
+        assert_eq!(
+            status_obj.get("local_api_enabled"),
+            Some(&serde_json::json!(true))
+        );
+        assert!(status_obj.contains_key("active_edition"));
+        assert!(status_obj.contains_key("active_theme"));
+        assert!(status_obj.contains_key("mode"));
+        assert!(status_obj.contains_key("compositor"));
         assert!(!status_resp.contains(&raw_token));
 
         let body = r#"{"theme_id":"nord-aurora"}"#;
@@ -688,6 +766,7 @@ mod tests {
         let theme_resp = send_raw_http(addr, &get_theme).await?;
         assert!(theme_resp.starts_with("HTTP/1.1 200"));
         assert!(theme_resp.contains("nord-aurora"));
+        assert!(theme_resp.contains("\"installed_themes\""));
 
         let mut ws_stream = TcpStream::connect(addr).await?;
         let ws_req = format!(
@@ -705,6 +784,70 @@ mod tests {
         assert!(rate_limited.starts_with("HTTP/1.1 429"));
 
         let _ = shutdown_tx.send(true);
+        Ok(())
+    }
+
+    #[test]
+    fn rejects_malformed_http_request_lines_headers_and_oversized_bodies() {
+        assert_eq!(
+            parse_request_head(b"GET /v1/status", 128),
+            Err((400, "missing_http_version"))
+        );
+        assert_eq!(
+            parse_request_head(b"GET /v1/status HTTP/1.1 EXTRA", 128),
+            Err((400, "invalid_request_line"))
+        );
+        assert_eq!(
+            parse_request_head(b"GET /v1/status HTTP/1.1\r\nBadHeaderNoColon", 128),
+            Err((400, "malformed_header"))
+        );
+        assert_eq!(
+            parse_request_head(
+                b"POST /v1/theme HTTP/1.1\r\nTransfer-Encoding: chunked",
+                128
+            ),
+            Err((400, "unsupported_transfer_encoding"))
+        );
+        assert_eq!(
+            parse_request_head(b"POST /v1/theme HTTP/1.1\r\nContent-Length: nope", 128),
+            Err((400, "invalid_content_length"))
+        );
+        assert_eq!(
+            parse_request_head(
+                b"POST /v1/theme HTTP/1.1\r\nContent-Length: 4\r\nContent-Length: 8",
+                128
+            ),
+            Err((400, "conflicting_content_length"))
+        );
+        assert_eq!(
+            parse_request_head(b"POST /v1/theme HTTP/1.1\r\nContent-Length: 256", 128),
+            Err((413, "payload_too_large"))
+        );
+    }
+
+    #[test]
+    fn redacts_bearer_token_in_debug_and_error_responses() -> Result<(), Box<dyn std::error::Error>>
+    {
+        let raw_token = test_token_raw();
+        let token = LocalApiBearerToken::new(raw_token.clone())?;
+        let runtime = LocalApiRuntimeConfig {
+            config: LocalApiConfig {
+                enabled: true,
+                ..LocalApiConfig::default()
+            },
+            token: token.clone(),
+        };
+        let token_dbg = format!("{token:?}");
+        let runtime_dbg = format!("{runtime:?}");
+        assert!(token_dbg.contains("REDACTED"));
+        assert!(!token_dbg.contains(&raw_token));
+        assert!(!runtime_dbg.contains(&raw_token));
+
+        let weak = "too-short-secret";
+        let weak_err = LocalApiBearerToken::new(weak.to_owned())
+            .err()
+            .ok_or("weak token must fail validation")?;
+        assert!(!weak_err.to_string().contains(weak));
         Ok(())
     }
 }

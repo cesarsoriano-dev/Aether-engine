@@ -119,17 +119,22 @@ async fn execute_doctor_command(
 
 async fn execute_status_command(socket_path: &std::path::Path) -> Result<(), CliError> {
     let reply = send_ipc_request(socket_path, &IpcRequest::new(IpcCommand::GetState)).await?;
-    let edition = match &reply.payload {
-        aether_protocol::IpcEventPayload::FullStateSnapshot { state } => {
-            edition_cli::resolve_active_edition(Some(state))
-        }
-        _ => edition_cli::resolve_active_edition(None),
+    let (edition, local_api_enabled) = match &reply.payload {
+        aether_protocol::IpcEventPayload::FullStateSnapshot { state } => (
+            edition_cli::resolve_active_edition(Some(state)),
+            state.local_api_enabled,
+        ),
+        _ => (edition_cli::resolve_active_edition(None), false),
     };
     let (slug, tier) = edition_cli::edition_summary_fields(edition);
     let mut val = serde_json::to_value(&reply).map_err(aether_protocol::ProtocolError::from)?;
     if let Some(obj) = val.as_object_mut() {
         obj.insert("active_edition".to_owned(), serde_json::json!(slug));
         obj.insert("edition_tier".to_owned(), serde_json::json!(tier));
+        obj.insert(
+            "local_api_enabled".to_owned(),
+            serde_json::json!(local_api_enabled),
+        );
     }
     let rendered =
         serde_json::to_string_pretty(&val).map_err(aether_protocol::ProtocolError::from)?;
