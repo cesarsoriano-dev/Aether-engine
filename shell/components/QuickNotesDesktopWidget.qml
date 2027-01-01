@@ -125,13 +125,13 @@ AetherGlassCard {
                 Layout.fillWidth: true
                 spacing: 4
 
-                Rectangle {
+                AetherGlassCard {
                     Layout.fillWidth: true
                     implicitHeight: 26
-                    radius: 6
-                    color: AetherBridge.glassPillBg
-                    border.width: 1
-                    border.color: mdTaskInput.activeFocus ? AetherBridge.primary : AetherBridge.outline
+                    cardRadius: 6
+                    padding: 0
+                    glowIntensity: "none"
+                    focusHighlightActive: mdTaskInput.activeFocus
 
                     TextInput {
                         id: mdTaskInput

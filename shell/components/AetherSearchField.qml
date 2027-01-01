@@ -66,12 +66,15 @@ Rectangle {
     implicitWidth: 320
     implicitHeight: 36
     radius: height / 2
-    color: AetherBridge.glassPillBg
-    border.width: 1
-    border.color: input.activeFocus ? AetherBridge.primary : AetherBridge.outline
+    color: "transparent"
+    border.width: 0
 
-    Behavior on border.color {
-        ColorAnimation { duration: 160 }
+    AetherGlassCard {
+        anchors.fill: parent
+        cardRadius: Math.max(6, Math.round(searchBox.height / 2))
+        padding: 0
+        glowIntensity: "none"
+        focusHighlightActive: input.activeFocus
     }
 
     RowLayout {

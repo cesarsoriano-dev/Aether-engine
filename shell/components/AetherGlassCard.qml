@@ -42,9 +42,15 @@ Item {
             color: card.popoverSurface ? AetherBridge.glassPopoverBottom : AetherBridge.glassSurfaceBottom
         }
     }
+    readonly property bool showPrismaticRim: AetherBridge.edition.surfacePhilosophy !== "crisp_flat"
+        && !card.isCrispFlat
+        && !AetherBridge.ecoMode
+    readonly property string normalizedMotionLang: String(AetherBridge.edition.motionLanguage || "").trim().toLowerCase()
     readonly property bool bypassFocusSweep: AetherBridge.ecoMode
         || String(AetherBridge.motionPreference || "") === "reduce"
         || card.cardMotionMs <= 0
+        || card.normalizedMotionLang === "crisp_instant"
+        || card.normalizedMotionLang === "none"
 
     readonly property string resolvedGrainKey: String(AetherBridge.theme.resolvedSurfaceGrain || "none").trim().toLowerCase()
     readonly property url grainTextureSource: {
@@ -85,6 +91,8 @@ Item {
         focusSweepAnim.restart()
     }
 
+    Component.onDestruction: focusSweepAnim.stop()
+
     NumberAnimation {
         id: focusSweepAnim
         target: card
@@ -106,8 +114,8 @@ Item {
         if (card.customBorderColor.a > 0.01) {
             return card.customBorderColor
         }
-        if (card.active) {
-            return AetherBridge.primary
+        if (card.active || card.focusHighlightActive) {
+            return AetherBridge.theme.safeAccent
         }
         if (card.interactive && card.hovered) {
             return AetherBridge.outlineHover
@@ -147,12 +155,12 @@ Item {
         }
         return base
     }
-    readonly property color crystalTopHighlight: AetherBridge.themeMode === "light"
-        ? Qt.rgba(1.0, 1.0, 1.0, 0.56)
-        : Qt.rgba(1.0, 1.0, 1.0, card.glowIntensity === "vivid" ? 0.24 : 0.17)
-    readonly property color innerRimColor: AetherBridge.themeMode === "light"
-        ? Qt.rgba(0.08, 0.12, 0.20, 0.08)
-        : Qt.rgba(1.0, 1.0, 1.0, 0.07)
+    readonly property real rimTopOpacity: AetherBridge.themeMode === "light" ? 0.22 : 0.30
+    readonly property real rimSideOpacity: AetherBridge.themeMode === "light" ? 0.16 : 0.24
+    readonly property real rimBottomOpacity: AetherBridge.themeMode === "light" ? 0.12 : 0.18
+    readonly property real sweepFadeOpacity: card.focusSweepRunning
+        ? Math.max(0.0, Math.min(1.0, 1.0 - Math.max(0.0, (card.focusSweepProgress - 0.65) / 0.70)))
+        : 0.0
 
     RectangularShadow {
         visible: !card.isCrispFlat && card.glowIntensity !== "none" && (card.showGlow || card.active || card.glowIntensity === "vivid")
@@ -251,29 +259,62 @@ Item {
         }
 
         Rectangle {
-            visible: !card.isCrispFlat
-            anchors.fill: parent
-            radius: glassFrame.radius
-            color: "transparent"
-            border.width: 1
-            border.color: card.innerRimColor
-        }
-
-        Rectangle {
-            visible: !card.isCrispFlat
+            visible: card.showPrismaticRim
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.top: parent.top
-            anchors.leftMargin: Math.max(8, card.effectiveRadius * 0.42)
-            anchors.rightMargin: Math.max(8, card.effectiveRadius * 0.42)
             height: 1
-            opacity: card.focusHighlightActive ? 0.92 : 0.62
+            opacity: card.focusHighlightActive ? Math.min(0.92, card.rimTopOpacity + 0.52) : card.rimTopOpacity
             gradient: Gradient {
                 orientation: Gradient.Horizontal
-                GradientStop { position: 0.0; color: Qt.rgba(AetherBridge.primary.r, AetherBridge.primary.g, AetherBridge.primary.b, 0.15) }
-                GradientStop { position: 0.35; color: AetherBridge.primary }
-                GradientStop { position: 0.65; color: AetherBridge.secondary }
-                GradientStop { position: 1.0; color: Qt.rgba(AetherBridge.tertiary.r, AetherBridge.tertiary.g, AetherBridge.tertiary.b, 0.25) }
+                GradientStop { position: 0.0; color: AetherBridge.theme.safeAccent }
+                GradientStop { position: 0.5; color: AetherBridge.secondaryColor }
+                GradientStop { position: 1.0; color: AetherBridge.tertiaryColor }
+            }
+        }
+
+        Rectangle {
+            visible: card.showPrismaticRim
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.bottom: parent.bottom
+            height: 1
+            opacity: card.rimBottomOpacity
+            gradient: Gradient {
+                orientation: Gradient.Horizontal
+                GradientStop { position: 0.0; color: AetherBridge.tertiaryColor }
+                GradientStop { position: 0.5; color: AetherBridge.secondaryColor }
+                GradientStop { position: 1.0; color: AetherBridge.theme.safeAccent }
+            }
+        }
+
+        Rectangle {
+            visible: card.showPrismaticRim
+            anchors.left: parent.left
+            anchors.top: parent.top
+            anchors.bottom: parent.bottom
+            width: 1
+            opacity: card.rimSideOpacity
+            gradient: Gradient {
+                orientation: Gradient.Vertical
+                GradientStop { position: 0.0; color: AetherBridge.theme.safeAccent }
+                GradientStop { position: 0.55; color: AetherBridge.secondaryColor }
+                GradientStop { position: 1.0; color: AetherBridge.tertiaryColor }
+            }
+        }
+
+        Rectangle {
+            visible: card.showPrismaticRim
+            anchors.right: parent.right
+            anchors.top: parent.top
+            anchors.bottom: parent.bottom
+            width: 1
+            opacity: card.rimSideOpacity
+            gradient: Gradient {
+                orientation: Gradient.Vertical
+                GradientStop { position: 0.0; color: AetherBridge.tertiaryColor }
+                GradientStop { position: 0.5; color: AetherBridge.secondaryColor }
+                GradientStop { position: 1.0; color: AetherBridge.theme.safeAccent }
             }
         }
 
@@ -281,12 +322,28 @@ Item {
             visible: card.focusSweepRunning
             y: 0
             x: (glassFrame.width + width) * card.focusSweepProgress - width
-            width: Math.max(48, Math.round(glassFrame.width * 0.32))
+            width: Math.max(48, Math.round(glassFrame.width * 0.36))
             height: 2
+            opacity: card.sweepFadeOpacity
             gradient: Gradient {
                 orientation: Gradient.Horizontal
                 GradientStop { position: 0.0; color: "transparent" }
-                GradientStop { position: 0.5; color: AetherBridge.primary }
+                GradientStop { position: 0.5; color: AetherBridge.theme.safeAccent }
+                GradientStop { position: 1.0; color: "transparent" }
+            }
+        }
+
+        Rectangle {
+            visible: card.focusSweepRunning
+            y: glassFrame.height - height
+            x: (glassFrame.width + width) * (1.0 - card.focusSweepProgress) - width
+            width: Math.max(48, Math.round(glassFrame.width * 0.32))
+            height: 1
+            opacity: card.sweepFadeOpacity * 0.72
+            gradient: Gradient {
+                orientation: Gradient.Horizontal
+                GradientStop { position: 0.0; color: "transparent" }
+                GradientStop { position: 0.5; color: AetherBridge.theme.safeAccent }
                 GradientStop { position: 1.0; color: "transparent" }
             }
         }
