@@ -68,6 +68,12 @@ QtObject {
         isSwayfx: false
     })
     property var swayScratchpadEntries: []
+    property var labwcTaskbar: ({
+        windows: [],
+        desktopCount: 1,
+        activeDesktop: 1,
+        desktopNames: []
+    })
     property string activeWindowClass: ""
     property string lastErrorMessage: ""
 
@@ -401,6 +407,23 @@ QtObject {
             return
         }
         store.dispatchSwayAction("focus_scratchpad_con", { con_id: numericId })
+    }
+
+    function dispatchLabwcAction(actionKind, extra) {
+        if (!store.sendCommandFn || typeof actionKind !== "string" || actionKind.length === 0) {
+            return
+        }
+        const actionObj = { kind: actionKind }
+        if (extra && typeof extra === "object") {
+            const keys = Object.keys(extra)
+            for (let i = 0; i < keys.length; i++) {
+                actionObj[keys[i]] = extra[keys[i]]
+            }
+        }
+        store.sendCommandFn({
+            type: "labwc_action",
+            action: actionObj
+        })
     }
 
     function requestToggleSpecialWorkspace(name) {
@@ -1169,6 +1192,15 @@ QtObject {
                 isSwayfx: Boolean(ss.is_swayfx)
             })
         }
+        if (state.labwc_taskbar && typeof state.labwc_taskbar === "object") {
+            const lt = state.labwc_taskbar
+            changed += StateDiff.setDeep(store, "labwcTaskbar", {
+                windows: Array.isArray(lt.windows) ? lt.windows : [],
+                desktopCount: Math.max(1, Number(lt.desktop_count || 1)),
+                activeDesktop: Math.max(1, Number(lt.active_desktop || 1)),
+                desktopNames: Array.isArray(lt.desktop_names) ? lt.desktop_names : []
+            })
+        }
 
         changed += StateDiff.setString(store, "activeWindowClass", state.active_window_class, "")
         if (state.ui_language) {
@@ -1282,6 +1314,16 @@ QtObject {
         if (payload.type === "sway_scratchpad_list") {
             const entries = Array.isArray(payload.entries) ? payload.entries : []
             return { handled: true, mutations: StateDiff.setDeep(store, "swayScratchpadEntries", entries) }
+        }
+        if (payload.type === "labwc_taskbar_changed" && payload.state && typeof payload.state === "object") {
+            const lt = payload.state
+            const mut = StateDiff.setDeep(store, "labwcTaskbar", {
+                windows: Array.isArray(lt.windows) ? lt.windows : [],
+                desktopCount: Math.max(1, Number(lt.desktop_count || 1)),
+                activeDesktop: Math.max(1, Number(lt.active_desktop || 1)),
+                desktopNames: Array.isArray(lt.desktop_names) ? lt.desktop_names : []
+            })
+            return { handled: true, mutations: mut }
         }
         if (payload.type === "workspace_state_changed") {
             let changed = StateDiff.setInt(store, "activeWorkspace", payload.active_workspace, 1, 1)

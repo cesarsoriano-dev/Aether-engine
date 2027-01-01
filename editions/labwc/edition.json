@@ -1,7 +1,7 @@
 {
   "id": "aether-labwc",
   "edition": "labwc",
-  "display_name": "Aether-Labwc",
+  "display_name": "Aether-LabWC",
   "tier": "tier2_wlroots_wayland",
   "requires_wayland_shell": true,
   "recommended_packages": [
@@ -11,7 +11,9 @@
     "grim",
     "slurp"
   ],
-  "config_snippets": [],
+  "config_snippets": [
+    "systemd/labwc-aether-rc-snippet.xml"
+  ],
   "bridge_include": "~/.local/state/aether/generated/labwc/themerc-override",
-  "philosophy_summary": "Stacking panel bar, stacking taskbar, minimal taskbar dock, subtle fade, adaptive glass."
+  "philosophy_summary": "Stacking panel bar, open-window taskbar with context menu, compact virtual desktop switcher, and atomic OKLCH themerc-override."
 }

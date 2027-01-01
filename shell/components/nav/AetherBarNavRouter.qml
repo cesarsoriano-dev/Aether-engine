@@ -26,8 +26,9 @@ Item {
             return niriRibbonComponent
         case "binding_mode_and_layouts":
             return swayKeyboardNavComponent
-        case "bitmask_tags":
         case "stacking_taskbar":
+            return labwcTaskbarComponent
+        case "bitmask_tags":
         case "master_stack_tags":
         case "numeric_pills":
             return AetherBridge.edition.editionId === "hyprland"
@@ -62,6 +63,20 @@ Item {
         id: swayKeyboardNavComponent
 
         SwayKeyboardNav {
+            isVertical: routerRoot.isVertical
+            barStyle: routerRoot.barStyle
+            barEdge: routerRoot.barEdge
+            islandRadius: routerRoot.islandRadius
+            compact: routerRoot.compact
+            wrappedInCapsule: routerRoot.wrappedInCapsule
+            workspaceRange: routerRoot.workspaceRange
+        }
+    }
+
+    Component {
+        id: labwcTaskbarComponent
+
+        LabwcTaskbarNav {
             isVertical: routerRoot.isVertical
             barStyle: routerRoot.barStyle
             barEdge: routerRoot.barEdge

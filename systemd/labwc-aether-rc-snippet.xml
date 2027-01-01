@@ -1,0 +1,22 @@
+<openbox_config xmlns="http://openbox.org/3.4/rc">
+  <keyboard>
+    <keybind key="W-space">
+      <action name="Execute" command="aetherctl launcher toggle" />
+    </keybind>
+    <keybind key="W-Return">
+      <action name="Execute" command="aetherctl hub toggle" />
+    </keybind>
+    <keybind key="W-v">
+      <action name="Execute" command="aetherctl clipboard toggle" />
+    </keybind>
+    <keybind key="W-S-w">
+      <action name="Execute" command="aetherctl picker toggle" />
+    </keybind>
+    <keybind key="W-w">
+      <action name="Execute" command="aetherctl wallpaper next" />
+    </keybind>
+    <keybind key="W-s">
+      <action name="Execute" command="aetherctl session toggle" />
+    </keybind>
+  </keyboard>
+</openbox_config>
