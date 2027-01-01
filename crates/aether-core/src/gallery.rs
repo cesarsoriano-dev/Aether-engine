@@ -36,13 +36,32 @@ pub fn discover_installed_themes(
     })?;
 
     let mut themes = Vec::new();
+    let mut seen_ids = std::collections::BTreeSet::new();
     for item in entries {
         let entry = item.map_err(|source| CoreError::Io {
             path: themes_root.to_path_buf(),
             source,
         })?;
-        if let Some(summary) = inspect_theme_directory(&entry, xdg) {
+        if entry.file_name() == "generated" {
+            continue;
+        }
+        if let Some(summary) = inspect_theme_directory(&entry, xdg)
+            && seen_ids.insert(summary.id.as_str().to_owned())
+        {
             themes.push(summary);
+        }
+    }
+
+    let generated_root = themes_root.join("generated");
+    if generated_root.is_dir()
+        && let Ok(gen_entries) = fs::read_dir(&generated_root)
+    {
+        for entry in gen_entries.flatten() {
+            if let Some(summary) = inspect_theme_directory(&entry, xdg)
+                && seen_ids.insert(summary.id.as_str().to_owned())
+            {
+                themes.push(summary);
+            }
         }
     }
 

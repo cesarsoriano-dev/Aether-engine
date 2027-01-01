@@ -200,8 +200,11 @@ async fn execute_theme_chameleon_command(
     } = action
     {
         let theme_id = match id {
-            Some(raw) => ThemeId::new(raw)?,
-            None => derive_chameleon_theme_id(&image)?,
+            Some(raw) => aether_core::slugify_theme_id(&raw)?,
+            None => match name.as_deref() {
+                Some(raw_name) => aether_core::slugify_theme_id(raw_name)?,
+                None => derive_chameleon_theme_id(&image)?,
+            },
         };
         let display_name = name.unwrap_or_else(|| humanize_theme_name(&theme_id));
         let mode_req = match mode {
@@ -270,8 +273,11 @@ async fn execute_theme_from_wallpaper_command(
     } = action
     {
         let theme_id = match id {
-            Some(raw) => ThemeId::new(raw)?,
-            None => derive_chameleon_theme_id(&image)?,
+            Some(raw) => aether_core::slugify_theme_id(&raw)?,
+            None => match name.as_deref() {
+                Some(raw_name) => aether_core::slugify_theme_id(raw_name)?,
+                None => derive_chameleon_theme_id(&image)?,
+            },
         };
         let display_name = name.unwrap_or_else(|| humanize_theme_name(&theme_id));
         let mode_req = match mode {
@@ -288,17 +294,19 @@ async fn execute_theme_from_wallpaper_command(
             Some(raw) => Some(ThemeId::new(raw)?),
             None => None,
         };
-        let panel_req = panel_transition.map(|p| match p {
-            PanelTransitionArg::PixelDissolve => PanelTransitionPreset::PixelDissolve,
-            PanelTransitionArg::InkWipe => PanelTransitionPreset::InkWipe,
-            PanelTransitionArg::OrigamiFold => PanelTransitionPreset::OrigamiFold,
-            PanelTransitionArg::HoloScan => PanelTransitionPreset::HoloScan,
+        let panel_req = panel_transition.and_then(|p| match p {
+            PanelTransitionArg::Auto | PanelTransitionArg::None => None,
+            PanelTransitionArg::PixelDissolve => Some(PanelTransitionPreset::PixelDissolve),
+            PanelTransitionArg::InkWipe => Some(PanelTransitionPreset::InkWipe),
+            PanelTransitionArg::OrigamiFold => Some(PanelTransitionPreset::OrigamiFold),
+            PanelTransitionArg::HoloScan => Some(PanelTransitionPreset::HoloScan),
         });
-        let grain_req = surface_grain.map(|g| match g {
-            SurfaceGrainArg::None => SurfaceGrainPreset::None,
-            SurfaceGrainArg::BayerDither => SurfaceGrainPreset::BayerDither,
-            SurfaceGrainArg::PaperFiber => SurfaceGrainPreset::PaperFiber,
-            SurfaceGrainArg::FilmSubtle => SurfaceGrainPreset::FilmSubtle,
+        let grain_req = surface_grain.and_then(|g| match g {
+            SurfaceGrainArg::Auto => None,
+            SurfaceGrainArg::None => Some(SurfaceGrainPreset::None),
+            SurfaceGrainArg::BayerDither => Some(SurfaceGrainPreset::BayerDither),
+            SurfaceGrainArg::PaperFiber => Some(SurfaceGrainPreset::PaperFiber),
+            SurfaceGrainArg::FilmSubtle => Some(SurfaceGrainPreset::FilmSubtle),
         });
         let output_root = resolve_config_home()?
             .join("aether")

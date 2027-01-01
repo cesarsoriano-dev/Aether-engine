@@ -27,6 +27,8 @@ use crate::supply_chain::{audit_theme_directory, theme_audit_limits};
 
 pub const COMPOSITOR_GEOMETRY_MIN_INTERVAL: Duration = Duration::from_millis(33);
 pub const PACK_MAX_UNCOMPRESSED_BYTES: u64 = 50 * 1024 * 1024;
+pub const MAX_WALLPAPER_INPUT_BYTES: u64 = 32 * 1024 * 1024;
+const ALLOWED_WALLPAPER_EXTS: &[&str] = &["png", "jpg", "jpeg", "webp", "gif"];
 pub const PACK_MAX_FILE_COUNT: usize = 50;
 
 const ZSTD_COMPRESSION_LEVEL: i32 = 3;
@@ -762,13 +764,56 @@ fn build_wallpaper_manifest(
     Ok(manifest)
 }
 
+fn read_validated_wallpaper_bytes(path: &Path) -> Result<Vec<u8>, CoreError> {
+    let ext = path
+        .extension()
+        .and_then(|s| s.to_str())
+        .map(str::to_ascii_lowercase)
+        .unwrap_or_default();
+    if !ALLOWED_WALLPAPER_EXTS.contains(&ext.as_str()) {
+        return Err(CoreError::UnsafeThemeArchive(format!(
+            "unsupported wallpaper extension: {}",
+            path.display()
+        )));
+    }
+    let meta = fs::symlink_metadata(path).map_err(|source| CoreError::Io {
+        path: path.to_path_buf(),
+        source,
+    })?;
+    if meta.file_type().is_symlink() {
+        return Err(CoreError::UnsafeThemeArchive(format!(
+            "disallowed symlink for wallpaper: {}",
+            path.display()
+        )));
+    }
+    if !meta.is_file() {
+        return Err(CoreError::UnsafeThemeArchive(format!(
+            "expected regular file for wallpaper: {}",
+            path.display()
+        )));
+    }
+    if meta.len() == 0 {
+        return Err(CoreError::UnsafeThemeArchive(format!(
+            "empty wallpaper file: {}",
+            path.display()
+        )));
+    }
+    if meta.len() > MAX_WALLPAPER_INPUT_BYTES {
+        return Err(CoreError::UnsafeThemeArchive(format!(
+            "wallpaper exceeds {} MiB limit",
+            MAX_WALLPAPER_INPUT_BYTES / (1024 * 1024)
+        )));
+    }
+    fs::read(path).map_err(|source| CoreError::Io {
+        path: path.to_path_buf(),
+        source,
+    })
+}
+
 pub fn generate_theme_from_wallpaper(
     request: &WallpaperThemeRequest,
 ) -> Result<WallpaperThemeResult, CoreError> {
-    let image_bytes = fs::read(&request.image_path).map_err(|source| CoreError::Io {
-        path: request.image_path.clone(),
-        source,
-    })?;
+    let image_bytes = read_validated_wallpaper_bytes(&request.image_path)?;
     let decoder = select_decoder(&image_bytes)?;
     let (mode, candidates) = extract_wallpaper_candidates(&image_bytes, request.mode)?;
     let selected = candidates

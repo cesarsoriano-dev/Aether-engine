@@ -555,16 +555,16 @@ pub use streamer::{
 };
 pub use studio::{
     AutoFixApcaResult, COMPOSITOR_GEOMETRY_MIN_INTERVAL, ExportedThemeBundle,
-    ExtractedPaletteCandidate, GeneratedManifestV2Input, GeometryThrottleGate, PACK_MAX_FILE_COUNT,
-    PACK_MAX_UNCOMPRESSED_BYTES, PackThemeReport, StudioApcaReport, ThemeBundleEntry, ThemeVariant,
-    ThrottleDecision, WallpaperPaletteCandidate, WallpaperThemeRequest, WallpaperThemeResult,
-    audit_studio_draft_quota, auto_fix_apca_contrast, auto_fix_studio_apca,
-    build_generated_manifest_v2, build_verified_theme_bundle, enforce_apca_foreground_contrast,
-    evaluate_studio_apca, export_studio_draft_package, extract_wallpaper_candidates,
-    extract_wallpaper_palettes, generate_theme_from_wallpaper, normalize_studio_theme_id,
-    pack_audited_theme_directory, save_studio_draft_theme, sha256_hex, slugify_theme_id,
-    studio_apca_tenths, studio_extract_candidates_from_path, studio_variant_to_theme_variant,
-    theme_variant_to_studio_variant, write_verified_theme_bundle,
+    ExtractedPaletteCandidate, GeneratedManifestV2Input, GeometryThrottleGate,
+    MAX_WALLPAPER_INPUT_BYTES, PACK_MAX_FILE_COUNT, PACK_MAX_UNCOMPRESSED_BYTES, PackThemeReport,
+    StudioApcaReport, ThemeBundleEntry, ThemeVariant, ThrottleDecision, WallpaperPaletteCandidate,
+    WallpaperThemeRequest, WallpaperThemeResult, audit_studio_draft_quota, auto_fix_apca_contrast,
+    auto_fix_studio_apca, build_generated_manifest_v2, build_verified_theme_bundle,
+    enforce_apca_foreground_contrast, evaluate_studio_apca, export_studio_draft_package,
+    extract_wallpaper_candidates, extract_wallpaper_palettes, generate_theme_from_wallpaper,
+    normalize_studio_theme_id, pack_audited_theme_directory, save_studio_draft_theme, sha256_hex,
+    slugify_theme_id, studio_apca_tenths, studio_extract_candidates_from_path,
+    studio_variant_to_theme_variant, theme_variant_to_studio_variant, write_verified_theme_bundle,
 };
 pub use supply_chain::{
     MAX_ARCHIVE_FILE_COUNT, MAX_ARCHIVE_UNCOMPRESSED_BYTES, PROG_PRISM_MAX_FILE_COUNT,

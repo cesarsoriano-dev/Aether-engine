@@ -1152,6 +1152,8 @@ pub enum ThemeVariantArg {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
 pub enum PanelTransitionArg {
+    Auto,
+    None,
     PixelDissolve,
     InkWipe,
     OrigamiFold,
@@ -1160,6 +1162,7 @@ pub enum PanelTransitionArg {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
 pub enum SurfaceGrainArg {
+    Auto,
     None,
     BayerDither,
     PaperFiber,
