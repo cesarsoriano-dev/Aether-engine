@@ -30,4 +30,14 @@ package() {
     install -Dm644 packaging/desktop/aether-handler.desktop "$pkgdir/usr/share/applications/aether-handler.desktop"
     install -dm755 "$pkgdir/usr/share/aether-engine/shell"
     cp -r shell/* "$pkgdir/usr/share/aether-engine/shell/"
+    install -dm755 "$pkgdir/usr/share/aether-engine/editions"
+    cp -a editions/. "$pkgdir/usr/share/aether-engine/editions/"
+    install -dm755 "$pkgdir/usr/share/aether-engine/systemd"
+    cp -a systemd/. "$pkgdir/usr/share/aether-engine/systemd/"
+    if [[ -f systemd/aetherd.service ]]; then
+        install -Dm644 systemd/aetherd.service "$pkgdir/usr/lib/systemd/user/aetherd.service"
+    fi
+    if [[ -f systemd/aether-shell.service ]]; then
+        install -Dm644 systemd/aether-shell.service "$pkgdir/usr/lib/systemd/user/aether-shell.service"
+    fi
 }

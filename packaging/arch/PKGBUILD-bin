@@ -1,54 +1,48 @@
-# Maintainer: Aether Engine Contributors
-pkgname=aether-engine-bin
+# Maintainer: cesarsoriano-dev
+pkgbase=aether-engine-bin
+pkgname=(
+    'aether-engine-bin'
+    'aether-engine-hyprland'
+    'aether-engine-niri'
+    'aether-engine-sway'
+    'aether-engine-river'
+    'aether-engine-labwc'
+    'aether-engine-mangowc'
+    'aether-engine-x11-bridge'
+)
 pkgver=0.1.0
 pkgrel=1
-pkgdesc="Zero-Idle Linux desktop engine and dynamic theme daemon (prebuilt binaries)"
+pkgdesc="Zero-Idle Linux desktop engine and dynamic theme daemon (prebuilt split packages)"
 arch=('x86_64')
 url="https://github.com/cesarsoriano-dev/Aether-engine"
 license=('MIT' 'Apache-2.0')
-depends=('quickshell' 'qt6-declarative' 'qt6-shadertools')
-optdepends=(
-    'hyprland: primary Wayland compositor with native Lua/IPC integration'
-    'niri: scrollable-tiling Wayland compositor support'
-    'sway: i3-ipc Wayland compositor support'
-    'river: dynamic tiling Wayland compositor (riverctl bitmask tags)'
-    'labwc: stacking wlroots Wayland compositor (ext-workspace-v1)'
-    'i3-wm: X11 tiling window manager (Daemon & Theme Mode)'
-    'picom: X11 compositor for isolated theme blur/shadows under i3'
-    'grim: Wayland screenshot capture'
-    'slurp: Wayland interactive region selection'
-    'wl-clipboard: Wayland clipboard integration (wl-copy/wl-paste)'
-    'maim: X11 screenshot capture under i3'
-    'xclip: X11 clipboard integration under i3'
-    'i3lock-color: themed X11 lockscreen under i3'
-    'qt6-multimedia: hardware-friendly WebM/MP4 live wallpaper playback'
-    'qt6-multimedia-ffmpeg: FFmpeg backend for Qt6 Multimedia video wallpapers'
-    'ffmpeg: first-frame thumbnail generation for WebM/MP4 live wallpapers'
-    'hyprcursor: Hyprcursor runtime extraction for automatic XCursor fallback'
-    'librsvg: SVG rasterization for runtime XCursor fallback generation'
-)
-provides=('aether-engine')
-conflicts=('aether-engine')
 source=("aether-engine-v${pkgver}-x86_64-linux-gnu.tar.zst::https://github.com/cesarsoriano-dev/Aether-engine/releases/download/v${pkgver}/aether-engine-v${pkgver}-x86_64-linux-gnu.tar.zst")
 sha256sums=('SKIP')
 
-package() {
-    install -Dm755 "${srcdir}/bin/aetherd" "${pkgdir}/usr/bin/aetherd"
-    install -Dm755 "${srcdir}/bin/aetherctl" "${pkgdir}/usr/bin/aetherctl"
-
+_install_wayland_shell_common() {
     install -dm755 "${pkgdir}/usr/share/aether-engine/shell"
     cp -a "${srcdir}/shell/." "${pkgdir}/usr/share/aether-engine/shell/"
-
-    install -dm755 "${pkgdir}/usr/share/aether-engine/systemd"
-    cp -a "${srcdir}/systemd/." "${pkgdir}/usr/share/aether-engine/systemd/"
-
-    if [[ -f "${srcdir}/systemd/aetherd.service" ]]; then
-        install -Dm644 "${srcdir}/systemd/aetherd.service" "${pkgdir}/usr/lib/systemd/user/aetherd.service"
-    fi
     if [[ -f "${srcdir}/systemd/aether-shell.service" ]]; then
         install -Dm644 "${srcdir}/systemd/aether-shell.service" "${pkgdir}/usr/lib/systemd/user/aether-shell.service"
     fi
+}
 
+package_aether-engine-bin() {
+    pkgdesc="Aether Engine core daemon and CLI (prebuilt binaries, compositor-agnostic)"
+    depends=('glibc' 'gcc-libs')
+    provides=('aether-engine')
+    conflicts=('aether-engine')
+
+    install -Dm755 "${srcdir}/bin/aetherd" "${pkgdir}/usr/bin/aetherd"
+    install -Dm755 "${srcdir}/bin/aetherctl" "${pkgdir}/usr/bin/aetherctl"
+
+    if [[ -d "${srcdir}/editions" ]]; then
+        install -dm755 "${pkgdir}/usr/share/aether-engine/editions"
+        cp -a "${srcdir}/editions/." "${pkgdir}/usr/share/aether-engine/editions/"
+    fi
+    if [[ -f "${srcdir}/systemd/aetherd.service" ]]; then
+        install -Dm644 "${srcdir}/systemd/aetherd.service" "${pkgdir}/usr/lib/systemd/user/aetherd.service"
+    fi
     if [[ -f "${srcdir}/LICENSE-MIT" ]]; then
         install -Dm644 "${srcdir}/LICENSE-MIT" "${pkgdir}/usr/share/licenses/${pkgname}/LICENSE-MIT"
     fi
@@ -58,4 +52,89 @@ package() {
     if [[ -f "${srcdir}/README.md" ]]; then
         install -Dm644 "${srcdir}/README.md" "${pkgdir}/usr/share/doc/${pkgname}/README.md"
     fi
+}
+
+package_aether-engine-hyprland() {
+    pkgdesc="Aether-HY edition: Wayland shell & Hyprland integration"
+    depends=('aether-engine-bin' 'quickshell' 'qt6-base' 'qt6-declarative' 'hyprland')
+    _install_wayland_shell_common
+    if [[ -f "${srcdir}/systemd/hyprland-aether-binds.conf" ]]; then
+        install -Dm644 "${srcdir}/systemd/hyprland-aether-binds.conf" "${pkgdir}/usr/share/aether-engine/systemd/hyprland-aether-binds.conf"
+    fi
+}
+
+package_aether-engine-niri() {
+    pkgdesc="Aether-Niri edition: Wayland shell & Niri scrollable-tiling integration"
+    depends=('aether-engine-bin' 'quickshell' 'qt6-base' 'qt6-declarative' 'niri')
+    _install_wayland_shell_common
+    if [[ -f "${srcdir}/systemd/niri-aether-binds.kdl" ]]; then
+        install -Dm644 "${srcdir}/systemd/niri-aether-binds.kdl" "${pkgdir}/usr/share/aether-engine/systemd/niri-aether-binds.kdl"
+    fi
+}
+
+package_aether-engine-sway() {
+    pkgdesc="Aether-Sway / SwayFX edition: Wayland shell & i3-ipc integration"
+    depends=('aether-engine-bin' 'quickshell' 'qt6-base' 'qt6-declarative' 'sway')
+    _install_wayland_shell_common
+    if [[ -f "${srcdir}/systemd/sway-aether-binds.conf" ]]; then
+        install -Dm644 "${srcdir}/systemd/sway-aether-binds.conf" "${pkgdir}/usr/share/aether-engine/systemd/sway-aether-binds.conf"
+    fi
+}
+
+package_aether-engine-river() {
+    pkgdesc="Aether-River edition: Wayland shell & River bitmask tags integration"
+    depends=('aether-engine-bin' 'quickshell' 'qt6-base' 'qt6-declarative' 'river')
+    _install_wayland_shell_common
+    if [[ -f "${srcdir}/systemd/river-aether-init-snippet.sh" ]]; then
+        install -Dm644 "${srcdir}/systemd/river-aether-init-snippet.sh" "${pkgdir}/usr/share/aether-engine/systemd/river-aether-init-snippet.sh"
+    fi
+}
+
+package_aether-engine-labwc() {
+    pkgdesc="Aether-LabWC edition: Wayland shell & LabWC stacking taskbar integration"
+    depends=('aether-engine-bin' 'quickshell' 'qt6-base' 'qt6-declarative' 'labwc')
+    _install_wayland_shell_common
+    if [[ -f "${srcdir}/systemd/labwc-aether-rc-snippet.xml" ]]; then
+        install -Dm644 "${srcdir}/systemd/labwc-aether-rc-snippet.xml" "${pkgdir}/usr/share/aether-engine/systemd/labwc-aether-rc-snippet.xml"
+    fi
+}
+
+package_aether-engine-mangowc() {
+    pkgdesc="Aether-MangoWC edition: Wayland shell & dwm-style tags integration"
+    depends=('aether-engine-bin' 'quickshell' 'qt6-base' 'qt6-declarative' 'mangowc')
+    _install_wayland_shell_common
+    if [[ -f "${srcdir}/systemd/mangowc-aether-binds.conf" ]]; then
+        install -Dm644 "${srcdir}/systemd/mangowc-aether-binds.conf" "${pkgdir}/usr/share/aether-engine/systemd/mangowc-aether-binds.conf"
+    fi
+}
+
+package_aether-engine-x11-bridge() {
+    pkgdesc="Aether Tier 3 X11 Daemon & Native Theme Bridge (no Quickshell required)"
+    depends=('aether-engine-bin')
+    optdepends=(
+        'i3-wm: i3 X11 tiling window manager integration'
+        'bspwm: bspwm X11 window manager integration'
+        'openbox: Openbox stacking window manager integration'
+        'qtile: Qtile Python-native WM palette bridge'
+        'awesome: AwesomeWM Lua beautiful theme bridge'
+        'picom: optional X11 compositor for eco-aware blur/shadows'
+        'xorg-xrdb: live .Xresources merging'
+        'xwallpaper: static X11 root wallpaper setter'
+        'feh: fallback static X11 root wallpaper setter'
+        'maim: X11 screenshot capture'
+        'xclip: X11 clipboard integration'
+        'i3lock-color: themed X11 lockscreen'
+    )
+    local snippet
+    for snippet in \
+        i3-aether-binds.conf \
+        bspwm-sxhkd-aether-binds \
+        openbox-aether-rc-snippet.xml \
+        qtile-aether-snippet.py \
+        awesome-aether-rc-snippet.lua
+    do
+        if [[ -f "${srcdir}/systemd/${snippet}" ]]; then
+            install -Dm644 "${srcdir}/systemd/${snippet}" "${pkgdir}/usr/share/aether-engine/systemd/${snippet}"
+        fi
+    done
 }
