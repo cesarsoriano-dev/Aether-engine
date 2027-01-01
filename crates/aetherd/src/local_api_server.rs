@@ -16,7 +16,7 @@ use base64::Engine as _;
 use serde_json::json;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
-use tokio::sync::{Mutex, watch};
+use tokio::sync::{Mutex, Semaphore, watch};
 use tracing::{info, warn};
 use zeroize::Zeroizing;
 
@@ -25,6 +25,7 @@ use crate::state::DaemonState;
 
 const MAX_HTTP_HEADER_BYTES: usize = 8 * 1024;
 const HTTP_IO_TIMEOUT: Duration = Duration::from_secs(5);
+const MAX_WS_CLIENTS: usize = 8;
 const WS_GUID: &str = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
 
 #[derive(Debug, Clone)]
@@ -46,6 +47,7 @@ struct LocalApiService {
     config: LocalApiConfig,
     token: LocalApiBearerToken,
     limiter: Arc<std::sync::Mutex<LocalApiRateLimiter>>,
+    ws_slots: Arc<Semaphore>,
     state: Arc<Mutex<DaemonState>>,
     compositor: Option<Arc<dyn CompositorBackend>>,
 }
@@ -134,6 +136,7 @@ pub async fn spawn_local_api_server(
         config: runtime.config,
         token: runtime.token,
         limiter: Arc::new(std::sync::Mutex::new(LocalApiRateLimiter::default())),
+        ws_slots: Arc::new(Semaphore::new(MAX_WS_CLIENTS)),
         state,
         compositor,
     };
@@ -312,6 +315,73 @@ async fn handle_post_theme(stream: &mut TcpStream, service: &LocalApiService, bo
     }
 }
 
+async fn write_ws_frame_with_timeout(stream: &mut TcpStream, opcode: u8, payload: &[u8]) -> bool {
+    let frame = encode_ws_frame(opcode, payload);
+    tokio::time::timeout(HTTP_IO_TIMEOUT, async {
+        stream.write_all(&frame).await?;
+        stream.flush().await
+    })
+    .await
+    .is_ok_and(|res| res.is_ok())
+}
+
+fn filter_ws_public_event(line: &str) -> Option<String> {
+    let envelope: serde_json::Value = serde_json::from_str(line.trim()).ok()?;
+    let payload = envelope.get("payload")?;
+    let kind = payload.get("type")?.as_str()?;
+    let revision = envelope.get("revision").and_then(serde_json::Value::as_u64);
+    let sanitized = match kind {
+        "theme_applied" => {
+            let theme_id = payload.get("theme_id")?.as_str()?;
+            json!({
+                "event": "theme_changed",
+                "revision": revision,
+                "theme_id": theme_id,
+            })
+        }
+        "edition_changed" => json!({
+            "event": "edition_changed",
+            "revision": revision,
+            "edition": payload.get("edition"),
+        }),
+        "workspace_state_changed" => json!({
+            "event": "workspace_changed",
+            "revision": revision,
+            "active_workspace": payload.get("active_workspace"),
+            "occupied_workspaces": payload.get("occupied_workspaces"),
+        }),
+        _ => return None,
+    };
+    serde_json::to_string(&sanitized).ok()
+}
+
+fn decode_ws_control_payload(buf: &[u8]) -> Option<(u8, Vec<u8>)> {
+    if buf.len() < 2 {
+        return None;
+    }
+    let opcode = buf[0] & 0x0f;
+    let masked = (buf[1] & 0x80) != 0;
+    let payload_len = usize::from(buf[1] & 0x7f);
+    if payload_len > 125 {
+        return Some((opcode, Vec::new()));
+    }
+    let header_len = if masked { 6 } else { 2 };
+    if buf.len() < header_len + payload_len {
+        return None;
+    }
+    let mut payload = Vec::with_capacity(payload_len);
+    for idx in 0..payload_len {
+        let raw = buf[header_len + idx];
+        let byte = if masked {
+            raw ^ buf[2 + (idx % 4)]
+        } else {
+            raw
+        };
+        payload.push(byte);
+    }
+    Some((opcode, payload))
+}
+
 async fn handle_websocket_upgrade(
     mut stream: TcpStream,
     service: LocalApiService,
@@ -322,6 +392,10 @@ async fn handle_websocket_upgrade(
         let _ = write_json_response(&mut stream, 400, &json!({ "error": "missing_ws_key" })).await;
         return;
     };
+    let Ok(_permit) = Arc::clone(&service.ws_slots).try_acquire_owned() else {
+        let _ = write_json_response(&mut stream, 429, &json!({ "error": "ws_client_limit" })).await;
+        return;
+    };
     let accept = compute_ws_accept(ws_key.trim());
     let handshake = format!(
         "HTTP/1.1 101 Switching Protocols\r\n\
@@ -329,17 +403,24 @@ async fn handle_websocket_upgrade(
          Connection: Upgrade\r\n\
          Sec-WebSocket-Accept: {accept}\r\n\r\n"
     );
-    if stream.write_all(handshake.as_bytes()).await.is_err() {
+    let handshake_ok = tokio::time::timeout(HTTP_IO_TIMEOUT, async {
+        stream.write_all(handshake.as_bytes()).await?;
+        stream.flush().await
+    })
+    .await
+    .is_ok_and(|res| res.is_ok());
+    if !handshake_ok {
         return;
     }
 
     let (_tx_handle, mut rx) = service.state.lock().await.subscribe();
     drop(_tx_handle);
-    let mut read_buf = [0u8; 64];
+    let mut read_buf = [0u8; 256];
     loop {
         tokio::select! {
             changed = shutdown.changed() => {
                 if changed.is_err() || *shutdown.borrow() {
+                    let _ = write_ws_frame_with_timeout(&mut stream, 0x8, &[]).await;
                     break;
                 }
             }
@@ -347,8 +428,9 @@ async fn handle_websocket_upgrade(
                 let Some(line) = maybe_line else {
                     break;
                 };
-                let frame = encode_ws_text_frame(line.trim_end_matches('\n').as_bytes());
-                if stream.write_all(&frame).await.is_err() {
+                if let Some(sanitized) = filter_ws_public_event(&line)
+                    && !write_ws_frame_with_timeout(&mut stream, 0x1, sanitized.as_bytes()).await
+                {
                     break;
                 }
             }
@@ -356,9 +438,18 @@ async fn handle_websocket_upgrade(
                 match read_res {
                     Ok(0) | Err(_) => break,
                     Ok(n) => {
-                        let opcode = read_buf[0] & 0x0f;
-                        if opcode == 0x8 || n == 0 {
-                            break;
+                        let Some((opcode, payload)) = decode_ws_control_payload(&read_buf[..n]) else {
+                            continue;
+                        };
+                        match opcode {
+                            0x8 => {
+                                let _ = write_ws_frame_with_timeout(&mut stream, 0x8, &[]).await;
+                                break;
+                            }
+                            0x9 if !write_ws_frame_with_timeout(&mut stream, 0xA, &payload).await => {
+                                break;
+                            }
+                            _ => {}
                         }
                     }
                 }
@@ -540,10 +631,10 @@ async fn write_json_response(
     .map_err(|_| std::io::Error::new(std::io::ErrorKind::TimedOut, "http_write_timeout"))?
 }
 
-fn encode_ws_text_frame(payload: &[u8]) -> Vec<u8> {
+fn encode_ws_frame(opcode: u8, payload: &[u8]) -> Vec<u8> {
     let len = payload.len();
     let mut frame = Vec::with_capacity(len + 10);
-    frame.push(0x81);
+    frame.push(0x80 | (opcode & 0x0f));
     if len <= 125 {
         frame.push(len as u8);
     } else if len <= u16::MAX as usize {

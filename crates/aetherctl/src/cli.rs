@@ -223,6 +223,10 @@ pub enum Command {
         action: SettingsCommand,
     },
     Studio,
+    Api {
+        #[command(subcommand)]
+        action: ApiCommand,
+    },
     /// Configure XKB keyboard layout dynamically via the active compositor.
     Keyboard {
         #[command(subcommand)]
@@ -825,6 +829,20 @@ pub enum VpnCommand {
         target: String,
         #[arg(long, value_enum, default_value_t = VpnBackendArg::Nm)]
         backend: VpnBackendArg,
+        #[arg(long)]
+        json: bool,
+    },
+}
+
+#[derive(Debug, Subcommand)]
+pub enum ApiCommand {
+    Status {
+        #[arg(long)]
+        json: bool,
+    },
+    GenerateToken {
+        #[arg(long)]
+        save: bool,
         #[arg(long)]
         json: bool,
     },

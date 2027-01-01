@@ -1,3 +1,4 @@
+mod api_cli;
 mod bench_compare;
 mod bench_report;
 mod bundle_cli;
@@ -301,6 +302,7 @@ async fn execute_runtime_command(
             .await?;
             print_json(&reply)
         }
+        Command::Api { action } => api_cli::execute_api_command(socket_path, action).await,
         Command::Keyboard { action } => execute_keyboard_command(socket_path, action).await,
         Command::NightLight { target } => execute_night_light_command(socket_path, &target).await,
         Command::Dnd { mode } => execute_dnd_command(socket_path, mode).await,
