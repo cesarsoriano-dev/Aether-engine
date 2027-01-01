@@ -109,8 +109,8 @@ pub use net_bt::{
 };
 pub use niri_strip::{NiriAction, NiriColumnSummary, NiriStripState, NiriWorkspacePill};
 pub use process_inspector::{
-    DEFAULT_TOP_PROCESSES_LIMIT, MAX_TOP_PROCESSES_LIMIT, MIN_TOP_PROCESSES_LIMIT,
-    ProcessCulpritEntry, default_top_processes_limit,
+    DEFAULT_TOP_PROCESSES_LIMIT, MAX_TOP_PROCESSES_LIMIT, MIN_TOP_PROCESSES_LIMIT, ProcessCulprit,
+    ProcessCulpritEntry, ProcessSignalOutcome, TopProcessesSnapshot, default_top_processes_limit,
 };
 pub use prune::{
     CachePruneSummary, PruneSkipReason, ThemePruneAction, ThemePruneDecision, ThemePrunePolicy,

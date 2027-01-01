@@ -1,13 +1,31 @@
+use std::collections::HashMap;
+
 use aether_protocol::{
-    DEFAULT_TOP_PROCESSES_LIMIT, MAX_TOP_PROCESSES_LIMIT, MIN_TOP_PROCESSES_LIMIT,
-    ProcessCulpritEntry,
+    DEFAULT_TOP_PROCESSES_LIMIT, MAX_TOP_PROCESSES_LIMIT, MIN_TOP_PROCESSES_LIMIT, ProcessCulprit,
+    ProcessCulpritEntry, ProcessSignalOutcome, TopProcessesSnapshot,
 };
 use thiserror::Error;
 
 pub const DEFAULT_PROC_USER_HZ: u64 = 100;
 pub const DEFAULT_PROC_PAGE_SIZE_KIB: u64 = 4;
 pub const MAX_PROCESS_COMM_LEN: usize = 64;
-pub const PROTECTED_PROCESS_NAMES: &[&str] = &["aetherd", "quickshell"];
+const BYTES_PER_MIB: f64 = 1_048_576.0;
+pub const PROTECTED_PROCESS_NAMES: &[&str] = &[
+    "aetherd",
+    "quickshell",
+    "systemd",
+    "hyprland",
+    "niri",
+    "sway",
+    "river",
+    "labwc",
+    "mangowc",
+    "i3",
+    "bspwm",
+    "openbox",
+    "qtile",
+    "awesome",
+];
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ProcStatSample {
@@ -146,6 +164,11 @@ pub fn parse_proc_statm(raw: &str) -> Option<ProcStatmSample> {
 }
 
 #[must_use]
+pub fn parse_proc_statm_rss_pages(content: &str) -> Option<u64> {
+    parse_proc_statm(content).map(|sample| sample.resident_pages)
+}
+
+#[must_use]
 pub fn parse_proc_status_uid(raw: &str) -> Option<u32> {
     for line in raw.lines() {
         let Some(rest) = line.strip_prefix("Uid:") else {
@@ -203,6 +226,153 @@ pub fn validate_signal_target(
         });
     }
     Ok(())
+}
+
+impl ProcessSignalRejection {
+    #[must_use]
+    pub const fn to_outcome(&self) -> ProcessSignalOutcome {
+        match self {
+            Self::InvalidPid { .. } | Self::PidOutOfRange { .. } => {
+                ProcessSignalOutcome::InvalidPid
+            }
+            Self::DifferentOwner { .. } => ProcessSignalOutcome::DeniedForeignUid,
+            Self::ProtectedPid { .. } | Self::ProtectedProcess { .. } => {
+                ProcessSignalOutcome::DeniedProtected
+            }
+        }
+    }
+}
+
+pub fn validate_signal_target_outcome(
+    target_pid: u32,
+    target_uid: u32,
+    current_uid: u32,
+    protected_pids: &[u32],
+    target_comm: &str,
+) -> Result<(), ProcessSignalOutcome> {
+    validate_signal_target(
+        target_pid,
+        target_uid,
+        current_uid,
+        protected_pids,
+        target_comm,
+    )
+    .map_err(|err| err.to_outcome())
+}
+
+fn delta_cpu_percent(
+    prev: Option<&ProcStatSample>,
+    curr: &ProcStatSample,
+    total_cpu_delta_ticks: u64,
+) -> f32 {
+    if total_cpu_delta_ticks == 0 {
+        return 0.0;
+    }
+    let Some(t0) = prev else {
+        return 0.0;
+    };
+    if t0.start_ticks != curr.start_ticks {
+        return 0.0;
+    }
+    let curr_total = curr.utime_ticks.saturating_add(curr.stime_ticks);
+    let prev_total = t0.utime_ticks.saturating_add(t0.stime_ticks);
+    let proc_delta = curr_total.saturating_sub(prev_total);
+    let raw = (proc_delta as f64 / total_cpu_delta_ticks as f64) * 100.0;
+    if raw.is_finite() && raw >= 0.0 {
+        raw.min(10_000.0) as f32
+    } else {
+        0.0
+    }
+}
+
+fn pages_to_mib(rss_pages: u64, page_size_bytes: u64) -> f32 {
+    let bytes = rss_pages.saturating_mul(page_size_bytes);
+    let mib = bytes as f64 / BYTES_PER_MIB;
+    if mib.is_finite() && mib >= 0.0 {
+        mib as f32
+    } else {
+        0.0
+    }
+}
+
+#[must_use]
+pub fn rank_top_culprits_with_window(
+    samples_t0: &[ProcStatSample],
+    samples_t1: &[ProcStatSample],
+    total_cpu_delta_ticks: u64,
+    page_size_bytes: u64,
+    limit: u8,
+    sample_window_ms: u32,
+    protected_pids: &[u32],
+) -> TopProcessesSnapshot {
+    let max_items = usize::from(normalize_top_limit(limit));
+    let t0_by_pid: HashMap<u32, &ProcStatSample> = samples_t0
+        .iter()
+        .map(|sample| (sample.pid, sample))
+        .collect();
+
+    let entries: Vec<ProcessCulprit> = samples_t1
+        .iter()
+        .map(|sample| {
+            let name = sanitize_proc_comm(&sample.comm);
+            let protected =
+                protected_pids.contains(&sample.pid) || is_protected_process_name(&name);
+            ProcessCulprit {
+                pid: sample.pid,
+                cpu_percent: delta_cpu_percent(
+                    t0_by_pid.get(&sample.pid).copied(),
+                    sample,
+                    total_cpu_delta_ticks,
+                ),
+                rss_mib: pages_to_mib(sample.rss_pages, page_size_bytes),
+                name,
+                protected,
+            }
+        })
+        .collect();
+
+    let mut top_cpu = entries.clone();
+    top_cpu.sort_by(|a, b| {
+        b.cpu_percent
+            .total_cmp(&a.cpu_percent)
+            .then_with(|| b.rss_mib.total_cmp(&a.rss_mib))
+            .then_with(|| a.pid.cmp(&b.pid))
+    });
+    top_cpu.truncate(max_items);
+
+    let mut top_mem = entries;
+    top_mem.sort_by(|a, b| {
+        b.rss_mib
+            .total_cmp(&a.rss_mib)
+            .then_with(|| b.cpu_percent.total_cmp(&a.cpu_percent))
+            .then_with(|| a.pid.cmp(&b.pid))
+    });
+    top_mem.truncate(max_items);
+
+    TopProcessesSnapshot {
+        top_cpu,
+        top_mem,
+        sample_window_ms,
+    }
+}
+
+#[must_use]
+pub fn rank_top_culprits(
+    samples_t0: &[ProcStatSample],
+    samples_t1: &[ProcStatSample],
+    total_cpu_delta_ticks: u64,
+    page_size_bytes: u64,
+    limit: u8,
+) -> TopProcessesSnapshot {
+    rank_top_culprits_with_window(
+        samples_t0,
+        samples_t1,
+        total_cpu_delta_ticks,
+        page_size_bytes,
+        limit,
+        0,
+        &[],
+    )
 }
 
 #[must_use]
@@ -446,6 +616,113 @@ mod tests {
         assert_eq!(
             validate_signal_target(2502, 1000, 1000, &protected, "firefox"),
             Ok(())
+        );
+        for name in [
+            "aetherd",
+            "quickshell",
+            "systemd",
+            "Hyprland",
+            "niri",
+            "sway",
+            "river",
+            "labwc",
+            "mangowc",
+            "i3",
+            "bspwm",
+            "openbox",
+            "qtile",
+            "awesome",
+        ] {
+            assert_eq!(
+                validate_signal_target_outcome(3000, 1000, 1000, &[], name),
+                Err(ProcessSignalOutcome::DeniedProtected),
+                "expected protected denial for {name}"
+            );
+        }
+        assert_eq!(
+            validate_signal_target_outcome(0, 1000, 1000, &[], "app"),
+            Err(ProcessSignalOutcome::InvalidPid)
+        );
+        assert_eq!(
+            validate_signal_target_outcome(3000, 0, 1000, &[], "app"),
+            Err(ProcessSignalOutcome::DeniedForeignUid)
+        );
+    }
+
+    #[test]
+    fn ranks_cpu_delta_with_pid_reuse_guard_and_statm_rss_pages() {
+        assert_eq!(parse_proc_statm_rss_pages("1000 256 64 0 0 0 0"), Some(256));
+        assert_eq!(parse_proc_statm_rss_pages("invalid"), None);
+
+        let t0 = vec![
+            ProcStatSample {
+                pid: 10,
+                comm: "compiler".to_owned(),
+                state: 'R',
+                ppid: 1,
+                utime_ticks: 100,
+                stime_ticks: 20,
+                start_ticks: 500,
+                rss_pages: 1024,
+            },
+            ProcStatSample {
+                pid: 20,
+                comm: "reused".to_owned(),
+                state: 'S',
+                ppid: 1,
+                utime_ticks: 50,
+                stime_ticks: 10,
+                start_ticks: 100,
+                rss_pages: 2048,
+            },
+        ];
+        let t1 = vec![
+            ProcStatSample {
+                pid: 10,
+                comm: "compiler".to_owned(),
+                state: 'R',
+                ppid: 1,
+                utime_ticks: 160,
+                stime_ticks: 40,
+                start_ticks: 500,
+                rss_pages: 4096,
+            },
+            ProcStatSample {
+                pid: 20,
+                comm: "reused".to_owned(),
+                state: 'S',
+                ppid: 1,
+                utime_ticks: 200,
+                stime_ticks: 50,
+                start_ticks: 999,
+                rss_pages: 8192,
+            },
+            ProcStatSample {
+                pid: 30,
+                comm: "Hyprland".to_owned(),
+                state: 'S',
+                ppid: 1,
+                utime_ticks: 10,
+                stime_ticks: 5,
+                start_ticks: 10,
+                rss_pages: 2048,
+            },
+        ];
+
+        let snap = rank_top_culprits(&t0, &t1, 100, 4096, 2);
+        assert_eq!(snap.top_cpu.len(), 2);
+        assert_eq!(snap.top_cpu[0].pid, 10);
+        assert!((snap.top_cpu[0].cpu_percent - 80.0).abs() < 0.01);
+        assert!((snap.top_cpu[0].rss_mib - 16.0).abs() < 0.01);
+        assert_eq!(snap.top_cpu[1].pid, 20);
+        assert!((snap.top_cpu[1].cpu_percent - 0.0).abs() < 0.01);
+        assert_eq!(snap.top_mem[0].pid, 20);
+        assert!((snap.top_mem[0].rss_mib - 32.0).abs() < 0.01);
+        assert!(
+            rank_top_culprits(&t0, &t1, 100, 4096, 5)
+                .top_mem
+                .iter()
+                .any(|p| p.pid == 30 && p.protected)
         );
     }
 }

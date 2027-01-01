@@ -427,8 +427,9 @@ pub use process_inspector::{
     PROTECTED_PROCESS_NAMES, ProcStatSample, ProcStatmSample, ProcessSignalRejection,
     ProcessSnapshotInput, TopProcessesRanking, compute_cpu_percent_tenths,
     is_protected_process_name, normalize_top_limit, parse_proc_stat, parse_proc_statm,
-    parse_proc_status_uid, parse_proc_uptime_secs, rank_top_processes, sanitize_proc_comm,
-    validate_signal_target,
+    parse_proc_statm_rss_pages, parse_proc_status_uid, parse_proc_uptime_secs, rank_top_culprits,
+    rank_top_culprits_with_window, rank_top_processes, sanitize_proc_comm, validate_signal_target,
+    validate_signal_target_outcome,
 };
 pub use profile_avatar::{
     AVATAR_ANIMATED_MAX_SIDE, AVATAR_DIR_MODE, AVATAR_FILE_MODE, AVATAR_OUTPUT_SIZE,

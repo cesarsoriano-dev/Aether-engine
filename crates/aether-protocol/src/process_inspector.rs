@@ -27,6 +27,46 @@ pub struct ProcessCulpritEntry {
     pub protected: bool,
 }
 
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(default)]
+pub struct ProcessCulprit {
+    pub pid: u32,
+    pub name: String,
+    pub cpu_percent: f32,
+    pub rss_mib: f32,
+    pub protected: bool,
+}
+
+impl Default for ProcessCulprit {
+    fn default() -> Self {
+        Self {
+            pid: 0,
+            name: String::new(),
+            cpu_percent: 0.0,
+            rss_mib: 0.0,
+            protected: false,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(default)]
+pub struct TopProcessesSnapshot {
+    pub top_cpu: Vec<ProcessCulprit>,
+    pub top_mem: Vec<ProcessCulprit>,
+    pub sample_window_ms: u32,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum ProcessSignalOutcome {
+    Signaled,
+    DeniedProtected,
+    DeniedForeignUid,
+    AlreadyExited,
+    InvalidPid,
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
