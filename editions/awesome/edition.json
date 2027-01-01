@@ -10,7 +10,9 @@
     "maim",
     "xclip"
   ],
-  "config_snippets": [],
-  "bridge_include": "dofile(os.getenv('HOME') .. '/.local/state/aether/generated/awesome/theme.lua')",
-  "philosophy_summary": "Daemon & Theme Bridge mode feeding live OKLCH palettes into your AwesomeWM wibar."
+  "config_snippets": [
+    "systemd/awesome-aether-rc-snippet.lua"
+  ],
+  "bridge_include": "dofile((os.getenv('XDG_STATE_HOME') or (os.getenv('HOME') .. '/.local/state')) .. '/aether/generated/awesome/aether_theme.lua')",
+  "philosophy_summary": "Lua-native Daemon & Theme Bridge feeding live OKLCH beautiful tables into your AwesomeWM wibox without touching rc.lua."
 }

@@ -1,3 +1,4 @@
+pub mod awesome;
 pub mod backend;
 pub mod bspwm;
 pub mod error;
@@ -17,6 +18,12 @@ pub mod sway;
 pub mod sway_config;
 pub mod wayland_std;
 
+pub use awesome::{
+    AWESOME_RESTART_EXPR, AWESOME_SIGNAL_EXPR, AWESOME_THEME_LUA_FILENAME, AwesomeBackend,
+    AwesomeClientPlan, AwesomeThemeInput, AwesomeTransport, SystemAwesomeTransport,
+    plan_awesome_restart, plan_awesome_signal, render_awesome_beautiful_lua,
+    write_awesome_theme_lua_atomic,
+};
 pub use backend::{
     BackendFuture, CompositorAction, CompositorBackend, CompositorBatch, CompositorEvent,
     CompositorWindowInfo, CompositorWorkarea, FeatureToggle, MonitorTopologyEntry,
