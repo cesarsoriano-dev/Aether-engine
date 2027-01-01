@@ -1319,4 +1319,187 @@ mod terminal_integration_tests {
         }
         Ok(())
     }
+
+    #[test]
+    fn gtk_css_renders_semantic_libadwaita_tokens_dark_and_light()
+    -> Result<(), Box<dyn std::error::Error>> {
+        use aether_protocol::ThemeMode;
+        for (id, mode, seed_rgb) in [
+            ("obsidian-eden", ThemeMode::Dark, (92_u8, 141, 246)),
+            ("e-ink-paper", ThemeMode::Light, (60_u8, 74, 82)),
+        ] {
+            let palette = derive_palette_with_overrides(
+                crate::color::RgbColor::new(seed_rgb.0, seed_rgb.1, seed_rgb.2).to_oklch(),
+                mode,
+                None,
+            )?;
+            let ctx =
+                TemplateContext::from_palette(&aether_protocol::ThemeId::new(id)?, mode, &palette);
+            let rendered = render_all_templates(&ctx)?;
+            for token in [
+                "@define-color window_bg_color ",
+                "@define-color window_fg_color ",
+                "@define-color view_bg_color ",
+                "@define-color card_bg_color ",
+                "@define-color headerbar_bg_color ",
+                "@define-color accent_bg_color ",
+                "@define-color accent_fg_color ",
+                "@define-color popover_bg_color ",
+                "@define-color destructive_bg_color ",
+            ] {
+                assert!(rendered.gtk_theme_css.contains(token), "missing {token}");
+            }
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn qt6ct_renders_complete_active_disabled_inactive_color_arrays()
+    -> Result<(), Box<dyn std::error::Error>> {
+        use aether_protocol::ThemeMode;
+        let palette = derive_palette_with_overrides(
+            crate::color::RgbColor::new(82, 130, 110).to_oklch(),
+            ThemeMode::Dark,
+            None,
+        )?;
+        let ctx = TemplateContext::from_palette(
+            &aether_protocol::ThemeId::new("evergreen")?,
+            ThemeMode::Dark,
+            &palette,
+        );
+        let rendered = render_all_templates(&ctx)?;
+        assert!(rendered.qtct_conf.contains("[ColorScheme]"));
+        for prefix in ["active_colors=", "disabled_colors=", "inactive_colors="] {
+            let line = rendered
+                .qtct_conf
+                .lines()
+                .find(|l| l.starts_with(prefix))
+                .ok_or("missing qtct color row")?;
+            let colors: Vec<&str> = line
+                .trim_start_matches(prefix)
+                .split(',')
+                .map(str::trim)
+                .collect();
+            assert_eq!(colors.len(), 21);
+            assert!(colors.iter().all(|c| c.starts_with('#') && c.len() == 7));
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn kvantum_renders_general_and_semantic_color_keys() -> Result<(), Box<dyn std::error::Error>> {
+        use aether_protocol::ThemeMode;
+        let palette = derive_palette_with_overrides(
+            crate::color::RgbColor::new(220, 214, 200).to_oklch(),
+            ThemeMode::Light,
+            None,
+        )?;
+        let ctx = TemplateContext::from_palette(
+            &aether_protocol::ThemeId::new("e-ink-paper")?,
+            ThemeMode::Light,
+            &palette,
+        );
+        let rendered = render_all_templates(&ctx)?;
+        for key in [
+            "[%General]",
+            "window.color=",
+            "base.color=",
+            "text.color=",
+            "highlight.color=",
+            "link.color=",
+        ] {
+            assert!(rendered.kvantum_kvconfig.contains(key), "missing {key}");
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn sync_backs_up_existing_gtk_and_qt_files_and_rollback_restores_them()
+    -> Result<(), Box<dyn std::error::Error>> {
+        use aether_protocol::ThemeMode;
+        let tmp = tempdir()?;
+        let cfg = tmp.path().join("config");
+        let xdg = XdgPaths::from_roots(tmp.path().join("state"), tmp.path().join("cache"));
+        let palette = derive_palette_with_overrides(
+            crate::color::RgbColor::new(60, 120, 96).to_oklch(),
+            ThemeMode::Dark,
+            None,
+        )?;
+        let ctx = TemplateContext::from_palette(
+            &aether_protocol::ThemeId::new("evergreen")?,
+            ThemeMode::Dark,
+            &palette,
+        );
+        write_rendered_templates(&xdg, &render_all_templates(&ctx)?)?;
+
+        let gtk3 = cfg.join("gtk-3.0/gtk.css");
+        let gtk4 = cfg.join("gtk-4.0/gtk.css");
+        let qt6 = cfg.join("qt6ct/colors/aether.conf");
+        for (p, body) in [
+            (&gtk3, "@define-color user_bg #111111;\n"),
+            (&gtk4, "@define-color user_bg #222222;\n"),
+            (&qt6, "[ColorScheme]\nactive_colors=#000000\n"),
+        ] {
+            if let Some(parent) = p.parent() {
+                fs::create_dir_all(parent)?;
+            }
+            fs::write(p, body)?;
+        }
+
+        for target in [
+            AppIntegrationTarget::Gtk3,
+            AppIntegrationTarget::Gtk4,
+            AppIntegrationTarget::Qt6ct,
+        ] {
+            let _ = sync_app_integration_target_in(&cfg, &xdg, "", target)?;
+        }
+        assert!(fs::symlink_metadata(&gtk3)?.file_type().is_symlink());
+        assert!(build_backup_path(&gtk3).is_file());
+        assert!(fs::symlink_metadata(&gtk4)?.file_type().is_symlink());
+        assert!(fs::symlink_metadata(&qt6)?.file_type().is_symlink());
+
+        for target in [
+            AppIntegrationTarget::Gtk3,
+            AppIntegrationTarget::Gtk4,
+            AppIntegrationTarget::Qt6ct,
+        ] {
+            let _ = rollback_app_integration_target_in(&cfg, &xdg, "", target)?;
+        }
+        assert_eq!(
+            fs::read_to_string(&gtk3)?,
+            "@define-color user_bg #111111;\n"
+        );
+        assert_eq!(
+            fs::read_to_string(&gtk4)?,
+            "@define-color user_bg #222222;\n"
+        );
+        assert_eq!(
+            fs::read_to_string(&qt6)?,
+            "[ColorScheme]\nactive_colors=#000000\n"
+        );
+        assert!(!build_backup_path(&gtk3).exists());
+        Ok(())
+    }
+
+    #[test]
+    fn rollback_and_prune_leave_zero_dangling_symlinks() -> Result<(), Box<dyn std::error::Error>> {
+        let tmp = tempdir()?;
+        let cfg = tmp.path().join("config");
+        let xdg = XdgPaths::from_roots(tmp.path().join("state"), tmp.path().join("cache"));
+        let gen_gtk4 = xdg.state_generated_dir().join("gtk-theme.css");
+        if let Some(parent) = gen_gtk4.parent() {
+            fs::create_dir_all(parent)?;
+        }
+        fs::write(&gen_gtk4, "@define-color window_bg_color #101010;\n")?;
+
+        let gtk4_link = cfg.join("gtk-4.0/gtk.css");
+        ensure_atomic_symlink(&gtk4_link, &gen_gtk4)?;
+        assert!(fs::symlink_metadata(&gtk4_link)?.file_type().is_symlink());
+
+        fs::remove_file(&gen_gtk4)?;
+        let pruned = prune_dangling_aether_symlinks_in(&cfg, &xdg)?;
+        assert_eq!(pruned, 1);
+        assert!(fs::symlink_metadata(&gtk4_link).is_err());
+        Ok(())
+    }
 }

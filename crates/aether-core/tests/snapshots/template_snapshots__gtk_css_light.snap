@@ -11,4 +11,12 @@ expression: rendered.gtk_theme_css
 @define-color window_fg_color #5e635d;
 @define-color view_bg_color #dfe7df;
 @define-color view_fg_color #5e635d;
+@define-color card_bg_color #dfe7df;
+@define-color card_fg_color #5e635d;
+@define-color headerbar_bg_color #eff8ef;
+@define-color headerbar_fg_color #5e635d;
+@define-color popover_bg_color #dfe7df;
+@define-color popover_fg_color #5e635d;
+@define-color destructive_bg_color #045e17;
+@define-color destructive_fg_color #eaf0ea;
 @define-color borders #677667;
