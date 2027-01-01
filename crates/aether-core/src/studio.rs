@@ -238,6 +238,257 @@ pub enum ThemeVariant {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct ExtractedPaletteCandidate {
+    pub variant: ThemeVariant,
+    pub mode: ThemeMode,
+    pub background_hex: HexColor,
+    pub surface_hex: HexColor,
+    pub text_hex: HexColor,
+    pub primary_hex: HexColor,
+    pub secondary_hex: HexColor,
+    pub tertiary_hex: HexColor,
+    pub apca_lc: f32,
+    pub apca_passed: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct AutoFixApcaResult {
+    pub bg_hex: HexColor,
+    pub fg_hex: HexColor,
+    pub accent_hex: HexColor,
+    pub apca_lc: f32,
+    pub apca_passed: bool,
+}
+
+#[derive(Debug, Clone)]
+pub struct GeneratedManifestV2Input {
+    pub theme_id: ThemeId,
+    pub name: String,
+    pub mode: ThemeMode,
+    pub candidate: ExtractedPaletteCandidate,
+    pub wallpaper_rel: SafeRelativePath,
+    pub panel_transition: Option<PanelTransitionPreset>,
+    pub surface_grain: Option<SurfaceGrainPreset>,
+    pub mascot_theme: Option<ThemeId>,
+}
+
+fn adjust_oklch_for_min_lc(
+    target_oklch: OklchColor,
+    bg_rgb: RgbColor,
+    mode: ThemeMode,
+    min_lc: f64,
+) -> (RgbColor, f64) {
+    let initial_rgb = RgbColor::from_oklch(target_oklch);
+    let initial_lc = ApcaContrast::calculate(initial_rgb, bg_rgb).abs_lc();
+    if initial_lc >= min_lc {
+        return (initial_rgb, initial_lc);
+    }
+    let mut best_rgb = initial_rgb;
+    let mut best_lc = initial_lc;
+    let step_up = matches!(mode, ThemeMode::Dark);
+    for step in 1..=48u16 {
+        let frac = f64::from(step) / 48.0;
+        let next_l = if step_up {
+            target_oklch.lightness + (0.99 - target_oklch.lightness) * frac
+        } else {
+            target_oklch.lightness * (1.0 - frac) + 0.04 * frac
+        };
+        let next_c = target_oklch.chroma * (1.0 - frac * 0.62);
+        let candidate = OklchColor::new(
+            next_l.clamp(0.0, 1.0),
+            next_c.max(0.0),
+            target_oklch.hue_degrees,
+        );
+        let rgb = RgbColor::from_oklch(candidate);
+        let lc = ApcaContrast::calculate(rgb, bg_rgb).abs_lc();
+        if lc > best_lc {
+            best_lc = lc;
+            best_rgb = rgb;
+        }
+        if lc >= min_lc {
+            return (rgb, lc);
+        }
+    }
+    let fallback = if step_up {
+        RgbColor::new(255, 255, 255)
+    } else {
+        RgbColor::new(8, 10, 12)
+    };
+    let fallback_lc = ApcaContrast::calculate(fallback, bg_rgb).abs_lc();
+    if fallback_lc > best_lc {
+        (fallback, fallback_lc)
+    } else {
+        (best_rgb, best_lc)
+    }
+}
+
+pub fn auto_fix_apca_contrast(
+    bg_hex: &HexColor,
+    fg_hex: &HexColor,
+    accent_hex: &HexColor,
+    min_lc: f32,
+) -> Result<AutoFixApcaResult, CoreError> {
+    let threshold = if min_lc.is_finite() && min_lc > 0.0 {
+        f64::from(min_lc)
+    } else {
+        MIN_APCA_BASE_TEXT
+    };
+    let bg_rgb = parse_hex_rgb(bg_hex)?;
+    let mode = if bg_rgb.to_oklch().lightness >= 0.62 {
+        ThemeMode::Light
+    } else {
+        ThemeMode::Dark
+    };
+    let fg_rgb = parse_hex_rgb(fg_hex)?;
+    let accent_rgb = parse_hex_rgb(accent_hex)?;
+    let (fixed_fg, fg_lc) = adjust_oklch_for_min_lc(fg_rgb.to_oklch(), bg_rgb, mode, threshold);
+    let (fixed_accent, _) = adjust_oklch_for_min_lc(
+        accent_rgb.to_oklch(),
+        bg_rgb,
+        mode,
+        threshold.min(MIN_APCA_BASE_TEXT),
+    );
+    let lc_f32 = f64_to_f32_clamped(fg_lc, 0.0, 108.0);
+    Ok(AutoFixApcaResult {
+        bg_hex: bg_hex.clone(),
+        fg_hex: fixed_fg.to_hex_color()?,
+        accent_hex: fixed_accent.to_hex_color()?,
+        apca_lc: lc_f32,
+        apca_passed: fg_lc >= threshold,
+    })
+}
+
+fn f64_to_f32_clamped(value: f64, min: f64, max: f64) -> f32 {
+    if !value.is_finite() {
+        return 0.0;
+    }
+    let clamped = value.clamp(min, max);
+    let rounded_milli = (clamped * 1000.0).round();
+    let units = u32::try_from(rounded_milli as u64).unwrap_or(0);
+    units as f32 / 1000.0
+}
+
+fn build_extracted_candidate(
+    base_seed: OklchColor,
+    variant: ThemeVariant,
+    mode: ThemeMode,
+) -> Result<ExtractedPaletteCandidate, CoreError> {
+    let shifted = shift_seed_for_variant(base_seed, variant, mode);
+    let seed_hex = RgbColor::from_oklch(shifted).to_hex_color()?;
+    let overrides = PaletteOverrides {
+        seed: Some(seed_hex),
+        primary: None,
+        secondary: None,
+        tertiary: None,
+        surface: None,
+        accents: None,
+        harmony: PaletteHarmony::Analogous,
+    };
+    let palette = derive_palette_with_overrides(shifted, mode, Some(&overrides))?;
+    let bg_rgb = parse_hex_rgb(&palette.material.surface)?;
+    let raw_fg = parse_hex_rgb(&palette.syntax.foreground)?;
+    let (fixed_fg, fg_lc) = enforce_apca_foreground_contrast(raw_fg.to_oklch(), bg_rgb, mode);
+    Ok(ExtractedPaletteCandidate {
+        variant,
+        mode,
+        background_hex: palette.material.surface_container,
+        surface_hex: palette.material.surface,
+        text_hex: fixed_fg.to_hex_color()?,
+        primary_hex: palette.material.primary,
+        secondary_hex: palette.material.secondary,
+        tertiary_hex: palette.material.tertiary,
+        apca_lc: f64_to_f32_clamped(fg_lc, 0.0, 108.0),
+        apca_passed: fg_lc >= MIN_APCA_BASE_TEXT,
+    })
+}
+
+pub fn extract_wallpaper_palettes(
+    rgb_pixels: &[[u8; 3]],
+    width: u32,
+    height: u32,
+    mode_req: ChameleonModeRequest,
+) -> Result<(ThemeMode, [ExtractedPaletteCandidate; 3]), CoreError> {
+    let dims = Dimensions::new(width, height)?;
+    let mut flat = Vec::with_capacity(rgb_pixels.len().saturating_mul(3));
+    for px in rgb_pixels {
+        flat.extend_from_slice(px);
+    }
+    let sample = RgbImage::new(dims, flat)?;
+    let seed = quantize_dominant_oklch(&sample);
+    let mode = match mode_req {
+        ChameleonModeRequest::Dark => ThemeMode::Dark,
+        ChameleonModeRequest::Light => ThemeMode::Light,
+        ChameleonModeRequest::Auto => detect_sample_mode(&sample),
+    };
+    let balanced = build_extracted_candidate(seed, ThemeVariant::Balanced, mode)?;
+    let vibrant = build_extracted_candidate(seed, ThemeVariant::Vibrant, mode)?;
+    let soft = build_extracted_candidate(seed, ThemeVariant::Soft, mode)?;
+    Ok((mode, [balanced, vibrant, soft]))
+}
+
+pub fn build_generated_manifest_v2(
+    input: &GeneratedManifestV2Input,
+) -> Result<ThemeManifest, CoreError> {
+    let default_pet = match &input.mascot_theme {
+        Some(mascot_id) => Some(PetAssetPath::new(format!(
+            "pets/{}_pet.webp",
+            mascot_id.as_str()
+        ))?),
+        None => None,
+    };
+    let manifest = ThemeManifest {
+        schema_version: MANIFEST_SCHEMA_VERSION,
+        id: input.theme_id.clone(),
+        name: input.name.clone(),
+        author: "AetherFromWallpaper".to_owned(),
+        version: "1.0.0".to_owned(),
+        mode: input.mode,
+        rendering_style: RenderingStyle::Standard,
+        panel_transition: input.panel_transition,
+        surface_grain: input.surface_grain,
+        surface_grain_opacity: None,
+        bar_material: None,
+        bar_material_intensity: None,
+        bar_surface: None,
+        color_strategy: ColorStrategy::OklchApca,
+        default_wallpaper: input.wallpaper_rel.clone(),
+        dynamic_wallpapers: None,
+        palette_overrides: Some(PaletteOverrides {
+            seed: Some(input.candidate.primary_hex.clone()),
+            primary: Some(input.candidate.primary_hex.clone()),
+            secondary: Some(input.candidate.secondary_hex.clone()),
+            tertiary: Some(input.candidate.tertiary_hex.clone()),
+            surface: Some(input.candidate.surface_hex.clone()),
+            accents: None,
+            harmony: PaletteHarmony::Analogous,
+        }),
+        geometry: GeometryConfig {
+            rounding: 16,
+            border_size: 2,
+            gaps_in: 6,
+            gaps_out: 12,
+        },
+        physics: PhysicsConfig {
+            bezier: [0.05, 0.9, 0.1, 1.05],
+            duration_ms: 280,
+        },
+        effects: EffectsConfig {
+            blur_enabled: true,
+            blur_size: 8,
+            blur_passes: 3,
+            wallpaper_transition: None,
+            screen_shader: None,
+        },
+        fetch: None,
+        default_pet,
+        default_cursor: None,
+        widgets: None,
+    };
+    manifest.validate()?;
+    Ok(manifest)
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct WallpaperPaletteCandidate {
     pub variant: ThemeVariant,
     pub seed_oklch: OklchColor,
@@ -732,13 +983,31 @@ pub const fn theme_variant_to_studio_variant(variant: ThemeVariant) -> StudioPal
     }
 }
 
-pub fn normalize_studio_theme_id(raw: &str) -> Result<ThemeId, CoreError> {
+fn fold_latin_accent(ch: char) -> Option<char> {
+    match ch {
+        'à' | 'á' | 'â' | 'ã' | 'ä' | 'å' | 'À' | 'Á' | 'Â' | 'Ã' | 'Ä' | 'Å' => {
+            Some('a')
+        }
+        'è' | 'é' | 'ê' | 'ë' | 'È' | 'É' | 'Ê' | 'Ë' => Some('e'),
+        'ì' | 'í' | 'î' | 'ï' | 'Ì' | 'Í' | 'Î' | 'Ï' => Some('i'),
+        'ò' | 'ó' | 'ô' | 'õ' | 'ö' | 'ø' | 'Ò' | 'Ó' | 'Ô' | 'Õ' | 'Ö' | 'Ø' => {
+            Some('o')
+        }
+        'ù' | 'ú' | 'û' | 'ü' | 'Ù' | 'Ú' | 'Û' | 'Ü' => Some('u'),
+        'ñ' | 'Ñ' => Some('n'),
+        'ç' | 'Ç' => Some('c'),
+        'ý' | 'ÿ' | 'Ý' => Some('y'),
+        _ => None,
+    }
+}
+
+pub fn slugify_theme_id(raw: &str) -> Result<ThemeId, CoreError> {
     let mut slug = String::new();
     let mut prev_dash = false;
     for ch in raw.trim().chars() {
-        let lower = ch.to_ascii_lowercase();
-        if lower.is_ascii_lowercase() || lower.is_ascii_digit() {
-            slug.push(lower);
+        let normalized = fold_latin_accent(ch).unwrap_or_else(|| ch.to_ascii_lowercase());
+        if normalized.is_ascii_lowercase() || normalized.is_ascii_digit() {
+            slug.push(normalized);
             prev_dash = false;
         } else if !prev_dash && !slug.is_empty() {
             slug.push('-');
@@ -752,6 +1021,10 @@ pub fn normalize_studio_theme_id(raw: &str) -> Result<ThemeId, CoreError> {
         slug.push_str("custom-studio-theme");
     }
     Ok(ThemeId::new(slug)?)
+}
+
+pub fn normalize_studio_theme_id(raw: &str) -> Result<ThemeId, CoreError> {
+    slugify_theme_id(raw)
 }
 
 fn read_non_symlink_asset_bytes(path: &Path, label: &str) -> Result<Vec<u8>, CoreError> {
@@ -1256,6 +1529,126 @@ mod tests {
             fs::write(spam_dir.join(format!("f{idx}.txt")), b"x")?;
         }
         assert!(pack_audited_theme_directory(&generated.theme_dir, &out_dir).is_err());
+        Ok(())
+    }
+
+    #[test]
+    fn auto_fix_apca_lifts_low_contrast_pastel_and_neon_pairs()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let cases = [
+            ("#f5f0e8", "#dcd6cc", "#ffd6e0"),
+            ("#161820", "#2f3240", "#3a4052"),
+        ];
+        for (bg, fg, accent) in cases {
+            let fixed = auto_fix_apca_contrast(
+                &HexColor::new(bg)?,
+                &HexColor::new(fg)?,
+                &HexColor::new(accent)?,
+                75.0,
+            )?;
+            assert!(fixed.apca_passed, "expected APCA pass for {bg}/{fg}");
+            assert!(fixed.apca_lc >= 75.0, "lc too low: {}", fixed.apca_lc);
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn extract_wallpaper_palettes_detects_dark_and_light_modes()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let dark_pixels = vec![[18_u8, 22, 34]; 16];
+        let (dark_mode, dark_cands) =
+            extract_wallpaper_palettes(&dark_pixels, 4, 4, ChameleonModeRequest::Auto)?;
+        assert_eq!(dark_mode, ThemeMode::Dark);
+        assert!(
+            dark_cands
+                .iter()
+                .all(|c| c.apca_passed && c.apca_lc >= 75.0)
+        );
+
+        let light_pixels = vec![[238_u8, 234, 224]; 16];
+        let (light_mode, light_cands) =
+            extract_wallpaper_palettes(&light_pixels, 4, 4, ChameleonModeRequest::Auto)?;
+        assert_eq!(light_mode, ThemeMode::Light);
+        assert!(
+            light_cands
+                .iter()
+                .all(|c| c.apca_passed && c.apca_lc >= 75.0)
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn extract_wallpaper_palettes_produces_three_divergent_variants()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let pixels = vec![[54_u8, 128, 96]; 16];
+        let (_mode, [balanced, vibrant, soft]) =
+            extract_wallpaper_palettes(&pixels, 4, 4, ChameleonModeRequest::Dark)?;
+        assert_eq!(balanced.variant, ThemeVariant::Balanced);
+        assert_eq!(vibrant.variant, ThemeVariant::Vibrant);
+        assert_eq!(soft.variant, ThemeVariant::Soft);
+        assert_ne!(balanced.primary_hex, vibrant.primary_hex);
+        assert_ne!(vibrant.primary_hex, soft.primary_hex);
+        Ok(())
+    }
+
+    #[test]
+    fn slugify_theme_id_folds_accents_and_sanitizes_injection()
+    -> Result<(), Box<dyn std::error::Error>> {
+        assert_eq!(slugify_theme_id("Bosque Neón")?.as_str(), "bosque-neon");
+        assert_eq!(
+            slugify_theme_id("  Café  &  Piña!!  ")?.as_str(),
+            "cafe-pina"
+        );
+        assert_eq!(slugify_theme_id("../evil;rm -rf /")?.as_str(), "evil-rm-rf");
+        assert_eq!(slugify_theme_id("!!!")?.as_str(), "custom-studio-theme");
+        Ok(())
+    }
+
+    #[test]
+    fn extract_wallpaper_palettes_is_byte_deterministic() -> Result<(), Box<dyn std::error::Error>>
+    {
+        let pixels: Vec<[u8; 3]> = (0..16_u8)
+            .map(|i| {
+                [
+                    40_u8.saturating_add(i * 6),
+                    92,
+                    130_u8.saturating_sub(i * 3),
+                ]
+            })
+            .collect();
+        let first = extract_wallpaper_palettes(&pixels, 4, 4, ChameleonModeRequest::Auto)?;
+        let second = extract_wallpaper_palettes(&pixels, 4, 4, ChameleonModeRequest::Auto)?;
+        assert_eq!(
+            serde_json::to_string(&first)?,
+            serde_json::to_string(&second)?
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn build_generated_manifest_v2_conforms_to_schema_v2() -> Result<(), Box<dyn std::error::Error>>
+    {
+        let pixels = vec![[48_u8, 112, 76]; 16];
+        let (mode, [balanced, _, _]) =
+            extract_wallpaper_palettes(&pixels, 4, 4, ChameleonModeRequest::Dark)?;
+        let manifest = build_generated_manifest_v2(&GeneratedManifestV2Input {
+            theme_id: slugify_theme_id("Bosque Neón")?,
+            name: "Bosque Neón".to_owned(),
+            mode,
+            candidate: balanced,
+            wallpaper_rel: SafeRelativePath::new("wallpapers/main.png")?,
+            panel_transition: Some(PanelTransitionPreset::InkWipe),
+            surface_grain: Some(SurfaceGrainPreset::PaperFiber),
+            mascot_theme: Some(ThemeId::new("evergreen")?),
+        })?;
+        assert_eq!(manifest.schema_version, MANIFEST_SCHEMA_VERSION);
+        assert_eq!(manifest.id.as_str(), "bosque-neon");
+        assert_eq!(
+            manifest.panel_transition,
+            Some(PanelTransitionPreset::InkWipe)
+        );
+        assert_eq!(manifest.surface_grain, Some(SurfaceGrainPreset::PaperFiber));
+        assert!(manifest.default_pet.is_some());
         Ok(())
     }
 }
