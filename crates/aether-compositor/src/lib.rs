@@ -5,6 +5,7 @@ pub mod i3;
 pub mod i3_config;
 pub mod i3ipc_common;
 pub mod labwc_config;
+pub mod mangowc;
 pub mod niri;
 pub mod niri_kdl;
 pub mod niri_strip;
@@ -47,6 +48,12 @@ pub use i3ipc_common::{
 pub use labwc_config::{
     StackingThemeInput, ensure_labwc_themerc_override_materialized, render_openbox_themerc,
     sanitize_themerc_hex, write_labwc_themerc_override_from_input,
+};
+pub use mangowc::{
+    MANGOWC_THEME_CONF_FILENAME, MangoBackend, MangoCommandPlan, MangoStatusEvent, MangoThemeInput,
+    MangoTransport, UnconnectedMangoTransport, apply_mangowc_status_event,
+    ensure_mangowc_theme_conf_materialized, parse_mangowc_status_line, plan_mango_action,
+    render_mangowc_theme_conf, write_mangowc_theme_conf_atomic,
 };
 pub use niri::format_niri_action_json;
 pub use niri::{

@@ -148,6 +148,19 @@ impl DaemonState {
         (out_dir, input)
     }
 
+    #[must_use]
+    pub fn mangowc_sync_snapshot(
+        &self,
+    ) -> (std::path::PathBuf, aether_compositor::MangoThemeInput) {
+        let out_dir = self.xdg.state_generated_dir().join("mangowc");
+        let input = aether_compositor::MangoThemeInput::from_mode_and_focus(
+            self.active.mode,
+            self.active.accent_color.clone(),
+            self.active.geometry.clone(),
+        );
+        (out_dir, input)
+    }
+
     pub fn notify_thumbnails_warmed(&mut self, theme_id: &ThemeId) {
         if self.active.active_theme != *theme_id {
             return;

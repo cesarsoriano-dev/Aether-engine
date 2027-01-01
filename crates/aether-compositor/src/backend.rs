@@ -432,6 +432,25 @@ pub trait CompositorBackend: Send + Sync {
         Box::pin(async move { Ok(None) })
     }
 
+    fn dispatch_mango_action<'a>(
+        &'a self,
+        _action: aether_protocol::MangoAction,
+    ) -> BackendFuture<'a, ()> {
+        let compositor = self.name();
+        Box::pin(async move {
+            Err(CompositorError::UnsupportedCapability {
+                compositor,
+                capability: "mango_action",
+            })
+        })
+    }
+
+    fn query_tag_bitmask_state<'a>(
+        &'a self,
+    ) -> BackendFuture<'a, Option<aether_protocol::TagBitmaskState>> {
+        Box::pin(async move { Ok(None) })
+    }
+
     fn sync_niri_theme<'a>(
         &'a self,
         _tokens: &'a crate::niri_kdl::NiriThemeTokens,

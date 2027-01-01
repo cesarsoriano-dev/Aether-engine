@@ -565,6 +565,31 @@ pub(super) async fn handle_labwc_action(
     None
 }
 
+pub(super) async fn handle_mango_action(
+    ctx: &ServerContext,
+    action: aether_protocol::MangoAction,
+) -> Option<IpcEvent> {
+    let Some(backend) = ctx.compositor.as_ref() else {
+        let rev = ctx.state.lock().await.state_revision();
+        return Some(error_event(
+            rev,
+            "unsupported_capability",
+            "mango_action requires an active MangoWC compositor".to_owned(),
+        ));
+    };
+    if let Err(err) = backend.dispatch_mango_action(action).await {
+        let code = match err {
+            aether_compositor::CompositorError::UnsupportedCapability { .. } => {
+                "unsupported_capability"
+            }
+            _ => "mango_action_failed",
+        };
+        let rev = ctx.state.lock().await.state_revision();
+        return Some(error_event(rev, code, err.to_string()));
+    }
+    None
+}
+
 pub(super) async fn handle_get_sway_scratchpad_list(ctx: &ServerContext) -> Option<IpcEvent> {
     let Some(backend) = ctx.compositor.as_ref() else {
         let rev = ctx.state.lock().await.state_revision();

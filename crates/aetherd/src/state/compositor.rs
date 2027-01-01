@@ -54,6 +54,24 @@ impl DaemonState {
         true
     }
 
+    pub fn set_tag_bitmask_state(&mut self, state: Option<aether_protocol::TagBitmaskState>) {
+        self.active.tag_bitmask_state = state;
+    }
+
+    pub fn apply_tag_bitmask_state_live(&mut self, next: aether_protocol::TagBitmaskState) -> bool {
+        if self.active.tag_bitmask_state.as_ref() == Some(&next) {
+            return false;
+        }
+        self.active.tag_bitmask_state = Some(next.clone());
+        let rev = self.active.state_revision.saturating_add(1);
+        self.active.state_revision = rev;
+        self.broadcast(&IpcEvent::new(
+            rev,
+            IpcEventPayload::TagBitmaskStateChanged { state: next },
+        ));
+        true
+    }
+
     pub fn promote_sway_to_swayfx(&mut self) -> bool {
         if self.active.active_edition != Some(EditionId::Sway) {
             return false;

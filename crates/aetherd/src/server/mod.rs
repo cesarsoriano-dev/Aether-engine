@@ -221,6 +221,13 @@ async fn ensure_labwc_themerc_on_boot(state: &Arc<Mutex<DaemonState>>) {
     }
 }
 
+async fn ensure_mangowc_theme_conf_on_boot(state: &Arc<Mutex<DaemonState>>) {
+    let (out_dir, input) = state.lock().await.mangowc_sync_snapshot();
+    if let Err(err) = aether_compositor::ensure_mangowc_theme_conf_materialized(&out_dir, &input) {
+        warn!(error = %err, path = %out_dir.display(), "failed to materialize mangowc/aether-theme.conf on boot");
+    }
+}
+
 pub(super) async fn sync_compositor_theme(
     state: &Arc<Mutex<DaemonState>>,
     compositor: Option<&Arc<dyn CompositorBackend>>,
@@ -269,6 +276,13 @@ pub(super) async fn sync_compositor_theme(
         }
         if let Err(err) = labwc_runtime::trigger_labwc_reconfigure().await {
             warn!(error = %err, "failed to reconfigure labwc");
+        }
+        return;
+    }
+    if backend.name() == "mangowc" {
+        let (out_dir, input) = state.lock().await.mangowc_sync_snapshot();
+        if let Err(err) = aether_compositor::write_mangowc_theme_conf_atomic(&out_dir, &input) {
+            warn!(error = %err, path = %out_dir.display(), "failed to write mangowc/aether-theme.conf");
         }
         return;
     }
@@ -433,6 +447,9 @@ async fn initialize_compositor(
     }
     if live_reloads_enabled && comp_name == Some("labwc") {
         ensure_labwc_themerc_on_boot(state).await;
+    }
+    if live_reloads_enabled && comp_name == Some("mangowc") {
+        ensure_mangowc_theme_conf_on_boot(state).await;
     }
     if let Some(backend) = compositor.as_ref() {
         hydrate_initial_workspaces(state, backend).await;

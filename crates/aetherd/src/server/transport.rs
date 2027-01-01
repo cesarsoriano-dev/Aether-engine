@@ -230,14 +230,9 @@ pub(super) fn detect_compositor_backend() -> Option<Arc<dyn CompositorBackend>> 
                 ))
             })
             .map(|b| Arc::new(b) as Arc<dyn CompositorBackend>),
-        CompositorKind::Mangowc => WaylandStdBackend::from_env()
-            .or_else(|| {
-                Some(WaylandStdBackend::with_transport(
-                    aether_compositor::WaylandStdFlavor::Mangowc,
-                    Box::new(aether_compositor::UnconnectedWaylandStdTransport),
-                ))
-            })
-            .map(|b| Arc::new(b) as Arc<dyn CompositorBackend>),
+        CompositorKind::Mangowc => Some(Arc::new(aether_compositor::MangoBackend::new(Box::new(
+            aether_compositor::UnconnectedMangoTransport,
+        ))) as Arc<dyn CompositorBackend>),
         CompositorKind::I3 => I3Backend::from_env()
             .ok()
             .map(|b| Arc::new(b) as Arc<dyn CompositorBackend>),
@@ -379,6 +374,11 @@ pub(super) async fn hydrate_initial_workspaces(
         && let Ok(Some(taskbar)) = backend.query_labwc_taskbar().await
     {
         state.lock().await.set_labwc_taskbar(Some(taskbar));
+    }
+    if matches!(backend.name(), "mangowc" | "river")
+        && let Ok(Some(tag_state)) = backend.query_tag_bitmask_state().await
+    {
+        state.lock().await.set_tag_bitmask_state(Some(tag_state));
     }
 }
 
@@ -578,6 +578,12 @@ async fn handle_compositor_event_live(
     {
         let mut guard = state.lock().await;
         let _ = guard.apply_labwc_taskbar_live(taskbar);
+    }
+    if matches!(listener.name(), "mangowc" | "river")
+        && let Ok(Some(tag_state)) = listener.query_tag_bitmask_state().await
+    {
+        let mut guard = state.lock().await;
+        let _ = guard.apply_tag_bitmask_state_live(tag_state);
     }
     if !live_reloads_enabled {
         return;
