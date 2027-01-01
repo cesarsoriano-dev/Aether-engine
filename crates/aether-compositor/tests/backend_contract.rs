@@ -1095,3 +1095,142 @@ async fn sway_mock_i3_ipc_tracks_mode_tree_actions_and_config_isolation()
     server_task.abort();
     Ok(())
 }
+
+#[tokio::test]
+async fn tier2_labwc_lifecycle_and_dark_light_themerc() -> Result<(), Box<dyn std::error::Error>> {
+    use aether_compositor::{
+        ForeignToplevelEvent, StackingThemeInput, WaylandStdBackend, WaylandStdFlavor,
+        WaylandStdProtocolEvent, render_openbox_themerc,
+    };
+    use aether_protocol::{LabwcWindowAction, ThemeMode};
+
+    let commands = Arc::new(Mutex::new(Vec::new()));
+    let events = std::collections::VecDeque::from([
+        WaylandStdProtocolEvent::Toplevel(ForeignToplevelEvent::Created {
+            handle: "tl-1".to_owned(),
+        }),
+        WaylandStdProtocolEvent::Toplevel(ForeignToplevelEvent::AppId {
+            handle: "tl-1".to_owned(),
+            app_id: "firefox".to_owned(),
+        }),
+        WaylandStdProtocolEvent::Toplevel(ForeignToplevelEvent::Title {
+            handle: "tl-1".to_owned(),
+            title: "Docs".to_owned(),
+        }),
+        WaylandStdProtocolEvent::Toplevel(ForeignToplevelEvent::StateChanged {
+            handle: "tl-1".to_owned(),
+            minimized: true,
+            maximized: false,
+            fullscreen: false,
+        }),
+        WaylandStdProtocolEvent::Toplevel(ForeignToplevelEvent::Activated {
+            handle: "tl-1".to_owned(),
+            active: true,
+        }),
+    ]);
+    let mut backend = WaylandStdBackend::with_transport(
+        WaylandStdFlavor::Labwc,
+        Box::new(MockWaylandStdTransport {
+            commands: Arc::clone(&commands),
+            events,
+        }),
+    );
+    let _ = backend.next_event().await?;
+    let tb = backend
+        .query_labwc_taskbar()
+        .await?
+        .ok_or("expected labwc taskbar")?;
+    assert_eq!(tb.windows.len(), 1);
+    assert!(tb.windows[0].is_minimized);
+    assert!(tb.windows[0].is_active);
+    backend
+        .dispatch_labwc_action(LabwcWindowAction::Focus {
+            handle_id: "tl-1".to_owned(),
+        })
+        .await?;
+    let dark = render_openbox_themerc(&StackingThemeInput::from_mode_and_accent(
+        ThemeMode::Dark,
+        HexColor::new("#7aa2f7")?,
+    ));
+    let light = render_openbox_themerc(&StackingThemeInput::from_mode_and_accent(
+        ThemeMode::Light,
+        HexColor::new("#2e3440")?,
+    ));
+    assert!(dark.contains("window.active.title.bg.color: #1e2030"));
+    assert!(light.contains("window.active.title.bg.color: #f4f1ea"));
+    Ok(())
+}
+
+#[test]
+fn tier2_mangowc_tags_layouts_and_theme_conf() -> Result<(), Box<dyn std::error::Error>> {
+    use aether_compositor::{
+        MangoBackend, MangoThemeInput, UnconnectedMangoTransport, render_mangowc_theme_conf,
+    };
+    use aether_protocol::ThemeMode;
+
+    let backend = MangoBackend::new(Box::new(UnconnectedMangoTransport));
+    let _ = backend.apply_status_line("eDP-1 tags 13 5 4");
+    let _ = backend.apply_status_line("eDP-1 layout []=");
+    let _ = backend.apply_status_line("eDP-1 title foot");
+    let state = backend.current_tag_state();
+    assert_eq!(state.occupied_mask, 13);
+    assert_eq!(state.focused_mask, 5);
+    assert_eq!(state.urgent_mask, 4);
+    assert_eq!(state.layout_symbol, "[]=");
+    assert_eq!(state.focused_title.as_deref(), Some("foot"));
+
+    let conf = render_mangowc_theme_conf(&MangoThemeInput::from_mode_and_focus(
+        ThemeMode::Dark,
+        HexColor::new("#7aa2f7")?,
+        GeometryConfig {
+            rounding: 4,
+            border_size: 2,
+            gaps_in: 4,
+            gaps_out: 8,
+        },
+    ));
+    assert!(conf.contains("focuscolor=0x7aa2f7ff"));
+    assert!(conf.contains("borderpx=2"));
+    Ok(())
+}
+
+#[tokio::test]
+async fn tier2_river_union_bitmask_urgent_and_theme_plans() -> Result<(), Box<dyn std::error::Error>>
+{
+    use aether_compositor::{
+        RiverBackend, RiverStatusEvent, RiverThemeInput, plan_border_color_urgent,
+        plan_xcursor_theme, render_river_theme_script,
+    };
+    use aether_protocol::{RiverTagAction, ThemeMode};
+
+    let recorded = Arc::new(Mutex::new(Vec::new()));
+    let backend = RiverBackend::with_transport(Box::new(MockRiverctlTransport {
+        plans: Arc::clone(&recorded),
+    }));
+    backend.apply_status_event(RiverStatusEvent::FocusedTags(0b0101));
+    backend.apply_status_event(RiverStatusEvent::UrgentTags(0b0010));
+    let tag_state = backend
+        .query_tag_bitmask_state()
+        .await?
+        .ok_or("expected tag bitmask state")?;
+    assert_eq!(tag_state.focused_mask, 0b0101);
+    assert_eq!(tag_state.urgent_mask, 0b0010);
+
+    backend
+        .dispatch_river_action(RiverTagAction::ToggleFocusedTags { mask: 0b0010 })
+        .await?;
+    let urgent = plan_border_color_urgent(&HexColor::new("#f7768e")?)?;
+    assert_eq!(urgent.args, vec!["border-color-urgent", "0xf7768e"]);
+    let cursor = plan_xcursor_theme("Adwaita", 24);
+    assert_eq!(cursor.args, vec!["xcursor-theme", "Adwaita", "24"]);
+    let script = render_river_theme_script(&RiverThemeInput::from_mode_and_accent(
+        ThemeMode::Dark,
+        HexColor::new("#7aa2f7")?,
+        2,
+        "Adwaita".to_owned(),
+        24,
+    ));
+    assert!(script.contains("riverctl border-color-focused 0x7aa2f7"));
+    assert!(script.contains("riverctl xcursor-theme Adwaita 24"));
+    Ok(())
+}

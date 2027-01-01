@@ -14,6 +14,20 @@
 | **Atajos ergonómicos clave** | `SUPER+J` (`togglesplit`), `SUPER+F` (`fullscreen, 1`), `SUPER+Shift+F` (flotante), `SUPER+Shift+Return` (scratchpad) | `Mod+H/L` (columnas), `Mod+J/K` (ventana en columna), `Mod+O`/`Mod+Tab` (Overview), `Mod+R`/`Shift+R` (presets), `Mod+C` (centrar), `Mod+Alt+W` (tabbed), `Mod+Comma/Period` o `[`/`]` (consume/expel), `Mod+F`/`Shift+F` | `$mod+V` (Clipboard), `$mod+Shift+V` (`splitv`), `$mod+W` (wallpaper), `$mod+Alt+W` (`tabbed`), `$mod+S` (Session), `$mod+Alt+S` (`stacking`), `$mod+B` (`splith`), `$mod+Shift+B` (navegador), `$mod+R` (resize mode), `$mod+Shift+P` (`focus parent`), `$mod+Ctrl+M` (salir modo) |
 | **Overrides del usuario** | Prevalecen siempre sobre `"auto"` / `"edition_default"` | Prevalecen siempre sobre `"auto"` / `"edition_default"` | Prevalecen siempre sobre `"auto"` / `"edition_default"` |
 
+## Matriz de filosofía Tier 2 (`Aether-LabWC` · `Aether-Mango` · `Aether-River`)
+
+| Dimensión | `Aether-LabWC` (`aether-labwc`, LabWC) | `Aether-Mango` (`aether-mangowc`, MangoWC) | `Aether-River` (`aether-river`, River) |
+| :--- | :--- | :--- | :--- |
+| **Nivel / Tier** | `tier2_wlroots_wayland` | `tier2_wlroots_wayland` | `tier2_wlroots_wayland` |
+| **Barra (`BarPhilosophy`)** | `StackingPanel` (`36 px`, panel clásico-moderno) | `UltraMinimalTags` (`26 px`, sin adornos) | `CompactKeyboardFirst` (`30 px`, teclado primero) |
+| **Navegación (`WorkspacePhilosophy`)** | `StackingTaskbar` (`LabwcTaskbarNav`: botones elididos de ventanas, activo/minimizado, menú contextual clic derecho, selector `1 / N`) | `MasterStackTags` (`MangoTagsNav`: celdas `1..9` con pip ocupado, clic izq. `ViewTag` / der. `ToggleTag`, glifo `[]=`, `><>`, `[M]`) | `BitmaskTags` (`RiverBitmaskNav`: unión multi-etiqueta `focused_mask`, izq. foco / der. toggle / medio enviar ventana, pill de generador `rivertile`) |
+| **Dock (`DockPhilosophy`)** | `MinimalTaskbar` | `DisabledByDefault` (`0 MB / 0 FPS`) | `DisabledByDefault` (`0 MB / 0 FPS`) |
+| **Movimiento (`MotionLanguage`)** | `SubtleFade` (`140 ms` en barra, bypass en `eco_mode`) | `CrispInstant` (`0 ms`, cero animaciones) | `CrispInstant` (`0 ms`, cero animaciones) |
+| **Superficie (`SurfacePhilosophy`)** | `AdaptiveGlass` | `CrispFlat` | `CrispFlat` |
+| **Configuración generada** | `$XDG_STATE_HOME/aether/generated/labwc/themerc-override` | `$XDG_STATE_HOME/aether/generated/mangowc/aether-theme.conf` | `$XDG_STATE_HOME/aether/generated/river/aether-theme.sh` |
+| **Integración en 1 línea** | `ln -sf ~/.local/state/aether/generated/labwc/themerc-override ~/.config/labwc/themerc-override && labwc --reconfigure` | `source = ~/.local/state/aether/generated/mangowc/aether-theme.conf` | `. ~/.local/state/aether/generated/river/aether-theme.sh` |
+| **Atajos / CLI** | `systemd/labwc-aether-rc-snippet.xml` | `systemd/mangowc-aether-binds.conf` | `systemd/river-aether-init-snippet.sh` · `aetherctl river <focus-tags\|toggle-tags\|layout-cmd>` |
+
 ## Hyprland 0.57+
 
 - `dwindle.preserve_split = true`, `smart_split = false`, `force_split = 2`, `split_width_multiplier = 1.25`, `precise_mouse_move = true` y `smart_resizing = true` evitan columnas de ~475 px en una mitad 16:9 y hacen predecible el reacomodo al soltar.
