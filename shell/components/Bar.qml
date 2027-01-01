@@ -643,6 +643,12 @@ PanelWindow {
                 fontSize: telemetryPill.compact ? 10 : 11
             }
         }
+
+        MouseArea {
+            anchors.fill: parent
+            cursorShape: Qt.PointingHandCursor
+            onClicked: barWindow.togglePopover("processes")
+        }
     }
 
     function stepWorkspace(delta) {
@@ -1798,6 +1804,12 @@ PanelWindow {
                         font.pixelSize: 9
                         font.bold: true
                         font.features: ({ "tnum": 1 })
+
+                        MouseArea {
+                            anchors.fill: parent
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: barWindow.togglePopover("processes")
+                        }
                     }
 
                     Text {
@@ -1806,6 +1818,12 @@ PanelWindow {
                         color: AetherBridge.onSurfaceMuted
                         font.pixelSize: 9
                         font.features: ({ "tnum": 1 })
+
+                        MouseArea {
+                            anchors.fill: parent
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: barWindow.togglePopover("processes")
+                        }
                     }
 
                     Text {
@@ -2084,6 +2102,16 @@ PanelWindow {
         active: barWindow.activePopover === "audio"
         asynchronous: true
         sourceComponent: AudioMixerPopover {
+            parentBar: barWindow
+            onCloseRequested: barWindow.closeAllPopovers()
+        }
+    }
+
+    Loader {
+        id: processCulpritsPopoverLoader
+        active: barWindow.activePopover === "processes"
+        asynchronous: true
+        sourceComponent: ProcessCulpritsPopover {
             parentBar: barWindow
             onCloseRequested: barWindow.closeAllPopovers()
         }

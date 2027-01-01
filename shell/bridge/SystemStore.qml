@@ -33,6 +33,9 @@ QtObject {
     property string barPosition: "top"
 
     property var topProcesses: []
+    property var topCpuProcesses: []
+    property var topMemProcesses: []
+    property string lastProcessSignalStatus: ""
     property var networkDetails: null
     property string keyboardLayout: "us"
     property bool nightLightEnabled: false
@@ -955,6 +958,20 @@ QtObject {
         store.emitCommand({ type: "set_audio_mixer_watch", active: Boolean(active) })
     }
 
+    function requestTopProcesses(limit) {
+        const clamped = Math.max(1, Math.min(5, Math.round(Number(limit || 3))))
+        store.emitCommand({ type: "get_top_processes", limit: clamped })
+    }
+
+    function requestSignalProcess(pid, forceKill) {
+        store.lastProcessSignalStatus = ""
+        store.emitCommand({
+            type: "signal_process",
+            pid: Math.round(Number(pid || 0)),
+            force_kill: Boolean(forceKill)
+        })
+    }
+
     function requestSetAudioDeviceVolume(kind, id, percent) {
         store.emitCommand({
             type: "set_audio_device_volume",
@@ -1510,6 +1527,26 @@ QtObject {
         if (payload.type === "system_details") {
             let changed = StateDiff.setDeep(store, "topProcesses", Array.isArray(payload.top_processes) ? payload.top_processes : [])
             changed += StateDiff.setDeep(store, "networkDetails", payload.network || null)
+            return { handled: true, mutations: changed }
+        }
+        if (payload.type === "top_processes_snapshot") {
+            let changed = StateDiff.setDeep(store, "topCpuProcesses", Array.isArray(payload.top_cpu) ? payload.top_cpu : [])
+            changed += StateDiff.setDeep(store, "topMemProcesses", Array.isArray(payload.top_mem) ? payload.top_mem : [])
+            return { handled: true, mutations: changed }
+        }
+        if (payload.type === "process_signal_result") {
+            let statusKey = "signaled"
+            if (!payload.ok) {
+                const msg = String(payload.error || "").toLowerCase()
+                if (msg.indexOf("protected") !== -1) {
+                    statusKey = "protected"
+                } else if (msg.indexOf("exit") !== -1) {
+                    statusKey = "exited"
+                } else {
+                    statusKey = "protected"
+                }
+            }
+            const changed = StateDiff.setString(store, "lastProcessSignalStatus", statusKey, "")
             return { handled: true, mutations: changed }
         }
         if (payload.type === "bluetooth_state_updated" && payload.state) {

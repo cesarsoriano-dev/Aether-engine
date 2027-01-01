@@ -1189,6 +1189,18 @@
     "wp_transition_pixel": "Disolución Pixel",
     "wp_transition_preview": "Vista previa",
     "wp_transition_prismatic": "Barrido Prismático",
-    "wp_transition_title": "Transición de Wallpaper"
+    "wp_transition_title": "Transición de Wallpaper",
+    "procs_popover_title": "Procesos principales",
+    "procs_top_cpu": "Top 3 CPU",
+    "procs_top_mem": "Top 3 RAM",
+    "procs_empty": "Sin datos de procesos aún.",
+    "procs_btn_stop": "Detener",
+    "procs_btn_kill": "Terminar",
+    "procs_btn_confirm_kill": "¿Forzar cierre?",
+    "procs_btn_cancel": "Cancelar",
+    "procs_protected_badge": "Protegido",
+    "procs_status_signaled": "Señal enviada.",
+    "procs_status_protected": "Proceso protegido.",
+    "procs_status_exited": "El proceso finalizó."
   }
 }

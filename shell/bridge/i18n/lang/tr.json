@@ -1189,6 +1189,18 @@
     "wp_transition_pixel": "Piksel Dağılma",
     "wp_transition_preview": "Önizle",
     "wp_transition_prismatic": "Prizma Süpürme",
-    "wp_transition_title": "Duvar Kağıdı Geçişi"
+    "wp_transition_title": "Duvar Kağıdı Geçişi",
+    "procs_popover_title": "Top Processes",
+    "procs_top_cpu": "Top 3 CPU",
+    "procs_top_mem": "Top 3 RAM",
+    "procs_empty": "No process data yet.",
+    "procs_btn_stop": "Stop",
+    "procs_btn_kill": "Kill",
+    "procs_btn_confirm_kill": "Confirm Kill?",
+    "procs_btn_cancel": "Cancel",
+    "procs_protected_badge": "Protected",
+    "procs_status_signaled": "Signal sent.",
+    "procs_status_protected": "Protected process.",
+    "procs_status_exited": "Process exited."
   }
 }

@@ -210,6 +210,9 @@ Singleton {
     property alias barStyle: systemStore.barStyle
     property alias barPosition: systemStore.barPosition
     property alias topProcesses: systemStore.topProcesses
+    property alias topCpuProcesses: systemStore.topCpuProcesses
+    property alias topMemProcesses: systemStore.topMemProcesses
+    property alias lastProcessSignalStatus: systemStore.lastProcessSignalStatus
     property alias networkDetails: systemStore.networkDetails
     property alias keyboardLayout: systemStore.keyboardLayout
     property alias nightLightEnabled: systemStore.nightLightEnabled
@@ -569,6 +572,8 @@ Singleton {
     function requestPeripheralBatteries() { systemStore.requestPeripheralBatteries() }
     function requestAudioMixerState() { systemStore.requestAudioMixerState() }
     function requestAudioMixerWatch(active) { systemStore.requestAudioMixerWatch(active) }
+    function requestTopProcesses(limit) { systemStore.requestTopProcesses(limit) }
+    function requestSignalProcess(pid, forceKill) { systemStore.requestSignalProcess(pid, forceKill) }
     function requestSetAudioDeviceVolume(kind, id, percent) { systemStore.requestSetAudioDeviceVolume(kind, id, percent) }
     function requestSetAudioDeviceMute(kind, id, muted) { systemStore.requestSetAudioDeviceMute(kind, id, muted) }
     function requestSetDefaultAudioDevice(kind, name) { systemStore.requestSetDefaultAudioDevice(kind, name) }
