@@ -326,6 +326,16 @@ pub(super) async fn sync_compositor_theme(
         {
             warn!(error = %err, "failed to sync i3 theme and picom state");
         }
+        let wall_path = active
+            .wallpapers
+            .values()
+            .next()
+            .map(|w| std::path::PathBuf::from(w.path.as_str()));
+        crate::x11_wallpaper::apply_static_x11_wallpaper_from_env(
+            wall_path.as_deref(),
+            active.accent_color.as_str(),
+        )
+        .await;
         return;
     }
     if backend.name() == "niri" {

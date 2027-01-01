@@ -103,7 +103,8 @@ pub(super) async fn dispatch_command(command: IpcCommand, ctx: &ServerContext) -
         IpcCommand::GetSystemMetrics => Some(ctx.state.lock().await.sample_metrics_event()),
         IpcCommand::ApplyTheme { theme_id } => handle_apply_theme(ctx, theme_id).await,
         IpcCommand::SetWallpaper { monitor, path } => {
-            let (reply, candidate) = {
+            let apply_x11_path = path.clone();
+            let (reply, candidate, is_x11, bg_hex) = {
                 let mut guard = ctx.state.lock().await;
                 let mon_ref = monitor.clone();
                 let res = guard.set_wallpaper(monitor, path, None);
@@ -112,11 +113,23 @@ pub(super) async fn dispatch_command(command: IpcCommand, ctx: &ServerContext) -
                 } else {
                     None
                 };
+                let active = guard.active_state();
+                let x11 = active.display_backend.as_deref() == Some("x11");
+                let bg = active.accent_color.as_str().to_owned();
                 (
                     map_mutation_error(res, guard.state_revision(), "set_wallpaper_failed"),
                     next_candidate,
+                    x11,
+                    bg,
                 )
             };
+            if ctx.live_reloads_enabled && is_x11 {
+                crate::x11_wallpaper::apply_static_x11_wallpaper_from_env(
+                    Some(std::path::Path::new(apply_x11_path.as_str())),
+                    &bg_hex,
+                )
+                .await;
+            }
             spawn_speculative_next_wallpaper_preload(&ctx.preload_cancel, candidate);
             reply
         }

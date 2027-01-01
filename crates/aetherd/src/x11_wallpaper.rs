@@ -212,6 +212,143 @@ impl<B: X11RootWallpaperBackend> X11WallpaperController<B> {
     }
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct X11StaticWallpaperPlan {
+    pub program: &'static str,
+    pub args: Vec<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum StaticWallpaperPlanOutcome {
+    Planned(X11StaticWallpaperPlan),
+    SkippedAnimated,
+    NoToolAvailable,
+}
+
+fn sanitize_solid_hex(raw: &str) -> Result<String, X11WallpaperError> {
+    let trimmed = raw.trim();
+    let bytes = trimmed.as_bytes();
+    if bytes.len() == 7 && bytes[0] == b'#' && bytes[1..].iter().all(u8::is_ascii_hexdigit) {
+        Ok(trimmed.to_ascii_lowercase())
+    } else {
+        Err(X11WallpaperError::InvalidDimensions)
+    }
+}
+
+fn is_animated_webm(path: &Path) -> bool {
+    path.extension()
+        .and_then(|e| e.to_str())
+        .is_some_and(|ext| ext.eq_ignore_ascii_case("webm"))
+}
+
+fn validate_static_wallpaper_path(path: &Path) -> Result<bool, X11WallpaperError> {
+    let meta = std::fs::symlink_metadata(path).map_err(|_| X11WallpaperError::InvalidDimensions)?;
+    if meta.file_type().is_symlink() || !meta.file_type().is_file() {
+        return Err(X11WallpaperError::InvalidDimensions);
+    }
+    Ok(is_animated_webm(path))
+}
+
+pub fn plan_static_x11_wallpaper(
+    image_path: Option<&Path>,
+    bg_hex: &str,
+    has_xwallpaper: bool,
+    has_feh: bool,
+    has_xsetroot: bool,
+) -> Result<StaticWallpaperPlanOutcome, X11WallpaperError> {
+    let solid = sanitize_solid_hex(bg_hex)?;
+    if let Some(path) = image_path {
+        if validate_static_wallpaper_path(path)? {
+            return Ok(StaticWallpaperPlanOutcome::SkippedAnimated);
+        }
+        let path_str = path
+            .to_str()
+            .ok_or(X11WallpaperError::InvalidDimensions)?
+            .to_owned();
+        if has_xwallpaper {
+            return Ok(StaticWallpaperPlanOutcome::Planned(
+                X11StaticWallpaperPlan {
+                    program: "xwallpaper",
+                    args: vec!["--zoom".to_owned(), path_str],
+                },
+            ));
+        }
+        if has_feh {
+            return Ok(StaticWallpaperPlanOutcome::Planned(
+                X11StaticWallpaperPlan {
+                    program: "feh",
+                    args: vec!["--no-fehbg".to_owned(), "--bg-fill".to_owned(), path_str],
+                },
+            ));
+        }
+    }
+    if has_xsetroot {
+        return Ok(StaticWallpaperPlanOutcome::Planned(
+            X11StaticWallpaperPlan {
+                program: "xsetroot",
+                args: vec!["-solid".to_owned(), solid],
+            },
+        ));
+    }
+    Ok(StaticWallpaperPlanOutcome::NoToolAvailable)
+}
+
+pub async fn execute_static_x11_wallpaper(
+    plan: &X11StaticWallpaperPlan,
+) -> Result<(), std::io::Error> {
+    let mut cmd = tokio::process::Command::new(plan.program);
+    cmd.args(&plan.args)
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .kill_on_drop(true);
+    let status = tokio::time::timeout(std::time::Duration::from_secs(3), cmd.status())
+        .await
+        .map_err(|_| {
+            std::io::Error::new(std::io::ErrorKind::TimedOut, "x11 wallpaper timed out")
+        })??;
+    if !status.success() {
+        return Err(std::io::Error::other(format!(
+            "{} exited with {status}",
+            plan.program
+        )));
+    }
+    Ok(())
+}
+
+fn tool_in_path(name: &str) -> bool {
+    let Some(path_var) = std::env::var_os("PATH") else {
+        return false;
+    };
+    std::env::split_paths(&path_var).any(|dir| dir.join(name).is_file())
+}
+
+pub async fn apply_static_x11_wallpaper_from_env(image_path: Option<&Path>, bg_hex: &str) {
+    let outcome = plan_static_x11_wallpaper(
+        image_path,
+        bg_hex,
+        tool_in_path("xwallpaper"),
+        tool_in_path("feh"),
+        tool_in_path("xsetroot"),
+    );
+    match outcome {
+        Ok(StaticWallpaperPlanOutcome::Planned(plan)) => {
+            if let Err(err) = execute_static_x11_wallpaper(&plan).await {
+                tracing::warn!(error = %err, program = plan.program, "static X11 wallpaper apply failed");
+            }
+        }
+        Ok(StaticWallpaperPlanOutcome::SkippedAnimated) => {
+            tracing::debug!("animated .webm skipped by static X11 wallpaper runtime");
+        }
+        Ok(StaticWallpaperPlanOutcome::NoToolAvailable) => {
+            tracing::debug!("no static X11 wallpaper binary found (xwallpaper/feh/xsetroot)");
+        }
+        Err(_) => {
+            tracing::warn!("rejected invalid static X11 wallpaper input");
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -291,6 +428,73 @@ mod tests {
         assert_eq!(plan.program, X11_EGL_WALLPAPER_BIN);
         assert_eq!(plan.target_fps, MAX_X11_WALLPAPER_FPS);
         assert!(plan.args.contains(&"--egl-root".to_owned()));
+        Ok(())
+    }
+
+    #[test]
+    fn static_wallpaper_prefers_xwallpaper_then_feh_then_xsetroot() -> Result<(), X11WallpaperError>
+    {
+        let tmp = tempfile::tempdir().map_err(|_| X11WallpaperError::InvalidDimensions)?;
+        let img = tmp.path().join("wall.png");
+        std::fs::write(&img, b"png").map_err(|_| X11WallpaperError::InvalidDimensions)?;
+
+        let p1 = plan_static_x11_wallpaper(Some(&img), "#1a1b26", true, true, true)?;
+        assert!(matches!(
+            p1,
+            StaticWallpaperPlanOutcome::Planned(ref plan) if plan.program == "xwallpaper" && plan.args[0] == "--zoom"
+        ));
+        let p2 = plan_static_x11_wallpaper(Some(&img), "#1a1b26", false, true, true)?;
+        assert!(matches!(
+            p2,
+            StaticWallpaperPlanOutcome::Planned(ref plan) if plan.program == "feh" && plan.args[0] == "--no-fehbg"
+        ));
+        let p3 = plan_static_x11_wallpaper(Some(&img), "#1a1b26", false, false, true)?;
+        assert!(matches!(
+            p3,
+            StaticWallpaperPlanOutcome::Planned(ref plan) if plan.program == "xsetroot" && plan.args == vec!["-solid", "#1a1b26"]
+        ));
+        Ok(())
+    }
+
+    #[test]
+    fn static_wallpaper_skips_animated_webm_cleanly() -> Result<(), X11WallpaperError> {
+        let tmp = tempfile::tempdir().map_err(|_| X11WallpaperError::InvalidDimensions)?;
+        let webm = tmp.path().join("loop.webm");
+        std::fs::write(&webm, b"webm").map_err(|_| X11WallpaperError::InvalidDimensions)?;
+        let res = plan_static_x11_wallpaper(Some(&webm), "#1a1b26", true, true, true)?;
+        assert_eq!(res, StaticWallpaperPlanOutcome::SkippedAnimated);
+        Ok(())
+    }
+
+    #[test]
+    fn static_wallpaper_rejects_symlinks_and_missing_paths() {
+        let missing = Path::new("/nonexistent/aether-wall.png");
+        assert!(plan_static_x11_wallpaper(Some(missing), "#1a1b26", true, true, true).is_err());
+        #[cfg(unix)]
+        if let Ok(tmp) = tempfile::tempdir() {
+            let real = tmp.path().join("real.png");
+            let link = tmp.path().join("link.png");
+            if std::fs::write(&real, b"png").is_ok()
+                && std::os::unix::fs::symlink(&real, &link).is_ok()
+            {
+                assert!(
+                    plan_static_x11_wallpaper(Some(&link), "#1a1b26", true, true, true).is_err()
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn static_wallpaper_rejects_invalid_solid_hex_fallback() {
+        assert!(plan_static_x11_wallpaper(None, "red;rm", false, false, true).is_err());
+        assert!(plan_static_x11_wallpaper(None, "#12345", false, false, true).is_err());
+    }
+
+    #[test]
+    fn static_wallpaper_reports_unavailable_when_all_tools_missing() -> Result<(), X11WallpaperError>
+    {
+        let res = plan_static_x11_wallpaper(None, "#1a1b26", false, false, false)?;
+        assert_eq!(res, StaticWallpaperPlanOutcome::NoToolAvailable);
         Ok(())
     }
 }
