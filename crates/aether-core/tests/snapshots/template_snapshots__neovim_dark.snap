@@ -6,6 +6,9 @@ expression: rendered.neovim_lua
 vim.o.background = "dark"
 local set = vim.api.nvim_set_hl
 set(0, "Normal", { fg = "#d9e0d9", bg = "#0b110b" })
+set(0, "Visual", { bg = "#161d16" })
+set(0, "StatusLine", { fg = "#d9e0d9", bg = "#161d16" })
+set(0, "LineNr", { fg = "#a8b6a7", bg = "#0b110b" })
 set(0, "Comment", { fg = "#a8b6a7", italic = true })
 set(0, "Keyword", { fg = "#75c378", bold = true })
 set(0, "Function", { fg = "#00c5bd" })
@@ -14,3 +17,7 @@ set(0, "Constant", { fg = "#f194c9" })
 set(0, "Type", { fg = "#e8a44d" })
 set(0, "Identifier", { fg = "#40c5aa" })
 set(0, "Special", { fg = "#b0b858" })
+set(0, "DiagnosticError", { fg = "#7dcb80" })
+set(0, "DiagnosticWarn", { fg = "#fa9cd1" })
+set(0, "DiagnosticInfo", { fg = "#1fcdc5" })
+set(0, "DiagnosticHint", { fg = "#83ca85" })
