@@ -158,7 +158,7 @@ AetherGlassCard {
             radius: Math.min(10, AetherBridge.effectiveRounding)
             color: AetherBridge.glassPillBg
             border.width: 1
-            border.color: topBar.apcaPasses ? AetherBridge.safeAccent : AetherBridge.tertiaryColor
+            border.color: topBar.apcaPasses ? AetherBridge.safeAccent : AetherBridge.warningColor
 
             RowLayout {
                 id: apcaRow
@@ -169,7 +169,7 @@ AetherGlassCard {
                     implicitWidth: 9
                     implicitHeight: 9
                     radius: 5
-                    color: topBar.apcaPasses ? AetherBridge.safeAccent : AetherBridge.tertiaryColor
+                    color: topBar.apcaPasses ? AetherBridge.safeAccent : AetherBridge.warningColor
                 }
 
                 Text {
@@ -185,7 +185,7 @@ AetherGlassCard {
                     implicitHeight: 22
                     implicitWidth: fixLbl.implicitWidth + 12
                     radius: Math.min(6, AetherBridge.effectiveRounding)
-                    color: AetherBridge.tertiaryColor
+                    color: AetherBridge.warningColor
 
                     Text {
                         id: fixLbl
@@ -233,6 +233,7 @@ AetherGlassCard {
         }
 
         Rectangle {
+            id: livePreviewPill
             visible: topBar.livePreviewActive
             implicitHeight: 34
             implicitWidth: livePillRow.implicitWidth + 16
@@ -240,6 +241,15 @@ AetherGlassCard {
             color: AetherBridge.glassPillBg
             border.width: 2
             border.color: AetherBridge.safeAccent
+            clip: true
+
+            Rectangle {
+                anchors.left: parent.left
+                anchors.bottom: parent.bottom
+                height: 2
+                width: Math.round(parent.width * Math.max(0.0, Math.min(1.0, topBar.livePreviewSeconds / 15.0)))
+                color: AetherBridge.safeAccent
+            }
 
             RowLayout {
                 id: livePillRow
