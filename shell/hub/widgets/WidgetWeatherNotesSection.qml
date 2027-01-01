@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import QtQuick.Dialogs
 import QtQuick.Layouts
 import "../../bridge"
 import "../../components"
@@ -11,6 +12,27 @@ AetherGlassCard {
     property string weatherCityDraft: AetherBridge.weatherLocation
     property string newNoteDraft: ""
     property string notesMdPathDraft: AetherBridge.notesMarkdownPath
+
+    function fileUrlToLocalPath(urlVal) {
+        const raw = String(urlVal || "")
+        if (raw.indexOf("file://") === 0) {
+            return decodeURIComponent(raw.slice(7))
+        }
+        return raw
+    }
+
+    FileDialog {
+        id: mdFileDialog
+        title: AetherI18n.t("notes_md_path_label")
+        nameFilters: ["Markdown files (*.md *.markdown)"]
+        onAccepted: {
+            const chosen = weatherNotesCard.fileUrlToLocalPath(mdFileDialog.selectedFile)
+            if (chosen.length > 0) {
+                weatherNotesCard.notesMdPathDraft = chosen
+                AetherBridge.setQuickNotesFilePath(chosen)
+            }
+        }
+    }
 
     Connections {
         target: AetherBridge
@@ -284,10 +306,17 @@ AetherGlassCard {
             }
 
             AetherButton {
+                text: AetherI18n.t("notes_md_browse")
+                variant: "ghost"
+                implicitHeight: 34
+                onClicked: mdFileDialog.open()
+            }
+
+            AetherButton {
                 text: AetherI18n.t("apply")
                 variant: "primary"
                 implicitHeight: 34
-                onClicked: AetherBridge.requestSetQuickNotesFilePath(weatherNotesCard.notesMdPathDraft)
+                onClicked: AetherBridge.setQuickNotesFilePath(weatherNotesCard.notesMdPathDraft)
             }
 
             AetherButton {

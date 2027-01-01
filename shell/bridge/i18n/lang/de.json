@@ -1202,6 +1202,7 @@
     "procs_status_signaled": "Signal sent.",
     "procs_status_protected": "Protected process.",
     "procs_status_exited": "Process exited.",
-    "cc_dev_ports_none": "No local dev servers"
+    "cc_dev_ports_none": "No local dev servers",
+    "notes_md_browse": "Browse .md"
   }
 }

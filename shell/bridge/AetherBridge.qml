@@ -172,6 +172,10 @@ Singleton {
     property alias notesMarkdownRaw: widgetsStore.notesMarkdownRaw
     property alias notesMarkdownSynced: widgetsStore.notesMarkdownSynced
     property alias notesMarkdownError: widgetsStore.notesMarkdownError
+    property alias quickNotesExternalPath: widgetsStore.notesMarkdownPath
+    property alias quickNotesTasks: widgetsStore.notesMarkdownTasks
+    property alias quickNotesSynced: widgetsStore.notesMarkdownSynced
+    property alias quickNotesError: widgetsStore.notesMarkdownError
     property alias calendarEvents: widgetsStore.calendarEvents
     property alias icsCalendarEvents: widgetsStore.icsCalendarEvents
     property alias focusDurationMinutes: widgetsStore.focusDurationMinutes
@@ -486,6 +490,9 @@ Singleton {
     function requestAddQuickNoteTask(text) { widgetsStore.requestAddQuickNoteTask(text) }
     function requestSetQuickNotesFilePath(pathStr) { widgetsStore.requestSetQuickNotesFilePath(pathStr) }
     function requestSaveQuickNotesMarkdownRaw(content) { widgetsStore.requestSaveQuickNotesMarkdownRaw(content) }
+    function toggleQuickNoteTask(lineIndex) { widgetsStore.requestToggleQuickNoteTask(lineIndex) }
+    function addQuickNoteTask(text) { widgetsStore.requestAddQuickNoteTask(text) }
+    function setQuickNotesFilePath(pathStr) { widgetsStore.requestSetQuickNotesFilePath(pathStr) }
     function requestSaveCalendarEvent(eventId, dateStr, timeStr, title, accentTag) { widgetsStore.requestSaveCalendarEvent(eventId, dateStr, timeStr, title, accentTag) }
     function requestToggleCalendarEvent(eventId) { widgetsStore.requestToggleCalendarEvent(eventId) }
     function requestRemoveCalendarEvent(eventId) { widgetsStore.requestRemoveCalendarEvent(eventId) }
