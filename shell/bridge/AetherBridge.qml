@@ -230,6 +230,7 @@ Singleton {
     property alias swayState: systemStore.swayState
     property alias swayScratchpadEntries: systemStore.swayScratchpadEntries
     property alias labwcTaskbar: systemStore.labwcTaskbar
+    property alias tagBitmaskState: systemStore.tagBitmaskState
     property alias activeWindowClass: systemStore.activeWindowClass
     property alias lastErrorMessage: systemStore.lastErrorMessage
     property alias cpuPercent: systemStore.cpuPercent
@@ -517,6 +518,7 @@ Singleton {
     function dispatchNiriAction(actionKind, extra) { systemStore.dispatchNiriAction(actionKind, extra) }
     function dispatchSwayAction(actionKind, extra) { systemStore.dispatchSwayAction(actionKind, extra) }
     function dispatchLabwcAction(actionKind, extra) { systemStore.dispatchLabwcAction(actionKind, extra) }
+    function dispatchMangoAction(actionKind, extra) { systemStore.dispatchMangoAction(actionKind, extra) }
     function requestSwayScratchpadList() { systemStore.requestSwayScratchpadList() }
     function focusSwayScratchpadCon(conId) { systemStore.focusSwayScratchpadCon(conId) }
     function requestMoveWindowToWorkspace(workspaceId) { systemStore.requestMoveWindowToWorkspace(workspaceId) }

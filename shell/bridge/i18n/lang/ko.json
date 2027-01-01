@@ -643,6 +643,8 @@
     "lock_session": "세션 잠금",
     "lock_short": "잠금",
     "logout_session": "로그아웃",
+    "mango_layout_tooltip": "클릭하여 레이아웃 전환, 스크롤하여 스택 이동",
+    "mango_tag_tooltip": "좌클릭 보기, 우클릭 태그 토글",
     "media_idle": "재생 중인 미디어 없음",
     "media_no_player": "Spotify, Firefox 또는 MPV를 실행하세요",
     "media_widget_title": "MPRIS 미디어 플레이어",

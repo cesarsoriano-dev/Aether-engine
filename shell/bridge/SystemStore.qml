@@ -74,6 +74,15 @@ QtObject {
         activeDesktop: 1,
         desktopNames: []
     })
+    property var tagBitmaskState: ({
+        focusedMask: 1,
+        occupiedMask: 1,
+        urgentMask: 0,
+        tagCount: 9,
+        layoutSymbol: "[]=",
+        layoutNamespace: "",
+        focusedTitle: ""
+    })
     property string activeWindowClass: ""
     property string lastErrorMessage: ""
 
@@ -422,6 +431,23 @@ QtObject {
         }
         store.sendCommandFn({
             type: "labwc_action",
+            action: actionObj
+        })
+    }
+
+    function dispatchMangoAction(actionKind, extra) {
+        if (!store.sendCommandFn || typeof actionKind !== "string" || actionKind.length === 0) {
+            return
+        }
+        const actionObj = { kind: actionKind }
+        if (extra && typeof extra === "object") {
+            const keys = Object.keys(extra)
+            for (let i = 0; i < keys.length; i++) {
+                actionObj[keys[i]] = extra[keys[i]]
+            }
+        }
+        store.sendCommandFn({
+            type: "mango_action",
             action: actionObj
         })
     }
@@ -1201,6 +1227,18 @@ QtObject {
                 desktopNames: Array.isArray(lt.desktop_names) ? lt.desktop_names : []
             })
         }
+        if (state.tag_bitmask_state && typeof state.tag_bitmask_state === "object") {
+            const tb = state.tag_bitmask_state
+            changed += StateDiff.setDeep(store, "tagBitmaskState", {
+                focusedMask: Number(tb.focused_mask || 0),
+                occupiedMask: Number(tb.occupied_mask || 0),
+                urgentMask: Number(tb.urgent_mask || 0),
+                tagCount: Math.min(32, Math.max(1, Number(tb.tag_count || 9))),
+                layoutSymbol: (typeof tb.layout_symbol === "string" && tb.layout_symbol.length > 0) ? tb.layout_symbol : "[]=",
+                layoutNamespace: (typeof tb.layout_namespace === "string") ? tb.layout_namespace : "",
+                focusedTitle: (typeof tb.focused_title === "string") ? tb.focused_title : ""
+            })
+        }
 
         changed += StateDiff.setString(store, "activeWindowClass", state.active_window_class, "")
         if (state.ui_language) {
@@ -1322,6 +1360,19 @@ QtObject {
                 desktopCount: Math.max(1, Number(lt.desktop_count || 1)),
                 activeDesktop: Math.max(1, Number(lt.active_desktop || 1)),
                 desktopNames: Array.isArray(lt.desktop_names) ? lt.desktop_names : []
+            })
+            return { handled: true, mutations: mut }
+        }
+        if (payload.type === "tag_bitmask_state_changed" && payload.state && typeof payload.state === "object") {
+            const tb = payload.state
+            const mut = StateDiff.setDeep(store, "tagBitmaskState", {
+                focusedMask: Number(tb.focused_mask || 0),
+                occupiedMask: Number(tb.occupied_mask || 0),
+                urgentMask: Number(tb.urgent_mask || 0),
+                tagCount: Math.min(32, Math.max(1, Number(tb.tag_count || 9))),
+                layoutSymbol: (typeof tb.layout_symbol === "string" && tb.layout_symbol.length > 0) ? tb.layout_symbol : "[]=",
+                layoutNamespace: (typeof tb.layout_namespace === "string") ? tb.layout_namespace : "",
+                focusedTitle: (typeof tb.focused_title === "string") ? tb.focused_title : ""
             })
             return { handled: true, mutations: mut }
         }

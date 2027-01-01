@@ -24,6 +24,7 @@ PanelWindow {
     readonly property bool isFloatingIslands: !isFullGlass && !isMinimalPill
     readonly property bool isCompactKeyboard: AetherBridge.edition.isCompactKeyboardBar
     readonly property bool isStackingPanel: AetherBridge.edition.isStackingPanelBar
+    readonly property bool isUltraMinimalTags: AetherBridge.edition.isUltraMinimalTagsBar
     readonly property bool isCrispFlat: AetherBridge.edition.prefersFlatSurface
     readonly property int barMotionMs: AetherBridge.edition.resolvedMotionDurationMs
     readonly property bool hasFullscreenToplevel: {
@@ -93,7 +94,7 @@ PanelWindow {
     screen: targetScreen
     implicitHeight: barWindow.isVertical
         ? 0
-        : (barWindow.isCompactKeyboard ? 30 : (barWindow.isStackingPanel ? 36 : (barWindow.isFullGlass ? 40 : (40 + barWindow.barGap))))
+        : (barWindow.isUltraMinimalTags ? 26 : (barWindow.isCompactKeyboard ? 30 : (barWindow.isStackingPanel ? 36 : (barWindow.isFullGlass ? 40 : (40 + barWindow.barGap)))))
     implicitWidth: barWindow.isVertical
         ? (barWindow.isCompactKeyboard ? 42 : (barWindow.isFullGlass ? 50 : (50 + barWindow.barGap)))
         : 0

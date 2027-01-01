@@ -643,6 +643,8 @@
     "lock_session": "Zablokuj sesję",
     "lock_short": "Zablokuj",
     "logout_session": "Wyloguj",
+    "mango_layout_tooltip": "Kliknij, aby zmienić układ, przewiń stos",
+    "mango_tag_tooltip": "Lewy klik: podgląd, prawy klik: przełącz tag",
     "media_idle": "Nic nie jest odtwarzane",
     "media_no_player": "Otwórz Spotify, Firefox lub MPV",
     "media_widget_title": "Odtwarzacz MPRIS",

@@ -11,7 +11,9 @@
     "grim",
     "slurp"
   ],
-  "config_snippets": [],
-  "bridge_include": "aetherd Wayland ext-workspace-v1 / foreign-toplevel bridge",
-  "philosophy_summary": "Ultra-minimal tags bar, master-stack tags, dock off, crisp instant flat surfaces."
+  "config_snippets": [
+    "systemd/mangowc-aether-binds.conf"
+  ],
+  "bridge_include": "~/.local/state/aether/generated/mangowc/aether-theme.conf",
+  "philosophy_summary": "Ultra-minimal tags bar (1..9 + layout glyph), master-stack tag bitmasks, dock off, crisp instant flat surfaces."
 }

@@ -643,6 +643,8 @@
     "lock_session": "قفل الجلسة",
     "lock_short": "قفل",
     "logout_session": "تسجيل الخروج",
+    "mango_layout_tooltip": "انقر لتبديل التخطيط أو مرر للتنقل في المكدس",
+    "mango_tag_tooltip": "نقر أيسر للعرض، نقر أيمن لتبديل الوسم",
     "media_idle": "لا يوجد تشغيل حالياً",
     "media_no_player": "افتح Spotify أو Firefox أو MPV",
     "media_widget_title": "مشغل وسائط MPRIS",

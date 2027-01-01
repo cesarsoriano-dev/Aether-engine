@@ -643,6 +643,8 @@
     "lock_session": "Sperren",
     "lock_short": "Sperren",
     "logout_session": "Abmelden",
+    "mango_layout_tooltip": "Klicken zum Layoutwechsel, scrollen für Stapelfokus",
+    "mango_tag_tooltip": "Linksklick zum Anzeigen, Rechtsklick zum Umschalten",
     "media_idle": "Nothing playing",
     "media_no_player": "Open Spotify, Firefox or MPV",
     "media_widget_title": "MPRIS-Player",

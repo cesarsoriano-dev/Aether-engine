@@ -643,6 +643,8 @@
     "lock_session": "Заблокировать сеанс",
     "lock_short": "Блокировка",
     "logout_session": "Выйти",
+    "mango_layout_tooltip": "Клик — сменить раскладку, колесо — стек окон",
+    "mango_tag_tooltip": "ЛКМ — показать тег, ПКМ — переключить",
     "media_idle": "Ничего не играет",
     "media_no_player": "Откройте Spotify, Firefox или MPV",
     "media_widget_title": "Медиаплеер MPRIS",

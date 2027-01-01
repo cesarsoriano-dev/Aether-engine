@@ -643,6 +643,8 @@
     "lock_session": "セッションをロック",
     "lock_short": "ロック",
     "logout_session": "ログアウト",
+    "mango_layout_tooltip": "クリックでレイアウト切替、スクロールでスタック移動",
+    "mango_tag_tooltip": "左クリックで表示、右クリックでタグ切替",
     "media_idle": "再生停止中",
     "media_no_player": "Spotify・Firefox・MPV を開いてください",
     "media_widget_title": "MPRIS メディアプレーヤー",

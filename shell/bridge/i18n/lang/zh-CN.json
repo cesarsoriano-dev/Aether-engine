@@ -643,6 +643,8 @@
     "lock_session": "锁定会话",
     "lock_short": "锁定",
     "logout_session": "注销",
+    "mango_layout_tooltip": "点击切换布局，滚动切换栈内窗口",
+    "mango_tag_tooltip": "左键查看标签，右键叠加切换",
     "media_idle": "当前无播放",
     "media_no_player": "请打开 Spotify、Firefox 或 MPV",
     "media_widget_title": "MPRIS 媒体播放器",

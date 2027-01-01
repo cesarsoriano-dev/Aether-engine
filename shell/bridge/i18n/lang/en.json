@@ -643,6 +643,8 @@
     "lock_session": "Lock Session",
     "lock_short": "Lock",
     "logout_session": "Log Out",
+    "mango_layout_tooltip": "Click to cycle layout, scroll to step stack",
+    "mango_tag_tooltip": "Left-click to view tag, right-click to toggle",
     "media_idle": "Nothing playing",
     "media_no_player": "Open Spotify, Firefox or MPV",
     "media_widget_title": "MPRIS Media Player",

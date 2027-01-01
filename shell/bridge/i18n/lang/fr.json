@@ -643,6 +643,8 @@
     "lock_session": "Verrouiller",
     "lock_short": "Verrouiller",
     "logout_session": "Déconnexion",
+    "mango_layout_tooltip": "Cliquer pour changer de disposition, défiler dans la pile",
+    "mango_tag_tooltip": "Clic gauche pour afficher, droit pour basculer le tag",
     "media_idle": "Nothing playing",
     "media_no_player": "Open Spotify, Firefox or MPV",
     "media_widget_title": "Lecteur MPRIS",

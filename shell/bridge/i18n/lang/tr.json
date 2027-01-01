@@ -643,6 +643,8 @@
     "lock_session": "Oturumu Kilitle",
     "lock_short": "Kilitle",
     "logout_session": "Oturumu kapat",
+    "mango_layout_tooltip": "Düzeni değiştirmek için tıkla, yığın için kaydır",
+    "mango_tag_tooltip": "Görüntülemek için sol tık, açıp kapatmak için sağ tık",
     "media_idle": "Hiçbir şey çalmıyor",
     "media_no_player": "Spotify, Firefox veya MPV açın",
     "media_widget_title": "MPRIS Medya Oynatıcı",
