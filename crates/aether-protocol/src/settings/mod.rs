@@ -24,9 +24,9 @@ pub use launcher::{
 };
 pub use productivity::{
     CalendarEventDraft, CalendarEventItem, ClockQuote, EventAccentTag, IsoDateString,
-    MAX_CALENDAR_EVENTS, MAX_QUICK_NOTES, QuickNoteDraft, QuickNoteItem, QuickNoteKind,
-    QuickNoteState, QuickNoteText, WeatherFetchState, WeatherForecastDay, WeatherLocation,
-    WeatherSnapshot,
+    MAX_CALENDAR_EVENTS, MAX_QUICK_NOTES, MarkdownTaskItem, QuickNoteDraft, QuickNoteItem,
+    QuickNoteKind, QuickNoteState, QuickNoteText, QuickNotesMarkdownState, WeatherFetchState,
+    WeatherForecastDay, WeatherLocation, WeatherSnapshot,
 };
 pub use shell_apps::{
     AppIntegrationEntry, AppIntegrationTarget, AuthFailureTelemetry, DesktopAppId,

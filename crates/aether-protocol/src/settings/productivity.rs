@@ -350,3 +350,24 @@ impl From<ClockQuote> for String {
         value.0
     }
 }
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(default)]
+pub struct MarkdownTaskItem {
+    pub line_index: usize,
+    pub indent_spaces: u8,
+    pub checked: bool,
+    pub text: String,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(default)]
+pub struct QuickNotesMarkdownState {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub external_path: Option<String>,
+    pub synced: bool,
+    pub raw_markdown: String,
+    pub tasks: Vec<MarkdownTaskItem>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub last_error: Option<String>,
+}

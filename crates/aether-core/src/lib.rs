@@ -307,9 +307,10 @@ pub use mangohud::{
 };
 pub use markdown_notes::{
     MAX_MARKDOWN_NOTES_BYTES, MAX_MARKDOWN_TASK_TEXT_LEN, MarkdownNotesError, append_markdown_task,
-    blake3_markdown_hash, default_allowed_notes_roots, detect_line_ending, parse_markdown_tasks,
+    append_markdown_task_checked, blake3_markdown_hash, default_allowed_notes_roots,
+    detect_line_ending, parse_markdown_task_items, parse_markdown_tasks,
     read_markdown_notes_bounded, sanitize_markdown_task_text, toggle_markdown_checkbox,
-    validate_markdown_notes_path, write_markdown_notes_atomic,
+    validate_markdown_note_path, validate_markdown_notes_path, write_markdown_notes_atomic,
 };
 pub use media::{
     ContentHash, Dimensions, GifFirstFrameDecoder, ImageDecoder, JpegImageDecoder,

@@ -2,7 +2,7 @@ use std::env;
 use std::fs;
 use std::path::{Component, Path, PathBuf};
 
-use aether_protocol::MarkdownNoteTask;
+use aether_protocol::{MarkdownNoteTask, MarkdownTaskItem};
 use thiserror::Error;
 
 use crate::storage::write_atomic;
@@ -113,13 +113,54 @@ fn parse_task_line(line: &str) -> Option<ParsedTaskParts<'_>> {
     })
 }
 
+fn code_fence_marker(line: &str) -> Option<(char, usize)> {
+    let trimmed = line.trim_start_matches([' ', '\t']);
+    let mut chars = trimmed.chars();
+    let first = chars.next()?;
+    if first != '`' && first != '~' {
+        return None;
+    }
+    let count = 1 + chars.take_while(|c| *c == first).count();
+    if count >= 3 {
+        Some((first, count))
+    } else {
+        None
+    }
+}
+
+fn update_fence_state(line: &str, active: &mut Option<(char, usize)>) -> bool {
+    if let Some((ch, len)) = code_fence_marker(line) {
+        match *active {
+            None => {
+                *active = Some((ch, len));
+                return true;
+            }
+            Some((open_ch, open_len)) if ch == open_ch && len >= open_len => {
+                *active = None;
+                return true;
+            }
+            Some(_) => return true,
+        }
+    }
+    active.is_some()
+}
+
+fn indent_to_spaces(indent: &str) -> u8 {
+    let total: usize = indent.bytes().map(|b| if b == b'\t' { 2 } else { 1 }).sum();
+    u8::try_from(total).unwrap_or(u8::MAX)
+}
+
 #[must_use]
 pub fn parse_markdown_tasks(content: &str) -> Vec<MarkdownNoteTask> {
+    let mut active_fence = None;
     split_lines_preserving_endings(content)
         .into_iter()
         .enumerate()
         .filter_map(|(line_index, segment)| {
             let (line, _) = split_line_and_ending(segment);
+            if update_fence_state(line, &mut active_fence) {
+                return None;
+            }
             let parts = parse_task_line(line)?;
             Some(MarkdownNoteTask {
                 line_index,
@@ -132,8 +173,29 @@ pub fn parse_markdown_tasks(content: &str) -> Vec<MarkdownNoteTask> {
 }
 
 #[must_use]
+pub fn parse_markdown_task_items(content: &str) -> Vec<MarkdownTaskItem> {
+    parse_markdown_tasks(content)
+        .into_iter()
+        .map(|task| MarkdownTaskItem {
+            line_index: task.line_index,
+            indent_spaces: indent_to_spaces(&task.indent),
+            checked: task.checked,
+            text: task.text,
+        })
+        .collect()
+}
+
+#[must_use]
 pub fn toggle_markdown_checkbox(content: &str, line_index: usize) -> Option<String> {
     let segments = split_lines_preserving_endings(content);
+    let mut active_fence = None;
+    for (idx, seg) in segments.iter().enumerate() {
+        let (line, _) = split_line_and_ending(seg);
+        let in_fence = update_fence_state(line, &mut active_fence);
+        if idx == line_index && in_fence {
+            return None;
+        }
+    }
     let target_segment = *segments.get(line_index)?;
     let (line, ending) = split_line_and_ending(target_segment);
     let parts = parse_task_line(line)?;
@@ -193,6 +255,21 @@ pub fn append_markdown_task(content: &str, text: &str) -> String {
     out
 }
 
+pub fn append_markdown_task_checked(
+    content: &str,
+    text: &str,
+) -> Result<String, MarkdownNotesError> {
+    let clean = sanitize_markdown_task_text(text);
+    if clean.is_empty() {
+        return Err(MarkdownNotesError::InvalidPath);
+    }
+    let next = append_markdown_task(content, &clean);
+    if next.len() > MAX_MARKDOWN_NOTES_BYTES {
+        return Err(MarkdownNotesError::FileTooLarge(next.len()));
+    }
+    Ok(next)
+}
+
 fn expand_tilde(raw: &str, allowed_roots: &[PathBuf]) -> PathBuf {
     if let Some(rest) = raw.strip_prefix("~/")
         && let Some(home) = allowed_roots.first()
@@ -246,7 +323,7 @@ pub fn validate_markdown_notes_path(
     let is_md = expanded
         .extension()
         .and_then(|ext| ext.to_str())
-        .is_some_and(|ext| ext.eq_ignore_ascii_case("md"));
+        .is_some_and(|ext| ext.eq_ignore_ascii_case("md") || ext.eq_ignore_ascii_case("markdown"));
     if !is_md {
         return Err(MarkdownNotesError::InvalidExtension);
     }
@@ -266,6 +343,14 @@ pub fn validate_markdown_notes_path(
         return Err(MarkdownNotesError::OutsideAllowedRoots(expanded));
     }
     Ok(expanded)
+}
+
+pub fn validate_markdown_note_path(
+    candidate: &Path,
+    allowed_root: &Path,
+) -> Result<PathBuf, MarkdownNotesError> {
+    let raw = candidate.to_str().ok_or(MarkdownNotesError::InvalidPath)?;
+    validate_markdown_notes_path(raw, &[allowed_root.to_path_buf()])
 }
 
 pub fn read_markdown_notes_bounded(
@@ -422,6 +507,55 @@ mod tests {
             read_markdown_notes_bounded(&real_md, &roots)?,
             "- [x] Updated\n"
         );
+        Ok(())
+    }
+
+    #[test]
+    fn preserves_obsidian_frontmatter_and_wikilinks_on_toggle() {
+        let doc = "---\ntitle: Daily\ntags: [aether, linux]\n---\n\n# Tasks\n- [ ] Review [[Architecture]]\n- [x] Ship [[Release Notes]]\n";
+        let toggled = toggle_markdown_checkbox(doc, 6);
+        assert_eq!(
+            toggled.as_deref(),
+            Some(
+                "---\ntitle: Daily\ntags: [aether, linux]\n---\n\n# Tasks\n- [x] Review [[Architecture]]\n- [x] Ship [[Release Notes]]\n"
+            )
+        );
+    }
+
+    #[test]
+    fn ignores_tasks_inside_fenced_code_blocks() {
+        let doc = "# Notes\n- [ ] Real task\n```markdown\n- [ ] Inside backticks\n```\n~~~\n* [x] Inside tildes\n~~~\n- [ ] After fence\n";
+        let items = parse_markdown_task_items(doc);
+        assert_eq!(items.len(), 2);
+        assert_eq!(items[0].line_index, 1);
+        assert_eq!(items[0].text, "Real task");
+        assert_eq!(items[1].line_index, 8);
+        assert_eq!(items[1].text, "After fence");
+        assert_eq!(toggle_markdown_checkbox(doc, 3), None);
+        assert_eq!(toggle_markdown_checkbox(doc, 6), None);
+        assert!(toggle_markdown_checkbox(doc, 1).is_some());
+    }
+
+    #[test]
+    fn accepts_markdown_extension_rejects_traversal_and_empty_append()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let tmp = tempfile::tempdir()?;
+        let root = tmp.path().join("vault");
+        fs::create_dir_all(&root)?;
+        let note = root.join("inbox.markdown");
+        assert_eq!(validate_markdown_note_path(&note, &root)?, note);
+
+        let traversal = root.join("../escape.md");
+        assert!(matches!(
+            validate_markdown_note_path(&traversal, &root),
+            Err(MarkdownNotesError::PathTraversal)
+        ));
+        assert!(append_markdown_task_checked("# Title\n", "  \n\t\x07").is_err());
+        let appended = append_markdown_task_checked("# Title\n", "Buy\nCoffee")?;
+        assert_eq!(appended, "# Title\n- [ ] BuyCoffee\n");
+        let nested = parse_markdown_task_items("  - [ ] Two spaces\n\t- [x] One tab\n");
+        assert_eq!(nested[0].indent_spaces, 2);
+        assert_eq!(nested[1].indent_spaces, 2);
         Ok(())
     }
 }
