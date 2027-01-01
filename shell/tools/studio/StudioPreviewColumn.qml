@@ -15,6 +15,7 @@ AetherGlassCard {
     property string fetchPath: ""
     property bool reusePetForFetch: true
     property bool pixelArt: false
+    property string surfaceGrain: "film_subtle"
     property color previewPrimary: AetherBridge.safeAccent
     property color previewSurface: AetherBridge.surfaceColor
     property color previewForeground: AetherBridge.onSurface
@@ -25,16 +26,39 @@ AetherGlassCard {
         max_files: 50,
         symlink_count: 0,
         within_budget: false,
+        violations: [],
         error: ""
     })
 
     readonly property real usedMib: Number(quotaReport.total_bytes || 0) / (1024.0 * 1024.0)
     readonly property real maxMib: Math.max(1.0, Number(quotaReport.max_bytes || 52428800) / (1024.0 * 1024.0))
-    readonly property real quotaFraction: Math.min(1.0, Math.max(0.0, usedMib / maxMib))
+    readonly property real rawQuotaFraction: usedMib / maxMib
+    readonly property real quotaFraction: Math.min(1.0, Math.max(0.0, rawQuotaFraction))
     readonly property int fileCount: Number(quotaReport.file_count || 0)
     readonly property int maxFiles: Number(quotaReport.max_files || 50)
     readonly property int symlinkCount: Number(quotaReport.symlink_count || 0)
     readonly property bool quotaOk: Boolean(quotaReport.within_budget)
+    readonly property color quotaStatusColor: (!previewCol.quotaOk || previewCol.rawQuotaFraction >= 1.0)
+        ? AetherBridge.dangerColor
+        : (previewCol.rawQuotaFraction >= 0.85 ? AetherBridge.warningColor : AetherBridge.safeAccent)
+    readonly property string quotaDetailText: {
+        const list = previewCol.quotaReport.violations
+        if (Array.isArray(list) && list.length > 0) {
+            return list.join(" · ")
+        }
+        return String(previewCol.quotaReport.error || "")
+    }
+    readonly property string normalizedGrain: String(previewCol.surfaceGrain || "none").trim().toLowerCase()
+    readonly property url previewGrainUrl: {
+        const key = previewCol.normalizedGrain
+        if (key === "none" || key === "") return ""
+        if (key === "bayer_dither") return Qt.resolvedUrl("../../assets/textures/grain_bayer_dither.png")
+        if (key === "paper_fiber") return Qt.resolvedUrl("../../assets/textures/grain_paper_fiber.png")
+        return Qt.resolvedUrl("../../assets/textures/grain_film_subtle.png")
+    }
+    readonly property bool previewGrainVisible: previewCol.previewMode === "desktop"
+        && !AetherBridge.ecoMode
+        && previewCol.previewGrainUrl.toString().length > 0
     readonly property string effectiveFetchAsset: previewCol.reusePetForFetch ? previewCol.petPath : previewCol.fetchPath
 
     function toFileUrl(localPath) {
@@ -135,6 +159,17 @@ AetherGlassCard {
                 anchors.fill: parent
                 visible: previewCol.previewMode === "desktop"
                 color: Qt.rgba(previewCol.previewSurface.r, previewCol.previewSurface.g, previewCol.previewSurface.b, 0.24)
+            }
+
+            Image {
+                anchors.fill: parent
+                visible: previewCol.previewGrainVisible
+                source: previewCol.previewGrainVisible ? previewCol.previewGrainUrl : ""
+                fillMode: Image.Tile
+                smooth: previewCol.normalizedGrain !== "bayer_dither"
+                cache: true
+                asynchronous: true
+                opacity: 0.05
             }
 
             Item {
@@ -327,7 +362,7 @@ AetherGlassCard {
             radius: Math.min(10, AetherBridge.effectiveRounding)
             color: AetherBridge.glassPillBg
             border.width: 1
-            border.color: previewCol.quotaOk ? AetherBridge.outline : AetherBridge.tertiaryColor
+            border.color: previewCol.quotaOk ? AetherBridge.outline : previewCol.quotaStatusColor
 
             ColumnLayout {
                 id: quotaCol
@@ -351,7 +386,7 @@ AetherGlassCard {
 
                     Text {
                         text: previewCol.usedMib.toFixed(2) + " / " + previewCol.maxMib.toFixed(0) + " MiB"
-                        color: previewCol.quotaOk ? AetherBridge.safeAccent : AetherBridge.tertiaryColor
+                        color: previewCol.quotaStatusColor
                         font.pixelSize: 10
                         font.family: "monospace"
                         font.bold: true
@@ -366,7 +401,7 @@ AetherGlassCard {
 
                     Text {
                         text: AetherI18n.t("studio_quota_symlinks") + ": " + previewCol.symlinkCount
-                        color: previewCol.symlinkCount === 0 ? AetherBridge.safeAccent : AetherBridge.tertiaryColor
+                        color: previewCol.symlinkCount === 0 ? AetherBridge.safeAccent : AetherBridge.dangerColor
                         font.pixelSize: 10
                         font.family: "monospace"
                     }
@@ -382,15 +417,15 @@ AetherGlassCard {
                         height: parent.height
                         width: Math.max(4, parent.width * previewCol.quotaFraction)
                         radius: 3
-                        color: previewCol.quotaOk ? AetherBridge.safeAccent : AetherBridge.tertiaryColor
+                        color: previewCol.quotaStatusColor
                     }
                 }
 
                 Text {
-                    visible: String(previewCol.quotaReport.error || "").length > 0
+                    visible: previewCol.quotaDetailText.length > 0
                     Layout.fillWidth: true
-                    text: String(previewCol.quotaReport.error || "")
-                    color: AetherBridge.tertiaryColor
+                    text: previewCol.quotaDetailText
+                    color: AetherBridge.dangerColor
                     font.pixelSize: 10
                     elide: Text.ElideRight
                 }
