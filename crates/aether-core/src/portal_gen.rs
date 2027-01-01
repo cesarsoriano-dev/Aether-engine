@@ -289,6 +289,110 @@ const PORTAL_REPO_URL: &str = concat!(
     "github.com/cesarsoriano-dev/Aether-engine"
 );
 
+struct EditionQuickInstall {
+    id: &'static str,
+    label: &'static str,
+    tier: &'static str,
+    summary: &'static str,
+}
+
+const PORTAL_EDITIONS: [EditionQuickInstall; 11] = [
+    EditionQuickInstall {
+        id: "hyprland",
+        label: "Hyprland",
+        tier: "Tier 1 Full Shell",
+        summary: "Floating islands bar, numeric pills, intellihide dock, cinematic springs, glass blur.",
+    },
+    EditionQuickInstall {
+        id: "niri",
+        label: "Niri",
+        tier: "Tier 1 Full Shell",
+        summary: "Edge ribbon bar, scrollable columns, horizontal glide, adaptive glass.",
+    },
+    EditionQuickInstall {
+        id: "sway",
+        label: "Sway/SwayFX",
+        tier: "Tier 1 Full Shell",
+        summary: "Compact keyboard-first bar, binding modes & layouts, auto-promotes to SwayFX glass.",
+    },
+    EditionQuickInstall {
+        id: "river",
+        label: "River",
+        tier: "Tier 2 wlroots",
+        summary: "32-bit multi-tag bitmasks, external layout indicator, crisp instant flat surfaces.",
+    },
+    EditionQuickInstall {
+        id: "labwc",
+        label: "LabWC",
+        tier: "Tier 2 wlroots",
+        summary: "Stacking panel bar, open-window taskbar, virtual desktop switcher, OKLCH themerc.",
+    },
+    EditionQuickInstall {
+        id: "mangowc",
+        label: "MangoWC",
+        tier: "Tier 2 wlroots",
+        summary: "Ultra-minimal tag strip (1..9 + layout glyph), master-stack bitmasks, crisp flat.",
+    },
+    EditionQuickInstall {
+        id: "i3",
+        label: "i3",
+        tier: "Tier 3 Theme Bridge",
+        summary: "Daemon & Theme Bridge preserving native i3bar/polybar and picom config.",
+    },
+    EditionQuickInstall {
+        id: "bspwm",
+        label: "bspwm",
+        tier: "Tier 3 Theme Bridge",
+        summary: "Unix-pipe Daemon & Theme Bridge with atomic bspc theme script and .Xresources.",
+    },
+    EditionQuickInstall {
+        id: "openbox",
+        label: "Openbox",
+        tier: "Tier 3 Theme Bridge",
+        summary: "Classic stacking Daemon & Theme Bridge with live OKLCH themerc and .Xresources.",
+    },
+    EditionQuickInstall {
+        id: "qtile",
+        label: "Qtile",
+        tier: "Tier 3 Theme Bridge",
+        summary: "Python-native Daemon & Theme Bridge (Wayland & X11) generating aether_palette.py.",
+    },
+    EditionQuickInstall {
+        id: "awesome",
+        label: "AwesomeWM",
+        tier: "Tier 3 Theme Bridge",
+        summary: "Lua-native Daemon & Theme Bridge feeding live OKLCH beautiful tables into wibox.",
+    },
+];
+
+fn render_edition_quick_install() -> String {
+    let mut buttons = String::new();
+    for (idx, ed) in PORTAL_EDITIONS.iter().enumerate() {
+        let pressed = if idx == 0 { "true" } else { "false" };
+        let safe_id = escape_html(ed.id);
+        let safe_label = escape_html(ed.label);
+        let safe_tier = escape_html(ed.tier);
+        let safe_summary = escape_html(ed.summary);
+        let _ = write!(
+            buttons,
+            "<button class=\"ed-pill\" type=\"button\" data-ed-id=\"{safe_id}\" data-ed-tier=\"{safe_tier}\" data-ed-summary=\"{safe_summary}\" aria-pressed=\"{pressed}\">{safe_label}</button>"
+        );
+    }
+    let first = &PORTAL_EDITIONS[0];
+    let first_id = escape_html(first.id);
+    let first_tier = escape_html(first.tier);
+    let first_summary = escape_html(first.summary);
+    let first_cmd = format!("./install.sh --edition {first_id}");
+    format!(
+        "<section class=\"ed-strip\" aria-label=\"Edition quick install\">\
+<div class=\"ed-pills\" role=\"group\" aria-label=\"Choose edition\">{buttons}</div>\
+<div class=\"ed-detail\"><span id=\"ed-tier\" class=\"ed-tier\">{first_tier}</span>\
+<span id=\"ed-summary\" class=\"ed-summary\">{first_summary}</span>\
+<code id=\"ed-cmd\" class=\"ed-cmd\">{first_cmd}</code>\
+<button id=\"ed-copy\" class=\"ed-copy\" type=\"button\" data-copy=\"{first_cmd}\">Copy install</button></div></section>"
+    )
+}
+
 fn render_gallery_styles() -> &'static str {
     ":root{color-scheme:dark;--bg:#0b0e14;--fg:#e6edf3;--card:#141923;--border:#293241;--muted:#9aa7b8;--accent:#7aa2f7;--accent-fg:#0b0e14;--pill:#1e2636;--chip:#0f141d;--ok:#10b981;--ok-fg:#042016;--focus:#93c5fd;--shadow:0 8px 24px rgba(0,0,0,.28)}\
 @media (prefers-color-scheme:light){:root:not([data-theme=\"dark\"]){color-scheme:light;--bg:#f5f1e8;--fg:#1c1917;--card:#fbf8f2;--border:#d6cfc2;--muted:#57534e;--accent:#1d4ed8;--accent-fg:#f8fafc;--pill:#ece5d7;--chip:#f1ece1;--ok:#047857;--ok-fg:#ecfdf5;--focus:#1d4ed8;--shadow:0 8px 20px rgba(28,25,23,.09)}}\
@@ -300,7 +404,17 @@ header{padding:28px 24px 18px;border-bottom:1px solid var(--border);max-width:13
 h1{margin:0 0 6px;font-size:clamp(24px,4vw,34px);letter-spacing:-.02em}.lead{margin:0;color:var(--muted);font-size:14px}\
 .head-actions{display:flex;gap:10px;align-items:center;flex-wrap:wrap}\
 .repo-link,.theme-toggle{padding:8px 13px;border-radius:10px;border:1px solid var(--border);background:var(--pill);color:var(--fg);font-size:13px;font-weight:600;text-decoration:none;cursor:pointer}\
-.controls{margin-top:18px;display:flex;flex-direction:column;gap:12px}\
+.ed-strip{margin-top:16px;padding:12px 14px;border-radius:14px;border:1px solid var(--border);background:var(--card);display:flex;flex-direction:column;gap:10px}\
+.ed-pills{display:flex;gap:6px;flex-wrap:wrap}\
+.ed-pill{padding:5px 10px;border-radius:999px;border:1px solid var(--border);background:var(--pill);color:var(--fg);font-size:12px;font-weight:600;cursor:pointer}\
+.ed-pill[aria-pressed=\"true\"]{background:var(--accent);color:var(--accent-fg);border-color:var(--accent)}\
+.ed-detail{display:flex;gap:10px;align-items:center;flex-wrap:wrap}\
+.ed-tier{padding:3px 9px;border-radius:999px;background:var(--chip);border:1px solid var(--border);font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;white-space:nowrap}\
+.ed-summary{color:var(--muted);font-size:12px;flex:1;min-width:200px}\
+.ed-cmd{padding:5px 9px;border-radius:8px;background:var(--chip);border:1px solid var(--border);font-family:ui-monospace,SFMono-Regular,monospace;font-size:12px;white-space:nowrap}\
+.ed-copy{padding:6px 11px;border-radius:8px;border:1px solid var(--border);background:var(--accent);color:var(--accent-fg);font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap}\
+.ed-copy.copied{background:var(--ok);border-color:var(--ok);color:var(--ok-fg)}\
+.controls{margin-top:16px;display:flex;flex-direction:column;gap:12px}\
 .search-row{display:flex;gap:12px;align-items:center;flex-wrap:wrap}\
 input[type=search]{flex:1;min-width:220px;padding:10px 14px;border-radius:10px;border:1px solid var(--border);background:var(--card);color:var(--fg);font-size:14px}\
 .filter-nav{display:flex;flex-direction:column;gap:8px}\
@@ -399,6 +513,9 @@ fn render_gallery_script(total: usize) -> String {
 var root=document.documentElement,toggle=document.getElementById('theme-toggle'),q=document.getElementById('q'),cnt=document.getElementById('count'),\
 modePills=Array.prototype.slice.call(document.querySelectorAll('[data-mode-filter]')),\
 famPills=Array.prototype.slice.call(document.querySelectorAll('[data-family-filter]')),\
+edPills=Array.prototype.slice.call(document.querySelectorAll('[data-ed-id]')),\
+edTier=document.getElementById('ed-tier'),edSummary=document.getElementById('ed-summary'),\
+edCmd=document.getElementById('ed-cmd'),edCopy=document.getElementById('ed-copy'),\
 cards=Array.prototype.slice.call(document.querySelectorAll('.card')),\
 activeMode='all',activeFamily='all',total={total};\
 function isLight(){{var t=root.getAttribute('data-theme');if(t==='light')return true;if(t==='dark')return false;return window.matchMedia&&window.matchMedia('(prefers-color-scheme: light)').matches;}}\
@@ -415,6 +532,13 @@ var vis=okM&&okF&&okT;c.classList.toggle('hidden',!vis);if(vis)shown++;\
 function bindGroup(pills,attr,setter){{pills.forEach(function(p){{p.addEventListener('click',function(){{var val=p.getAttribute(attr)||'all';setter(val);pills.forEach(function(x){{x.setAttribute('aria-pressed',x===p?'true':'false');}});apply();}});}});}}\
 bindGroup(modePills,'data-mode-filter',function(v){{activeMode=v;}});\
 bindGroup(famPills,'data-family-filter',function(v){{activeFamily=v;}});\
+edPills.forEach(function(p){{p.addEventListener('click',function(){{\
+var id=p.getAttribute('data-ed-id')||'hyprland',cmd='./install.sh --edition '+id;\
+edPills.forEach(function(x){{x.setAttribute('aria-pressed',x===p?'true':'false');}});\
+if(edTier)edTier.textContent=p.getAttribute('data-ed-tier')||'';\
+if(edSummary)edSummary.textContent=p.getAttribute('data-ed-summary')||'';\
+if(edCmd)edCmd.textContent=cmd;\
+if(edCopy)edCopy.setAttribute('data-copy',cmd);}});}});\
 q.addEventListener('input',apply);\
 function copyText(text,onDone){{\
 if(navigator.clipboard&&navigator.clipboard.writeText){{navigator.clipboard.writeText(text).then(onDone).catch(function(){{fallbackCopy(text,onDone);}});return;}}\
@@ -432,6 +556,7 @@ copyText(val,function(){{var old=b.textContent;b.textContent='Copied!';b.classLi
 
 fn render_portal_html_from_catalog(catalog: &PortalThemesCatalog) -> String {
     let styles = render_gallery_styles();
+    let edition_strip = render_edition_quick_install();
     let cards = render_portal_cards(catalog);
     let total = catalog.total_count;
     let dark = catalog.dark_count;
@@ -447,6 +572,7 @@ fn render_portal_html_from_catalog(catalog: &PortalThemesCatalog) -> String {
 <p class=\"lead\">{dark} Dark · {light} Light · Pure OKLCH/APCA palettes, animated WebP mascots &amp; zero external dependencies.</p></div>\
 <div class=\"head-actions\"><button id=\"theme-toggle\" class=\"theme-toggle\" type=\"button\" aria-pressed=\"false\" aria-label=\"Toggle dark or light gallery surface\">Parchment</button>\
 <a class=\"repo-link\" href=\"{repo_url}\" rel=\"noopener noreferrer\">GitHub</a></div></div>\
+{edition_strip}\
 <div class=\"controls\"><div class=\"search-row\">\
 <input id=\"q\" type=\"search\" placeholder=\"Search by theme name, id, family, or harmony...\" aria-label=\"Search themes\">\
 <span id=\"count\" class=\"count\" aria-live=\"polite\">Showing {total} / {total} themes</span></div>\
@@ -678,6 +804,12 @@ mod tests {
             "github.com/cesarsoriano-dev/Aether-engine",
             "class=\"harmony\"",
             "class=\"hex-chip\"",
+            "data-ed-id=\"hyprland\"",
+            "data-ed-id=\"awesome\"",
+            "Tier 1 Full Shell",
+            "Tier 2 wlroots",
+            "Tier 3 Theme Bridge",
+            "./install.sh --edition hyprland",
         ] {
             assert!(html.contains(expected), "missing {expected}");
         }

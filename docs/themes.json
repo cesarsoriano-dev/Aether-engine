@@ -1,8 +1,16 @@
 {
-  "schema_version": 1,
-  "theme_count": 53,
+  "schema_version": 2,
+  "total_count": 53,
   "dark_count": 34,
   "light_count": 19,
+  "families": [
+    "pixel",
+    "nature",
+    "cozy",
+    "cosmic",
+    "minimal",
+    "art"
+  ],
   "themes": [
     {
       "id": "abyssal-dive",
@@ -11,9 +19,11 @@
       "version": "1.0.0",
       "mode": "dark",
       "family": "nature",
-      "seed_hex": "#06b6d4",
-      "swatch_css": "linear-gradient(135deg, #06b6d4, oklch(0.16 0.03 265))",
-      "install_command": "aetherctl theme apply abyssal-dive"
+      "harmony": "oklch_apca",
+      "primary_color": "#06b6d4",
+      "secondary_color": "#5ca9ed",
+      "tertiary_color": "#e48098",
+      "apply_command": "aetherctl theme apply abyssal-dive"
     },
     {
       "id": "acid-mandala",
@@ -22,9 +32,11 @@
       "version": "1.0.0",
       "mode": "dark",
       "family": "art",
-      "seed_hex": "#d946ef",
-      "swatch_css": "linear-gradient(135deg, #d946ef, oklch(0.16 0.03 265))",
-      "install_command": "aetherctl theme apply acid-mandala"
+      "harmony": "oklch_apca",
+      "primary_color": "#d946ef",
+      "secondary_color": "#ff249f",
+      "tertiary_color": "#9c9e00",
+      "apply_command": "aetherctl theme apply acid-mandala"
     },
     {
       "id": "analog-dread",
@@ -33,9 +45,11 @@
       "version": "1.0.0",
       "mode": "dark",
       "family": "cosmic",
-      "seed_hex": "#dc2626",
-      "swatch_css": "linear-gradient(135deg, #dc2626, oklch(0.16 0.03 265))",
-      "install_command": "aetherctl theme apply analog-dread"
+      "harmony": "oklch_apca",
+      "primary_color": "#dc2626",
+      "secondary_color": "#cf4800",
+      "tertiary_color": "#009e78",
+      "apply_command": "aetherctl theme apply analog-dread"
     },
     {
       "id": "aquascape",
@@ -44,9 +58,11 @@
       "version": "1.0.0",
       "mode": "dark",
       "family": "nature",
-      "seed_hex": "#7f9044",
-      "swatch_css": "linear-gradient(135deg, #7f9044, oklch(0.16 0.03 265))",
-      "install_command": "aetherctl theme apply aquascape"
+      "harmony": "oklch_apca",
+      "primary_color": "#7f9044",
+      "secondary_color": "#539967",
+      "tertiary_color": "#6f83c6",
+      "apply_command": "aetherctl theme apply aquascape"
     },
     {
       "id": "bauhaus-swiss",
@@ -55,9 +71,11 @@
       "version": "1.0.0",
       "mode": "light",
       "family": "minimal",
-      "seed_hex": "#f8f7f4",
-      "swatch_css": "linear-gradient(135deg, #f8f7f4, oklch(0.95 0.03 260))",
-      "install_command": "aetherctl theme apply bauhaus-swiss"
+      "harmony": "oklch_apca",
+      "primary_color": "#f8f7f4",
+      "secondary_color": "#f6f8f5",
+      "tertiary_color": "#f5f7fa",
+      "apply_command": "aetherctl theme apply bauhaus-swiss"
     },
     {
       "id": "biolum-mycelium",
@@ -66,9 +84,11 @@
       "version": "1.0.0",
       "mode": "dark",
       "family": "nature",
-      "seed_hex": "#2dd4bf",
-      "swatch_css": "linear-gradient(135deg, #2dd4bf, oklch(0.16 0.03 265))",
-      "install_command": "aetherctl theme apply biolum-mycelium"
+      "harmony": "oklch_apca",
+      "primary_color": "#2dd4bf",
+      "secondary_color": "#23ceec",
+      "tertiary_color": "#ea98df",
+      "apply_command": "aetherctl theme apply biolum-mycelium"
     },
     {
       "id": "bismuth-paradox",
@@ -77,9 +97,11 @@
       "version": "1.0.0",
       "mode": "dark",
       "family": "art",
-      "seed_hex": "#facc15",
-      "swatch_css": "linear-gradient(135deg, #facc15, oklch(0.16 0.03 265))",
-      "install_command": "aetherctl theme apply bismuth-paradox"
+      "harmony": "oklch_apca",
+      "primary_color": "#facc15",
+      "secondary_color": "#bae456",
+      "tertiary_color": "#52ddff",
+      "apply_command": "aetherctl theme apply bismuth-paradox"
     },
     {
       "id": "blueprint-cad",
@@ -88,9 +110,11 @@
       "version": "1.0.0",
       "mode": "dark",
       "family": "minimal",
-      "seed_hex": "#38bdf8",
-      "swatch_css": "linear-gradient(135deg, #38bdf8, oklch(0.16 0.03 265))",
-      "install_command": "aetherctl theme apply blueprint-cad"
+      "harmony": "oklch_apca",
+      "primary_color": "#38bdf8",
+      "secondary_color": "#83acff",
+      "tertiary_color": "#fb8986",
+      "apply_command": "aetherctl theme apply blueprint-cad"
     },
     {
       "id": "chroma-flow",
@@ -99,9 +123,11 @@
       "version": "1.1.0",
       "mode": "dark",
       "family": "art",
-      "seed_hex": "#06b6d4",
-      "swatch_css": "linear-gradient(135deg, #06b6d4, oklch(0.16 0.03 265))",
-      "install_command": "aetherctl theme apply chroma-flow"
+      "harmony": "oklch_apca",
+      "primary_color": "#06b6d4",
+      "secondary_color": "#5ca9ed",
+      "tertiary_color": "#e48098",
+      "apply_command": "aetherctl theme apply chroma-flow"
     },
     {
       "id": "chrono-eclipse",
@@ -110,9 +136,11 @@
       "version": "1.0.0",
       "mode": "dark",
       "family": "cosmic",
-      "seed_hex": "#fbbf24",
-      "swatch_css": "linear-gradient(135deg, #fbbf24, oklch(0.16 0.03 265))",
-      "install_command": "aetherctl theme apply chrono-eclipse"
+      "harmony": "oklch_apca",
+      "primary_color": "#fbbf24",
+      "secondary_color": "#c4d647",
+      "tertiary_color": "#34d9ff",
+      "apply_command": "aetherctl theme apply chrono-eclipse"
     },
     {
       "id": "clockwork-brass",
@@ -121,9 +149,11 @@
       "version": "1.0.0",
       "mode": "dark",
       "family": "art",
-      "seed_hex": "#d97706",
-      "swatch_css": "linear-gradient(135deg, #d97706, oklch(0.16 0.03 265))",
-      "install_command": "aetherctl theme apply clockwork-brass"
+      "harmony": "oklch_apca",
+      "primary_color": "#d97706",
+      "secondary_color": "#b98e00",
+      "tertiary_color": "#00acc6",
+      "apply_command": "aetherctl theme apply clockwork-brass"
     },
     {
       "id": "cottage-berry",
@@ -132,10 +162,12 @@
       "version": "1.0.0",
       "mode": "light",
       "family": "cozy",
-      "seed_hex": "#fdfbf7",
-      "swatch_css": "linear-gradient(135deg, #fdfbf7, oklch(0.95 0.03 260))",
-      "install_command": "aetherctl theme apply cottage-berry",
-      "mascot_src": "assets/demos/mascots/cottage-berry.webp"
+      "harmony": "oklch_apca",
+      "primary_color": "#fdfbf7",
+      "secondary_color": "#fbfcf8",
+      "tertiary_color": "#f8fcff",
+      "mascot_asset": "assets/demos/mascots/cottage-berry.webp",
+      "apply_command": "aetherctl theme apply cottage-berry"
     },
     {
       "id": "crt-phosphor",
@@ -144,9 +176,11 @@
       "version": "1.0.0",
       "mode": "dark",
       "family": "pixel",
-      "seed_hex": "#f59e0b",
-      "swatch_css": "linear-gradient(135deg, #f59e0b, oklch(0.16 0.03 265))",
-      "install_command": "aetherctl theme apply crt-phosphor"
+      "harmony": "oklch_apca",
+      "primary_color": "#f59e0b",
+      "secondary_color": "#c9b600",
+      "tertiary_color": "#00cafc",
+      "apply_command": "aetherctl theme apply crt-phosphor"
     },
     {
       "id": "cyber-bit",
@@ -155,9 +189,11 @@
       "version": "1.0.0",
       "mode": "dark",
       "family": "pixel",
-      "seed_hex": "#2dd4bf",
-      "swatch_css": "linear-gradient(135deg, #2dd4bf, oklch(0.16 0.03 265))",
-      "install_command": "aetherctl theme apply cyber-bit"
+      "harmony": "oklch_apca",
+      "primary_color": "#2dd4bf",
+      "secondary_color": "#23ceec",
+      "tertiary_color": "#ea98df",
+      "apply_command": "aetherctl theme apply cyber-bit"
     },
     {
       "id": "dark-academia",
@@ -166,9 +202,11 @@
       "version": "1.0.0",
       "mode": "dark",
       "family": "art",
-      "seed_hex": "#0b0907",
-      "swatch_css": "linear-gradient(135deg, #0b0907, oklch(0.16 0.03 265))",
-      "install_command": "aetherctl theme apply dark-academia"
+      "harmony": "oklch_apca",
+      "primary_color": "#0b0907",
+      "secondary_color": "#0a0907",
+      "tertiary_color": "#070a0b",
+      "apply_command": "aetherctl theme apply dark-academia"
     },
     {
       "id": "deep-cosmos",
@@ -177,9 +215,11 @@
       "version": "1.0.0",
       "mode": "dark",
       "family": "cosmic",
-      "seed_hex": "#38bdf8",
-      "swatch_css": "linear-gradient(135deg, #38bdf8, oklch(0.16 0.03 265))",
-      "install_command": "aetherctl theme apply deep-cosmos"
+      "harmony": "oklch_apca",
+      "primary_color": "#38bdf8",
+      "secondary_color": "#83acff",
+      "tertiary_color": "#fb8986",
+      "apply_command": "aetherctl theme apply deep-cosmos"
     },
     {
       "id": "e-ink-paper",
@@ -188,10 +228,12 @@
       "version": "1.0.0",
       "mode": "light",
       "family": "minimal",
-      "seed_hex": "#1f2937",
-      "swatch_css": "linear-gradient(135deg, #1f2937, oklch(0.95 0.03 260))",
-      "install_command": "aetherctl theme apply e-ink-paper",
-      "mascot_src": "assets/demos/mascots/e-ink-paper.webp"
+      "harmony": "oklch_apca",
+      "primary_color": "#1f2937",
+      "secondary_color": "#282636",
+      "tertiary_color": "#35241c",
+      "mascot_asset": "assets/demos/mascots/e-ink-paper.webp",
+      "apply_command": "aetherctl theme apply e-ink-paper"
     },
     {
       "id": "espresso-craft",
@@ -200,9 +242,11 @@
       "version": "1.1.0",
       "mode": "dark",
       "family": "cozy",
-      "seed_hex": "#e09f5a",
-      "swatch_css": "linear-gradient(135deg, #e09f5a, oklch(0.16 0.03 265))",
-      "install_command": "aetherctl theme apply espresso-craft"
+      "harmony": "oklch_apca",
+      "primary_color": "#e09f5a",
+      "secondary_color": "#c2af52",
+      "tertiary_color": "#41c0dd",
+      "apply_command": "aetherctl theme apply espresso-craft"
     },
     {
       "id": "event-horizon",
@@ -211,10 +255,12 @@
       "version": "1.0.0",
       "mode": "dark",
       "family": "cosmic",
-      "seed_hex": "#f97316",
-      "swatch_css": "linear-gradient(135deg, #f97316, oklch(0.16 0.03 265))",
-      "install_command": "aetherctl theme apply event-horizon",
-      "mascot_src": "assets/demos/mascots/event-horizon.webp"
+      "harmony": "oklch_apca",
+      "primary_color": "#f97316",
+      "secondary_color": "#dc8e00",
+      "tertiary_color": "#00c0c9",
+      "mascot_asset": "assets/demos/mascots/event-horizon.webp",
+      "apply_command": "aetherctl theme apply event-horizon"
     },
     {
       "id": "evergreen",
@@ -223,9 +269,11 @@
       "version": "2.0.0",
       "mode": "dark",
       "family": "nature",
-      "seed_hex": "#34d399",
-      "swatch_css": "linear-gradient(135deg, #34d399, oklch(0.16 0.03 265))",
-      "install_command": "aetherctl theme apply evergreen"
+      "harmony": "oklch_apca",
+      "primary_color": "#34d399",
+      "secondary_color": "#00d2d4",
+      "tertiary_color": "#d796fa",
+      "apply_command": "aetherctl theme apply evergreen"
     },
     {
       "id": "frutiger-aqua",
@@ -234,9 +282,11 @@
       "version": "1.0.0",
       "mode": "light",
       "family": "nature",
-      "seed_hex": "#0284c7",
-      "swatch_css": "linear-gradient(135deg, #0284c7, oklch(0.95 0.03 260))",
-      "install_command": "aetherctl theme apply frutiger-aqua"
+      "harmony": "oklch_apca",
+      "primary_color": "#0284c7",
+      "secondary_color": "#6474ce",
+      "tertiary_color": "#c15845",
+      "apply_command": "aetherctl theme apply frutiger-aqua"
     },
     {
       "id": "gameboy-sage",
@@ -245,9 +295,11 @@
       "version": "1.0.0",
       "mode": "light",
       "family": "pixel",
-      "seed_hex": "#4a6b3e",
-      "swatch_css": "linear-gradient(135deg, #4a6b3e, oklch(0.95 0.03 260))",
-      "install_command": "aetherctl theme apply gameboy-sage"
+      "harmony": "oklch_apca",
+      "primary_color": "#4a6b3e",
+      "secondary_color": "#286f59",
+      "tertiary_color": "#5e598b",
+      "apply_command": "aetherctl theme apply gameboy-sage"
     },
     {
       "id": "glacial",
@@ -256,9 +308,11 @@
       "version": "1.1.0",
       "mode": "light",
       "family": "nature",
-      "seed_hex": "#0284c7",
-      "swatch_css": "linear-gradient(135deg, #0284c7, oklch(0.95 0.03 260))",
-      "install_command": "aetherctl theme apply glacial"
+      "harmony": "oklch_apca",
+      "primary_color": "#0284c7",
+      "secondary_color": "#6474ce",
+      "tertiary_color": "#c15845",
+      "apply_command": "aetherctl theme apply glacial"
     },
     {
       "id": "hellas-polychroma",
@@ -267,9 +321,11 @@
       "version": "1.0.0",
       "mode": "dark",
       "family": "art",
-      "seed_hex": "#f59e0b",
-      "swatch_css": "linear-gradient(135deg, #f59e0b, oklch(0.16 0.03 265))",
-      "install_command": "aetherctl theme apply hellas-polychroma"
+      "harmony": "oklch_apca",
+      "primary_color": "#f59e0b",
+      "secondary_color": "#c9b600",
+      "tertiary_color": "#00cafc",
+      "apply_command": "aetherctl theme apply hellas-polychroma"
     },
     {
       "id": "inti-andes",
@@ -278,9 +334,11 @@
       "version": "1.0.0",
       "mode": "dark",
       "family": "nature",
-      "seed_hex": "#0b0c10",
-      "swatch_css": "linear-gradient(135deg, #0b0c10, oklch(0.16 0.03 265))",
-      "install_command": "aetherctl theme apply inti-andes"
+      "harmony": "oklch_apca",
+      "primary_color": "#0b0c10",
+      "secondary_color": "#0d0b0f",
+      "tertiary_color": "#0f0b08",
+      "apply_command": "aetherctl theme apply inti-andes"
     },
     {
       "id": "kernel-dev",
@@ -289,9 +347,11 @@
       "version": "1.0.0",
       "mode": "dark",
       "family": "minimal",
-      "seed_hex": "#22c55e",
-      "swatch_css": "linear-gradient(135deg, #22c55e, oklch(0.16 0.03 265))",
-      "install_command": "aetherctl theme apply kernel-dev"
+      "harmony": "oklch_apca",
+      "primary_color": "#22c55e",
+      "secondary_color": "#00caae",
+      "tertiary_color": "#b984ff",
+      "apply_command": "aetherctl theme apply kernel-dev"
     },
     {
       "id": "kintsugi-lacquer",
@@ -300,9 +360,11 @@
       "version": "1.0.0",
       "mode": "dark",
       "family": "art",
-      "seed_hex": "#0b0a08",
-      "swatch_css": "linear-gradient(135deg, #0b0a08, oklch(0.16 0.03 265))",
-      "install_command": "aetherctl theme apply kintsugi-lacquer"
+      "harmony": "oklch_apca",
+      "primary_color": "#0b0a08",
+      "secondary_color": "#0a0a08",
+      "tertiary_color": "#080a0c",
+      "apply_command": "aetherctl theme apply kintsugi-lacquer"
     },
     {
       "id": "lavender-mist",
@@ -311,9 +373,11 @@
       "version": "1.0.0",
       "mode": "light",
       "family": "nature",
-      "seed_hex": "#9333ea",
-      "swatch_css": "linear-gradient(135deg, #9333ea, oklch(0.95 0.03 260))",
-      "install_command": "aetherctl theme apply lavender-mist"
+      "harmony": "oklch_apca",
+      "primary_color": "#9333ea",
+      "secondary_color": "#c200ae",
+      "tertiary_color": "#a86400",
+      "apply_command": "aetherctl theme apply lavender-mist"
     },
     {
       "id": "lilac-dream",
@@ -322,9 +386,11 @@
       "version": "1.0.0",
       "mode": "light",
       "family": "cozy",
-      "seed_hex": "#0d0817",
-      "swatch_css": "linear-gradient(135deg, #0d0817, oklch(0.95 0.03 260))",
-      "install_command": "aetherctl theme apply lilac-dream"
+      "harmony": "oklch_apca",
+      "primary_color": "#0d0817",
+      "secondary_color": "#130612",
+      "tertiary_color": "#110a00",
+      "apply_command": "aetherctl theme apply lilac-dream"
     },
     {
       "id": "matcha-latte",
@@ -333,9 +399,11 @@
       "version": "1.0.0",
       "mode": "light",
       "family": "cozy",
-      "seed_hex": "#faf8f3",
-      "swatch_css": "linear-gradient(135deg, #faf8f3, oklch(0.95 0.03 260))",
-      "install_command": "aetherctl theme apply matcha-latte"
+      "harmony": "oklch_apca",
+      "primary_color": "#faf8f3",
+      "secondary_color": "#f7f9f4",
+      "tertiary_color": "#f4f9fc",
+      "apply_command": "aetherctl theme apply matcha-latte"
     },
     {
       "id": "moonlight-pearl",
@@ -344,9 +412,11 @@
       "version": "1.0.0",
       "mode": "light",
       "family": "cozy",
-      "seed_hex": "#0b1021",
-      "swatch_css": "linear-gradient(135deg, #0b1021, oklch(0.95 0.03 260))",
-      "install_command": "aetherctl theme apply moonlight-pearl"
+      "harmony": "oklch_apca",
+      "primary_color": "#0b1021",
+      "secondary_color": "#140d1e",
+      "tertiary_color": "#1c0d02",
+      "apply_command": "aetherctl theme apply moonlight-pearl"
     },
     {
       "id": "noir-artdeco",
@@ -355,9 +425,11 @@
       "version": "1.0.0",
       "mode": "dark",
       "family": "art",
-      "seed_hex": "#08080a",
-      "swatch_css": "linear-gradient(135deg, #08080a, oklch(0.16 0.03 265))",
-      "install_command": "aetherctl theme apply noir-artdeco"
+      "harmony": "oklch_apca",
+      "primary_color": "#08080a",
+      "secondary_color": "#090809",
+      "tertiary_color": "#090806",
+      "apply_command": "aetherctl theme apply noir-artdeco"
     },
     {
       "id": "obsidian-eden",
@@ -366,10 +438,12 @@
       "version": "1.1.0",
       "mode": "dark",
       "family": "nature",
-      "seed_hex": "#a855f7",
-      "swatch_css": "linear-gradient(135deg, #a855f7, oklch(0.16 0.03 265))",
-      "install_command": "aetherctl theme apply obsidian-eden",
-      "mascot_src": "assets/demos/mascots/obsidian-eden.webp"
+      "harmony": "oklch_apca",
+      "primary_color": "#a855f7",
+      "secondary_color": "#d73bbc",
+      "tertiary_color": "#b77e00",
+      "mascot_asset": "assets/demos/mascots/obsidian-eden.webp",
+      "apply_command": "aetherctl theme apply obsidian-eden"
     },
     {
       "id": "paleo-amber",
@@ -378,9 +452,11 @@
       "version": "1.0.0",
       "mode": "dark",
       "family": "cozy",
-      "seed_hex": "#f59e0b",
-      "swatch_css": "linear-gradient(135deg, #f59e0b, oklch(0.16 0.03 265))",
-      "install_command": "aetherctl theme apply paleo-amber"
+      "harmony": "oklch_apca",
+      "primary_color": "#f59e0b",
+      "secondary_color": "#c9b600",
+      "tertiary_color": "#00cafc",
+      "apply_command": "aetherctl theme apply paleo-amber"
     },
     {
       "id": "peach-cloud",
@@ -389,9 +465,11 @@
       "version": "1.0.0",
       "mode": "light",
       "family": "cozy",
-      "seed_hex": "#fff7f2",
-      "swatch_css": "linear-gradient(135deg, #fff7f2, oklch(0.95 0.03 260))",
-      "install_command": "aetherctl theme apply peach-cloud"
+      "harmony": "oklch_apca",
+      "primary_color": "#fff7f2",
+      "secondary_color": "#fcf8f1",
+      "tertiary_color": "#f1fbfc",
+      "apply_command": "aetherctl theme apply peach-cloud"
     },
     {
       "id": "pixel-arcade",
@@ -400,9 +478,11 @@
       "version": "1.0.0",
       "mode": "dark",
       "family": "pixel",
-      "seed_hex": "#ff2e93",
-      "swatch_css": "linear-gradient(135deg, #ff2e93, oklch(0.16 0.03 265))",
-      "install_command": "aetherctl theme apply pixel-arcade"
+      "harmony": "oklch_apca",
+      "primary_color": "#ff2e93",
+      "secondary_color": "#ff331f",
+      "tertiary_color": "#00b91c",
+      "apply_command": "aetherctl theme apply pixel-arcade"
     },
     {
       "id": "pixel-dungeon",
@@ -411,10 +491,12 @@
       "version": "1.0.0",
       "mode": "dark",
       "family": "pixel",
-      "seed_hex": "#c084fc",
-      "swatch_css": "linear-gradient(135deg, #c084fc, oklch(0.16 0.03 265))",
-      "install_command": "aetherctl theme apply pixel-dungeon",
-      "mascot_src": "assets/demos/mascots/pixel-dungeon.webp"
+      "harmony": "oklch_apca",
+      "primary_color": "#c084fc",
+      "secondary_color": "#e974cc",
+      "tertiary_color": "#c7a200",
+      "mascot_asset": "assets/demos/mascots/pixel-dungeon.webp",
+      "apply_command": "aetherctl theme apply pixel-dungeon"
     },
     {
       "id": "pixel-lofi",
@@ -423,10 +505,12 @@
       "version": "1.0.0",
       "mode": "dark",
       "family": "pixel",
-      "seed_hex": "#fb923c",
-      "swatch_css": "linear-gradient(135deg, #fb923c, oklch(0.16 0.03 265))",
-      "install_command": "aetherctl theme apply pixel-lofi",
-      "mascot_src": "assets/demos/mascots/pixel-lofi.webp"
+      "harmony": "oklch_apca",
+      "primary_color": "#fb923c",
+      "secondary_color": "#daa900",
+      "tertiary_color": "#00cbe1",
+      "mascot_asset": "assets/demos/mascots/pixel-lofi.webp",
+      "apply_command": "aetherctl theme apply pixel-lofi"
     },
     {
       "id": "pixel-valley",
@@ -435,9 +519,11 @@
       "version": "1.0.0",
       "mode": "light",
       "family": "pixel",
-      "seed_hex": "#65a30d",
-      "swatch_css": "linear-gradient(135deg, #65a30d, oklch(0.95 0.03 260))",
-      "install_command": "aetherctl theme apply pixel-valley"
+      "harmony": "oklch_apca",
+      "primary_color": "#65a30d",
+      "secondary_color": "#00ae70",
+      "tertiary_color": "#807cf5",
+      "apply_command": "aetherctl theme apply pixel-valley"
     },
     {
       "id": "polar-aurora",
@@ -446,10 +532,12 @@
       "version": "1.0.0",
       "mode": "dark",
       "family": "nature",
-      "seed_hex": "#070d14",
-      "swatch_css": "linear-gradient(135deg, #070d14, oklch(0.16 0.03 265))",
-      "install_command": "aetherctl theme apply polar-aurora",
-      "mascot_src": "assets/demos/mascots/polar-aurora.webp"
+      "harmony": "oklch_apca",
+      "primary_color": "#070d14",
+      "secondary_color": "#0b0b14",
+      "tertiary_color": "#130a07",
+      "mascot_asset": "assets/demos/mascots/polar-aurora.webp",
+      "apply_command": "aetherctl theme apply polar-aurora"
     },
     {
       "id": "pop-halftone",
@@ -458,9 +546,11 @@
       "version": "1.0.0",
       "mode": "light",
       "family": "art",
-      "seed_hex": "#e11d48",
-      "swatch_css": "linear-gradient(135deg, #e11d48, oklch(0.95 0.03 260))",
-      "install_command": "aetherctl theme apply pop-halftone"
+      "harmony": "oklch_apca",
+      "primary_color": "#e11d48",
+      "secondary_color": "#db3c00",
+      "tertiary_color": "#00a160",
+      "apply_command": "aetherctl theme apply pop-halftone"
     },
     {
       "id": "prog-prism",
@@ -469,10 +559,12 @@
       "version": "1.0.0",
       "mode": "dark",
       "family": "art",
-      "seed_hex": "#f59e0b",
-      "swatch_css": "linear-gradient(135deg, #f59e0b, oklch(0.16 0.03 265))",
-      "install_command": "aetherctl theme apply prog-prism",
-      "mascot_src": "assets/demos/mascots/prog-prism.webp"
+      "harmony": "oklch_apca",
+      "primary_color": "#f59e0b",
+      "secondary_color": "#c9b600",
+      "tertiary_color": "#00cafc",
+      "mascot_asset": "assets/demos/mascots/prog-prism.webp",
+      "apply_command": "aetherctl theme apply prog-prism"
     },
     {
       "id": "psychedelic-gears",
@@ -481,9 +573,11 @@
       "version": "1.0.0",
       "mode": "dark",
       "family": "art",
-      "seed_hex": "#f43f5e",
-      "swatch_css": "linear-gradient(135deg, #f43f5e, oklch(0.16 0.03 265))",
-      "install_command": "aetherctl theme apply psychedelic-gears"
+      "harmony": "oklch_apca",
+      "primary_color": "#f43f5e",
+      "secondary_color": "#ee5400",
+      "tertiary_color": "#00b36f",
+      "apply_command": "aetherctl theme apply psychedelic-gears"
     },
     {
       "id": "sakura-cherry",
@@ -492,10 +586,12 @@
       "version": "1.0.0",
       "mode": "light",
       "family": "nature",
-      "seed_hex": "#f472b6",
-      "swatch_css": "linear-gradient(135deg, #f472b6, oklch(0.95 0.03 260))",
-      "install_command": "aetherctl theme apply sakura-cherry",
-      "mascot_src": "assets/demos/mascots/sakura-cherry.webp"
+      "harmony": "oklch_apca",
+      "primary_color": "#f472b6",
+      "secondary_color": "#ff7273",
+      "tertiary_color": "#64c04d",
+      "mascot_asset": "assets/demos/mascots/sakura-cherry.webp",
+      "apply_command": "aetherctl theme apply sakura-cherry"
     },
     {
       "id": "solarpunk-bloom",
@@ -504,9 +600,11 @@
       "version": "1.0.0",
       "mode": "light",
       "family": "nature",
-      "seed_hex": "#f6fbf8",
-      "swatch_css": "linear-gradient(135deg, #f6fbf8, oklch(0.95 0.03 260))",
-      "install_command": "aetherctl theme apply solarpunk-bloom"
+      "harmony": "oklch_apca",
+      "primary_color": "#f6fbf8",
+      "secondary_color": "#f5fbfb",
+      "tertiary_color": "#fbf8fd",
+      "apply_command": "aetherctl theme apply solarpunk-bloom"
     },
     {
       "id": "sparta",
@@ -515,9 +613,11 @@
       "version": "1.1.0",
       "mode": "dark",
       "family": "art",
-      "seed_hex": "#dc2626",
-      "swatch_css": "linear-gradient(135deg, #dc2626, oklch(0.16 0.03 265))",
-      "install_command": "aetherctl theme apply sparta"
+      "harmony": "oklch_apca",
+      "primary_color": "#dc2626",
+      "secondary_color": "#cf4800",
+      "tertiary_color": "#009e78",
+      "apply_command": "aetherctl theme apply sparta"
     },
     {
       "id": "stained-cathedral",
@@ -526,9 +626,11 @@
       "version": "1.0.0",
       "mode": "dark",
       "family": "art",
-      "seed_hex": "#e11d48",
-      "swatch_css": "linear-gradient(135deg, #e11d48, oklch(0.16 0.03 265))",
-      "install_command": "aetherctl theme apply stained-cathedral"
+      "harmony": "oklch_apca",
+      "primary_color": "#e11d48",
+      "secondary_color": "#db3c00",
+      "tertiary_color": "#00a160",
+      "apply_command": "aetherctl theme apply stained-cathedral"
     },
     {
       "id": "strawberry-milk",
@@ -537,9 +639,11 @@
       "version": "1.0.0",
       "mode": "light",
       "family": "cozy",
-      "seed_hex": "#fff8f9",
-      "swatch_css": "linear-gradient(135deg, #fff8f9, oklch(0.95 0.03 260))",
-      "install_command": "aetherctl theme apply strawberry-milk"
+      "harmony": "oklch_apca",
+      "primary_color": "#fff8f9",
+      "secondary_color": "#fff8f6",
+      "tertiary_color": "#f6fcf8",
+      "apply_command": "aetherctl theme apply strawberry-milk"
     },
     {
       "id": "sunflower-haven",
@@ -548,9 +652,11 @@
       "version": "1.1.0",
       "mode": "light",
       "family": "nature",
-      "seed_hex": "#eab308",
-      "swatch_css": "linear-gradient(135deg, #eab308, oklch(0.95 0.03 260))",
-      "install_command": "aetherctl theme apply sunflower-haven"
+      "harmony": "oklch_apca",
+      "primary_color": "#eab308",
+      "secondary_color": "#b3c93e",
+      "tertiary_color": "#2ccaff",
+      "apply_command": "aetherctl theme apply sunflower-haven"
     },
     {
       "id": "synthwave-84",
@@ -559,9 +665,11 @@
       "version": "1.0.0",
       "mode": "dark",
       "family": "cosmic",
-      "seed_hex": "#070510",
-      "swatch_css": "linear-gradient(135deg, #070510, oklch(0.16 0.03 265))",
-      "install_command": "aetherctl theme apply synthwave-84"
+      "harmony": "oklch_apca",
+      "primary_color": "#070510",
+      "secondary_color": "#0c040c",
+      "tertiary_color": "#0b0600",
+      "apply_command": "aetherctl theme apply synthwave-84"
     },
     {
       "id": "terracotta-dune",
@@ -570,10 +678,12 @@
       "version": "1.0.0",
       "mode": "light",
       "family": "nature",
-      "seed_hex": "#c2410c",
-      "swatch_css": "linear-gradient(135deg, #c2410c, oklch(0.95 0.03 260))",
-      "install_command": "aetherctl theme apply terracotta-dune",
-      "mascot_src": "assets/demos/mascots/terracotta-dune.webp"
+      "harmony": "oklch_apca",
+      "primary_color": "#c2410c",
+      "secondary_color": "#af5900",
+      "tertiary_color": "#009086",
+      "mascot_asset": "assets/demos/mascots/terracotta-dune.webp",
+      "apply_command": "aetherctl theme apply terracotta-dune"
     },
     {
       "id": "ukiyo-ink",
@@ -582,9 +692,11 @@
       "version": "1.0.0",
       "mode": "light",
       "family": "art",
-      "seed_hex": "#faf7f0",
-      "swatch_css": "linear-gradient(135deg, #faf7f0, oklch(0.95 0.03 260))",
-      "install_command": "aetherctl theme apply ukiyo-ink"
+      "harmony": "oklch_apca",
+      "primary_color": "#faf7f0",
+      "secondary_color": "#f6f8f1",
+      "tertiary_color": "#f1f8fd",
+      "apply_command": "aetherctl theme apply ukiyo-ink"
     },
     {
       "id": "velvet-rose",
@@ -593,9 +705,11 @@
       "version": "1.0.0",
       "mode": "dark",
       "family": "cozy",
-      "seed_hex": "#f43f5e",
-      "swatch_css": "linear-gradient(135deg, #f43f5e, oklch(0.16 0.03 265))",
-      "install_command": "aetherctl theme apply velvet-rose"
+      "harmony": "oklch_apca",
+      "primary_color": "#f43f5e",
+      "secondary_color": "#ee5400",
+      "tertiary_color": "#00b36f",
+      "apply_command": "aetherctl theme apply velvet-rose"
     }
   ]
 }
