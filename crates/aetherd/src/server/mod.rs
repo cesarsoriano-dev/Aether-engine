@@ -235,6 +235,43 @@ async fn ensure_river_theme_script_on_boot(state: &Arc<Mutex<DaemonState>>) {
     }
 }
 
+pub(super) async fn sync_x11_bridges(state: &Arc<Mutex<DaemonState>>) {
+    let (out_dir, input, is_x11) = {
+        let guard = state.lock().await;
+        let active = guard.active_state();
+        let x11 = active.display_backend.as_deref() == Some("x11");
+        let (cursor_theme, cursor_size) = guard.effective_cursor_target();
+        let dir = guard
+            .i3_sync_snapshot()
+            .0
+            .parent()
+            .map_or_else(|| std::path::PathBuf::from("x11"), |p| p.join("x11"));
+        let palette = aether_core::X11PaletteInput::from_mode_and_accent(
+            active.mode,
+            active.accent_color.as_str(),
+            active.secondary_color.as_ref().map(|c| c.as_str()),
+            &cursor_theme,
+            u16::try_from(cursor_size.value()).unwrap_or(24),
+        );
+        (dir, palette, x11)
+    };
+    let xr_path = match aether_core::write_xresources_atomic(&out_dir, &input) {
+        Ok(path) => Some(path),
+        Err(err) => {
+            warn!(error = %err, path = %out_dir.display(), "failed to write aether.Xresources");
+            None
+        }
+    };
+    if let Err(err) = aether_core::write_rofi_theme_atomic(&out_dir, &input) {
+        warn!(error = %err, path = %out_dir.display(), "failed to write aether-rofi.rasi");
+    }
+    if is_x11 && let Some(path) = xr_path {
+        let mut cmd = tokio::process::Command::new("xrdb");
+        cmd.arg("-merge").arg(&path).kill_on_drop(true);
+        let _ = tokio::time::timeout(std::time::Duration::from_secs(2), cmd.status()).await;
+    }
+}
+
 async fn ensure_i3_theme_conf_on_boot(state: &Arc<Mutex<DaemonState>>) {
     let (out_dir, active, effects, _) = state.lock().await.i3_sync_snapshot();
     let theme_cfg = i3_runtime::build_i3_theme_config(&active);
@@ -336,6 +373,7 @@ pub(super) async fn sync_compositor_theme(
             active.accent_color.as_str(),
         )
         .await;
+        sync_x11_bridges(state).await;
         return;
     }
     if backend.name() == "niri" {

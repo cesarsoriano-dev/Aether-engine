@@ -193,6 +193,9 @@ pub(super) async fn handle_set_cursor_theme(
             let (out_dir, input, _) = ctx.state.lock().await.sway_sync_snapshot();
             let _ = aether_compositor::write_sway_theme_conf_atomic(&out_dir, &input);
         }
+        if display_backend.as_deref() == Some("x11") {
+            super::sync_x11_bridges(&ctx.state).await;
+        }
     }
     map_mutation_error(result, rev, "set_cursor_theme_failed")
 }

@@ -89,6 +89,7 @@ pub mod trusted_registries;
 pub mod vault;
 pub mod wasm_sandbox;
 pub mod welcome;
+pub mod x11_bridges;
 
 pub use app_integrations::{
     AppAdapter, build_backup_path, ensure_atomic_symlink, inspect_app_integrations,
@@ -637,6 +638,11 @@ pub use welcome::{
     parse_desktop_file_for_directory_handler, resolve_preferred_file_manager_target,
     resolve_welcome_launch_mode, resolve_welcome_profile_preset, scan_installed_file_managers,
     truncate_welcome_capabilities_for_ipc, validate_preferred_terminal,
+};
+pub use x11_bridges::{
+    ROFI_OPT_IN_HINT, ROFI_RASI_FILENAME, X11PaletteInput, XRESOURCES_FILENAME,
+    XRESOURCES_OPT_IN_HINT, render_rofi_theme_rasi, render_xresources, sanitize_x11_hex,
+    sanitize_xcursor_name, write_rofi_theme_atomic, write_xresources_atomic,
 };
 
 #[cfg(test)]
