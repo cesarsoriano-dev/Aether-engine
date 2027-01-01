@@ -367,6 +367,10 @@ pub struct ActiveState {
     pub surface_grain: crate::manifest::SurfaceGrainPreset,
     #[serde(default = "default_surface_grain_opacity_milli")]
     pub surface_grain_opacity_milli: u16,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub surface_grain_override: Option<crate::manifest::SurfaceGrainPreset>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub surface_grain_opacity_override_milli: Option<u16>,
     #[serde(default)]
     pub resolved_clock_silhouette: crate::settings::ClockSilhouetteStyle,
     #[serde(default)]
@@ -1066,6 +1070,12 @@ pub enum IpcCommand {
         mode: BarSurfaceMode,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         custom: Option<Box<BarSurfaceSpec>>,
+    },
+    SetSurfaceGrain {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        preset: Option<crate::manifest::SurfaceGrainPreset>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        opacity_milli: Option<u16>,
     },
     AddQuickNote {
         text: QuickNoteText,
@@ -2201,6 +2211,14 @@ pub enum IpcEventPayload {
         resolved_custom_shader_path: Option<String>,
         #[serde(default)]
         available_custom_shaders: Vec<CustomShaderId>,
+    },
+    SurfaceGrainChanged {
+        surface_grain: crate::manifest::SurfaceGrainPreset,
+        surface_grain_opacity_milli: u16,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        override_preset: Option<crate::manifest::SurfaceGrainPreset>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        override_opacity_milli: Option<u16>,
     },
     QuickNotesChanged {
         notes: Vec<QuickNoteItem>,

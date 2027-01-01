@@ -46,9 +46,10 @@ Item {
         || String(AetherBridge.motionPreference || "") === "reduce"
         || card.cardMotionMs <= 0
 
+    readonly property string resolvedGrainKey: String(AetherBridge.theme.resolvedSurfaceGrain || "none").trim().toLowerCase()
     readonly property url grainTextureSource: {
-        const key = String(AetherBridge.surfaceGrainPreset || "film_subtle").trim().toLowerCase()
-        if (key === "none") {
+        const key = card.resolvedGrainKey
+        if (key === "none" || key === "") {
             return ""
         }
         if (key === "bayer_dither") {
@@ -63,9 +64,14 @@ Item {
         if (card.grainTextureSource.toString().length === 0) {
             return 0.0
         }
-        const v = Number(AetherBridge.surfaceGrainOpacity || 0.0)
+        const v = Number(AetherBridge.theme.resolvedSurfaceGrainOpacity || 0.0)
         return isFinite(v) ? Math.max(0.0, Math.min(0.06, v)) : 0.0
     }
+    readonly property bool grainActive: !AetherBridge.ecoMode
+        && !card.isCrispFlat
+        && card.resolvedGrainKey !== "none"
+        && card.effectiveGrainOpacity > 0.001
+        && card.grainTextureSource.toString().length > 0
 
     onFocusHighlightActiveChanged: {
         focusSweepAnim.stop()
@@ -234,13 +240,13 @@ Item {
         }
 
         Image {
-            visible: !card.isCrispFlat && card.effectiveGrainOpacity > 0.001 && card.grainTextureSource.toString().length > 0
+            visible: card.grainActive
             anchors.fill: parent
-            source: card.grainTextureSource
+            source: card.grainActive ? card.grainTextureSource : ""
             fillMode: Image.Tile
-            smooth: !AetherBridge.isPixelArtTheme
+            smooth: card.resolvedGrainKey !== "bayer_dither"
             cache: true
-            asynchronous: false
+            asynchronous: true
             opacity: card.effectiveGrainOpacity
         }
 

@@ -677,6 +677,106 @@ ColumnLayout {
         }
     }
 
+    AetherGlassCard {
+        Layout.fillWidth: true
+        implicitHeight: grainCfgCol.implicitHeight + 28
+
+        ColumnLayout {
+            id: grainCfgCol
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.top: parent.top
+            spacing: 10
+
+            readonly property int displayedOpacityMilli: Math.max(
+                0,
+                Math.min(60, Math.round(AetherBridge.theme.resolvedSurfaceGrainOpacity * 1000))
+            )
+            readonly property bool grainNoneActive: AetherBridge.surfaceGrainOverride === "none"
+                || (AetherBridge.surfaceGrainOverride === "auto"
+                    && String(AetherBridge.theme.resolvedSurfaceGrain || "").toLowerCase() === "none")
+
+            RowLayout {
+                Layout.fillWidth: true
+
+                AetherIconLabel {
+                    Layout.fillWidth: true
+                    icon: "\uf00a"
+                    text: AetherI18n.t("surface_grain_title")
+                    iconColor: AetherBridge.primary
+                    textColor: AetherBridge.accentLabel
+                    iconSize: 13
+                    fontSize: 12
+                    bold: true
+                    gap: 7
+                }
+
+                Text {
+                    text: (grainCfgCol.displayedOpacityMilli / 10).toFixed(1) + "%"
+                    color: AetherBridge.onSurfaceMuted
+                    font.pixelSize: 11
+                    font.weight: Font.Medium
+                }
+            }
+
+            Flow {
+                Layout.fillWidth: true
+                spacing: 8
+
+                Repeater {
+                    model: [
+                        { id: "auto", key: "surface_grain_auto" },
+                        { id: "none", key: "surface_grain_none" },
+                        { id: "bayer_dither", key: "surface_grain_bayer_dither" },
+                        { id: "paper_fiber", key: "surface_grain_paper_fiber" },
+                        { id: "film_subtle", key: "surface_grain_film_subtle" }
+                    ]
+
+                    delegate: AetherButton {
+                        required property var modelData
+                        text: AetherI18n.t(modelData.key)
+                        active: AetherBridge.surfaceGrainOverride === modelData.id
+                        onClicked: {
+                            const nextOpacity = modelData.id === "auto"
+                                ? null
+                                : (AetherBridge.surfaceGrainOpacityOverrideMilli >= 0
+                                    ? AetherBridge.surfaceGrainOpacityOverrideMilli
+                                    : null)
+                            AetherBridge.requestSetSurfaceGrain(modelData.id, nextOpacity)
+                        }
+                    }
+                }
+            }
+
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 10
+                opacity: grainCfgCol.grainNoneActive ? 0.5 : 1.0
+
+                Text {
+                    text: AetherI18n.t("surface_grain_opacity")
+                    color: AetherBridge.onSurfaceMuted
+                    font.pixelSize: 11
+                }
+
+                AetherSlider {
+                    Layout.fillWidth: true
+                    enabled: !grainCfgCol.grainNoneActive
+                    from: 0
+                    to: 60
+                    stepSize: 5
+                    value: grainCfgCol.displayedOpacityMilli
+                    onMoved: function (newValue) {
+                        AetherBridge.requestSetSurfaceGrain(
+                            AetherBridge.surfaceGrainOverride,
+                            Math.round(newValue)
+                        )
+                    }
+                }
+            }
+        }
+    }
+
     LauncherStyleGallery {
         Layout.fillWidth: true
     }

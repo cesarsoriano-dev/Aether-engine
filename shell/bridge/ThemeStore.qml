@@ -93,6 +93,8 @@ QtObject {
     property string panelTransitionPreset: "origami_fold"
     property string surfaceGrainPreset: "film_subtle"
     property real surfaceGrainOpacity: 0.03
+    property string surfaceGrainOverride: "auto"
+    property int surfaceGrainOpacityOverrideMilli: -1
     readonly property string resolvedPanelTransition: store.panelTransitionPreset
     readonly property string resolvedSurfaceGrain: store.surfaceGrainPreset
     readonly property real resolvedSurfaceGrainOpacity: store.surfaceGrainOpacity
@@ -571,6 +573,40 @@ QtObject {
         store.transitionPreviewNonce = store.transitionPreviewNonce + 1
     }
 
+    function requestSetSurfaceGrain(presetOrAuto, opacityMilliOrNull) {
+        const rawPreset = String(presetOrAuto || "auto").trim().toLowerCase()
+        const valid = (rawPreset === "none" || rawPreset === "bayer_dither" || rawPreset === "paper_fiber" || rawPreset === "film_subtle")
+            ? rawPreset
+            : "auto"
+        StateDiff.setScalar(store, "surfaceGrainOverride", valid)
+        const hasOpacity = opacityMilliOrNull !== null && opacityMilliOrNull !== undefined && Number(opacityMilliOrNull) >= 0
+        const clampedMilli = hasOpacity ? Math.max(0, Math.min(60, Math.round(Number(opacityMilliOrNull)))) : -1
+        StateDiff.setScalar(store, "surfaceGrainOpacityOverrideMilli", clampedMilli)
+        if (valid !== "auto") {
+            StateDiff.setScalar(store, "surfaceGrainPreset", valid)
+            if (valid === "none") {
+                StateDiff.setScalar(store, "surfaceGrainOpacity", 0.0)
+            } else if (clampedMilli >= 0) {
+                StateDiff.setScalar(store, "surfaceGrainOpacity", clampedMilli / 1000.0)
+            }
+        } else if (clampedMilli >= 0) {
+            StateDiff.setScalar(store, "surfaceGrainOpacity", clampedMilli / 1000.0)
+        }
+        if (store.clearErrorFn) {
+            store.clearErrorFn()
+        }
+        if (store.sendCommandFn) {
+            const payload = { type: "set_surface_grain" }
+            if (valid !== "auto") {
+                payload.preset = valid
+            }
+            if (clampedMilli >= 0) {
+                payload.opacity_milli = clampedMilli
+            }
+            store.sendCommandFn(payload)
+        }
+    }
+
     function requestSetBarMaterialMode(mode) {
         const cleanMode = String(mode || "theme").trim().toLowerCase() === "clean" ? "clean" : "theme"
         StateDiff.setScalar(store, "barMaterialMode", cleanMode)
@@ -795,6 +831,16 @@ QtObject {
             const clamped = isFinite(rawMilli) ? Math.max(0.0, Math.min(0.06, rawMilli / 1000.0)) : 0.03
             changed += StateDiff.setScalar(store, "surfaceGrainOpacity", clamped)
         }
+        changed += StateDiff.setString(
+            store,
+            "surfaceGrainOverride",
+            state.surface_grain_override ? String(state.surface_grain_override) : "auto",
+            "auto"
+        )
+        const snapOvMilli = state.surface_grain_opacity_override_milli !== undefined && state.surface_grain_opacity_override_milli !== null
+            ? Math.max(0, Math.min(60, Math.round(Number(state.surface_grain_opacity_override_milli))))
+            : -1
+        changed += StateDiff.setScalar(store, "surfaceGrainOpacityOverrideMilli", snapOvMilli)
         if (state.bar_material_mode) {
             changed += StateDiff.setString(store, "barMaterialMode", state.bar_material_mode, "theme")
         }
@@ -883,6 +929,28 @@ QtObject {
                     store.normalizeTransitionMode(payload.transition)
                 )
             }
+        }
+        if (payload.type === "surface_grain_changed") {
+            let changed = 0
+            if (payload.surface_grain) {
+                changed += StateDiff.setString(store, "surfaceGrainPreset", payload.surface_grain, "film_subtle")
+            }
+            if (payload.surface_grain_opacity_milli !== undefined) {
+                const rawMilli = Number(payload.surface_grain_opacity_milli)
+                const clamped = isFinite(rawMilli) ? Math.max(0.0, Math.min(0.06, rawMilli / 1000.0)) : 0.03
+                changed += StateDiff.setScalar(store, "surfaceGrainOpacity", clamped)
+            }
+            changed += StateDiff.setString(
+                store,
+                "surfaceGrainOverride",
+                payload.override_preset ? String(payload.override_preset) : "auto",
+                "auto"
+            )
+            const ovMilli = payload.override_opacity_milli !== undefined && payload.override_opacity_milli !== null
+                ? Math.max(0, Math.min(60, Math.round(Number(payload.override_opacity_milli))))
+                : -1
+            changed += StateDiff.setScalar(store, "surfaceGrainOpacityOverrideMilli", ovMilli)
+            return { handled: true, mutations: changed }
         }
         if (payload.type === "bar_material_changed") {
             let changed = 0

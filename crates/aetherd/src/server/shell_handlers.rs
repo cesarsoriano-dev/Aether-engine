@@ -4,8 +4,8 @@ use aether_protocol::{
     BarMaterialMode, BarPosition, BarStyle, BarSurfaceMode, BarSurfaceSpec, CaffeineMode,
     CalendarEventDraft, DesktopAppId, DockVisibilityMode, IpcEvent, IpcEventPayload,
     KeyboardLayout, LauncherModularConfig, LauncherStyle, NightLightState, NotificationMode,
-    PerformanceProfile, PointerAccelProfile, QuickNoteDraft, QuickNoteText, UiLanguage,
-    WeatherLocation,
+    PerformanceProfile, PointerAccelProfile, QuickNoteDraft, QuickNoteText, SurfaceGrainPreset,
+    UiLanguage, WeatherLocation,
 };
 use tracing::warn;
 
@@ -52,6 +52,19 @@ pub(super) async fn handle_set_bar_material_mode(
     };
     super::sync_compositor_theme(&ctx.state, ctx.compositor.as_ref()).await;
     reply
+}
+
+pub(super) async fn handle_set_surface_grain(
+    ctx: &ServerContext,
+    preset: Option<SurfaceGrainPreset>,
+    opacity_milli: Option<u16>,
+) -> Option<IpcEvent> {
+    let mut guard = ctx.state.lock().await;
+    map_mutation_error(
+        guard.set_surface_grain(preset, opacity_milli),
+        guard.state_revision(),
+        "set_surface_grain_failed",
+    )
 }
 
 pub(super) async fn handle_set_bar_surface_config(

@@ -10,7 +10,9 @@ use crate::error::DaemonError;
 use crate::pause_engine::PowerProfile;
 
 use super::DaemonState;
-use super::theme_assets::{recompute_resolved_bar_material, recompute_resolved_bar_surface};
+use super::theme_assets::{
+    recompute_resolved_bar_material, recompute_resolved_bar_surface, recompute_surface_grain,
+};
 
 impl DaemonState {
     pub fn toggle_favorite_app(&mut self, app_id: DesktopAppId) -> Result<IpcEvent, DaemonError> {
@@ -265,6 +267,28 @@ impl DaemonState {
             IpcEventPayload::BarLayoutChanged {
                 style: self.active.bar_style,
                 position: self.active.bar_position,
+            },
+        );
+        self.broadcast(&event);
+        Ok(event)
+    }
+
+    pub fn set_surface_grain(
+        &mut self,
+        preset: Option<aether_protocol::SurfaceGrainPreset>,
+        opacity_milli: Option<u16>,
+    ) -> Result<IpcEvent, DaemonError> {
+        self.active.surface_grain_override = preset;
+        self.active.surface_grain_opacity_override_milli = opacity_milli.map(|m| m.min(60));
+        recompute_surface_grain(&self.themes_root, &mut self.active);
+        self.bump_and_persist()?;
+        let event = IpcEvent::new(
+            self.active.state_revision,
+            IpcEventPayload::SurfaceGrainChanged {
+                surface_grain: self.active.surface_grain,
+                surface_grain_opacity_milli: self.active.surface_grain_opacity_milli,
+                override_preset: self.active.surface_grain_override,
+                override_opacity_milli: self.active.surface_grain_opacity_override_milli,
             },
         );
         self.broadcast(&event);

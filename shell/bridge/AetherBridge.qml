@@ -93,6 +93,8 @@ Singleton {
     property alias panelTransitionPreset: themeStore.panelTransitionPreset
     property alias surfaceGrainPreset: themeStore.surfaceGrainPreset
     property alias surfaceGrainOpacity: themeStore.surfaceGrainOpacity
+    property alias surfaceGrainOverride: themeStore.surfaceGrainOverride
+    property alias surfaceGrainOpacityOverrideMilli: themeStore.surfaceGrainOpacityOverrideMilli
     readonly property string resolvedPanelTransition: themeStore.resolvedPanelTransition
     readonly property string resolvedSurfaceGrain: themeStore.resolvedSurfaceGrain
     readonly property real resolvedSurfaceGrainOpacity: themeStore.resolvedSurfaceGrainOpacity
@@ -464,6 +466,7 @@ Singleton {
     function resolveWallpaperUrl(entry) { return themeStore.resolveWallpaperUrl(entry) }
     function setWallpaperTransitionMode(mode) { themeStore.setWallpaperTransitionMode(mode) }
     function requestPreviewWallpaperTransition() { themeStore.requestPreviewWallpaperTransition() }
+    function requestSetSurfaceGrain(presetOrAuto, opacityMilliOrNull) { themeStore.requestSetSurfaceGrain(presetOrAuto, opacityMilliOrNull) }
     function requestSetBarMaterialMode(mode) { themeStore.requestSetBarMaterialMode(mode) }
     function requestSetBarSurfaceConfig(mode, customSpec) { themeStore.requestSetBarSurfaceConfig(mode, customSpec) }
     function requestApplyTheme(themeId) { themeStore.requestApplyTheme(themeId) }

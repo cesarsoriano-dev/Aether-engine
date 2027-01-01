@@ -45,12 +45,7 @@ fn apply_manifest_style_and_transition(manifest: Option<&ThemeManifest>, active:
         manifest.and_then(|m| m.panel_transition),
         active.rendering_style,
     );
-    let (grain_preset, grain_milli) = aether_core::resolve_surface_grain(
-        active.active_theme.as_str(),
-        manifest.and_then(|m| m.surface_grain),
-        manifest.and_then(|m| m.surface_grain_opacity),
-        active.rendering_style,
-    );
+    let (grain_preset, grain_milli) = resolve_active_surface_grain(manifest, active);
     active.surface_grain = grain_preset;
     active.surface_grain_opacity_milli = grain_milli;
     active.resolved_clock_silhouette = aether_core::resolve_clock_silhouette(
@@ -59,6 +54,37 @@ fn apply_manifest_style_and_transition(manifest: Option<&ThemeManifest>, active:
         active.rendering_style,
         active.mode == aether_protocol::ThemeMode::Light,
     );
+}
+
+fn resolve_active_surface_grain(
+    manifest: Option<&ThemeManifest>,
+    active: &ActiveState,
+) -> (aether_protocol::SurfaceGrainPreset, u16) {
+    let explicit_preset = active
+        .surface_grain_override
+        .or_else(|| manifest.and_then(|m| m.surface_grain));
+    let explicit_opacity = active
+        .surface_grain_opacity_override_milli
+        .map(|milli| f32::from(milli.min(60)) / 1000.0)
+        .or_else(|| manifest.and_then(|m| m.surface_grain_opacity));
+    aether_core::resolve_surface_grain(
+        active.active_theme.as_str(),
+        explicit_preset,
+        explicit_opacity,
+        active.rendering_style,
+    )
+}
+
+pub(super) fn recompute_surface_grain(themes_root: &Path, active: &mut ActiveState) {
+    let resolved_root = resolve_theme_root(&active.active_theme, themes_root);
+    let effective_themes_base = resolved_root
+        .as_deref()
+        .and_then(Path::parent)
+        .unwrap_or(themes_root);
+    let manifest = read_active_theme_manifest(effective_themes_base, &active.active_theme);
+    let (grain_preset, grain_milli) = resolve_active_surface_grain(manifest.as_ref(), active);
+    active.surface_grain = grain_preset;
+    active.surface_grain_opacity_milli = grain_milli;
 }
 
 pub(super) fn refresh_theme_metadata(themes_root: &Path, xdg: &XdgPaths, active: &mut ActiveState) {

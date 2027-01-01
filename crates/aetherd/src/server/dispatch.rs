@@ -84,11 +84,11 @@ use super::shell_handlers::{
     handle_set_launcher_modular_config, handle_set_launcher_preview_style,
     handle_set_launcher_style, handle_set_night_light, handle_set_notification_mode,
     handle_set_performance_profile, handle_set_pinned_dock_apps, handle_set_pointer_accel,
-    handle_set_tdp_profile, handle_set_ui_language, handle_set_weather_location,
-    handle_sway_action, handle_switch_workspace, handle_sync_app_integration_target,
-    handle_sync_app_integrations, handle_terminate_process, handle_toggle_calendar_event,
-    handle_toggle_favorite_app, handle_toggle_pin_quick_note, handle_toggle_quick_note,
-    handle_toggle_special_workspace, handle_trigger_osd,
+    handle_set_surface_grain, handle_set_tdp_profile, handle_set_ui_language,
+    handle_set_weather_location, handle_sway_action, handle_switch_workspace,
+    handle_sync_app_integration_target, handle_sync_app_integrations, handle_terminate_process,
+    handle_toggle_calendar_event, handle_toggle_favorite_app, handle_toggle_pin_quick_note,
+    handle_toggle_quick_note, handle_toggle_special_workspace, handle_trigger_osd,
 };
 use super::transport::{spawn_speculative_next_wallpaper_preload, spawn_thumbnail_warmup};
 use super::{ServerContext, broadcast_ephemeral_event, map_mutation_error};
@@ -321,6 +321,10 @@ async fn dispatch_bar_notes_weather_command(
         IpcCommand::SetBarSurfaceConfig { mode, custom } => {
             handle_set_bar_surface_config(ctx, mode, custom.map(|boxed| *boxed)).await
         }
+        IpcCommand::SetSurfaceGrain {
+            preset,
+            opacity_milli,
+        } => handle_set_surface_grain(ctx, preset, opacity_milli).await,
         IpcCommand::AddQuickNote { text } => handle_add_quick_note(ctx, text).await,
         IpcCommand::SaveQuickNote { id, draft } => handle_save_quick_note(ctx, id, draft).await,
         IpcCommand::ToggleQuickNote { id } => handle_toggle_quick_note(ctx, id).await,
