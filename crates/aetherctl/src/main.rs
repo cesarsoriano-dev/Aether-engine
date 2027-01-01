@@ -27,6 +27,7 @@ mod icons_cli;
 mod migrate_cli;
 mod monitor_cli;
 mod niri_cli;
+mod plugin_cli;
 mod portal_cli;
 mod prompt_cli;
 mod recorder_cli;
@@ -303,6 +304,7 @@ async fn execute_runtime_command(
             print_json(&reply)
         }
         Command::Api { action } => api_cli::execute_api_command(socket_path, action).await,
+        Command::Plugin { action } => plugin_cli::execute_plugin_command(action),
         Command::Keyboard { action } => execute_keyboard_command(socket_path, action).await,
         Command::NightLight { target } => execute_night_light_command(socket_path, &target).await,
         Command::Dnd { mode } => execute_dnd_command(socket_path, mode).await,

@@ -227,6 +227,10 @@ pub enum Command {
         #[command(subcommand)]
         action: ApiCommand,
     },
+    Plugin {
+        #[command(subcommand)]
+        action: PluginCommand,
+    },
     /// Configure XKB keyboard layout dynamically via the active compositor.
     Keyboard {
         #[command(subcommand)]
@@ -843,6 +847,29 @@ pub enum ApiCommand {
     GenerateToken {
         #[arg(long)]
         save: bool,
+        #[arg(long)]
+        json: bool,
+    },
+}
+
+#[derive(Debug, Subcommand)]
+pub enum PluginCommand {
+    List {
+        #[arg(long)]
+        json: bool,
+    },
+    Validate {
+        dir: PathBuf,
+        #[arg(long)]
+        json: bool,
+    },
+    Inspect {
+        id: String,
+        #[arg(long)]
+        json: bool,
+    },
+    Smoke {
+        dir: PathBuf,
         #[arg(long)]
         json: bool,
     },

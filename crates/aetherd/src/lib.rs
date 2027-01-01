@@ -27,6 +27,7 @@ pub mod notifications;
 pub mod password_runtime;
 pub mod pause_engine;
 pub mod pet_reactions_runtime;
+pub mod plugin_host;
 pub mod portals;
 pub mod process_runtime;
 pub mod profile_runtime;
