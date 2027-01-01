@@ -87,6 +87,13 @@ pub async fn run_doctor(socket_path: &Path) -> Result<(), CliError> {
         wayland_display.as_deref(),
         binary_available,
     );
+    attach_tier3_diagnostics(
+        &mut report,
+        active_edition.as_deref(),
+        edition_tier.as_deref(),
+        xdg.as_ref().map(XdgPaths::state_generated_dir),
+        binary_available,
+    );
     if let Some(diag) = diagnostics {
         attach_diagnostics_json(&mut report, &diag);
     }
@@ -138,6 +145,69 @@ fn attach_tier2_diagnostics<F>(
                     "riverctl": has_tool("riverctl"),
                     "rivertile": has_tool("rivertile"),
                     "quickshell": has_tool("quickshell"),
+                }
+            }),
+        );
+    }
+}
+
+fn tier3_bridge_rel_path(active_edition: &str) -> Option<&'static str> {
+    match active_edition {
+        "aether-i3" => Some("i3/aether-theme.conf"),
+        "aether-bspwm" => Some("bspwm/aether-theme.sh"),
+        "aether-openbox" => Some("openbox/Aether/openbox-3/themerc"),
+        "aether-qtile" => Some("qtile/aether_palette.py"),
+        "aether-awesome" => Some("awesome/aether_theme.lua"),
+        _ => None,
+    }
+}
+
+fn attach_tier3_diagnostics<F>(
+    report: &mut serde_json::Value,
+    active_edition: Option<&str>,
+    edition_tier: Option<&str>,
+    generated_root: Option<&Path>,
+    has_tool: F,
+) where
+    F: Fn(&str) -> bool,
+{
+    let Some(slug) = active_edition else {
+        return;
+    };
+    let Some(rel_path) = tier3_bridge_rel_path(slug) else {
+        return;
+    };
+    let full_path = generated_root.map(|root| root.join(rel_path));
+    let bridge_exists = full_path.as_ref().is_some_and(|p| p.is_file());
+    let bridge_non_empty = full_path
+        .as_ref()
+        .and_then(|p| fs::metadata(p).ok())
+        .is_some_and(|m| m.len() > 0);
+    if let Some(obj) = report.as_object_mut() {
+        obj.insert(
+            "tier3_diagnostics".to_owned(),
+            json!({
+                "active_edition": slug,
+                "edition_tier": edition_tier,
+                "requires_wayland_shell": false,
+                "bridge_path": rel_path,
+                "bridge_exists": bridge_exists,
+                "bridge_non_empty": bridge_non_empty,
+                "helpers": {
+                    "i3-msg": has_tool("i3-msg"),
+                    "picom": has_tool("picom"),
+                    "bspc": has_tool("bspc"),
+                    "sxhkd": has_tool("sxhkd"),
+                    "openbox": has_tool("openbox"),
+                    "qtile": has_tool("qtile"),
+                    "awesome-client": has_tool("awesome-client"),
+                    "xrdb": has_tool("xrdb"),
+                    "feh": has_tool("feh"),
+                    "xwallpaper": has_tool("xwallpaper"),
+                    "maim": has_tool("maim"),
+                    "xclip": has_tool("xclip"),
+                    "i3lock-color": has_tool("i3lock-color"),
+                    "i3lock": has_tool("i3lock"),
                 }
             }),
         );
@@ -400,5 +470,59 @@ mod tests {
             |_| true,
         );
         assert!(hy.get("tier2_diagnostics").is_none());
+    }
+
+    #[test]
+    fn doctor_report_includes_tier3_bridge_health_for_tier3_editions()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let sock = Path::new("/tmp/aether.sock");
+        let tmp_dir = std::env::temp_dir().join(format!("aether-t3-doctor-{}", std::process::id()));
+        let i3_bridge = tmp_dir.join("i3/aether-theme.conf");
+        if let Some(parent) = i3_bridge.parent() {
+            fs::create_dir_all(parent)?;
+        }
+        fs::write(&i3_bridge, b"default_border pixel 2\n")?;
+
+        let mut i3 = build_doctor_report_json(sock, true, true, None, Some(":0"), |tool| {
+            matches!(tool, "i3-msg" | "picom" | "xrdb" | "maim" | "xclip")
+        });
+        attach_tier3_diagnostics(
+            &mut i3,
+            Some("aether-i3"),
+            Some("tier3_theme_bridge"),
+            Some(&tmp_dir),
+            |tool| matches!(tool, "i3-msg" | "picom" | "xrdb" | "maim" | "xclip"),
+        );
+        let t3 = &i3["tier3_diagnostics"];
+        assert_eq!(t3["active_edition"], "aether-i3");
+        assert_eq!(t3["requires_wayland_shell"], false);
+        assert_eq!(t3["bridge_path"], "i3/aether-theme.conf");
+        assert_eq!(t3["bridge_exists"], true);
+        assert_eq!(t3["bridge_non_empty"], true);
+        assert_eq!(t3["helpers"]["i3-msg"], true);
+        assert_eq!(t3["helpers"]["xrdb"], true);
+
+        let mut qtile = build_doctor_report_json(sock, true, true, None, Some(":0"), |_| false);
+        attach_tier3_diagnostics(
+            &mut qtile,
+            Some("aether-qtile"),
+            Some("tier3_theme_bridge"),
+            Some(&tmp_dir),
+            |_| false,
+        );
+        assert_eq!(qtile["tier3_diagnostics"]["bridge_exists"], false);
+        assert_eq!(qtile["tier3_diagnostics"]["bridge_non_empty"], false);
+
+        let mut hy = build_doctor_report_json(sock, true, true, Some("wayland-1"), None, |_| true);
+        attach_tier3_diagnostics(
+            &mut hy,
+            Some("aether-hy"),
+            Some("tier1_full_wayland"),
+            Some(&tmp_dir),
+            |_| true,
+        );
+        assert!(hy.get("tier3_diagnostics").is_none());
+        let _ = fs::remove_dir_all(&tmp_dir);
+        Ok(())
     }
 }

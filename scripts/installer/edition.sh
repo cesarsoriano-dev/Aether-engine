@@ -46,7 +46,7 @@ edition_detect_auto() {
         printf 'bspwm\n'
     elif [[ "${desktop_lc}" == *openbox* ]]; then
         printf 'openbox\n'
-    elif [[ "${desktop_lc}" == *qtile* ]]; then
+    elif [[ -n "${QTILE_SOCKET:-}" || -n "${QTILE_XEPHYR:-}" || "${desktop_lc}" == *qtile* ]]; then
         printf 'qtile\n'
     elif [[ "${desktop_lc}" == *awesome* ]]; then
         printf 'awesome\n'
@@ -124,13 +124,18 @@ edition_resolve_selected() {
     fi
 }
 
-edition_print_tier2_helpers() {
+edition_print_helpers() {
     local ed="${AETHER_SELECTED_EDITION:-}"
     local -a helpers=()
     case "${ed}" in
         labwc) helpers=(labwc quickshell grim slurp wl-copy) ;;
         mangowc) helpers=(mangowc mmsg quickshell grim slurp wl-copy) ;;
         river) helpers=(river riverctl rivertile quickshell grim slurp wl-copy) ;;
+        i3) helpers=(i3-msg picom xrdb feh xwallpaper maim xclip i3lock-color i3lock) ;;
+        bspwm) helpers=(bspc sxhkd picom xrdb feh xwallpaper maim xclip i3lock-color i3lock) ;;
+        openbox) helpers=(openbox picom xrdb feh xwallpaper maim xclip i3lock-color i3lock) ;;
+        qtile) helpers=(qtile picom xrdb feh xwallpaper maim xclip i3lock-color i3lock) ;;
+        awesome) helpers=(awesome-client picom xrdb feh xwallpaper maim xclip i3lock-color i3lock) ;;
         *) return 0 ;;
     esac
     local line="" bin status
@@ -155,6 +160,7 @@ edition_print_install_plan() {
         printf '  Services:               aetherd.service + aether-shell.service (Wayland)\n'
     else
         printf '  Services:               aetherd.service ONLY (skips Wayland aether-shell.service)\n'
+        printf '  Note:                   Tier 3 Daemon & Native Theme Bridge Mode (no Quickshell required)\n'
     fi
     if (( ${#AETHER_EDITION_SNIPPETS[@]} > 0 )); then
         local sn
@@ -165,5 +171,5 @@ edition_print_install_plan() {
         printf '  Config snippet:         (none; isolated runtime overrides only)\n'
     fi
     printf '  1-line bridge include:  %s\n' "${AETHER_EDITION_BRIDGE:-}"
-    edition_print_tier2_helpers
+    edition_print_helpers
 }

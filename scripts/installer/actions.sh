@@ -271,9 +271,82 @@ EOF
                 "${river_theme_sh}" "${cfg_home}"
             ;;
         i3)
-            local i3_cfg="${cfg_home}/i3/config"
-            [[ "${OPT_DRY_RUN:-0}" -eq 0 ]] && mkdir -p "${state_home}/aether/generated/i3"
-            actions_append_line_idempotent "${i3_cfg}" "include ${repo_root}/systemd/i3-aether-binds.conf"
+            local i3_gen_dir="${state_home}/aether/generated/i3"
+            local i3_theme_conf="${i3_gen_dir}/aether-theme.conf"
+            if [[ "${OPT_DRY_RUN:-0}" -eq 0 ]]; then
+                mkdir -p "${i3_gen_dir}"
+                if [[ ! -f "${i3_theme_conf}" ]]; then
+                    cat > "${i3_theme_conf}" <<'EOF'
+# Seeded by Aether Engine installer; overwritten atomically by aetherd.
+default_border pixel 2
+gaps inner 6
+gaps outer 10
+EOF
+                fi
+            fi
+            printf '  [i3] Opt-in: add "include %s" and "include %s/systemd/i3-aether-binds.conf" to %s/i3/config\n' \
+                "${i3_theme_conf}" "${repo_root}" "${cfg_home}"
+            ;;
+        bspwm)
+            local bspwm_gen_dir="${state_home}/aether/generated/bspwm"
+            local bspwm_theme_sh="${bspwm_gen_dir}/aether-theme.sh"
+            if [[ "${OPT_DRY_RUN:-0}" -eq 0 ]]; then
+                mkdir -p "${bspwm_gen_dir}"
+                if [[ ! -f "${bspwm_theme_sh}" ]]; then
+                    cat > "${bspwm_theme_sh}" <<'EOF'
+#!/bin/sh
+# Seeded by Aether Engine installer; overwritten atomically by aetherd.
+bspc config border_width 2
+EOF
+                fi
+            fi
+            printf '  [bspwm] Opt-in: add ". %s" to %s/bspwm/bspwmrc\n' \
+                "${bspwm_theme_sh}" "${cfg_home}"
+            ;;
+        openbox)
+            local ob_gen_dir="${state_home}/aether/generated/openbox/Aether/openbox-3"
+            local ob_themerc="${ob_gen_dir}/themerc"
+            if [[ "${OPT_DRY_RUN:-0}" -eq 0 ]]; then
+                mkdir -p "${ob_gen_dir}"
+                if [[ ! -f "${ob_themerc}" ]]; then
+                    cat > "${ob_themerc}" <<'EOF'
+# Seeded by Aether Engine installer; overwritten atomically by aetherd.
+border.width: 2
+EOF
+                fi
+            fi
+            printf '  [openbox] Opt-in: ln -sf %s/aether/generated/openbox/Aether %s/themes/Aether && openbox --reconfigure\n' \
+                "${state_home}" "${XDG_DATA_HOME:-${HOME}/.local/share}"
+            ;;
+        qtile)
+            local qtile_gen_dir="${state_home}/aether/generated/qtile"
+            local qtile_py="${qtile_gen_dir}/aether_palette.py"
+            if [[ "${OPT_DRY_RUN:-0}" -eq 0 ]]; then
+                mkdir -p "${qtile_gen_dir}"
+                if [[ ! -f "${qtile_py}" ]]; then
+                    cat > "${qtile_py}" <<'EOF'
+THEME_ID: str = "default"
+THEME_MODE: str = "dark"
+PALETTE: dict[str, str] = {"bg": "#1a1b26", "fg": "#e5e9f0", "accent": "#7aa2f7"}
+EOF
+                fi
+            fi
+            printf '  [qtile] Opt-in: copy loader from %s/systemd/qtile-aether-snippet.py into %s/qtile/config.py\n' \
+                "${repo_root}" "${cfg_home}"
+            ;;
+        awesome)
+            local aw_gen_dir="${state_home}/aether/generated/awesome"
+            local aw_lua="${aw_gen_dir}/aether_theme.lua"
+            if [[ "${OPT_DRY_RUN:-0}" -eq 0 ]]; then
+                mkdir -p "${aw_gen_dir}"
+                if [[ ! -f "${aw_lua}" ]]; then
+                    cat > "${aw_lua}" <<'EOF'
+return { bg_normal = "#1a1b26", fg_normal = "#c0caf5", bg_focus = "#7aa2f7", border_width = 2 }
+EOF
+                fi
+            fi
+            printf '  [awesome] Opt-in: copy loader from %s/systemd/awesome-aether-rc-snippet.lua into %s/awesome/rc.lua\n' \
+                "${repo_root}" "${cfg_home}"
             ;;
         *)
             return 0
