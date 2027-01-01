@@ -29,7 +29,8 @@
   </p>
 
   <p>
-    <a href="#53-temas-nativos-incluidos">53 Temas Nativos</a> ·
+    <a href="https://cesarsoriano-dev.github.io/Aether-engine/">Galería Web (53 Temas)</a> ·
+    <a href="#53-temas-nativos-incluidos">Temas</a> ·
     <a href="#sello-propio-mascotas-cursores-y-libertad-total">Sello propio</a> ·
     <a href="#vistas-previas-en-vivo">Vistas previas</a> ·
     <a href="#qué-lo-hace-diferente">Funciones</a> ·
@@ -329,19 +330,24 @@ cd Aether-engine
 El asistente modular interactivo te guía paso a paso sin configuraciones manuales a ciegas:
 
 - **TUI en 6 idiomas** (`es`, `en`, `ru`, `de`, `zh`, `ja`) con degradación automática a ASCII monocromo en `TERM=linux`.
-- **Autodetección de distro y gestor** para **Arch / CachyOS / EndeavourOS**, **Fedora**, **openSUSE** y **NixOS**.
-- **Selección de compositor y detección de conflictos** — elige **Hyprland**, **Niri**, **Sway / SwayFX**, **River**, **LabWC**, **MangoWC**, **i3 (X11 modo demonio y temas)** o **Solo motor base**; detecta pasivamente barras/daemons en conflicto (`waybar`, `swaync`, `mako`, `dunst`, `hyprpanel`, `ags`) antes de tocar nada.
-- **Paquete completo de 53 temas (`themes-v1`)** — fondos, **101** loops `.webm`, mascotas y cursores viven en el Release verificado con SHA-256 [**`𝐓𝐡𝐞𝐦𝐞𝐬_𝟎𝟏` (`themes-v1`)**](https://github.com/cesarsoriano-dev/Aether-engine/releases/tag/themes-v1); `./install.sh` te ofrece descargarlos y verificarlos automáticamente (o usa `--fetch-themes`).
+- **Instalación precompilada en 5 segundos y paquetes divididos** — usa `--prebuilt` (HTTPS + verificación estricta `SHA256SUMS` en un `mktemp -d` privado) o paquetes divididos de AUR (`aether-engine-bin` + meta-paquete por edición), además de specs RPM divididos para Fedora/openSUSE y NixOS declarativo (`programs.aether-engine.edition`).
+- **Detección honesta de distro y edición** — soporte Wayland completo en **Arch / CachyOS / EndeavourOS**, **Fedora**, **openSUSE**, **NixOS**, **Ubuntu 24.10+** y **Debian Testing (Trixie/Sid)**. En **Linux Mint**, **Debian Stable (Bookworm o anterior)** y **Ubuntu &le; 24.04**, las ediciones Wayland Tier 1/2 se rechazan limpiamente mientras que **Tier 3 Daemon &amp; Theme Bridge** (`i3`, `bspwm`, `openbox`, `qtile`, `awesome`) se instalan con `--prebuilt` (sin requerir Quickshell).
+- **Ediciones selectivas y cuarentena reversible** — pasa `--edition <wm>` para instalar únicamente los snippets aislados de tu entorno; los conflictos previos se ponen en cuarentena reversible (`--quarantine-mode clean|coexist|abort`) con un `restore-previous.sh` generado.
+- **Paquete completo de 53 temas (`themes-v1`)** — fondos, **101** loops `.webm`, mascotas y cursores viven en el Release verificado con SHA-256 [**`𝐓𝐡𝐞𝐦𝐞𝐬_𝟎𝟏` (`themes-v1`)**](https://github.com/cesarsoriano-dev/Aether-engine/releases/tag/themes-v1); `./install.sh` te ofrece descargarlos y verificarlos automáticamente (o usa `--fetch-themes`). Explora los 53 temas en la [**Galería Web Interactiva**](https://cesarsoriano-dev.github.io/Aether-engine/).
 - **Actualización segura y rollback atómico** — simula todo sin escribir con `--dry-run`, actualiza los **53 temas nativos** conservando tus temas propios intactos y restaura cualquier snapshot desde `~/.local/state/aether/backups/`.
 
 ### Flags útiles del instalador
 
 ```bash
-./install.sh --dry-run       # Simula el plan completo sin escribir ningún archivo
-./install.sh --fetch-themes  # Descarga y verifica SHA-256 de los 53 temas (Release themes-v1)
-./install.sh --lang es       # Arranca directo en es, en, ru, de, zh o ja
-./install.sh --no-color      # Desactiva colores ANSI (también respeta NO_COLOR=1)
-./install.sh --help          # Muestra todas las opciones CLI disponibles
+./install.sh --dry-run                      # Simula el plan completo sin escribir ningún archivo
+./install.sh --edition niri --prebuilt      # Instalación en 5s verificada con SHA-256 para una edición
+./install.sh --release-tag latest           # Selecciona el Release latest o tag v* con --prebuilt
+./install.sh --from-source                  # Compila localmente en lugar de bajar binarios precompilados
+./install.sh --quarantine-mode coexist      # Manejo no interactivo de conflictos (clean|coexist|abort)
+./install.sh --fetch-themes                 # Descarga y verifica SHA-256 de los 53 temas (themes-v1)
+./install.sh --lang es                      # Arranca directo en es, en, ru, de, zh o ja
+./install.sh --no-color                     # Desactiva colores ANSI (también respeta NO_COLOR=1)
+./install.sh --help                         # Muestra todas las opciones CLI disponibles
 ```
 
 > [!NOTE]
@@ -363,7 +369,7 @@ aetherctl doctor --fix --dry-run
 # Aplica cualquiera de los 53 temas nativos y prueba AetherFetch v2
 aetherctl theme apply evergreen && aetherctl fetch
 
-# Ejecuta la suite aislada de pruebas del instalador (16/16 checks, cero escrituras al host)
+# Ejecuta la suite aislada de pruebas del instalador (17/17 checks, cero escrituras al host)
 ./scripts/installer/test_installer.sh
 
 # Ejecuta la suite offline de benchmarks y disciplina Zero-Idle
@@ -380,7 +386,7 @@ aetherctl bench --offline --report json --shell-dir shell --check-budgets
   cargo build --release --workspace
   install -Dm755 target/release/aetherd target/release/aetherctl ~/.local/bin/
   ```
-- **Plantillas por distribución:** `packaging/arch/PKGBUILD`, `packaging/fedora/aether-engine.spec`, `packaging/opensuse/aether-engine.spec` y `packaging/nixos/home-manager-module.nix`.
+- **Plantillas por distribución:** `packaging/arch/PKGBUILD-bin` (8 paquetes divididos), `packaging/arch/PKGBUILD`, `packaging/arch/update-aur-checksums.sh`, `packaging/fedora/aether-engine.spec`, `packaging/opensuse/aether-engine.spec` y `packaging/nixos/home-manager-module.nix` — ver [docs/packaging.md](./docs/packaging.md).
 - **Rollback seguro:**
   ```bash
   # Restaurar atómicamente desde un snapshot guardado (~/.local/state/aether/backups/)
@@ -486,7 +492,8 @@ aetherctl theme apply mi-tema
 - **Documentación (`mdBook`):** [`docs/book/src/SUMMARY.md`](./docs/book/src/SUMMARY.md)
 - **Kit para creadores de temas:** [English](./docs/creator-kit/README.md) · [Español](./docs/creator-kit/README.es.md)
 - **Guías técnicas:** [Efectos de barra](./docs/bar-effects.md) · [Personalidades del Launcher](./docs/launcher-personalities.md) · [Ventanas y multitarea](./docs/window-multitasking.md) · [SDK IPC (`aether-ipc`)](./docs/aether-ipc-sdk.md) · [Benchmarks](./docs/benchmarks.md) · [Empaquetado](./docs/packaging.md)
-- **Gobernanza del proyecto:** [Guía de contribución](./CONTRIBUTING.md) · [Política de seguridad](./SECURITY.md) · [Licencia MIT](./LICENSE-MIT) · [Licencia Apache-2.0](./LICENSE-APACHE)
+- **Gobernanza del proyecto y cita:** [Guía de contribución](./CONTRIBUTING.md) · [Política de seguridad](./SECURITY.md) · [Cita (`CITATION.cff`)](./CITATION.cff) · [Checklist de release](./docs/release-checklist.md) · [Licencia MIT](./LICENSE-MIT) · [Licencia Apache-2.0](./LICENSE-APACHE)
+- **Galería Web:** [Galería Interactiva de 53 Temas](https://cesarsoriano-dev.github.io/Aether-engine/)
 - **Antes de abrir un PR, ejecuta:**
   ```bash
   cargo fmt --check
