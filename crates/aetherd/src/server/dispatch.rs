@@ -467,6 +467,9 @@ async fn dispatch_studio_command(command: IpcCommand, ctx: &ServerContext) -> Op
             super::studio_handlers::handle_studio_live_preview_start(ctx, *draft, duration_secs)
                 .await
         }
+        IpcCommand::StudioLivePreviewKeep => {
+            super::studio_handlers::handle_studio_live_preview_revert(ctx, true).await
+        }
         IpcCommand::StudioLivePreviewRevert { keep_preview } => {
             super::studio_handlers::handle_studio_live_preview_revert(ctx, keep_preview).await
         }

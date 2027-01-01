@@ -1169,6 +1169,7 @@ pub enum IpcCommand {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         duration_secs: Option<u8>,
     },
+    StudioLivePreviewKeep,
     StudioLivePreviewRevert {
         #[serde(default)]
         keep_preview: bool,

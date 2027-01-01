@@ -704,4 +704,74 @@ mod tests {
         );
         Ok(())
     }
+
+    #[tokio::test]
+    async fn studio_extract_rejects_symlink_wallpaper_fail_closed()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let dir = tempdir()?;
+        let ctx = build_test_ctx(dir.path())?;
+        let real_wp = dir.path().join("real.png");
+        fs::write(&real_wp, SAMPLE_PNG_8X8)?;
+        let link_wp = dir.path().join("link.png");
+        std::os::unix::fs::symlink(&real_wp, &link_wp)?;
+
+        let event = handle_studio_extract_from_wallpaper(
+            &ctx,
+            link_wp.to_string_lossy().into_owned(),
+            Some(ThemeMode::Dark),
+        )
+        .await
+        .ok_or("missing extract error event")?;
+        assert!(matches!(event.payload, IpcEventPayload::Error { .. }));
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn studio_save_rejects_symlink_wallpaper_fail_closed()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let dir = tempdir()?;
+        let ctx = build_test_ctx(dir.path())?;
+        let real_wp = dir.path().join("real.png");
+        fs::write(&real_wp, SAMPLE_PNG_8X8)?;
+        let link_wp = dir.path().join("link.png");
+        std::os::unix::fs::symlink(&real_wp, &link_wp)?;
+        let draft = sample_draft(&link_wp);
+
+        let event = handle_studio_save_local(&ctx, draft)
+            .await
+            .ok_or("missing save event")?;
+        match event.payload {
+            IpcEventPayload::StudioSaved { report } => {
+                assert!(!report.ok);
+                assert!(report.error.is_some());
+            }
+            IpcEventPayload::Error { .. } => {}
+            other => return Err(format!("unexpected save event: {other:?}").into()),
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn studio_ipc_commands_support_serde_default_fields() -> Result<(), Box<dyn std::error::Error>>
+    {
+        let keep_cmd: aether_protocol::IpcCommand =
+            serde_json::from_str(r#"{"type":"studio_live_preview_keep"}"#)?;
+        assert!(matches!(
+            keep_cmd,
+            aether_protocol::IpcCommand::StudioLivePreviewKeep
+        ));
+        let revert_cmd: aether_protocol::IpcCommand =
+            serde_json::from_str(r#"{"type":"studio_live_preview_revert"}"#)?;
+        assert!(matches!(
+            revert_cmd,
+            aether_protocol::IpcCommand::StudioLivePreviewRevert {
+                keep_preview: false
+            }
+        ));
+        let preview_state: StudioLivePreviewStatePayload =
+            serde_json::from_str(r#"{"active":false}"#)?;
+        assert!(!preview_state.active);
+        assert!(!preview_state.reverted);
+        Ok(())
+    }
 }

@@ -104,7 +104,9 @@ pub struct StudioLivePreviewStatePayload {
     pub preview_theme_id: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub previous_theme_id: Option<String>,
+    #[serde(default)]
     pub remaining_secs: u8,
+    #[serde(default)]
     pub reverted: bool,
 }
 

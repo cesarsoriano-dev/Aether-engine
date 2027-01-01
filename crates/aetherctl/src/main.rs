@@ -288,6 +288,14 @@ async fn execute_runtime_command(
 ) -> Result<(), CliError> {
     match command {
         Command::Settings { action } => execute_settings_command(socket_path, action).await,
+        Command::Studio => {
+            let reply = send_ipc_request(
+                socket_path,
+                &aether_protocol::IpcRequest::new(aether_protocol::IpcCommand::ToggleSettingsHub),
+            )
+            .await?;
+            print_json(&reply)
+        }
         Command::Keyboard { action } => execute_keyboard_command(socket_path, action).await,
         Command::NightLight { target } => execute_night_light_command(socket_path, &target).await,
         Command::Dnd { mode } => execute_dnd_command(socket_path, mode).await,

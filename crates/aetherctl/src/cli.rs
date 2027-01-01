@@ -222,6 +222,7 @@ pub enum Command {
         #[command(subcommand)]
         action: SettingsCommand,
     },
+    Studio,
     /// Configure XKB keyboard layout dynamically via the active compositor.
     Keyboard {
         #[command(subcommand)]
