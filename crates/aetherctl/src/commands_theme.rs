@@ -350,9 +350,36 @@ fn execute_theme_pack_command(action: ThemeCommand) -> Result<(), CliError> {
     if let ThemeCommand::Pack {
         theme_dir,
         out,
+        audit_only,
         json,
     } = action
     {
+        if audit_only {
+            let audit = aether_core::audit_theme_directory_quota(&theme_dir)?;
+            if json {
+                let rendered = serde_json::to_string_pretty(&audit)
+                    .map_err(aether_protocol::ProtocolError::from)?;
+                println!("{rendered}");
+            } else {
+                println!(
+                    "audit {} (files={}/{}, bytes={}/{}, symlinks={}, schema_valid={}, violations={})",
+                    if audit.is_valid() { "PASS" } else { "FAIL" },
+                    audit.file_count,
+                    audit.max_files,
+                    audit.total_bytes,
+                    audit.max_bytes,
+                    audit.symlink_count,
+                    audit.schema_valid,
+                    audit.violations.len()
+                );
+            }
+            if !audit.is_valid() {
+                return Err(
+                    aether_core::CoreError::ThemeAuditFailed(audit.violations.join("; ")).into(),
+                );
+            }
+            return Ok(());
+        }
         let report = pack_audited_theme_directory(&theme_dir, &out)?;
         if json {
             let rendered = serde_json::to_string_pretty(&report)

@@ -1139,6 +1139,8 @@ pub enum ThemeCommand {
         #[arg(long, default_value = ".")]
         out: PathBuf,
         #[arg(long)]
+        audit_only: bool,
+        #[arg(long)]
         json: bool,
     },
 }

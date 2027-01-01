@@ -1,6 +1,6 @@
 use std::fs;
 use std::io::{Cursor, Read};
-use std::path::Path;
+use std::path::{Component, Path, PathBuf};
 
 use aether_protocol::{HexColor, SafeRelativePath, ThemeId, ThemeManifest, ThemeMode};
 use serde::Serialize;
@@ -255,6 +255,133 @@ fn extract_verified_tar_entries(
     })?;
 
     Ok(VerifiedThemePackage { manifest, files })
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct ThemeQuotaAudit {
+    pub total_bytes: u64,
+    pub max_bytes: u64,
+    pub file_count: usize,
+    pub max_files: usize,
+    pub symlink_count: usize,
+    pub schema_valid: bool,
+    pub violations: Vec<String>,
+}
+
+impl ThemeQuotaAudit {
+    #[must_use]
+    pub fn is_valid(&self) -> bool {
+        self.schema_valid && self.symlink_count == 0 && self.violations.is_empty()
+    }
+}
+
+fn collect_quota_entries(root: &Path, current: &Path, audit: &mut ThemeQuotaAudit) {
+    let Ok(entries) = fs::read_dir(current) else {
+        audit
+            .violations
+            .push(format!("cannot read directory: {}", current.display()));
+        return;
+    };
+    let mut paths: Vec<PathBuf> = entries.filter_map(Result::ok).map(|e| e.path()).collect();
+    paths.sort();
+
+    for path in paths {
+        let Ok(meta) = fs::symlink_metadata(&path) else {
+            audit
+                .violations
+                .push(format!("cannot stat entry: {}", path.display()));
+            continue;
+        };
+        if meta.file_type().is_symlink() {
+            audit.symlink_count = audit.symlink_count.saturating_add(1);
+            audit
+                .violations
+                .push(format!("disallowed symlink: {}", path.display()));
+            continue;
+        }
+        let Ok(rel) = path.strip_prefix(root) else {
+            audit
+                .violations
+                .push(format!("path escapes theme root: {}", path.display()));
+            continue;
+        };
+        if rel
+            .components()
+            .any(|c| matches!(c, Component::ParentDir | Component::RootDir))
+        {
+            audit
+                .violations
+                .push(format!("unsafe path traversal: {}", rel.display()));
+            continue;
+        }
+        if meta.is_dir() {
+            collect_quota_entries(root, &path, audit);
+            continue;
+        }
+        if !meta.is_file() {
+            audit
+                .violations
+                .push(format!("non-regular file entry: {}", path.display()));
+            continue;
+        }
+        audit.file_count = audit.file_count.saturating_add(1);
+        audit.total_bytes = audit.total_bytes.saturating_add(meta.len());
+    }
+}
+
+pub fn audit_theme_directory_quota(theme_dir: &Path) -> Result<ThemeQuotaAudit, CoreError> {
+    if !theme_dir.exists() {
+        return Err(CoreError::ThemeAuditFailed(format!(
+            "theme directory not found: {}",
+            theme_dir.display()
+        )));
+    }
+    let mut audit = ThemeQuotaAudit {
+        total_bytes: 0,
+        max_bytes: MAX_ARCHIVE_UNCOMPRESSED_BYTES,
+        file_count: 0,
+        max_files: MAX_ARCHIVE_FILE_COUNT,
+        symlink_count: 0,
+        schema_valid: false,
+        violations: Vec::new(),
+    };
+    collect_quota_entries(theme_dir, theme_dir, &mut audit);
+
+    let manifest_path = theme_dir.join("manifest.json");
+    match fs::read_to_string(&manifest_path) {
+        Ok(raw) => match ThemeManifest::from_json_str(&raw) {
+            Ok(manifest) => {
+                audit.schema_valid = true;
+                match evaluate_manifest_apca(&manifest) {
+                    Ok((_, _, true)) => {}
+                    Ok((base_lc, syn_lc, false)) => {
+                        audit.violations.push(format!(
+                            "APCA failed (base_text_lc={base_lc:.1} < {MIN_APCA_BASE_TEXT}, min_syntax_lc={syn_lc:.1} < {MIN_APCA_SYNTAX_TOKEN})"
+                        ));
+                    }
+                    Err(err) => audit.violations.push(err.to_string()),
+                }
+            }
+            Err(err) => audit.violations.push(format!("invalid manifest: {err}")),
+        },
+        Err(err) => audit
+            .violations
+            .push(format!("missing or unreadable manifest.json: {err}")),
+    }
+
+    if audit.file_count > audit.max_files {
+        audit.violations.push(format!(
+            "file count {} exceeds limit {}",
+            audit.file_count, audit.max_files
+        ));
+    }
+    if audit.total_bytes > audit.max_bytes {
+        audit.violations.push(format!(
+            "total size {} bytes exceeds limit {} bytes",
+            audit.total_bytes, audit.max_bytes
+        ));
+    }
+    Ok(audit)
 }
 
 #[derive(Debug, Clone, Serialize)]
