@@ -7,18 +7,25 @@ Item {
     id: panelFx
 
     property Item targetItem: null
-    property string preset: AetherBridge.panelTransitionPreset
+    property bool active: false
+    property string preset: AetherBridge.theme.resolvedPanelTransition
     property int durationMs: 210
     property bool transitionActive: false
     property real progress: 1.0
 
+    readonly property string normalizedPreset: String(panelFx.preset || "").trim().toLowerCase()
+    readonly property string normalizedMotionLanguage: String(AetherBridge.edition.motionLanguage || "").trim().toLowerCase()
     readonly property bool bypassTransition: AetherBridge.ecoMode
         || String(AetherBridge.motionPreference || "") === "reduce"
         || AetherBridge.effectiveMotionMs <= 0
+        || panelFx.normalizedPreset === "none"
+        || panelFx.normalizedPreset === ""
+        || panelFx.normalizedMotionLanguage === "crisp_instant"
+        || panelFx.normalizedMotionLanguage === "none"
         || panelFx.targetItem === null
 
     readonly property url resolvedShaderUrl: {
-        const key = String(panelFx.preset || "origami_fold").trim().toLowerCase()
+        const key = panelFx.normalizedPreset
         if (key === "pixel_dissolve") {
             return Qt.resolvedUrl("../shaders/panel_pixel_dissolve.frag.qsb")
         }
@@ -29,6 +36,12 @@ Item {
             return Qt.resolvedUrl("../shaders/panel_holo_scan.frag.qsb")
         }
         return Qt.resolvedUrl("../shaders/panel_origami_fold.frag.qsb")
+    }
+
+    function stop() {
+        revealAnim.stop()
+        panelFx.progress = 1.0
+        panelFx.transitionActive = false
     }
 
     function play() {
@@ -43,6 +56,22 @@ Item {
         panelSource.scheduleUpdate()
         revealAnim.restart()
     }
+
+    onActiveChanged: {
+        if (panelFx.active) {
+            panelFx.play()
+        } else {
+            panelFx.stop()
+        }
+    }
+
+    onBypassTransitionChanged: {
+        if (panelFx.bypassTransition) {
+            panelFx.stop()
+        }
+    }
+
+    Component.onDestruction: panelFx.stop()
 
     visible: panelFx.transitionActive
     enabled: false
@@ -80,7 +109,7 @@ Item {
         property real aspect: panelShader.width > 0 && panelShader.height > 0
             ? panelShader.width / panelShader.height
             : 1.0
-        property color accentColor: AetherBridge.primary
+        property color accentColor: AetherBridge.theme.safeAccent
         fragmentShader: panelFx.resolvedShaderUrl
     }
 }

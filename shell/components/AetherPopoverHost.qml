@@ -120,9 +120,6 @@ PanelWindow {
 
     Component.onCompleted: {
         popoverHost.entered = true
-        if (popoverHost.panelShaderEnabled) {
-            panelTransition.play()
-        }
         viewport.forceActiveFocus()
     }
 
@@ -208,6 +205,7 @@ PanelWindow {
                 id: panelTransition
                 anchors.fill: cardBody
                 targetItem: cardBody
+                active: popoverHost.panelShaderEnabled && popoverHost.entered
             }
         }
     }

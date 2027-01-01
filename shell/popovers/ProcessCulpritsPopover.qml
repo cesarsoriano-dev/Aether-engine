@@ -8,6 +8,7 @@ import "../components"
 AetherPopoverHost {
     id: procPopup
 
+    panelShaderEnabled: true
     horizontalAlign: "start"
     verticalAlign: "end"
     barClearance: 10
