@@ -11,6 +11,7 @@ pub mod niri;
 pub mod niri_kdl;
 pub mod niri_strip;
 pub mod openbox;
+pub mod qtile;
 pub mod river;
 pub mod sway;
 pub mod sway_config;
@@ -76,6 +77,11 @@ pub use openbox::{
     OPENBOX_THEME_NAME, OPENBOX_THEME_SUBPATH, OpenboxBackend, OpenboxTransport,
     SystemOpenboxTransport, build_openbox_picom_config, openbox_opt_in_symlink_path,
     openbox_theme_path, write_openbox_picom_atomic, write_openbox_themerc_atomic,
+};
+pub use qtile::{
+    QTILE_PALETTE_PY_FILENAME, QtileBackend, QtileCmdPlan, QtileThemeInput, QtileTransport,
+    SystemQtileTransport, detect_qtile_env, plan_qtile_reload, plan_qtile_switch_group,
+    render_qtile_palette_py, write_qtile_palette_py_atomic,
 };
 pub use river::{
     RIVER_THEME_SCRIPT_FILENAME, RiverBackend, RiverStatusEvent, RiverStatusReducer,

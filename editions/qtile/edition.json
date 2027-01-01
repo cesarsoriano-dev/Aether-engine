@@ -10,7 +10,9 @@
     "maim",
     "xclip"
   ],
-  "config_snippets": [],
-  "bridge_include": "import json; palette = json.load(open('~/.local/state/aether/generated/palette.json'))",
-  "philosophy_summary": "Daemon & Theme Bridge mode feeding live OKLCH palettes into your Qtile bar."
+  "config_snippets": [
+    "systemd/qtile-aether-snippet.py"
+  ],
+  "bridge_include": "~/.local/state/aether/generated/qtile/aether_palette.py",
+  "philosophy_summary": "Python-native Daemon & Theme Bridge (Wayland & X11) generating typed aether_palette.py for Qtile's bar, widgets, and layouts."
 }
