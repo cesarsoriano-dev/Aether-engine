@@ -10,6 +10,7 @@ mod files_p3_handlers;
 mod files_p4_handlers;
 mod gaming_handlers;
 mod i3_runtime;
+mod labwc_runtime;
 mod lockscreen_handlers;
 mod media_widget_handlers;
 mod monitor_profiles_handlers;
@@ -211,6 +212,15 @@ async fn ensure_sway_theme_conf_on_boot(state: &Arc<Mutex<DaemonState>>) {
     }
 }
 
+async fn ensure_labwc_themerc_on_boot(state: &Arc<Mutex<DaemonState>>) {
+    let (out_dir, input) = state.lock().await.labwc_sync_snapshot();
+    if let Err(err) =
+        aether_compositor::ensure_labwc_themerc_override_materialized(&out_dir, &input)
+    {
+        warn!(error = %err, path = %out_dir.display(), "failed to materialize labwc/themerc-override on boot");
+    }
+}
+
 pub(super) async fn sync_compositor_theme(
     state: &Arc<Mutex<DaemonState>>,
     compositor: Option<&Arc<dyn CompositorBackend>>,
@@ -246,6 +256,19 @@ pub(super) async fn sync_compositor_theme(
         let (tokens, batch) = state.lock().await.niri_sync_snapshot();
         if let Err(err) = backend.sync_niri_theme(&tokens, &batch).await {
             warn!(error = %err, "failed to sync niri theme state");
+        }
+        return;
+    }
+    if backend.name() == "labwc" {
+        let (out_dir, input) = state.lock().await.labwc_sync_snapshot();
+        if let Err(err) =
+            aether_compositor::write_labwc_themerc_override_from_input(&out_dir, &input)
+        {
+            warn!(error = %err, path = %out_dir.display(), "failed to write labwc/themerc-override");
+            return;
+        }
+        if let Err(err) = labwc_runtime::trigger_labwc_reconfigure().await {
+            warn!(error = %err, "failed to reconfigure labwc");
         }
         return;
     }
@@ -407,6 +430,9 @@ async fn initialize_compositor(
     }
     if live_reloads_enabled && matches!(comp_name, Some("sway" | "swayfx")) {
         ensure_sway_theme_conf_on_boot(state).await;
+    }
+    if live_reloads_enabled && comp_name == Some("labwc") {
+        ensure_labwc_themerc_on_boot(state).await;
     }
     if let Some(backend) = compositor.as_ref() {
         hydrate_initial_workspaces(state, backend).await;

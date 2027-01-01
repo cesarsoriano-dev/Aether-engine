@@ -36,6 +36,24 @@ impl DaemonState {
         self.active.sway_state = sway_state;
     }
 
+    pub fn set_labwc_taskbar(&mut self, taskbar: Option<aether_protocol::LabwcTaskbarState>) {
+        self.active.labwc_taskbar = taskbar;
+    }
+
+    pub fn apply_labwc_taskbar_live(&mut self, next: aether_protocol::LabwcTaskbarState) -> bool {
+        if self.active.labwc_taskbar.as_ref() == Some(&next) {
+            return false;
+        }
+        self.active.labwc_taskbar = Some(next.clone());
+        let rev = self.active.state_revision.saturating_add(1);
+        self.active.state_revision = rev;
+        self.broadcast(&IpcEvent::new(
+            rev,
+            IpcEventPayload::LabwcTaskbarChanged { state: next },
+        ));
+        true
+    }
+
     pub fn promote_sway_to_swayfx(&mut self) -> bool {
         if self.active.active_edition != Some(EditionId::Sway) {
             return false;
@@ -546,6 +564,36 @@ mod tests {
         assert!(profile.capabilities.blur);
         assert!(active.sway_state.as_ref().is_some_and(|s| s.is_swayfx));
         assert!(!state.promote_sway_to_swayfx());
+        Ok(())
+    }
+
+    #[test]
+    fn resolves_labwc_edition_and_diff_guards_taskbar_updates()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let env = aether_core::EditionEnvSnapshot {
+            xdg_current_desktop: Some("labwc".to_owned()),
+            ..aether_core::EditionEnvSnapshot::default()
+        };
+        assert_eq!(
+            aether_core::resolve_edition_from_env(&env),
+            Some(aether_protocol::EditionId::Labwc)
+        );
+        let dir = tempfile::tempdir()?;
+        let xdg =
+            aether_core::XdgPaths::from_roots(dir.path().join("state"), dir.path().join("cache"));
+        let config_home = dir.path().join("config");
+        let themes_root = dir.path().join("themes");
+        std::fs::create_dir_all(&themes_root)?;
+        let mut state = DaemonState::load_or_default(xdg, themes_root, config_home)?;
+        let taskbar = aether_protocol::LabwcTaskbarState {
+            desktop_count: 3,
+            active_desktop: 1,
+            desktop_names: vec!["1".to_owned(), "2".to_owned(), "3".to_owned()],
+            windows: Vec::new(),
+        };
+        assert!(state.apply_labwc_taskbar_live(taskbar.clone()));
+        assert!(!state.apply_labwc_taskbar_live(taskbar.clone()));
+        assert_eq!(state.active_state().labwc_taskbar, Some(taskbar));
         Ok(())
     }
 }

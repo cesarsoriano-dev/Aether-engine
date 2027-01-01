@@ -74,9 +74,9 @@ use super::session_logout::{handle_logout_session, handle_system_power_action};
 use super::shell_handlers::{
     handle_add_quick_note, handle_get_advanced_telemetry, handle_get_launcher_config,
     handle_get_power_control_state, handle_get_sway_scratchpad_list, handle_get_system_details,
-    handle_move_window_to_workspace, handle_niri_action, handle_record_launcher_app_launch,
-    handle_refresh_local_calendars, handle_refresh_weather, handle_remove_calendar_event,
-    handle_remove_quick_note, handle_reset_launcher_modular_config,
+    handle_labwc_action, handle_move_window_to_workspace, handle_niri_action,
+    handle_record_launcher_app_launch, handle_refresh_local_calendars, handle_refresh_weather,
+    handle_remove_calendar_event, handle_remove_quick_note, handle_reset_launcher_modular_config,
     handle_rollback_app_integration_target, handle_save_calendar_event, handle_save_quick_note,
     handle_set_bar_material_mode, handle_set_bar_position, handle_set_bar_style,
     handle_set_bar_surface_config, handle_set_battery_charge_threshold, handle_set_caffeine_mode,
@@ -244,6 +244,7 @@ async fn dispatch_compositor_command(command: IpcCommand, ctx: &ServerContext) -
         IpcCommand::NiriAction { action } => handle_niri_action(ctx, action).await,
         IpcCommand::SwayAction { action } => handle_sway_action(ctx, action).await,
         IpcCommand::GetSwayScratchpadList => handle_get_sway_scratchpad_list(ctx).await,
+        IpcCommand::LabwcAction { action } => handle_labwc_action(ctx, action).await,
         other => dispatch_shell_and_widgets_command(other, ctx).await,
     }
 }

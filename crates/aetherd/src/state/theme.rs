@@ -135,6 +135,19 @@ impl DaemonState {
         (out_dir, self.active.clone(), effects, batch)
     }
 
+    #[must_use]
+    pub fn labwc_sync_snapshot(
+        &self,
+    ) -> (std::path::PathBuf, aether_compositor::StackingThemeInput) {
+        let out_dir = self.xdg.state_generated_dir().join("labwc");
+        let mut input = aether_compositor::StackingThemeInput::from_mode_and_accent(
+            self.active.mode,
+            self.active.accent_color.clone(),
+        );
+        input.border_width = self.active.geometry.border_size;
+        (out_dir, input)
+    }
+
     pub fn notify_thumbnails_warmed(&mut self, theme_id: &ThemeId) {
         if self.active.active_theme != *theme_id {
             return;

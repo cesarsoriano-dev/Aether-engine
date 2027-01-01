@@ -8,8 +8,8 @@ use std::sync::Mutex;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use aether_protocol::{
-    GeometryConfig, HexColor, KeyboardLayout, LabwcTaskbarState, PointerAccelProfile,
-    ToplevelWindowItem, WindowId,
+    GeometryConfig, HexColor, KeyboardLayout, LabwcTaskbarState, LabwcWindowAction,
+    PointerAccelProfile, ToplevelWindowItem, WindowId,
 };
 
 use crate::backend::{
@@ -856,6 +856,41 @@ impl CompositorBackend for WaylandStdBackend {
         Box::pin(async { Ok(Vec::new()) })
     }
 
+    fn dispatch_labwc_action<'a>(&'a self, action: LabwcWindowAction) -> BackendFuture<'a, ()> {
+        let compositor = self.name();
+        Box::pin(async move {
+            if let Err(detail) = action.validate() {
+                return Err(CompositorError::ProtocolReply {
+                    compositor,
+                    detail: detail.to_owned(),
+                });
+            }
+            match action {
+                LabwcWindowAction::Focus { handle_id } => self.focus_toplevel(handle_id).await,
+                LabwcWindowAction::ToggleMinimize { handle_id } => {
+                    self.toggle_toplevel_minimize(handle_id).await
+                }
+                LabwcWindowAction::ToggleMaximize { handle_id } => {
+                    self.toggle_toplevel_maximize(handle_id).await
+                }
+                LabwcWindowAction::Close { handle_id } => self.close_toplevel(handle_id).await,
+                LabwcWindowAction::SwitchDesktop { index } => {
+                    self.switch_workspace(u32::from(index)).await
+                }
+            }
+        })
+    }
+
+    fn query_labwc_taskbar<'a>(&'a self) -> BackendFuture<'a, Option<LabwcTaskbarState>> {
+        Box::pin(async move {
+            if self.flavor == WaylandStdFlavor::Labwc {
+                Ok(Some(self.current_labwc_taskbar()))
+            } else {
+                Ok(None)
+            }
+        })
+    }
+
     fn clone_event_listener(&self) -> Option<Box<dyn CompositorBackend>> {
         self.transport.clone_listener().map(|listener| {
             Box::new(Self::with_transport(self.flavor, listener)) as Box<dyn CompositorBackend>
@@ -1125,6 +1160,74 @@ mod tests {
         );
         assert_eq!(backend.next_event().await?, None);
         assert_eq!(backend.current_snapshot().active_workspace, 1);
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn dispatches_all_labwc_window_actions_and_rejects_invalid_handles()
+    -> Result<(), CompositorError> {
+        let commands = Arc::new(Mutex::new(Vec::new()));
+        let recorded = Arc::clone(&commands);
+        let backend = WaylandStdBackend::with_transport(
+            WaylandStdFlavor::Labwc,
+            Box::new(MockTransport {
+                commands,
+                events: VecDeque::new(),
+            }),
+        );
+        backend
+            .dispatch_labwc_action(LabwcWindowAction::Focus {
+                handle_id: "wl-1".to_owned(),
+            })
+            .await?;
+        backend
+            .dispatch_labwc_action(LabwcWindowAction::ToggleMinimize {
+                handle_id: "wl-1".to_owned(),
+            })
+            .await?;
+        backend
+            .dispatch_labwc_action(LabwcWindowAction::ToggleMaximize {
+                handle_id: "wl-1".to_owned(),
+            })
+            .await?;
+        backend
+            .dispatch_labwc_action(LabwcWindowAction::Close {
+                handle_id: "wl-1".to_owned(),
+            })
+            .await?;
+        backend
+            .dispatch_labwc_action(LabwcWindowAction::SwitchDesktop { index: 3 })
+            .await?;
+        assert_eq!(
+            drain_commands(&recorded),
+            vec![
+                WaylandStdCommand::FocusToplevel {
+                    handle_id: "wl-1".to_owned(),
+                },
+                WaylandStdCommand::ToggleToplevelMinimize {
+                    handle_id: "wl-1".to_owned(),
+                },
+                WaylandStdCommand::ToggleToplevelMaximize {
+                    handle_id: "wl-1".to_owned(),
+                },
+                WaylandStdCommand::CloseToplevel {
+                    handle_id: "wl-1".to_owned(),
+                },
+                WaylandStdCommand::ActivateWorkspace { id: 3 },
+            ]
+        );
+        let bad = backend
+            .dispatch_labwc_action(LabwcWindowAction::Focus {
+                handle_id: "bad handle".to_owned(),
+            })
+            .await;
+        assert!(matches!(
+            bad,
+            Err(CompositorError::ProtocolReply {
+                compositor: "labwc",
+                ..
+            })
+        ));
         Ok(())
     }
 }

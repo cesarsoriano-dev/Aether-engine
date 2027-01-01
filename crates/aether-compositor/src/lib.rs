@@ -4,6 +4,7 @@ pub mod hyprland;
 pub mod i3;
 pub mod i3_config;
 pub mod i3ipc_common;
+pub mod labwc_config;
 pub mod niri;
 pub mod niri_kdl;
 pub mod niri_strip;
@@ -42,6 +43,10 @@ pub use i3ipc_common::{
     MAX_I3_IPC_PAYLOAD_BYTES, SWAY_EVENT_INPUT, decode_i3_ipc_frame, decode_i3_ipc_header,
     encode_i3_ipc_frame, read_i3_ipc_frame, resolve_i3_ipc_socket_from_env,
     validate_run_command_reply, write_i3_ipc_frame,
+};
+pub use labwc_config::{
+    StackingThemeInput, ensure_labwc_themerc_override_materialized, render_openbox_themerc,
+    sanitize_themerc_hex, write_labwc_themerc_override_from_input,
 };
 pub use niri::format_niri_action_json;
 pub use niri::{

@@ -375,6 +375,11 @@ pub(super) async fn hydrate_initial_workspaces(
     {
         state.lock().await.set_sway_state(Some(sway_state));
     }
+    if backend.name() == "labwc"
+        && let Ok(Some(taskbar)) = backend.query_labwc_taskbar().await
+    {
+        state.lock().await.set_labwc_taskbar(Some(taskbar));
+    }
 }
 
 const HYPR_LUA_SHELL_RULES_PAYLOAD: &str = "eval hl.window_rule({ name = \"aether_settings_hub\", match = { title = \"^Aether Settings Hub$\" }, float = true, center = true, border_size = 0 }); hl.window_rule({ name = \"aether_screenshot_pin\", match = { title = \"^Aether Screenshot Pin$\" }, float = true, pin = true, border_size = 0 }); hl.layer_rule({ name = \"aether_layer_blur\", match = { namespace = \"^(aether:bar|aether:picker|aether:hub|aether:popover|aether:widget-popover|aether:osd|aether:launcher|aether:dock|aether:notifications|aether:clipboard|aether:welcome|aether:screenshot-bar)$\" }, blur = true, ignore_alpha = 0.25 }); hl.layer_rule({ name = \"aether_screenshot_no_anim\", match = { namespace = \"^(aether:screenshot-bar|aether:screenshot)$\" }, no_anim = true })";
@@ -567,6 +572,12 @@ async fn handle_compositor_event_live(
     {
         let mut guard = state.lock().await;
         let _ = guard.apply_sway_state_live(sway_state);
+    }
+    if listener.name() == "labwc"
+        && let Ok(Some(taskbar)) = listener.query_labwc_taskbar().await
+    {
+        let mut guard = state.lock().await;
+        let _ = guard.apply_labwc_taskbar_live(taskbar);
     }
     if !live_reloads_enabled {
         return;
