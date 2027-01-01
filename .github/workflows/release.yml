@@ -76,10 +76,12 @@ jobs:
             TAG="${INPUT_TAG:-v0.1.0-dryrun}"
           fi
           EPOCH="$(git log -1 --format=%ct)"
-          ARCHIVE="aether-engine-${TAG}-x86_64-linux-gnu.tar.zst"
+          ARCHIVE_ZST="aether-engine-${TAG}-x86_64-linux-gnu.tar.zst"
+          ARCHIVE_GZ="aether-engine-${TAG}-x86_64-linux-gnu.tar.gz"
           echo "tag=${TAG}" >> "${GITHUB_OUTPUT}"
           echo "epoch=${EPOCH}" >> "${GITHUB_OUTPUT}"
-          echo "archive=${ARCHIVE}" >> "${GITHUB_OUTPUT}"
+          echo "archive_zst=${ARCHIVE_ZST}" >> "${GITHUB_OUTPUT}"
+          echo "archive_gz=${ARCHIVE_GZ}" >> "${GITHUB_OUTPUT}"
           rustc --version --verbose
           ldd --version | head -n 1
 
@@ -90,10 +92,14 @@ jobs:
           CARGO_TERM_COLOR: never
         run: cargo build --release --locked --bin aetherd --bin aetherctl
 
-      - name: Strip and package tar.zst archive + SHA256SUMS
+      - name: Verify offline zero-idle benchmark budgets
+        run: ./target/release/aetherctl bench --offline --report json --shell-dir shell --check-budgets
+
+      - name: Strip and package tar.zst + tar.gz archives + SHA256SUMS
         env:
           SOURCE_DATE_EPOCH: ${{ steps.meta.outputs.epoch }}
-          ARCHIVE: ${{ steps.meta.outputs.archive }}
+          ARCHIVE_ZST: ${{ steps.meta.outputs.archive_zst }}
+          ARCHIVE_GZ: ${{ steps.meta.outputs.archive_gz }}
         run: |
           set -euo pipefail
           STAGE_DIR="$(mktemp -d)"
@@ -106,6 +112,7 @@ jobs:
 
           cp -a shell "${STAGE_DIR}/shell"
           cp -a systemd "${STAGE_DIR}/systemd"
+          cp -a editions "${STAGE_DIR}/editions"
           install -m 0644 LICENSE-MIT "${STAGE_DIR}/LICENSE-MIT"
           install -m 0644 LICENSE-APACHE "${STAGE_DIR}/LICENSE-APACHE"
           install -m 0644 README.md "${STAGE_DIR}/README.md"
@@ -114,12 +121,19 @@ jobs:
             --mtime="@${SOURCE_DATE_EPOCH}" \
             --owner=0 --group=0 --numeric-owner \
             -C "${STAGE_DIR}" \
-            -cf - bin shell systemd LICENSE-MIT LICENSE-APACHE README.md \
-            | zstd -T0 -19 -o "dist/${ARCHIVE}"
+            -cf - bin shell systemd editions LICENSE-MIT LICENSE-APACHE README.md \
+            | zstd -T0 -19 -o "dist/${ARCHIVE_ZST}"
+
+          tar --sort=name \
+            --mtime="@${SOURCE_DATE_EPOCH}" \
+            --owner=0 --group=0 --numeric-owner \
+            -C "${STAGE_DIR}" \
+            -cf - bin shell systemd editions LICENSE-MIT LICENSE-APACHE README.md \
+            | gzip -n -9 > "dist/${ARCHIVE_GZ}"
 
           (
             cd dist
-            sha256sum "${ARCHIVE}" > SHA256SUMS
+            sha256sum "${ARCHIVE_ZST}" "${ARCHIVE_GZ}" > SHA256SUMS
             sha256sum -c SHA256SUMS
           )
 
@@ -156,4 +170,5 @@ jobs:
           generate_release_notes: true
           files: |
             dist/*.tar.zst
+            dist/*.tar.gz
             dist/SHA256SUMS
