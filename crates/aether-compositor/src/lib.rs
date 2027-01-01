@@ -1,4 +1,5 @@
 pub mod backend;
+pub mod bspwm;
 pub mod error;
 pub mod hyprland;
 pub mod i3;
@@ -18,6 +19,12 @@ pub use backend::{
     BackendFuture, CompositorAction, CompositorBackend, CompositorBatch, CompositorEvent,
     CompositorWindowInfo, CompositorWorkarea, FeatureToggle, MonitorTopologyEntry,
     SurgicalWindowRule, WorkspaceSnapshot,
+};
+pub use bspwm::{
+    BSPWM_THEME_SCRIPT_FILENAME, BspcCommandPlan, BspcReport, BspcTransport, BspwmBackend,
+    BspwmThemeInput, SystemBspcTransport, ensure_bspwm_theme_script_materialized,
+    parse_bspc_report_line, plan_bspwm_config_batch, render_bspwm_theme_script,
+    validate_bspwm_desktop, write_bspwm_theme_script_atomic,
 };
 pub use error::CompositorError;
 pub use hyprland::{

@@ -11,7 +11,9 @@
     "maim",
     "xclip"
   ],
-  "config_snippets": [],
-  "bridge_include": "source ~/.local/state/aether/generated/bspwm/aether-colors.sh",
-  "philosophy_summary": "Daemon & Theme Bridge mode preserving your native bar and sxhkd workflow."
+  "config_snippets": [
+    "systemd/bspwm-sxhkd-aether-binds"
+  ],
+  "bridge_include": ". ~/.local/state/aether/generated/bspwm/aether-theme.sh",
+  "philosophy_summary": "Minimal Unix-pipe Daemon & Theme Bridge preserving polybar/lemonbar and sxhkd with atomic bspc theme script and .Xresources."
 }

@@ -1,0 +1,20 @@
+super + w
+	aetherctl wallpaper next
+
+super + shift + w
+	aetherctl toggle-picker
+
+super + alt + l
+	aetherctl lock
+
+super + alt + r
+	aetherctl restore
+
+Print
+	aetherctl screenshot full
+
+shift + Print
+	aetherctl screenshot region
+
+super + o
+	aetherctl osd volume
