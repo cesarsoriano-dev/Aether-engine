@@ -842,6 +842,8 @@
     "regional_title": "地域フォーマット",
     "regional_week_start": "週の開始曜日",
     "results": "件の結果",
+    "river_layout_tooltip": "クリックでメイン位置切替、スクロールで比率調整",
+    "river_tag_tooltip": "左: 選択、右: 複数タグ切替、中: ウィンドウ移動",
     "screenshot_full_tooltip": "全画面キャプチャ (Print)",
     "screenshot_region_tooltip": "範囲キャプチャ (Shift + Print)",
     "search_placeholder": "設定を検索（バー、言語、ウィジェット、ゲーム...）",

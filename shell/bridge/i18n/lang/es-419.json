@@ -842,6 +842,8 @@
     "regional_title": "Formato regional",
     "regional_week_start": "Inicio de semana",
     "results": "Resultados",
+    "river_layout_tooltip": "Clic: rotar posición principal, rueda: ajustar proporción",
+    "river_tag_tooltip": "Izq.: enfocar, Der.: alternar vista múltiple, Medio: enviar ventana",
     "screenshot_full_tooltip": "Captura completa (Print)",
     "screenshot_region_tooltip": "Captura de zona (Shift + Print)",
     "search_placeholder": "Buscar ajustes (barra, idioma, widgets, gaming...)",

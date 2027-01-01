@@ -842,6 +842,8 @@
     "regional_title": "Regionalformat",
     "regional_week_start": "Wochenbeginn",
     "results": "Results",
+    "river_layout_tooltip": "Klick: Hauptposition wechseln, Scroll: Verhältnis anpassen",
+    "river_tag_tooltip": "Links: Fokus, Rechts: Umschalten, Mitte: Fenster senden",
     "screenshot_full_tooltip": "Vollbild-Aufnahme (Print)",
     "screenshot_region_tooltip": "Bereichsaufnahme (Shift + Print)",
     "search_placeholder": "Einstellungen suchen (Leiste, Sprache, Widgets...)",

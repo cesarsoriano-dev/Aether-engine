@@ -31,6 +31,7 @@ Item {
         case "master_stack_tags":
             return mangoTagsComponent
         case "bitmask_tags":
+            return riverBitmaskComponent
         case "numeric_pills":
             return AetherBridge.edition.editionId === "hyprland"
                 ? hyprlandNavComponent
@@ -92,6 +93,20 @@ Item {
         id: mangoTagsComponent
 
         MangoTagsNav {
+            isVertical: routerRoot.isVertical
+            barStyle: routerRoot.barStyle
+            barEdge: routerRoot.barEdge
+            islandRadius: routerRoot.islandRadius
+            compact: routerRoot.compact
+            wrappedInCapsule: routerRoot.wrappedInCapsule
+            workspaceRange: routerRoot.workspaceRange
+        }
+    }
+
+    Component {
+        id: riverBitmaskComponent
+
+        RiverBitmaskNav {
             isVertical: routerRoot.isVertical
             barStyle: routerRoot.barStyle
             barEdge: routerRoot.barEdge

@@ -842,6 +842,8 @@
     "regional_title": "地区格式",
     "regional_week_start": "每周起始日",
     "results": "条结果",
+    "river_layout_tooltip": "点击切换主区域位置，滚动调整主区域比例",
+    "river_tag_tooltip": "左键聚焦，右键叠加多标签，中键发送窗口",
     "screenshot_full_tooltip": "全屏截图 (Print)",
     "screenshot_region_tooltip": "区域截图 (Shift + Print)",
     "search_placeholder": "搜索设置（状态栏、语言、小组件、游戏...）",

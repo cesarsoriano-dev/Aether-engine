@@ -11,7 +11,9 @@
     "grim",
     "slurp"
   ],
-  "config_snippets": [],
-  "bridge_include": "riverctl border-color-focused 0xRRGGBB (managed by aetherd)",
-  "philosophy_summary": "Compact keyboard-first bar, 32-bit bitmask tags, dock off, crisp instant flat surfaces."
+  "config_snippets": [
+    "systemd/river-aether-init-snippet.sh"
+  ],
+  "bridge_include": "~/.local/state/aether/generated/river/aether-theme.sh",
+  "philosophy_summary": "Compact keyboard-first bar, 32-bit multi-tag union bitmasks, external layout generator indicator, dock off, crisp instant flat surfaces."
 }

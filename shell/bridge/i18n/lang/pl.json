@@ -842,6 +842,8 @@
     "regional_title": "Formatowanie regionalne",
     "regional_week_start": "Początek tygodnia",
     "results": "Wyniki",
+    "river_layout_tooltip": "Klik: zmień układ główny, przewiń: dostosuj proporcję",
+    "river_tag_tooltip": "Lewy: fokus, Prawy: multi-tag, Środkowy: wyślij okno",
     "screenshot_full_tooltip": "Zrzut całego ekranu (Print)",
     "screenshot_region_tooltip": "Zrzut obszaru (Shift + Print)",
     "search_placeholder": "Szukaj ustawień (pasek, język, widżety, gry...)",

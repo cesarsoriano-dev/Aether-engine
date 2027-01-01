@@ -452,6 +452,23 @@ QtObject {
         })
     }
 
+    function dispatchRiverAction(actionKind, extra) {
+        if (!store.sendCommandFn || typeof actionKind !== "string" || actionKind.length === 0) {
+            return
+        }
+        const actionObj = { kind: actionKind }
+        if (extra && typeof extra === "object") {
+            const keys = Object.keys(extra)
+            for (let i = 0; i < keys.length; i++) {
+                actionObj[keys[i]] = extra[keys[i]]
+            }
+        }
+        store.sendCommandFn({
+            type: "river_action",
+            action: actionObj
+        })
+    }
+
     function requestToggleSpecialWorkspace(name) {
         if (store.sendCommandFn) {
             store.sendCommandFn({

@@ -842,6 +842,8 @@
     "regional_title": "Regional formatting",
     "regional_week_start": "First day of week",
     "results": "Results",
+    "river_layout_tooltip": "Click to cycle main-location, scroll to adjust main-ratio",
+    "river_tag_tooltip": "Left: focus tag, Right: toggle multi-tag, Middle: send window",
     "screenshot_full_tooltip": "Full-screen capture (Print)",
     "screenshot_region_tooltip": "Region capture (Shift + Print)",
     "search_placeholder": "Search settings (bar, language, widgets, gaming...)",

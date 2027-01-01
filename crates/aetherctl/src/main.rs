@@ -29,6 +29,7 @@ mod niri_cli;
 mod portal_cli;
 mod prompt_cli;
 mod recorder_cli;
+mod river_cli;
 mod sandbox_cli;
 mod scratchpad_cli;
 mod screenshot;
@@ -259,6 +260,7 @@ async fn execute_feature_command(
         }
         Command::Niri { action } => niri_cli::execute_niri_command(socket_path, action).await,
         Command::Sway { action } => sway_cli::execute_sway_command(socket_path, action).await,
+        Command::River { action } => river_cli::execute_river_command(socket_path, action).await,
         Command::Gaming { action } => gaming_cli::execute_gaming_command(socket_path, action).await,
         Command::Monitor { action } => {
             monitor_cli::execute_monitor_command(socket_path, action).await

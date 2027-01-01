@@ -842,6 +842,8 @@
     "regional_title": "Bölgesel biçimlendirme",
     "regional_week_start": "Haftanın ilk günü",
     "results": "Sonuç",
+    "river_layout_tooltip": "Tıkla: ana konum döndür, kaydır: oran ayarla",
+    "river_tag_tooltip": "Sol: odakla, Sağ: çoklu etiket, Orta: pencere gönder",
     "screenshot_full_tooltip": "Tam ekran yakala (Print)",
     "screenshot_region_tooltip": "Bölge yakala (Shift + Print)",
     "search_placeholder": "Ayarlarda ara (çubuk, dil, araçlar, oyun...)",

@@ -519,6 +519,7 @@ Singleton {
     function dispatchSwayAction(actionKind, extra) { systemStore.dispatchSwayAction(actionKind, extra) }
     function dispatchLabwcAction(actionKind, extra) { systemStore.dispatchLabwcAction(actionKind, extra) }
     function dispatchMangoAction(actionKind, extra) { systemStore.dispatchMangoAction(actionKind, extra) }
+    function dispatchRiverAction(actionKind, extra) { systemStore.dispatchRiverAction(actionKind, extra) }
     function requestSwayScratchpadList() { systemStore.requestSwayScratchpadList() }
     function focusSwayScratchpadCon(conId) { systemStore.focusSwayScratchpadCon(conId) }
     function requestMoveWindowToWorkspace(workspaceId) { systemStore.requestMoveWindowToWorkspace(workspaceId) }

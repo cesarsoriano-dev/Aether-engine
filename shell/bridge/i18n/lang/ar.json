@@ -842,6 +842,8 @@
     "regional_title": "التنسيق الإقليمي",
     "regional_week_start": "بداية الأسبوع",
     "results": "النتائج",
+    "river_layout_tooltip": "انقر لتبديل موقع الرئيسية أو مرر لتعديل النسبة",
+    "river_tag_tooltip": "أيسر: تركيز، أيمن: دمج، أوسط: إرسال النافذة",
     "screenshot_full_tooltip": "لقطة للشاشة الكاملة (Print)",
     "screenshot_region_tooltip": "لقطة لمنطقة محددة (Shift + Print)",
     "search_placeholder": "ابحث في الإعدادات (الشريط، اللغة، الأدوات، الألعاب...)",

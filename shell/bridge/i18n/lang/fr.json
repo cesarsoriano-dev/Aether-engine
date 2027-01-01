@@ -842,6 +842,8 @@
     "regional_title": "Format régional",
     "regional_week_start": "Début de semaine",
     "results": "Results",
+    "river_layout_tooltip": "Clic : tourner la zone principale, molette : ratio",
+    "river_tag_tooltip": "Gauche : focus, Droite : multi-tags, Milieu : envoyer la fenêtre",
     "screenshot_full_tooltip": "Capture plein écran (Print)",
     "screenshot_region_tooltip": "Capture de zone (Shift + Print)",
     "search_placeholder": "Rechercher (barre, langue, widgets, gaming...)",

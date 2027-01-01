@@ -842,6 +842,8 @@
     "regional_title": "지역 형식",
     "regional_week_start": "주의 시작 요일",
     "results": "개 결과",
+    "river_layout_tooltip": "클릭: 메인 위치 전환, 스크롤: 비율 조정",
+    "river_tag_tooltip": "좌: 포커스, 우: 멀티태그 토글, 중: 창 보내기",
     "screenshot_full_tooltip": "전체 화면 캡처 (Print)",
     "screenshot_region_tooltip": "영역 캡처 (Shift + Print)",
     "search_placeholder": "설정 검색 (바, 언어, 위젯, 게임...)",

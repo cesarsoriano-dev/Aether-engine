@@ -842,6 +842,8 @@
     "regional_title": "Региональные форматы",
     "regional_week_start": "Начало недели",
     "results": "Результаты",
+    "river_layout_tooltip": "Клик: сменить позицию main, колесо: пропорция",
+    "river_tag_tooltip": "ЛКМ: фокус, ПКМ: мульти-тег, СКМ: отправить окно",
     "screenshot_full_tooltip": "Снимок всего экрана (Print)",
     "screenshot_region_tooltip": "Снимок области (Shift + Print)",
     "search_placeholder": "Поиск настроек (панель, язык, виджеты, игры...)",

@@ -842,6 +842,8 @@
     "regional_title": "Formato regionale",
     "regional_week_start": "Inizio settimana",
     "results": "Results",
+    "river_layout_tooltip": "Clic: ruota posizione principale, rotella: regola rapporto",
+    "river_tag_tooltip": "Sinistra: focus, Destra: multi-tag, Centro: sposta finestra",
     "screenshot_full_tooltip": "Cattura schermo intero (Print)",
     "screenshot_region_tooltip": "Cattura area (Shift + Print)",
     "search_placeholder": "Cerca impostazioni (barra, lingua, widget...)",

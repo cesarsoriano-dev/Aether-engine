@@ -357,6 +357,10 @@ pub enum Command {
         #[command(subcommand)]
         action: crate::sway_cli::SwayCommand,
     },
+    River {
+        #[command(subcommand)]
+        action: crate::river_cli::RiverCommand,
+    },
     Bundle {
         #[command(subcommand)]
         action: crate::bundle_cli::BundleCommand,
