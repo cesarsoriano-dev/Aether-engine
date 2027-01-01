@@ -461,6 +461,10 @@ pub struct ActiveState {
     pub niri_strip: Option<crate::niri_strip::NiriStripState>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sway_state: Option<crate::sway_state::SwayTreeState>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub labwc_taskbar: Option<crate::tier2_state::LabwcTaskbarState>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tag_bitmask_state: Option<crate::tier2_state::TagBitmaskState>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -984,6 +988,15 @@ pub enum IpcCommand {
         action: crate::sway_state::SwayAction,
     },
     GetSwayScratchpadList,
+    LabwcAction {
+        action: crate::tier2_state::LabwcWindowAction,
+    },
+    RiverAction {
+        action: crate::tier2_state::RiverTagAction,
+    },
+    MangoAction {
+        action: crate::tier2_state::MangoAction,
+    },
     SetUiLanguage {
         language: UiLanguage,
     },
@@ -2114,6 +2127,12 @@ pub enum IpcEventPayload {
     },
     SwayScratchpadList {
         entries: Vec<crate::sway_state::SwayScratchpadEntry>,
+    },
+    LabwcTaskbarChanged {
+        state: crate::tier2_state::LabwcTaskbarState,
+    },
+    TagBitmaskStateChanged {
+        state: crate::tier2_state::TagBitmaskState,
     },
     UiLanguageChanged {
         language: UiLanguage,

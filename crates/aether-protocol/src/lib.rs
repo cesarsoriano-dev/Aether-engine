@@ -25,6 +25,7 @@ pub mod store;
 pub mod streamer;
 pub mod studio;
 pub mod sway_state;
+pub mod tier2_state;
 pub mod types;
 pub mod welcome;
 
@@ -158,6 +159,11 @@ pub use studio::{
 pub use sway_state::{
     SwayAction, SwayContainerLayout, SwayLayoutTarget, SwayScratchpadEntry, SwayTreeState,
     SwayWorkspaceItem,
+};
+pub use tier2_state::{
+    DEFAULT_TAG_COUNT, LabwcTaskbarState, LabwcWindowAction, MAX_HANDLE_ID_LEN,
+    MAX_LAYOUT_TOKEN_LEN, MAX_TAG_COUNT, MangoAction, RiverTagAction, TagBitmaskState,
+    ToplevelWindowItem,
 };
 pub use types::{HexColor, MonitorName, SafeRelativePath, ThemeId, WidgetId, WindowId};
 pub use welcome::{
