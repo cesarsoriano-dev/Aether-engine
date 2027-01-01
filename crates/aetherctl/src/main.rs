@@ -67,7 +67,8 @@ use crate::commands_widgets::{
     execute_cursor_command, execute_desktop_widgets_command, execute_widget_command,
 };
 use crate::dev_commands::{
-    run_doctor, run_doctor_scan_conflicts, run_inspect, run_validate, run_watch,
+    run_doctor, run_doctor_scan_conflicts, run_inspect, run_inspect_top_procs, run_validate,
+    run_watch,
 };
 use crate::fetch_hook_cli::{FetchCliArgs, execute_fetch_cli};
 use crate::themes_cli::{run_restore, run_showcase};
@@ -197,7 +198,12 @@ async fn execute(cli: Cli) -> Result<ExitCode, CliError> {
             return Ok(ExitCode::from(clamped));
         }
         Command::Widget { action } => execute_widget_command(&socket_path, action).await?,
-        Command::Inspect => run_inspect(&socket_path).await?,
+        Command::Inspect { action } => match action {
+            None => run_inspect(&socket_path).await?,
+            Some(cli::InspectCommand::TopProcs { limit, json }) => {
+                run_inspect_top_procs(&socket_path, limit, json).await?;
+            }
+        },
         Command::Showcase => run_showcase(&socket_path).await?,
         Command::Restore { snapshot } => run_restore(snapshot.as_deref())?,
         Command::Lock => {

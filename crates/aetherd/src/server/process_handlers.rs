@@ -4,21 +4,13 @@ use std::path::Path;
 use aether_core::{
     DEFAULT_PROC_PAGE_SIZE_KIB, DEFAULT_PROC_USER_HZ, ProcessSnapshotInput, TopProcessesRanking,
     normalize_top_limit, parse_proc_stat, parse_proc_statm, parse_proc_status_uid,
-    parse_proc_uptime_secs, rank_top_processes, sanitize_proc_comm, validate_signal_target,
+    parse_proc_uptime_secs, rank_top_processes, sanitize_proc_comm,
 };
-use aether_protocol::{IpcEvent, IpcEventPayload};
-use rustix::process::{Pid, Signal, kill_process};
+use aether_protocol::{IpcEvent, IpcEventPayload, ProcessSignalOutcome};
+
+use crate::process_runtime::{execute_signal_process, is_active_compositor_comm};
 
 use super::{ServerContext, error_event};
-
-fn is_active_compositor_comm(comm: &str, active_compositor: Option<&str>) -> bool {
-    let Some(compositor) = active_compositor else {
-        return false;
-    };
-    let normalized = sanitize_proc_comm(comm).to_ascii_lowercase();
-    let expected = compositor.trim().to_ascii_lowercase();
-    !expected.is_empty() && normalized == expected
-}
 
 fn read_process_snapshot(pid: u32, proc_dir: &Path) -> Option<ProcessSnapshotInput> {
     let stat_raw = fs::read_to_string(proc_dir.join("stat")).ok()?;
@@ -94,49 +86,23 @@ fn collect_top_processes(limit: u8, active_compositor: Option<&str>) -> TopProce
     )
 }
 
-fn read_target_uid_and_comm(pid: u32) -> Result<(u32, String), String> {
-    let proc_dir = Path::new("/proc").join(pid.to_string());
-    let status_raw = fs::read_to_string(proc_dir.join("status"))
-        .map_err(|err| format!("failed to inspect PID {pid} status: {err}"))?;
-    let uid = parse_proc_status_uid(&status_raw)
-        .ok_or_else(|| format!("unable to determine owner UID for PID {pid}"))?;
-    let comm = fs::read_to_string(proc_dir.join("comm"))
-        .ok()
-        .map(|raw| sanitize_proc_comm(&raw))
-        .or_else(|| {
-            fs::read_to_string(proc_dir.join("stat"))
-                .ok()
-                .and_then(|raw| parse_proc_stat(&raw))
-                .map(|sample| sample.comm)
-        })
-        .unwrap_or_else(|| "unknown".to_owned());
-    Ok((uid, comm))
-}
-
 fn send_validated_signal(
     pid: u32,
     force_kill: bool,
     current_uid: u32,
     active_compositor: Option<&str>,
 ) -> Result<(), String> {
-    if pid <= 1 {
-        return Err(format!("refusing to signal protected PID {pid}"));
+    match execute_signal_process(pid, force_kill, current_uid, &[], active_compositor) {
+        ProcessSignalOutcome::Signaled => Ok(()),
+        ProcessSignalOutcome::DeniedProtected => {
+            Err(format!("refusing to signal protected process PID {pid}"))
+        }
+        ProcessSignalOutcome::DeniedForeignUid => {
+            Err(format!("refusing to signal foreign-owned PID {pid}"))
+        }
+        ProcessSignalOutcome::AlreadyExited => Err(format!("process PID {pid} already exited")),
+        ProcessSignalOutcome::InvalidPid => Err(format!("invalid or protected PID {pid}")),
     }
-    let (target_uid, comm) = read_target_uid_and_comm(pid)?;
-    let mut protected_pids = vec![std::process::id()];
-    if is_active_compositor_comm(&comm, active_compositor) {
-        protected_pids.push(pid);
-    }
-    validate_signal_target(pid, target_uid, current_uid, &protected_pids, &comm)
-        .map_err(|err| err.to_string())?;
-    let raw_pid = i32::try_from(pid).map_err(|_| format!("PID {pid} exceeds platform range"))?;
-    let target = Pid::from_raw(raw_pid).ok_or_else(|| format!("invalid PID {pid}"))?;
-    let signal = if force_kill {
-        Signal::KILL
-    } else {
-        Signal::TERM
-    };
-    kill_process(target, signal).map_err(|err| format!("failed to signal PID {pid}: {err}"))
 }
 
 fn active_compositor_name(ctx: &ServerContext) -> Option<String> {
@@ -204,7 +170,7 @@ mod tests {
         assert!(send_validated_signal(1, false, 1000, Some("hyprland")).is_err());
         assert!(send_validated_signal(0, true, 1000, Some("hyprland")).is_err());
         let self_pid = std::process::id();
-        let uid = read_target_uid_and_comm(self_pid)
+        let uid = crate::process_runtime::read_target_uid_and_comm(self_pid)
             .map(|(u, _)| u)
             .unwrap_or(0);
         assert!(send_validated_signal(self_pid, false, uid, Some("hyprland")).is_err());

@@ -26,6 +26,7 @@ pub mod password_runtime;
 pub mod pause_engine;
 pub mod pet_reactions_runtime;
 pub mod portals;
+pub mod process_runtime;
 pub mod profile_runtime;
 pub mod recorder_runtime;
 pub mod rgb_runtime;

@@ -363,6 +363,58 @@ pub async fn run_inspect(socket_path: &Path) -> Result<(), CliError> {
     Ok(())
 }
 
+pub async fn run_inspect_top_procs(
+    socket_path: &Path,
+    limit: u8,
+    json: bool,
+) -> Result<(), CliError> {
+    let reply = send_ipc_request(
+        socket_path,
+        &IpcRequest::new(IpcCommand::GetTopProcesses { limit }),
+    )
+    .await?;
+    if json {
+        let rendered =
+            serde_json::to_string_pretty(&reply).map_err(aether_protocol::ProtocolError::from)?;
+        println!("{rendered}");
+        return Ok(());
+    }
+    if let aether_protocol::IpcEventPayload::TopProcessesSnapshot {
+        top_cpu, top_mem, ..
+    } = reply.payload
+    {
+        println!("Top CPU:");
+        for entry in &top_cpu {
+            let mark = if entry.protected { " [protected]" } else { "" };
+            println!(
+                "  {:>6}  {:<24} {:>5.1}%  {:>7.1} MiB{}",
+                entry.pid,
+                entry.name,
+                entry.cpu_percent_tenths as f64 / 10.0,
+                entry.rss_kib as f64 / 1024.0,
+                mark
+            );
+        }
+        println!("Top Memory:");
+        for entry in &top_mem {
+            let mark = if entry.protected { " [protected]" } else { "" };
+            println!(
+                "  {:>6}  {:<24} {:>7.1} MiB  {:>5.1}%{}",
+                entry.pid,
+                entry.name,
+                entry.rss_kib as f64 / 1024.0,
+                entry.cpu_percent_tenths as f64 / 10.0,
+                mark
+            );
+        }
+        return Ok(());
+    }
+    let rendered =
+        serde_json::to_string_pretty(&reply).map_err(aether_protocol::ProtocolError::from)?;
+    println!("{rendered}");
+    Ok(())
+}
+
 fn binary_available(name: &str) -> bool {
     let Some(path_var) = std::env::var_os("PATH") else {
         return false;

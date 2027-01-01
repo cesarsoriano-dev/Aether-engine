@@ -149,7 +149,10 @@ pub enum Command {
         action: WidgetCommand,
     },
     /// Inspect local listening TCP ports, container sockets, and daemon state on demand.
-    Inspect,
+    Inspect {
+        #[command(subcommand)]
+        action: Option<InspectCommand>,
+    },
     /// Print a community showcase summary of the active theme and environment.
     Showcase,
     /// Restore `$XDG_STATE_HOME/aether/generated/` atomically from a rollback snapshot.
@@ -777,6 +780,16 @@ pub enum DndArg {
 }
 
 #[derive(Debug, Subcommand)]
+pub enum InspectCommand {
+    TopProcs {
+        #[arg(long, default_value_t = 3, value_parser = clap::value_parser!(u8).range(1..=5))]
+        limit: u8,
+        #[arg(long)]
+        json: bool,
+    },
+}
+
+#[derive(Debug, Subcommand)]
 pub enum WidgetCommand {
     /// Register or update an external widget rendered natively by Quickshell.
     Register {
@@ -1327,4 +1340,39 @@ pub enum FetchHookCommand {
         #[arg(long, value_enum, default_value_t = FetchShellArg::Auto)]
         shell: FetchShellArg,
     },
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use clap::Parser;
+
+    #[test]
+    fn parses_inspect_and_top_procs_cli_args() -> Result<(), clap::Error> {
+        let bare = Cli::try_parse_from(["aetherctl", "inspect"])?;
+        assert!(matches!(bare.command, Command::Inspect { action: None }));
+
+        let top = Cli::try_parse_from([
+            "aetherctl",
+            "inspect",
+            "top-procs",
+            "--limit",
+            "5",
+            "--json",
+        ])?;
+        assert!(matches!(
+            top.command,
+            Command::Inspect {
+                action: Some(InspectCommand::TopProcs {
+                    limit: 5,
+                    json: true,
+                }),
+            }
+        ));
+
+        let out_of_range =
+            Cli::try_parse_from(["aetherctl", "inspect", "top-procs", "--limit", "9"]);
+        assert!(out_of_range.is_err());
+        Ok(())
+    }
 }
