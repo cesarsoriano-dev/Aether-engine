@@ -483,6 +483,7 @@ Singleton {
     function requestStudioAutoFixApca(fgHex, surfaceHex, modeStr) { themeStore.requestStudioAutoFixApca(fgHex, surfaceHex, modeStr) }
     function requestStudioAuditQuota(draftPayload) { themeStore.requestStudioAuditQuota(draftPayload) }
     function requestStudioLivePreviewStart(draftPayload, durationSecs) { themeStore.requestStudioLivePreviewStart(draftPayload, durationSecs) }
+    function requestStudioLivePreviewKeep() { themeStore.requestStudioLivePreviewKeep() }
     function requestStudioLivePreviewRevert(keepPreview) { themeStore.requestStudioLivePreviewRevert(keepPreview) }
     function requestStudioSaveLocal(draftPayload) { themeStore.requestStudioSaveLocal(draftPayload) }
     function requestStudioExportPackage(draftPayload, outDir) { themeStore.requestStudioExportPackage(draftPayload, outDir) }

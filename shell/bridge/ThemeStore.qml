@@ -1083,6 +1083,12 @@ QtObject {
         store.sendCommandFn(cmd)
     }
 
+    function requestStudioLivePreviewKeep() {
+        if (store.sendCommandFn) {
+            store.sendCommandFn({ type: "studio_live_preview_keep" })
+        }
+    }
+
     function requestStudioLivePreviewRevert(keepPreview) {
         if (store.sendCommandFn) {
             store.sendCommandFn({ type: "studio_live_preview_revert", keep_preview: !!keepPreview })

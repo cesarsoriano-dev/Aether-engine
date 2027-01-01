@@ -55,7 +55,7 @@ Window {
 
     width: 1160
     height: 740
-    minimumWidth: 960
+    minimumWidth: 1120
     minimumHeight: 620
     visible: true
     title: AetherI18n.t("studio_title")
@@ -235,7 +235,7 @@ Window {
                 AetherBridge.requestStudioLivePreviewStart(studioWindow.buildDraftPayload(), 15)
             }
             onKeepPreviewRequested: {
-                AetherBridge.requestStudioLivePreviewRevert(true)
+                AetherBridge.requestStudioLivePreviewKeep()
             }
             onRevertPreviewRequested: {
                 AetherBridge.requestStudioLivePreviewRevert(false)
@@ -293,6 +293,7 @@ Window {
                 fetchPath: studioWindow.fetchPath
                 reusePetForFetch: studioWindow.reusePetForFetch
                 pixelArt: studioWindow.pixelArt
+                surfaceGrain: studioWindow.surfaceGrain
                 previewPrimary: studioWindow.previewPrimaryColor
                 previewSurface: studioWindow.previewSurfaceColor
                 previewForeground: studioWindow.previewForegroundColor
@@ -344,6 +345,57 @@ Window {
                     color: AetherBridge.onSurfaceMuted
                     font.pixelSize: 11
                     elide: Text.ElideMiddle
+                }
+
+                Rectangle {
+                    id: shaChip
+                    readonly property string exportSha: {
+                        const r = AetherBridge.studioLastActionReport
+                        return (r && r.ok && r.sha256_hex) ? String(r.sha256_hex) : ""
+                    }
+                    visible: shaChip.exportSha.length > 0
+                    implicitHeight: 28
+                    implicitWidth: shaRow.implicitWidth + 16
+                    radius: Math.min(7, AetherBridge.effectiveRounding)
+                    color: AetherBridge.surfaceContainer
+                    border.width: 1
+                    border.color: AetherBridge.safeAccent
+
+                    TextInput {
+                        id: shaCopyHelper
+                        visible: false
+                        text: shaChip.exportSha
+                    }
+
+                    RowLayout {
+                        id: shaRow
+                        anchors.centerIn: parent
+                        spacing: 6
+
+                        Text {
+                            text: "SHA-256: " + shaChip.exportSha.slice(0, 12) + "…"
+                            color: AetherBridge.onSurface
+                            font.pixelSize: 10
+                            font.family: "monospace"
+                        }
+
+                        Text {
+                            text: AetherI18n.t("studio_copy_sha")
+                            color: AetherBridge.safeAccent
+                            font.pixelSize: 10
+                            font.bold: true
+                        }
+                    }
+
+                    MouseArea {
+                        anchors.fill: parent
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: {
+                            shaCopyHelper.selectAll()
+                            shaCopyHelper.copy()
+                            studioWindow.statusMessage = AetherI18n.t("studio_sha_copied")
+                        }
+                    }
                 }
 
                 Rectangle {
