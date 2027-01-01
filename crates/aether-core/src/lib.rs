@@ -90,6 +90,8 @@ pub mod translator;
 pub mod trusted_registries;
 pub mod vault;
 pub mod wasm_sandbox;
+#[cfg(feature = "wasm-plugins")]
+pub mod wasmi_runtime;
 pub mod welcome;
 pub mod x11_bridges;
 
@@ -641,14 +643,14 @@ pub use vault::{
     persist_vault, save_workspace_profile, switch_workspace_profile, validate_profile_id,
     vault_store_path,
 };
-#[cfg(feature = "wasm-plugins")]
-pub use wasm_sandbox::WasmiSandboxRuntime;
 pub use wasm_sandbox::{
     MAX_WASM_BINARY_BYTES, MAX_WASM_FUEL_BUDGET, MAX_WASM_MEMORY_MIB, MAX_WASM_PLUGIN_ID_LEN,
     MAX_WASM_TIMEOUT_MS, PluginManifest, VerifiedWasmPlugin, WASM_MAGIC_HEADER,
     WasmPluginPermission, WasmSandboxRuntime, WasmTickOutput, enforce_plugin_permission,
     load_verified_wasm_plugin, validate_plugin_manifest, validate_wasm_magic_header,
 };
+#[cfg(feature = "wasm-plugins")]
+pub use wasmi_runtime::WasmiSandboxRuntime;
 pub use welcome::{
     FileManagerLaunchPlan, SAFE_WELCOME_IPC_BYTES, WelcomeProfileTargets,
     compute_theme_install_plan, detect_installed_terminals,
