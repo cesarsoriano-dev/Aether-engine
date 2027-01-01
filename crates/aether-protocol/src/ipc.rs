@@ -2647,6 +2647,10 @@ pub enum IpcEventPayload {
         #[serde(default)]
         ports: Vec<DevHudPortEntry>,
     },
+    DevPowerSnapshotUpdated {
+        #[serde(default)]
+        snapshot: crate::dev_control::DevPowerSnapshot,
+    },
     QuickNotesMarkdownSynced {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         path: Option<String>,

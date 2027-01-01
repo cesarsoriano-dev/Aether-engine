@@ -153,6 +153,10 @@ pub enum Command {
         #[command(subcommand)]
         action: Option<InspectCommand>,
     },
+    Vpn {
+        #[command(subcommand)]
+        action: VpnCommand,
+    },
     /// Print a community showcase summary of the active theme and environment.
     Showcase,
     /// Restore `$XDG_STATE_HOME/aether/generated/` atomically from a rollback snapshot.
@@ -787,6 +791,38 @@ pub enum InspectCommand {
         #[arg(long)]
         json: bool,
     },
+    DevPorts {
+        #[arg(long)]
+        json: bool,
+    },
+}
+
+#[derive(Debug, Clone, Copy, ValueEnum)]
+pub enum VpnBackendArg {
+    Nm,
+    Tailscale,
+}
+
+#[derive(Debug, Subcommand)]
+pub enum VpnCommand {
+    Status {
+        #[arg(long)]
+        json: bool,
+    },
+    Up {
+        target: String,
+        #[arg(long, value_enum, default_value_t = VpnBackendArg::Nm)]
+        backend: VpnBackendArg,
+        #[arg(long)]
+        json: bool,
+    },
+    Down {
+        target: String,
+        #[arg(long, value_enum, default_value_t = VpnBackendArg::Nm)]
+        backend: VpnBackendArg,
+        #[arg(long)]
+        json: bool,
+    },
 }
 
 #[derive(Debug, Subcommand)]
@@ -1373,6 +1409,48 @@ mod tests {
         let out_of_range =
             Cli::try_parse_from(["aetherctl", "inspect", "top-procs", "--limit", "9"]);
         assert!(out_of_range.is_err());
+
+        let dev_ports = Cli::try_parse_from(["aetherctl", "inspect", "dev-ports", "--json"])?;
+        assert!(matches!(
+            dev_ports.command,
+            Command::Inspect {
+                action: Some(InspectCommand::DevPorts { json: true }),
+            }
+        ));
+
+        let vpn_status = Cli::try_parse_from(["aetherctl", "vpn", "status", "--json"])?;
+        assert!(matches!(
+            vpn_status.command,
+            Command::Vpn {
+                action: VpnCommand::Status { json: true },
+            }
+        ));
+
+        let vpn_up = Cli::try_parse_from(["aetherctl", "vpn", "up", "wg0"])?;
+        assert!(matches!(
+            vpn_up.command,
+            Command::Vpn {
+                action: VpnCommand::Up { ref target, .. },
+            } if target == "wg0"
+        ));
+
+        let vpn_down = Cli::try_parse_from([
+            "aetherctl",
+            "vpn",
+            "down",
+            "tailscale",
+            "--backend",
+            "tailscale",
+        ])?;
+        assert!(matches!(
+            vpn_down.command,
+            Command::Vpn {
+                action: VpnCommand::Down {
+                    backend: VpnBackendArg::Tailscale,
+                    ..
+                },
+            }
+        ));
         Ok(())
     }
 }

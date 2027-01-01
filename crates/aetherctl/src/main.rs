@@ -67,8 +67,8 @@ use crate::commands_widgets::{
     execute_cursor_command, execute_desktop_widgets_command, execute_widget_command,
 };
 use crate::dev_commands::{
-    run_doctor, run_doctor_scan_conflicts, run_inspect, run_inspect_top_procs, run_validate,
-    run_watch,
+    run_doctor, run_doctor_scan_conflicts, run_inspect, run_inspect_dev_ports,
+    run_inspect_top_procs, run_validate, run_vpn_status, run_vpn_toggle, run_watch,
 };
 use crate::fetch_hook_cli::{FetchCliArgs, execute_fetch_cli};
 use crate::themes_cli::{run_restore, run_showcase};
@@ -134,6 +134,37 @@ async fn execute_status_command(socket_path: &std::path::Path) -> Result<(), Cli
         serde_json::to_string_pretty(&val).map_err(aether_protocol::ProtocolError::from)?;
     println!("{rendered}");
     Ok(())
+}
+
+async fn execute_vpn_subcommand(
+    socket_path: &std::path::Path,
+    action: cli::VpnCommand,
+) -> Result<(), CliError> {
+    match action {
+        cli::VpnCommand::Status { json } => run_vpn_status(socket_path, json).await,
+        cli::VpnCommand::Up {
+            target,
+            backend,
+            json,
+        } => {
+            let kind = match backend {
+                cli::VpnBackendArg::Nm => aether_protocol::VpnBackendKind::NetworkManager,
+                cli::VpnBackendArg::Tailscale => aether_protocol::VpnBackendKind::Tailscale,
+            };
+            run_vpn_toggle(socket_path, kind, target, true, json).await
+        }
+        cli::VpnCommand::Down {
+            target,
+            backend,
+            json,
+        } => {
+            let kind = match backend {
+                cli::VpnBackendArg::Nm => aether_protocol::VpnBackendKind::NetworkManager,
+                cli::VpnBackendArg::Tailscale => aether_protocol::VpnBackendKind::Tailscale,
+            };
+            run_vpn_toggle(socket_path, kind, target, false, json).await
+        }
+    }
 }
 
 async fn execute(cli: Cli) -> Result<ExitCode, CliError> {
@@ -203,7 +234,11 @@ async fn execute(cli: Cli) -> Result<ExitCode, CliError> {
             Some(cli::InspectCommand::TopProcs { limit, json }) => {
                 run_inspect_top_procs(&socket_path, limit, json).await?;
             }
+            Some(cli::InspectCommand::DevPorts { json }) => {
+                run_inspect_dev_ports(&socket_path, json).await?;
+            }
         },
+        Command::Vpn { action } => execute_vpn_subcommand(&socket_path, action).await?,
         Command::Showcase => run_showcase(&socket_path).await?,
         Command::Restore { snapshot } => run_restore(snapshot.as_deref())?,
         Command::Lock => {

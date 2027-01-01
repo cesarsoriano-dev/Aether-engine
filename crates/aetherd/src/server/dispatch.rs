@@ -715,6 +715,12 @@ async fn dispatch_net_bt_command(command: IpcCommand, ctx: &ServerContext) -> Op
             handle_toggle_vpn_profile(ctx, id, enable).await
         }
         IpcCommand::ToggleVpn { target } => handle_toggle_vpn(ctx, target).await,
+        IpcCommand::GetDevPowerSnapshot => handle_get_dev_power_snapshot(ctx).await,
+        IpcCommand::ToggleVpnWithBackend {
+            backend,
+            target,
+            enable,
+        } => handle_toggle_vpn_with_backend(ctx, backend, target, enable).await,
         IpcCommand::GetLocalDevPorts { ports } => handle_get_local_dev_ports(ctx, ports).await,
         IpcCommand::SetTailscaleActive { enable } => handle_set_tailscale_active(ctx, enable).await,
         IpcCommand::GetPeripheralBatteries => handle_get_peripheral_batteries(ctx).await,
@@ -1184,5 +1190,51 @@ async fn dispatch_notes_md_command(command: IpcCommand, ctx: &ServerContext) -> 
             super::notes_md_handlers::handle_save_quick_notes_markdown_raw(ctx, content).await
         }
         _ => None,
+    }
+}
+
+async fn handle_get_dev_power_snapshot(ctx: &ServerContext) -> Option<IpcEvent> {
+    let (rev, fallback) = {
+        let guard = ctx.state.lock().await;
+        (
+            guard.state_revision(),
+            guard.performance_profile().as_dbus_profile().to_owned(),
+        )
+    };
+    let snapshot =
+        crate::dev_control_runtime::collect_dev_power_snapshot(ctx.owner_uid, &fallback).await;
+    Some(IpcEvent::new(
+        rev,
+        IpcEventPayload::DevPowerSnapshotUpdated { snapshot },
+    ))
+}
+
+async fn handle_toggle_vpn_with_backend(
+    ctx: &ServerContext,
+    backend: aether_protocol::VpnBackendKind,
+    target: String,
+    enable: bool,
+) -> Option<IpcEvent> {
+    let (rev, fallback) = {
+        let guard = ctx.state.lock().await;
+        (
+            guard.state_revision(),
+            guard.performance_profile().as_dbus_profile().to_owned(),
+        )
+    };
+    match crate::dev_control_runtime::execute_vpn_toggle(
+        backend,
+        &target,
+        enable,
+        ctx.owner_uid,
+        &fallback,
+    )
+    .await
+    {
+        Ok(snapshot) => Some(IpcEvent::new(
+            rev,
+            IpcEventPayload::DevPowerSnapshotUpdated { snapshot },
+        )),
+        Err(msg) => Some(super::error_event(rev, "vpn_toggle_failed", msg)),
     }
 }

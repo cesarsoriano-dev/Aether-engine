@@ -415,6 +415,107 @@ pub async fn run_inspect_top_procs(
     Ok(())
 }
 
+pub async fn run_inspect_dev_ports(socket_path: &Path, json: bool) -> Result<(), CliError> {
+    let reply = send_ipc_request(
+        socket_path,
+        &IpcRequest::new(IpcCommand::GetDevPowerSnapshot),
+    )
+    .await?;
+    if json {
+        let rendered =
+            serde_json::to_string_pretty(&reply).map_err(aether_protocol::ProtocolError::from)?;
+        println!("{rendered}");
+        return Ok(());
+    }
+    if let aether_protocol::IpcEventPayload::DevPowerSnapshotUpdated { snapshot } = reply.payload {
+        if snapshot.active_dev_ports.is_empty() {
+            println!("No active developer ports.");
+            return Ok(());
+        }
+        for port in &snapshot.active_dev_ports {
+            let owner = match (&port.process_name, port.pid) {
+                (Some(name), Some(pid)) => format!(" ({name} pid={pid})"),
+                _ => String::new(),
+            };
+            println!("  {}:{}{}", port.bind_addr, port.port, owner);
+        }
+        return Ok(());
+    }
+    let rendered =
+        serde_json::to_string_pretty(&reply).map_err(aether_protocol::ProtocolError::from)?;
+    println!("{rendered}");
+    Ok(())
+}
+
+pub async fn run_vpn_status(socket_path: &Path, json: bool) -> Result<(), CliError> {
+    let reply = send_ipc_request(
+        socket_path,
+        &IpcRequest::new(IpcCommand::GetDevPowerSnapshot),
+    )
+    .await?;
+    if json {
+        let rendered =
+            serde_json::to_string_pretty(&reply).map_err(aether_protocol::ProtocolError::from)?;
+        println!("{rendered}");
+        return Ok(());
+    }
+    if let aether_protocol::IpcEventPayload::DevPowerSnapshotUpdated { snapshot } = reply.payload {
+        println!("Power profile: {}", snapshot.power_profile);
+        if snapshot.vpn_connections.is_empty() {
+            println!("VPN connections: none");
+            return Ok(());
+        }
+        for conn in &snapshot.vpn_connections {
+            let state = if conn.active { "up" } else { "down" };
+            println!(
+                "  [{:?}] {} ({}) - {}",
+                conn.backend, conn.name, conn.id, state
+            );
+        }
+        return Ok(());
+    }
+    let rendered =
+        serde_json::to_string_pretty(&reply).map_err(aether_protocol::ProtocolError::from)?;
+    println!("{rendered}");
+    Ok(())
+}
+
+pub async fn run_vpn_toggle(
+    socket_path: &Path,
+    backend: aether_protocol::VpnBackendKind,
+    target: String,
+    enable: bool,
+    json: bool,
+) -> Result<(), CliError> {
+    let reply = send_ipc_request(
+        socket_path,
+        &IpcRequest::new(IpcCommand::ToggleVpnWithBackend {
+            backend,
+            target,
+            enable,
+        }),
+    )
+    .await?;
+    if json {
+        let rendered =
+            serde_json::to_string_pretty(&reply).map_err(aether_protocol::ProtocolError::from)?;
+        println!("{rendered}");
+        return Ok(());
+    }
+    if let aether_protocol::IpcEventPayload::DevPowerSnapshotUpdated { snapshot } = reply.payload {
+        println!("Power profile: {}", snapshot.power_profile);
+        for conn in &snapshot.vpn_connections {
+            let state = if conn.active { "up" } else { "down" };
+            println!("  [{:?}] {} - {}", conn.backend, conn.name, state);
+        }
+        return Ok(());
+    }
+    let rendered =
+        serde_json::to_string_pretty(&reply).map_err(aether_protocol::ProtocolError::from)?;
+    println!("{rendered}");
+    Ok(())
+}
+
 fn binary_available(name: &str) -> bool {
     let Some(path_var) = std::env::var_os("PATH") else {
         return false;
