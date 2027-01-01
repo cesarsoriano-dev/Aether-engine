@@ -22,8 +22,9 @@
     <img src="https://img.shields.io/badge/UI-Qt6%2FQML%20(Quickshell)-41CD52?style=flat-square&logo=qt" alt="Qt6/QML">
     <img src="https://img.shields.io/badge/Idle-0.0%20wakeups%2Fs-00C853?style=flat-square" alt="Zero-Idle">
     <img src="https://img.shields.io/badge/unsafe__code-forbid-0284C7?style=flat-square" alt="No Unsafe">
-    <img src="https://img.shields.io/badge/tests-808%2F808%20passing-10B981?style=flat-square" alt="Tests Passing">
+    <img src="https://img.shields.io/badge/tests-1034%2F1034%20passing-10B981?style=flat-square" alt="Tests Passing">
     <img src="https://img.shields.io/badge/themes-53%20native-8B5CF6?style=flat-square" alt="53 Native Themes">
+    <img src="https://img.shields.io/badge/editions-11%20modular-06B6D4?style=flat-square" alt="11 Modular Editions">
     <img src="https://img.shields.io/badge/i18n-15%20languages%20%2B%20RTL-EC4899?style=flat-square" alt="15 Languages + RTL">
     <a href="LICENSE-MIT"><img src="https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-3B82F6?style=flat-square" alt="License"></a>
   </p>
