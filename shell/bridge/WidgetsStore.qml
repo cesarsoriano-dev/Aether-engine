@@ -726,7 +726,9 @@ QtObject {
             if (Array.isArray(payload.bands)) {
                 changed += StateDiff.setDeep(store, "audioSpectrumBands", payload.bands)
             }
-            const active = String(payload.state || "idle") === "active"
+            const active = typeof payload.audio_reactive_active === "boolean"
+                ? payload.audio_reactive_active
+                : (String(payload.state || "idle") === "active")
             changed += StateDiff.setBool(store, "audioSpectrumActive", active)
             const rawMilli = Number(payload.audio_energy_milli || 0)
             const nextEnergy = active && isFinite(rawMilli)

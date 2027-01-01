@@ -157,6 +157,7 @@ Singleton {
     property alias audioSpectrumBands: widgetsStore.audioSpectrumBands
     property alias audioSpectrumActive: widgetsStore.audioSpectrumActive
     property alias audioEnergy: widgetsStore.audioEnergy
+    property alias audioReactiveActive: systemStore.audioReactiveActive
     property alias petWidgetEnabled: widgetsStore.petWidgetEnabled
     property alias petAssetSourceKind: widgetsStore.petAssetSourceKind
     property alias petCustomPath: widgetsStore.petCustomPath
@@ -797,6 +798,9 @@ Singleton {
         }
         if (payload.type === "osd_triggered" && payload.kind === "volume") {
             systemStore.applyVolumeOsd(payload.value, payload.muted)
+        }
+        if (payload.type === "audio_spectrum_updated") {
+            systemStore.applyAudioSpectrum(payload)
         }
         let res = themeStore.handleEvent(payload)
         if (!res.handled) {

@@ -28,6 +28,8 @@ QtObject {
     property int effectiveMotionMs: 180
     property bool soundEffectsEnabled: true
     property bool gameModeActive: false
+    property bool audioReactiveActive: false
+    property real audioEnergy: 0.0
     property var appIntegrations: []
     property string barStyle: "floating_islands"
     property string barPosition: "top"
@@ -303,6 +305,18 @@ QtObject {
 
     function isConnected() {
         return Boolean(store.isConnectedFn && store.isConnectedFn())
+    }
+
+    function applyAudioSpectrum(payload) {
+        const active = typeof payload.audio_reactive_active === "boolean"
+            ? payload.audio_reactive_active
+            : (String(payload.state || "idle") === "active")
+        const rawMilli = Number(payload.audio_energy_milli || 0)
+        const nextEnergy = active && isFinite(rawMilli)
+            ? Math.max(0.0, Math.min(1.0, rawMilli / 1000.0))
+            : 0.0
+        StateDiff.setBool(store, "audioReactiveActive", active)
+        StateDiff.setScalar(store, "audioEnergy", nextEnergy)
     }
 
     function clearError() {

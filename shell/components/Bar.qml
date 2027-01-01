@@ -718,24 +718,36 @@ PanelWindow {
                 fullEdge: "bottom"
                 pauseAmbient: barWindow.hasFullscreenToplevel
             }
+        }
 
-            Rectangle {
-                visible: AetherBridge.audioSpectrumActive
-                    && AetherBridge.audioEnergy > 0.01
-                    && !AetherBridge.ecoMode
-                    && !barWindow.hasFullscreenToplevel
-                anchors.bottom: parent.bottom
-                anchors.horizontalCenter: parent.horizontalCenter
-                height: 2
-                width: Math.max(48, Math.round(parent.width * Math.min(1.0, 0.25 + AetherBridge.audioEnergy * 0.75)))
-                opacity: Math.min(0.85, 0.22 + AetherBridge.audioEnergy * 0.63)
-                gradient: Gradient {
-                    orientation: Gradient.Horizontal
-                    GradientStop { position: 0.0; color: "transparent" }
-                    GradientStop { position: 0.25; color: AetherBridge.primary }
-                    GradientStop { position: 0.75; color: AetherBridge.secondary }
-                    GradientStop { position: 1.0; color: "transparent" }
-                }
+        Rectangle {
+            id: barAudioHairline
+            readonly property bool audioActive: AetherBridge.system.audioReactiveActive
+                && AetherBridge.system.audioEnergy > 0.01
+                && !AetherBridge.system.ecoMode
+                && !barWindow.hasFullscreenToplevel
+            readonly property real clampedEnergy: Math.max(0.0, Math.min(1.0, AetherBridge.system.audioEnergy))
+            z: 20
+            visible: barAudioHairline.audioActive
+            width: barWindow.isVertical
+                ? 2
+                : Math.max(48, Math.round(parent.width * (0.25 + barAudioHairline.clampedEnergy * 0.75)))
+            height: barWindow.isVertical
+                ? Math.max(48, Math.round(parent.height * (0.25 + barAudioHairline.clampedEnergy * 0.75)))
+                : 2
+            x: barWindow.isVertical
+                ? (AetherBridge.barPosition === "right" ? 0 : Math.max(0, parent.width - 2))
+                : Math.round((parent.width - width) * 0.5)
+            y: barWindow.isVertical
+                ? Math.round((parent.height - height) * 0.5)
+                : Math.max(0, parent.height - 2)
+            opacity: Math.min(0.80, 0.25 + barAudioHairline.clampedEnergy * 0.55)
+            gradient: Gradient {
+                orientation: barWindow.isVertical ? Gradient.Vertical : Gradient.Horizontal
+                GradientStop { position: 0.0; color: "transparent" }
+                GradientStop { position: 0.25; color: AetherBridge.theme.safeAccent }
+                GradientStop { position: 0.75; color: AetherBridge.secondaryColor }
+                GradientStop { position: 1.0; color: "transparent" }
             }
         }
 
