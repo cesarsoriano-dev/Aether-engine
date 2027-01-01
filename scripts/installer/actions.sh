@@ -508,19 +508,24 @@ action_install() {
     fi
 
     local -a result_lines=()
-    if [[ "${APT_SUPPORT_STATUS:-none}" == "unsupported" ]]; then
-        result_lines+=("${UI_ERR}${UI_BOLD}Unsupported apt distribution detected${UI_RST}")
-        result_lines+=("${UI_WARN}${APT_SUPPORT_REASON}${UI_RST}")
-        actions_show_result_card "$(i18n_t opt_install)" "${result_lines[@]}"
-        OPT_DRY_RUN="${prev_dryrun}"
-        return 1
-    fi
-    if [[ "${APT_SUPPORT_STATUS:-none}" == "supported" ]]; then
-        if ! apt_check_qt6_quickshell_available; then
-            result_lines+=("${UI_WARN}Qt6/Quickshell binaries not found yet on ${AETHER_DISTRO_NAME}.${UI_RST}")
-            result_lines+=("  ${UI_MUTED}Install dependencies via apt first, then re-run ./install.sh --prebuilt${UI_RST}")
+    if [[ "${IS_APT_DISTRO:-0}" -eq 1 ]]; then
+        if ! apt_edition_is_supported; then
+            result_lines+=("${UI_ERR}${UI_BOLD}Unsupported apt distribution for Tier 1/2 Wayland edition${UI_RST}")
+            result_lines+=("${UI_WARN}${APT_SUPPORT_REASON}${UI_RST}")
+            result_lines+=("  ${UI_MUTED}Tier 3 editions (i3, bspwm, openbox, qtile, awesome) remain supported via --prebuilt.${UI_RST}")
+            actions_show_result_card "$(i18n_t opt_install)" "${result_lines[@]}"
+            OPT_DRY_RUN="${prev_dryrun}"
+            return 1
         fi
-        OPT_PREBUILT=1
+        if [[ "${APT_COMPAT_CLASS:-none}" == "unsupported_old_apt_wayland" ]]; then
+            result_lines+=("${UI_OK}Tier 3 edition allowed on ${AETHER_DISTRO_NAME} (prebuilt Rust binaries; no Quickshell).${UI_RST}")
+        elif ! apt_check_qt6_quickshell_available; then
+            result_lines+=("${UI_WARN}Qt6/Quickshell binaries not found yet on ${AETHER_DISTRO_NAME}.${UI_RST}")
+            result_lines+=("  ${UI_MUTED}Install dependencies via apt-get first, then re-run ./install.sh --prebuilt${UI_RST}")
+        fi
+        if [[ "${OPT_FROM_SOURCE:-0}" -eq 0 ]]; then
+            OPT_PREBUILT=1
+        fi
     fi
     if [[ "${IS_NIXOS}" -eq 1 ]]; then
         result_lines+=("${UI_ACCENT2}$(i18n_t notice_nixos)${UI_RST}")
@@ -538,17 +543,8 @@ action_install() {
     AETHER_INSTALL_IN_PROGRESS=1
     trap 'actions_rollback_on_failure' ERR
 
-    if [[ "${OPT_PREBUILT:-0}" -eq 1 ]]; then
-        local prebuilt_dir="${HOME}/.local/share/aether/prebuilt"
-        download_and_verify_prebuilt_release "${AETHER_RELEASE_DEFAULT_TAG:-v0.1.0}" "${prebuilt_dir}" "${OPT_DRY_RUN:-0}"
-        if [[ "${OPT_DRY_RUN:-0}" -eq 0 ]]; then
-            if [[ -x "${prebuilt_dir}/bin/aetherd" ]]; then
-                actions_install_file_atomic "${prebuilt_dir}/bin/aetherd" "${HOME}/.local/bin/aetherd" 0755
-            fi
-            if [[ -x "${prebuilt_dir}/bin/aetherctl" ]]; then
-                actions_install_file_atomic "${prebuilt_dir}/bin/aetherctl" "${HOME}/.local/bin/aetherctl" 0755
-            fi
-        fi
+    if [[ "${OPT_PREBUILT:-0}" -eq 1 && "${OPT_FROM_SOURCE:-0}" -eq 0 ]]; then
+        install_prebuilt_release_binaries "${OPT_RELEASE_TAG:-${AETHER_RELEASE_DEFAULT_TAG:-v0.1.0}}" "${HOME}/.local/bin" "${OPT_DRY_RUN:-0}"
     else
         actions_install_binaries "${repo_root}"
     fi

@@ -34,6 +34,8 @@ OPT_DRY_RUN=0
 OPT_YES=0
 OPT_NO_COLOR=0
 OPT_PREBUILT=0
+OPT_RELEASE_TAG="${AETHER_RELEASE_DEFAULT_TAG:-v0.1.0}"
+OPT_FROM_SOURCE=0
 OPT_FETCH_THEMES=0
 OPT_QUARANTINE_MODE=""
 OPT_EDITION="auto"
@@ -42,6 +44,9 @@ OPT_SHOW_VERSION=0
 
 cleanup_and_exit() {
     local code=$?
+    if declare -F prebuilt_cleanup_tmp_dirs >/dev/null 2>&1; then
+        prebuilt_cleanup_tmp_dirs
+    fi
     ui_restore_terminal
     exit "${code}"
 }
@@ -65,6 +70,8 @@ print_help() {
     printf '%s\n' "$(i18n_t help_yes)"
     printf '%s\n' "$(i18n_t help_nocolor)"
     printf '%s\n' "$(i18n_t help_prebuilt)"
+    printf '  --release-tag <tag|latest>  Release tag for --prebuilt downloads (default: %s)\n' "${AETHER_RELEASE_DEFAULT_TAG:-v0.1.0}"
+    printf '  --from-source               Build Rust binaries locally instead of --prebuilt\n'
     printf '%s\n' "$(i18n_t help_fetch_themes)"
     printf '%s\n' "$(i18n_t help_quarantine_mode)"
     printf '%s\n' "$(i18n_t help_edition)"
@@ -102,6 +109,24 @@ parse_args() {
                 ;;
             --prebuilt)
                 OPT_PREBUILT=1
+                shift
+                ;;
+            --release-tag)
+                if [[ $# -lt 2 ]]; then
+                    ui_detect_capabilities "${OPT_NO_COLOR}"
+                    ui_error_banner "Error" "$(i18n_tf err_missing_arg "$1")"
+                    exit 2
+                fi
+                OPT_RELEASE_TAG="$2"
+                shift 2
+                ;;
+            --release-tag=*)
+                OPT_RELEASE_TAG="${1#--release-tag=}"
+                shift
+                ;;
+            --from-source)
+                OPT_FROM_SOURCE=1
+                OPT_PREBUILT=0
                 shift
                 ;;
             --fetch-themes)
@@ -364,6 +389,12 @@ main() {
         if [[ "${OPT_DRY_RUN}" -eq 1 ]]; then
             render_change_plan_summary
             edition_print_install_plan
+            apt_print_compatibility_plan
+            if [[ "${OPT_FROM_SOURCE}" -eq 0 ]] && [[ "${OPT_PREBUILT}" -eq 1 || "${IS_APT_DISTRO:-0}" -eq 1 ]]; then
+                if ! [[ "${APT_COMPAT_CLASS:-none}" == "unsupported_old_apt_wayland" ]] || apt_edition_is_supported; then
+                    install_prebuilt_release_binaries "${OPT_RELEASE_TAG}" "${HOME}/.local/bin" 1
+                fi
+            fi
             quarantine_scan "${SCRIPT_DIR}"
             quarantine_print_summary
             if quarantine_has_conflicts; then
@@ -375,6 +406,9 @@ main() {
                     abort) printf 'Conflict handling cancelled (0 changes).
 ' ;;
                 esac
+            fi
+            if [[ "${IS_APT_DISTRO:-0}" -eq 1 ]] && ! apt_edition_is_supported; then
+                exit 1
             fi
         else
             render_main_menu 0

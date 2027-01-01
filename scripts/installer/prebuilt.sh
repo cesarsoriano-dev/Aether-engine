@@ -5,12 +5,49 @@ AETHER_RELEASE_DEFAULT_TAG="v0.1.0"
 AETHER_THEMES_RELEASE_TAG="themes-v1"
 AETHER_THEMES_ARCHIVE="aether-themes-v1.tar.zst"
 AETHER_THEMES_SHA256="5944b6850997f9b9b8f1dd9b589c3ccd1da95e9b37701ded4cb1fbdff7062b8c"
+declare -ga _AETHER_PREBUILT_TMP_DIRS=()
+
+prebuilt_cleanup_tmp_dirs() {
+    local dir
+    for dir in "${_AETHER_PREBUILT_TMP_DIRS[@]}"; do
+        if [[ -n "${dir}" && -d "${dir}" ]]; then
+            rm -rf -- "${dir}"
+        fi
+    done
+    _AETHER_PREBUILT_TMP_DIRS=()
+}
 
 prebuilt_release_urls() {
     local tag="${1:-${AETHER_RELEASE_DEFAULT_TAG}}"
-    local archive="aether-engine-${tag}-x86_64-linux-gnu.tar.zst"
-    local base="https://github.com/${AETHER_RELEASE_REPO}/releases/download/${tag}"
+    local ext="${2:-tar.zst}"
+    local base archive
+    if [[ "${tag}" == "latest" ]]; then
+        base="https://github.com/${AETHER_RELEASE_REPO}/releases/latest/download"
+        archive="aether-engine-latest-x86_64-linux-gnu.${ext}"
+    else
+        base="https://github.com/${AETHER_RELEASE_REPO}/releases/download/${tag}"
+        archive="aether-engine-${tag}-x86_64-linux-gnu.${ext}"
+    fi
     printf '%s|%s|%s\n' "${archive}" "${base}/${archive}" "${base}/SHA256SUMS"
+}
+
+prebuilt_select_archive_ext() {
+    if command -v zstd >/dev/null 2>&1; then
+        printf 'tar.zst\n'
+    else
+        printf 'tar.gz\n'
+    fi
+}
+
+prebuilt_extract_archive() {
+    local archive_path="${1}"
+    local dest_dir="${2}"
+    mkdir -p -- "${dest_dir}"
+    if [[ "${archive_path}" == *.tar.zst ]]; then
+        zstd -d -c -- "${archive_path}" | tar -xf - -C "${dest_dir}"
+    else
+        tar -xzf "${archive_path}" -C "${dest_dir}"
+    fi
 }
 
 themes_release_urls() {
@@ -53,14 +90,18 @@ download_and_verify_prebuilt_release() {
     local tag="${1:-${AETHER_RELEASE_DEFAULT_TAG}}"
     local dest_dir="${2}"
     local dry_run="${3:-0}"
+    local ext
+    ext="$(prebuilt_select_archive_ext)"
 
     local meta archive archive_url sums_url
-    meta="$(prebuilt_release_urls "${tag}")"
+    meta="$(prebuilt_release_urls "${tag}" "${ext}")"
     IFS='|' read -r archive archive_url sums_url <<< "${meta}"
 
     if [[ "${dry_run}" -eq 1 ]]; then
-        printf '[dry-run] download %s\n[dry-run] verify %s\n[dry-run] extract to %s\n' \
-            "${archive_url}" "${sums_url}" "${dest_dir}"
+        printf '[dry-run] prebuilt archive: %s\n' "${archive_url}"
+        printf '[dry-run] checksum file:    %s\n' "${sums_url}"
+        printf '[dry-run] verify step:      sha256sum -c (strict, inside private mktemp -d before extract)\n'
+        printf '[dry-run] extract target:   %s\n' "${dest_dir}"
         return 0
     fi
 
@@ -72,21 +113,82 @@ download_and_verify_prebuilt_release() {
         printf 'error: sha256sum is required to verify release integrity\n' >&2
         return 1
     fi
-    if ! command -v zstd >/dev/null 2>&1; then
-        printf 'error: zstd is required to extract %s\n' "${archive}" >&2
+
+    local tmp_dir
+    tmp_dir="$(mktemp -d)"
+    _AETHER_PREBUILT_TMP_DIRS+=("${tmp_dir}")
+    trap 'prebuilt_cleanup_tmp_dirs' RETURN
+
+    curl --fail --show-error --silent --location --proto '=https' --tlsv1.2 \
+        -o "${tmp_dir}/${archive}" "${archive_url}"
+    curl --fail --show-error --silent --location --proto '=https' --tlsv1.2 \
+        -o "${tmp_dir}/SHA256SUMS" "${sums_url}"
+    prebuilt_verify_sha256sums "${tmp_dir}/SHA256SUMS" "${tmp_dir}/${archive}"
+
+    prebuilt_extract_archive "${tmp_dir}/${archive}" "${dest_dir}"
+    prebuilt_cleanup_tmp_dirs
+    trap - RETURN
+}
+
+install_prebuilt_release_binaries() {
+    local tag="${1:-${AETHER_RELEASE_DEFAULT_TAG}}"
+    local bin_dir="${2:-${HOME}/.local/bin}"
+    local dry_run="${3:-0}"
+    local ext
+    ext="$(prebuilt_select_archive_ext)"
+
+    local meta archive archive_url sums_url
+    meta="$(prebuilt_release_urls "${tag}" "${ext}")"
+    IFS='|' read -r archive archive_url sums_url <<< "${meta}"
+
+    if [[ "${dry_run}" -eq 1 ]]; then
+        printf '\n=== Prebuilt Binary Plan (SHA-256 Verified) ===\n'
+        printf '  Release tag:            %s\n' "${tag}"
+        printf '  Archive URL:            %s\n' "${archive_url}"
+        printf '  SHA256SUMS URL:         %s\n' "${sums_url}"
+        printf '  Verify command:         sha256sum -c (inside private mktemp -d before extraction)\n'
+        printf '  Target binaries:        %s/aetherd, %s/aetherctl\n' "${bin_dir}" "${bin_dir}"
+        if [[ "${ext}" == "tar.gz" ]]; then
+            printf '  Compression fallback:   zstd absent; using .tar.gz\n'
+        fi
+        return 0
+    fi
+
+    if ! command -v curl >/dev/null 2>&1 || ! command -v sha256sum >/dev/null 2>&1; then
+        printf 'error: curl and sha256sum are required for --prebuilt installation\n' >&2
         return 1
     fi
 
     local tmp_dir
     tmp_dir="$(mktemp -d)"
-    trap 'rm -rf -- "${tmp_dir}"' RETURN
+    _AETHER_PREBUILT_TMP_DIRS+=("${tmp_dir}")
+    trap 'prebuilt_cleanup_tmp_dirs' RETURN
 
-    curl -fsSL -o "${tmp_dir}/${archive}" "${archive_url}"
-    curl -fsSL -o "${tmp_dir}/SHA256SUMS" "${sums_url}"
+    curl --fail --show-error --silent --location --proto '=https' --tlsv1.2 \
+        -o "${tmp_dir}/${archive}" "${archive_url}"
+    curl --fail --show-error --silent --location --proto '=https' --tlsv1.2 \
+        -o "${tmp_dir}/SHA256SUMS" "${sums_url}"
     prebuilt_verify_sha256sums "${tmp_dir}/SHA256SUMS" "${tmp_dir}/${archive}"
 
-    mkdir -p -- "${dest_dir}"
-    zstd -d -c -- "${tmp_dir}/${archive}" | tar -xf - -C "${dest_dir}"
+    local extract_dir="${tmp_dir}/extract"
+    prebuilt_extract_archive "${tmp_dir}/${archive}" "${extract_dir}"
+
+    local src_d="${extract_dir}/bin/aetherd"
+    local src_ctl="${extract_dir}/bin/aetherctl"
+    [[ -x "${src_d}" && -x "${src_ctl}" ]] || {
+        src_d="${extract_dir}/aetherd"
+        src_ctl="${extract_dir}/aetherctl"
+    }
+    if [[ ! -f "${src_d}" || ! -f "${src_ctl}" ]]; then
+        printf 'error: extracted archive is missing aetherd or aetherctl\n' >&2
+        return 1
+    fi
+
+    mkdir -p -- "${bin_dir}"
+    actions_install_file_atomic "${src_d}" "${bin_dir}/aetherd" 0755
+    actions_install_file_atomic "${src_ctl}" "${bin_dir}/aetherctl" 0755
+    prebuilt_cleanup_tmp_dirs
+    trap - RETURN
 }
 
 download_and_verify_themes_release() {

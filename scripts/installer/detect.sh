@@ -8,17 +8,19 @@ AUR_HELPER_MISSING=0
 IS_NIXOS=0
 IS_TTY=0
 IS_APT_DISTRO=0
+APT_COMPAT_CLASS="none"
 APT_SUPPORT_STATUS="none"
 APT_SUPPORT_REASON=""
 AETHER_VERSION_ID=""
 AETHER_VERSION_CODENAME=""
 
-detect_apt_support_level() {
+detect_apt_compatibility() {
     local id="${1:-}"
     local version_id="${2:-}"
     local codename="${3:-}"
     local id_like="${4:-}"
 
+    APT_COMPAT_CLASS="none"
     APT_SUPPORT_STATUS="none"
     APT_SUPPORT_REASON=""
     IS_APT_DISTRO=0
@@ -26,8 +28,9 @@ detect_apt_support_level() {
     case "${id}" in
         linuxmint|elementary|zorin|pop)
             IS_APT_DISTRO=1
+            APT_COMPAT_CLASS="unsupported_old_apt_wayland"
             APT_SUPPORT_STATUS="unsupported"
-            APT_SUPPORT_REASON="${id} ships older Qt6/Quickshell packages than required. Use Ubuntu 24.10+, Debian Testing/Sid, Arch/CachyOS, Fedora, openSUSE, or NixOS."
+            APT_SUPPORT_REASON="${id} ships older Qt6/Quickshell packages than required for Tier 1/2 Wayland editions."
             return 0
             ;;
         ubuntu)
@@ -37,39 +40,83 @@ detect_apt_support_level() {
             minor="${minor%%.*}"
             if [[ "${major}" =~ ^[0-9]+$ && "${minor}" =~ ^[0-9]+$ ]]; then
                 if (( major > 24 || (major == 24 && minor >= 10) )); then
+                    APT_COMPAT_CLASS="ubuntu_24_10_plus"
                     APT_SUPPORT_STATUS="supported"
-                    APT_SUPPORT_REASON="Ubuntu ${version_id} detected (assisted apt + --prebuilt mode)."
+                    APT_SUPPORT_REASON="Ubuntu ${version_id} detected (assisted apt-get + --prebuilt mode)."
                     return 0
                 fi
             fi
+            APT_COMPAT_CLASS="unsupported_old_apt_wayland"
             APT_SUPPORT_STATUS="unsupported"
-            APT_SUPPORT_REASON="Ubuntu ${version_id:-unknown} is older than 24.10; Qt6/Quickshell packages are too old. Upgrade to Ubuntu 24.10+ or use Arch/CachyOS, Fedora, openSUSE, or NixOS."
+            APT_SUPPORT_REASON="Ubuntu ${version_id:-unknown} is <= 24.04; Qt6/Quickshell packages are too old for Tier 1/2 Wayland editions."
             return 0
             ;;
         debian)
             IS_APT_DISTRO=1
             case "${codename,,}" in
                 trixie|forky|sid|testing|unstable)
+                    APT_COMPAT_CLASS="debian_testing_sid"
                     APT_SUPPORT_STATUS="supported"
-                    APT_SUPPORT_REASON="Debian Testing/Sid (${codename}) detected (assisted apt + --prebuilt mode)."
+                    APT_SUPPORT_REASON="Debian Testing/Sid (${codename}) detected (assisted apt-get + --prebuilt mode)."
                     return 0
                     ;;
             esac
             if [[ -z "${version_id}" ]]; then
+                APT_COMPAT_CLASS="debian_testing_sid"
                 APT_SUPPORT_STATUS="supported"
-                APT_SUPPORT_REASON="Debian Rolling/Testing detected (assisted apt + --prebuilt mode)."
+                APT_SUPPORT_REASON="Debian Rolling/Testing detected (assisted apt-get + --prebuilt mode)."
                 return 0
             fi
+            APT_COMPAT_CLASS="unsupported_old_apt_wayland"
             APT_SUPPORT_STATUS="unsupported"
-            APT_SUPPORT_REASON="Debian Stable (${version_id}${codename:+ / ${codename}}) ships older Qt6/Quickshell packages than required. Switch to Debian Testing/Sid or another supported distro."
+            APT_SUPPORT_REASON="Debian Stable (${version_id}${codename:+ / ${codename}}) ships older Qt6/Quickshell packages than required for Tier 1/2 Wayland editions."
             return 0
             ;;
     esac
 
     if [[ "${id_like}" == *debian* || "${id_like}" == *ubuntu* ]]; then
         IS_APT_DISTRO=1
+        APT_COMPAT_CLASS="unsupported_old_apt_wayland"
         APT_SUPPORT_STATUS="unsupported"
-        APT_SUPPORT_REASON="Debian/Ubuntu derivative (${id:-unknown}) is not verified for Qt6/Quickshell versions. Install manually only if Qt 6.8+ and Quickshell are available."
+        APT_SUPPORT_REASON="Debian/Ubuntu derivative (${id:-unknown}) is not verified for Qt6/Quickshell on Tier 1/2 Wayland editions."
+    fi
+}
+
+detect_apt_support_level() {
+    detect_apt_compatibility "$@"
+}
+
+apt_edition_is_supported() {
+    if [[ "${APT_COMPAT_CLASS:-none}" != "unsupported_old_apt_wayland" ]]; then
+        return 0
+    fi
+    if [[ "${AETHER_EDITION_WAYLAND_SHELL:-true}" == "false" ]]; then
+        return 0
+    fi
+    return 1
+}
+
+apt_print_compatibility_plan() {
+    [[ "${IS_APT_DISTRO:-0}" -eq 1 ]] || return 0
+    printf '\n=== APT Compatibility (%s) ===\n' "${APT_COMPAT_CLASS}"
+    printf '  Distribution:           %s (%s %s)\n' \
+        "${AETHER_DISTRO_NAME}" "${AETHER_VERSION_ID:-rolling}" "${AETHER_VERSION_CODENAME:-}"
+    if [[ "${APT_COMPAT_CLASS}" == "unsupported_old_apt_wayland" ]]; then
+        if apt_edition_is_supported; then
+            printf '  Tier 3 Status:          ALLOWED (prebuilt Rust binaries only; no Quickshell required)\n'
+            printf '  Note:                   %s\n' "${APT_SUPPORT_REASON}"
+            printf '  Suggested command:      ./install.sh --edition %s --prebuilt\n' "${AETHER_SELECTED_EDITION}"
+        else
+            printf '  Tier 1/2 Status:        REFUSED (Qt6/Quickshell unavailable on this base; apt sources untouched)\n'
+            printf '  Reason:                 %s\n' "${APT_SUPPORT_REASON}"
+            printf '  Alternatives:           Upgrade to Ubuntu 24.10+ / Debian Testing (Trixie/Sid), or choose a Tier 3 edition (i3, bspwm, openbox, qtile, awesome) with --prebuilt.\n'
+        fi
+    else
+        printf '  Status:                 SUPPORTED (assisted apt-get + verified --prebuilt mode)\n'
+        printf '  Reason:                 %s\n' "${APT_SUPPORT_REASON}"
+        if ! apt_check_qt6_quickshell_available; then
+            printf '  Assisted apt-get deps:  sudo apt-get update && sudo apt-get install -y curl zstd ca-certificates qt6-base-dev qt6-shadertools-dev qml6-module-qtquick\n'
+        fi
     fi
 }
 
@@ -88,7 +135,7 @@ apt_check_qt6_quickshell_available() {
 }
 
 detect_distro_full() {
-    local os_release="${AETHER_TEST_OS_RELEASE:-/etc/os-release}"
+    local os_release="${AETHER_OS_RELEASE_PATH:-${AETHER_TEST_OS_RELEASE:-/etc/os-release}}"
     local raw_id=""
     local raw_id_like=""
     local raw_pretty=""
